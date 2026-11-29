@@ -7,6 +7,7 @@ renvoie la liste de ses problèmes."""
 
 from __future__ import annotations
 
+import gc
 from collections.abc import Callable
 from typing import Any
 
@@ -18,12 +19,20 @@ from freecad.menuiserie.core.structure_menu import Action
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_container import is_std_part, is_workshop
 from freecad.menuiserie.gui.structure_sync import StructureSync
-from freecad.menuiserie.gui.structure_tree_widget import item_for
+from freecad.menuiserie.gui.structure_tree_widget import select_keys, selected_keys
 from tests.gui.verifications_assemblages import choix_de_suppression
 from tests.gui.verifications_panneau import ecarts
 from tests.gui.verifications_structure import avec_panneau, traiter
 from tests.gui.verifications_structure_lot3 import actions_de
 from tests.integration.bureau import Bureau
+
+
+def _ramasser() -> None:
+    """Ramasse-miettes vidé à un moment sûr (arbre stable) : aucune enveloppe PySide d'une ligne
+    détruite ne doit être libérée pendant le ``clear()`` d'un rafraîchissement suivant (SIGSEGV
+    intermittent, voir ``formulaire_nomme``)."""
+    traiter()
+    gc.collect()
 
 
 def _contenu(doc: Any) -> list[str]:
@@ -48,7 +57,7 @@ def _apres(bureau: Bureau, avant: list[str], questions: list[Any], quoi: str) ->
     ]
     doc.redo()  # l'observateur du Std Part (atelier actif) ne doit rien réécrire
     doc.recompute()
-    traiter()
+    _ramasser()
     return problemes + ecarts(f"{quoi} : Ctrl+Y supprime à nouveau", _contenu(doc), [])
 
 
@@ -76,12 +85,11 @@ def _touche(arbre: Any, filtre: Any, genre: Any) -> bool:
 
 def _verifier_touche(bureau: Bureau, dock: Any, arbre: Any, _synchro: StructureSync) -> list[str]:
     avant = _preparer(bureau)
-    ligne = item_for(arbre, bureau.furniture.Name)
-    if ligne is None:
+    cle = bureau.furniture.Name
+    select_keys(arbre, [cle])  # sans garder de ligne : l'arbre est reconstruit par la suppression
+    if selected_keys(arbre) != [cle]:
         return ["aucune ligne pour l'ensemble"]
-    arbre.clearSelection()
-    ligne.setSelected(True)
-    traiter()
+    _ramasser()
     filtre = actions_de(dock)
     with choix_de_suppression(True) as questions:
         prise = [
@@ -104,6 +112,7 @@ def _verifier_melee(bureau: Bureau, dock: Any, _arbre: Any, _synchro: StructureS
         actions_de(dock).run_action(Action.DELETE, [bureau.furniture.Name, nom])
         traiter()
     doc = bureau.doc
+    _ramasser()
     return [
         *ecarts("mêlée : aucune fenêtre", questions, []),
         *ecarts("mêlée : tout est supprimé", [_contenu(doc), doc.getObject(nom)], [[], None]),
