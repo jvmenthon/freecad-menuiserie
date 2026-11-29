@@ -9,7 +9,8 @@ s'accumule. Pour un membre d'ensemble, les liaisons **de l'atelier** sur ces pro
 mises de côté au début ; au relâchement tout l'ensemble est relié (ADR 0019, point 6). Une
 formule de l'utilisateur n'est jamais retirée : elle rend l'axe non glissable
 (:class:`DragLimits`). L'épaisseur du massif se tire librement (Q4, amendée le 2026-10-26), celle
-d'un panneau par crans d'épaisseur standard (:func:`stepped_size`, 2026-11-26) ; pour un membre
+d'un panneau par crans d'épaisseur listée, celles du matériau et ses épaisseurs personnelles
+(:func:`stepped_size`, ADR 0073) ; pour un membre
 d'ensemble elle est traitée comme une épaisseur saisie dans le panneau
 (:func:`_relink_thickness`). Aucun import de ``FreeCADGui`` ; la transaction et la vue rapport
 sont l'affaire de ``gui/``.
@@ -215,8 +216,8 @@ def _resize_thickness(memento: DragMemento, value: float, shift: Vec3, lowered: 
 
 def stepped_size(memento: DragMemento, prop: str, value: float) -> float:
     """Cote (mm) que :func:`resize_part` écrit pour ``value`` : l'épaisseur d'un panneau saute à
-    l'épaisseur standard la plus proche, entre la plus petite et la plus grande (jv,
-    2026-11-26) ; toute autre cote est écrite telle quelle."""
+    l'épaisseur listée la plus proche (matériau et épaisseurs personnelles), entre la plus petite et
+    la plus grande (ADR 0073) ; toute autre cote est écrite telle quelle."""
     if prop != "Thickness" or not memento.steps:
         return value
     return snap_thickness(value, memento.steps)

@@ -42,7 +42,9 @@ DIMENSIONS_KEY: Final = "dimensions"  # clé de la ligne d'aperçu, comme la sec
 ROW_GROUP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Épaisseurs et formats")
 ROW_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Épaisseurs et formats personnels")
 ROW_TIP: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Ajoutés à ceux de l'atelier. « Rétablir tout » ne les modifie pas."
+    "Menuiserie",
+    "Épaisseurs par matériau et formats, ajoutés à ceux de l'atelier."
+    " « Rétablir tout » ne les modifie pas.",
 )
 _ONE_THICKNESS: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} épaisseur")
 _MANY_THICKNESSES: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} épaisseurs")

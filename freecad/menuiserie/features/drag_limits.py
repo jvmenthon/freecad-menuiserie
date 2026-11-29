@@ -13,6 +13,7 @@ import FreeCAD as App
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE
 from freecad.menuiserie.core.magnet import Blocker
 from freecad.menuiserie.core.thickness_steps import thickness_steps
+from freecad.menuiserie.core.user_dimensions import listed_thicknesses
 from freecad.menuiserie.features import user_dimensions
 from freecad.menuiserie.features.distance import AXES, distances_touching
 from freecad.menuiserie.features.drag_blockers import blocked_sizes
@@ -56,13 +57,13 @@ def _solid(part: DocumentObject) -> bool:
 
 def panel_steps(part: DocumentObject) -> tuple[float, ...]:
     """Crans (mm, croissants) de l'épaisseur tirée à la souris de la brute ``part`` : épaisseurs
-    standard de son matériau et épaisseurs personnelles **de ce matériau** (ADR 0028), si c'est un
+    standard de son matériau et épaisseurs personnelles **de ce matériau** (ADR 0073), si c'est un
     panneau ; vide pour le massif (épaisseur libre) ou un panneau sans aucune épaisseur (jv,
     2026-11-26 et 2026-11-29, ADR 0021)."""
     if _solid(part):
         return ()
     personal = user_dimensions.read_dimensions().thicknesses_of(_material_id(part))
-    return thickness_steps((*_standard(part), *personal))
+    return thickness_steps(listed_thicknesses(_standard(part), personal))  # règle du menu
 
 
 def _material_id(part: DocumentObject) -> str:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Épaisseurs et formats de panneaux ajoutés par l'utilisateur, partagés entre projets (ADR 0028).
+"""Épaisseurs et formats de panneaux ajoutés par l'utilisateur, partagés entre projets (ADR 0028,
+épaisseurs par matériau : ADR 0073).
 
 Modèle pur : lecture stricte d'un texte JSON ``{"format": 2, "thicknesses": {"<id du matériau>":
 [mm...]}, "sheets": [[longueur, largeur]...]}``, ajout d'une valeur, sérialisation. Les épaisseurs
@@ -18,6 +19,7 @@ from typing import Any, Final
 from freecad.menuiserie.core._validation import (
     MAX_DIMENSION_MM,
     MIN_DIMENSION_MM,
+    bounded_float,
     to_finite_float,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
@@ -30,7 +32,9 @@ __all__ = [
     "MAX_MATERIALS",
     "MAX_SHEETS",
     "UserDimensions",
+    "dimensions_from_document",
     "dimensions_from_text",
+    "dimensions_to_document",
     "dimensions_to_text",
     "listed_thicknesses",
     "with_sheet",
@@ -76,18 +80,14 @@ class UserDimensions:
         return dict(self.thicknesses).get(material_id, ())
 
 
-def _number(value: Any) -> float | None:
-    return to_finite_float(value)  # entier démesuré, NaN, booléen : None
-
-
 def _thickness(value: Any) -> float | None:
-    number = _number(value)
+    number = to_finite_float(value)
     ok = number is not None and MIN_DIMENSION_MM <= number <= MAX_THICKNESS_MM
     return number if ok else None
 
 
-def _in_dimension_range(number: float | None) -> bool:
-    return number is not None and MIN_DIMENSION_MM <= number <= MAX_DIMENSION_MM
+def _dimension(value: Any) -> float | None:
+    return bounded_float(value, MIN_DIMENSION_MM, MAX_DIMENSION_MM)
 
 
 def listed_thicknesses(
@@ -112,7 +112,7 @@ def _invalid(reason: str) -> TemplatedError:
 
 
 def _document(text: str) -> dict[str, Any]:
-    """Objet JSON du fichier, ``format`` 1 ou 2 vérifié."""
+    """Objet JSON du fichier (taille, constantes, clés en double vérifiées)."""
     if len(text.encode("utf-8")) > MAX_FILE_BYTES:
         raise _invalid("fichier trop volumineux")
 
@@ -133,22 +133,14 @@ def _document(text: str) -> dict[str, Any]:
         raise _invalid(f"JSON illisible ({type(error).__name__})") from None
     if not isinstance(document, dict):
         raise _invalid("un objet JSON est attendu")
-    version = document.get("format")
-    if isinstance(version, bool) or version not in (_FIRST_FORMAT, FORMAT_VERSION):
-        raise _invalid("« format » doit valoir 1 ou 2")
     return dict(document)
 
 
 def _sheet(item: Any) -> tuple[float, float]:
     """Format ``[longueur, largeur]`` du fichier, ou erreur."""
     if isinstance(item, list) and len(item) == 2:
-        length, width = _number(item[0]), _number(item[1])
-        if (
-            length is not None
-            and width is not None
-            and _in_dimension_range(length)
-            and _in_dimension_range(width)
-        ):
+        length, width = _dimension(item[0]), _dimension(item[1])
+        if length is not None and width is not None:
             return (length, width)
     raise _invalid("format de panneau : [longueur, largeur] en mm attendu")
 
@@ -186,9 +178,17 @@ def _by_material(raw: Any) -> tuple[tuple[str, tuple[float, ...]], ...]:
 
 def dimensions_from_text(text: str) -> UserDimensions:
     """Dimensions du fichier JSON ``text`` ; ``TemplatedError`` si le fichier est invalide
-    (texte trop long, JSON illisible, mauvais format ou valeur hors bornes). Format 1 : les
-    épaisseurs, communes à tous les matériaux, sont vérifiées puis ignorées."""
-    document = _document(text)
+    (texte trop long, JSON illisible, mauvais format ou valeur hors bornes)."""
+    return dimensions_from_document(_document(text))
+
+
+def dimensions_from_document(document: dict[str, Any]) -> UserDimensions:
+    """Dimensions d'un objet JSON déjà lu (fichier ou section d'un export) ; ``TemplatedError``
+    si ``format`` ne vaut pas 1 ou 2 ou si une valeur est invalide. Format 1 : les épaisseurs,
+    communes à tous les matériaux, sont vérifiées puis ignorées."""
+    version = document.get("format")
+    if isinstance(version, bool) or version not in (_FIRST_FORMAT, FORMAT_VERSION):
+        raise _invalid("« format » doit valoir 1 ou 2")
     raw_sheets = document.get("sheets", [])
     if not isinstance(raw_sheets, list):
         raise _invalid("« sheets » est une liste")
@@ -211,14 +211,18 @@ def _unique_sheets(sheets: list[tuple[float, float]]) -> tuple[tuple[float, floa
     return tuple(kept)
 
 
-def dimensions_to_text(dimensions: UserDimensions) -> str:
-    """Texte JSON du fichier (UTF-8, indenté, terminé par un retour à la ligne)."""
-    document = {
+def dimensions_to_document(dimensions: UserDimensions) -> dict[str, Any]:
+    """Objet JSON du format 2, relu par :func:`dimensions_from_document`."""
+    return {
         "format": FORMAT_VERSION,
         "thicknesses": {key: list(values) for key, values in dimensions.thicknesses},
         "sheets": [list(sheet) for sheet in dimensions.sheets],
     }
-    return json.dumps(document, indent=2) + "\n"
+
+
+def dimensions_to_text(dimensions: UserDimensions) -> str:
+    """Texte JSON du fichier (UTF-8, indenté, terminé par un retour à la ligne)."""
+    return json.dumps(dimensions_to_document(dimensions), indent=2) + "\n"
 
 
 def with_thickness(
@@ -246,7 +250,7 @@ def with_thickness(
 def with_sheet(dimensions: UserDimensions, length: float, width: float) -> UserDimensions:
     """``dimensions`` avec le format ``length`` x ``width`` (mm) en plus ; mêmes règles que
     :func:`with_thickness`."""
-    if not (_in_dimension_range(_number(length)) and _in_dimension_range(_number(width))):
+    if _dimension(length) is None or _dimension(width) is None:
         raise TemplatedError(
             SHEET_OUT_OF_RANGE, {"min": f"{MIN_DIMENSION_MM:g}", "max": f"{MAX_DIMENSION_MM:g}"}
         )
@@ -267,10 +271,10 @@ def without_thickness(
     ``material_id`` ; sans changement si elle n'y est pas. Un matériau sans épaisseur sort de la
     liste."""
     by_material = dict(dimensions.thicknesses)
-    kept = tuple(v for v in by_material.get(material_id, ()) if _differs(v, thickness))
-    by_material[material_id] = kept
-    pairs = tuple(sorted((key, values) for key, values in by_material.items() if values))
-    return UserDimensions(pairs, dimensions.sheets)
+    kept = tuple(v for v in by_material.pop(material_id, ()) if _differs(v, thickness))
+    if kept:
+        by_material[material_id] = kept
+    return UserDimensions(tuple(sorted(by_material.items())), dimensions.sheets)
 
 
 def without_sheet(dimensions: UserDimensions, length: float, width: float) -> UserDimensions:

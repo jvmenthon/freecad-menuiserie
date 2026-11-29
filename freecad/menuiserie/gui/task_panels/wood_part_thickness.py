@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Outils d'épaisseur du panneau de la pièce de bois : menu des épaisseurs standard du matériau
-et de l'utilisateur, ajout d'une épaisseur personnelle (issue #71, ADR 0028) et avertissement
-« hors standard » (panneaux). Les formats de panneau n'y sont plus (jv, 2026-11-26) ; les
-épaisseurs personnelles sont celles du matériau de la pièce (jv, 2026-11-29).
+et de l'utilisateur, ajout d'une épaisseur personnelle (issue #71, ADR 0028 et 0073) et
+avertissement « hors standard » (panneaux). Les formats de panneau n'y sont plus (jv,
+2026-11-26) ; les épaisseurs personnelles sont celles du matériau de la pièce (jv, 2026-11-29).
 
 Séparés de :mod:`freecad.menuiserie.gui.task_panels.wood_part` pour garder chaque panneau
 court. Le menu écrit l'épaisseur choisie dans le champ du formulaire, qui la remet au panneau.

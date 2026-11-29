@@ -37,6 +37,7 @@ __all__ = ["TEXTS", "DimensionsDialog", "edit_dimensions"]
 _THICKNESSES: Final = QT_TRANSLATE_NOOP("Menuiserie", "Épaisseurs personnelles (mm)")
 _SHEETS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Formats de panneaux L x l (mm)")
 _ADD: Final = QT_TRANSLATE_NOOP("Menuiserie", "Ajouter la valeur saisie")
+_ADD_TO_MATERIAL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Ajouter au matériau choisi")
 _REMOVE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Supprimer la valeur sélectionnée")
 _NOTE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -44,7 +45,7 @@ _NOTE: Final = QT_TRANSLATE_NOOP(
     "Les formats de l'atelier, en gris, ne se suppriment pas.",
 )
 _REFUSED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Valeur refusée")
-TEXTS: Final = (_THICKNESSES, _SHEETS, _ADD, _REMOVE, _NOTE, _REFUSED)
+TEXTS: Final = (_THICKNESSES, _SHEETS, _ADD, _ADD_TO_MATERIAL, _REMOVE, _NOTE, _REFUSED)
 
 _GREY: Final = "gray"
 _INDEX_ROLE: Final = QtCore.Qt.ItemDataRole.UserRole
@@ -140,7 +141,7 @@ class _ThicknessTree:
         bar = QtGui.QHBoxLayout()
         bar.addWidget(combo, 1)
         bar.addWidget(spin)
-        self.add = _mini_button("+", "thicknessAdd", translate_text(_ADD))
+        self.add = _mini_button("+", "thicknessAdd", translate_text(_ADD_TO_MATERIAL))
         self.remove = _mini_button("-", "thicknessRemove", translate_text(_REMOVE))
         self.remove.setEnabled(False)
         bar.addWidget(self.add)
