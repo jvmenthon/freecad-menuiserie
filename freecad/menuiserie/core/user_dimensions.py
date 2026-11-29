@@ -12,11 +12,14 @@ rattacher à aucun matériau, sont ignorées. Le fichier est lu et écrit par
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import dataclass
 from typing import Any, Final
 
-from freecad.menuiserie.core._validation import MAX_DIMENSION_MM, MIN_DIMENSION_MM
+from freecad.menuiserie.core._validation import (
+    MAX_DIMENSION_MM,
+    MIN_DIMENSION_MM,
+    to_finite_float,
+)
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.materials import MAX_THICKNESS_MM, MAX_THICKNESSES, normalized_id
 
@@ -29,6 +32,7 @@ __all__ = [
     "UserDimensions",
     "dimensions_from_text",
     "dimensions_to_text",
+    "listed_thicknesses",
     "with_sheet",
     "with_thickness",
     "without_sheet",
@@ -73,10 +77,7 @@ class UserDimensions:
 
 
 def _number(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
+    return to_finite_float(value)  # entier démesuré, NaN, booléen : None
 
 
 def _thickness(value: Any) -> float | None:
@@ -87,6 +88,15 @@ def _thickness(value: Any) -> float | None:
 
 def _in_dimension_range(number: float | None) -> bool:
     return number is not None and MIN_DIMENSION_MM <= number <= MAX_DIMENSION_MM
+
+
+def listed_thicknesses(
+    standard: tuple[float, ...], personal: tuple[float, ...]
+) -> tuple[float, ...]:
+    """Épaisseurs du matériau puis épaisseurs personnelles qui n'en sont pas une (à 0,05 mm
+    près) : le menu du panneau ne propose pas deux fois la même valeur."""
+    extra = [p for p in personal if all(abs(p - s) > _SAME_MM for s in standard)]
+    return (*standard, *extra)
 
 
 def _unique(values: list[float]) -> tuple[float, ...]:
@@ -109,8 +119,16 @@ def _document(text: str) -> dict[str, Any]:
     def refuse_constant(name: str) -> Any:
         raise ValueError(name)
 
+    def refuse_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        document = dict(pairs)
+        if len(document) != len(pairs):
+            raise ValueError("clé en double")
+        return document
+
     try:
-        document = json.loads(text, parse_constant=refuse_constant)
+        document = json.loads(
+            text, parse_constant=refuse_constant, object_pairs_hook=refuse_duplicates
+        )
     except (ValueError, RecursionError) as error:
         raise _invalid(f"JSON illisible ({type(error).__name__})") from None
     if not isinstance(document, dict):
@@ -217,10 +235,10 @@ def with_thickness(
         raise ValueError(f"identifiant de matériau invalide : {material_id!r}")
     by_material = dict(dimensions.thicknesses)
     values = _unique([*by_material.get(material_id, ()), float(thickness)])
-    if len(values) > MAX_THICKNESSES or (
-        material_id not in by_material and len(by_material) >= MAX_MATERIALS
-    ):
+    if len(values) > MAX_THICKNESSES:
         raise TemplatedError(TOO_MANY, {"max": str(MAX_THICKNESSES)})
+    if material_id not in by_material and len(by_material) >= MAX_MATERIALS:
+        raise TemplatedError(TOO_MANY, {"max": str(MAX_MATERIALS)})
     by_material[material_id] = values
     return UserDimensions(tuple(sorted(by_material.items())), dimensions.sheets)
 

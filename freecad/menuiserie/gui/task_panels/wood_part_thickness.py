@@ -22,7 +22,7 @@ from freecad.menuiserie.core.materials import MAX_THICKNESS_MM, Material
 from freecad.menuiserie.core.part_model import (
     is_nonstandard_panel_thickness,
 )
-from freecad.menuiserie.core.user_dimensions import UserDimensions
+from freecad.menuiserie.core.user_dimensions import UserDimensions, listed_thicknesses
 from freecad.menuiserie.features import user_dimensions
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression
 from freecad.menuiserie.features.i18n import translated
@@ -65,7 +65,7 @@ class ThicknessTools:
         if material is None:
             return
         personal = self._personal.thicknesses_of(material.id)  # du matériau seulement
-        for thickness in (*material.thicknesses, *personal):
+        for thickness in listed_thicknesses(material.thicknesses, personal):
             action = self._menu.addAction(_length_text(thickness))
             connect(action, "triggered()", partial(self._choose, thickness))
         add = self._menu.addAction(translated(_ADD_THICKNESS))

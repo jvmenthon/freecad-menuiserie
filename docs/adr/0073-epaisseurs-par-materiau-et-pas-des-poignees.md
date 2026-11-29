@@ -54,6 +54,7 @@ les matériaux.
 - Code pur et réutilisable : `core/thickness_steps.py` (crans), `core.magnet.stepped` (pas), sans
   dépendance à FreeCAD.
 - Les épaisseurs personnelles d'un ancien fichier sont perdues à la première écriture : jv est
-  prévenu dans le fil de la PR #264.
+  prévenu dans le fil de la PR #264 ; l'atelier ne l'en avertit pas à la lecture.
+- Lecture du fichier : un nombre démesuré ou une clé en double rend le fichier invalide.
 - Une version plus ancienne de l'atelier refuse un fichier du format 2 (avertissement) et
   fonctionne sans.

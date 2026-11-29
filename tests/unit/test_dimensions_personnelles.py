@@ -16,6 +16,7 @@ from freecad.menuiserie.core.user_dimensions import (
     UserDimensions,
     dimensions_from_text,
     dimensions_to_text,
+    listed_thicknesses,
     with_sheet,
     with_thickness,
     without_sheet,
@@ -72,6 +73,9 @@ def test_ancien_format_epaisseurs_communes_ignorees() -> None:
         '{"format": 1, "sheets": [[2000, 30000]]}',
         '{"format": 1, "sheets": [["a", 1000]]}',
         "[" * 10000,
+        '{"format": 2, "sheets": [[1' + "0" * 400 + ", 500]]}",
+        '{"format": 2, "thicknesses": {"mdf": [1' + "0" * 400 + "]}}",
+        '{"format": 2, "thicknesses": {"mdf": [12], "mdf": [19]}}',
     ],
 )
 def test_fichier_refuse(text: str) -> None:
@@ -159,3 +163,7 @@ def test_suppression_d_un_format() -> None:
     assert without_sheet(dimensions, 2800.0, 2070.0).sheets == ((2000.0, 1000.0),)
     assert without_sheet(dimensions, 2800.0, 2000.0) == dimensions  # largeur différente
     assert without_sheet(dimensions, 2800.0, 2070.0).thicknesses == MDF
+
+
+def test_menu_sans_doublon_avec_le_materiau() -> None:
+    assert listed_thicknesses((12.0, 18.0), (8.0, 18.02, 22.0)) == (12.0, 18.0, 8.0, 22.0)
