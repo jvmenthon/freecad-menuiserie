@@ -9,8 +9,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM
-from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression
-from freecad.menuiserie.features.joint_repair_graph import Group, block_cause
+from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.joint_repair_blocks import block_cause, has_user_expression
+from freecad.menuiserie.features.joint_repair_graph import Group
 from freecad.menuiserie.features.joint_repair_model import (
     ActionKind,
     Cause,
@@ -52,15 +53,16 @@ def writable(
     group: Group, steps: Iterable[Move | Resize], conflicts: Iterable[Conflict]
 ) -> tuple[Move | Resize, ...]:
     """``steps`` sans ce qu'une pièce bloquée ne peut pas recevoir : le déplacement d'une pièce
-    dont le ``Placement`` suit une expression, tout pour une copie ou un membre d'ensemble (le
-    conflit est listé ; les autres pièces suivent quand même)."""
+    dont le ``Placement`` suit une expression, tout pour une copie sans famille ou un membre d'un
+    ensemble non libéré (le conflit est listé ; les autres pièces suivent quand même). Les copies
+    d'une famille ne sont pas écrites : elles suivent leur source par leurs expressions."""
     parts = {part.Name: part for part in group.parts}
     moves_only: set[str] = set()
-    everything: set[str] = set()
+    everything: set[str] = set(group.family.silent)
     for conflict in conflicts:
-        if conflict.reason_code == BLOCKED:
+        if conflict.reason_code == BLOCKED and conflict.subject not in group.family.followed:
             piece = conflict.subject.split("@")[0]
-            cause = block_cause(parts[piece])
+            cause = block_cause(parts[piece], group.free)
             (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
     return tuple(
         step
@@ -77,11 +79,13 @@ def _classify(group: Group, conflict: Conflict) -> RepairConflict:
         piece = subject.split("@")[0]
         text = cause_text(Cause.BOUNDS, parts[piece], _AXES.index(subject[-1]))
         return conflict_of(Cause.BOUNDS, subject, text, (piece,), _joints_of(group, {piece}))
+    family = _family_conflict(group, parts, conflict)
+    if family is not None:
+        return family
     joint = group.link_joints.get(subject) if reason != BLOCKED else None
     involved = _involved(group, subject, joint)
-    modified = {item.part.Name for item in group.modified}
     for part in involved:
-        cause = _cause_of(part, modified)
+        cause = _cause_of(part, group)
         if cause is not None:
             names = (part.Name,)
             return conflict_of(cause, subject, cause_text(cause, part), names, _joints(joint))
@@ -91,6 +95,23 @@ def _classify(group: Group, conflict: Conflict) -> RepairConflict:
         return conflict_of(Cause.JOINT, subject, text, names, (joint,))
     joints = _joints_of(group, set(names))
     return conflict_of(Cause.JOINT, subject, fixed_text(involved[0]), names, joints)
+
+
+def _family_conflict(
+    group: Group, parts: dict[str, DocumentObject], conflict: Conflict
+) -> RepairConflict | None:
+    """Conflit d'une famille de répétition : axe bloqué sous « Suivre le redimensionnement »
+    (solution « Décocher »), ou lien entre une copie et sa source (solution « Dissocier »)."""
+    subject = conflict.subject
+    if conflict.reason_code == BLOCKED and subject in group.family.followed:
+        cause, name = Cause.FOLLOW, subject.split("@")[0]
+    elif subject in group.family.owners:
+        cause, name = Cause.COPY, group.family.owners[subject]
+    else:
+        return None
+    return conflict_of(
+        cause, subject, cause_text(cause, parts[name]), (name,), _joints_of(group, {name})
+    )
 
 
 def _joints(name: str | None) -> tuple[str, ...]:
@@ -113,15 +134,16 @@ def _joints_of(group: Group, pieces: set[str]) -> tuple[str, ...]:
     )
 
 
-def _cause_of(part: DocumentObject, modified: set[str]) -> Cause | None:
-    """Ce qui empêche ``part`` de suivre : copie, membre d'ensemble, expression, ou autre pièce en
-    bois (dont les cotes sont celles du dessin) ; ``None`` si rien de tel."""
-    cause = block_cause(part)
+def _cause_of(part: DocumentObject, group: Group) -> Cause | None:
+    """Ce qui empêche ``part`` de suivre : copie sans famille, membre d'un ensemble non libéré,
+    expression, ou autre pièce en bois (dont les cotes sont celles du dessin) ; ``None`` si rien
+    de tel."""
+    cause = block_cause(part, group.free)
     if cause is not None:
         return cause
-    if is_shaped_part(part) and part.Name not in modified:
+    if is_shaped_part(part) and part.Name not in group.drawn:
         return Cause.OTHER_SHAPED
-    if any(has_expression(part, prop) for prop in SIZE_PROPS):
+    if any(has_user_expression(part, prop) for prop in SIZE_PROPS):
         return Cause.EXPRESSION
     return None
 

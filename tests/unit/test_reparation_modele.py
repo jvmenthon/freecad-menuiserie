@@ -10,7 +10,6 @@ from freecad.menuiserie.core.geometry import Axis
 from freecad.menuiserie.core.repair_model import (
     SOLUTION_LABELS,
     SOLUTIONS,
-    SUPPORTED_SOLUTIONS,
     Cause,
     Permutation,
     SolutionKind,
@@ -57,8 +56,5 @@ def test_solutions_par_raison_laisser_defait_d_abord() -> None:
     assert SOLUTIONS[Cause.OTHER_SHAPED][1] is SolutionKind.EDIT_DRAWING
     assert SOLUTIONS[Cause.BOUNDS][1] is SolutionKind.DELETE_JOINT
     assert SOLUTIONS[Cause.JOINT][1] is SolutionKind.DELETE_JOINT
-
-
-def test_solutions_ecrites_dans_ce_lot() -> None:
-    written = {SolutionKind.LEAVE, SolutionKind.REMOVE_EXPRESSION, SolutionKind.DELETE_JOINT}
-    assert written == SUPPORTED_SOLUTIONS
+    assert SOLUTIONS[Cause.FOLLOW][1] is SolutionKind.UNCHECK_FOLLOW
+    assert SOLUTIONS[Cause.OVERLAP] == (SolutionKind.LEAVE,)

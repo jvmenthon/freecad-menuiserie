@@ -23,9 +23,9 @@ __all__ = [
     "joint_text",
     "no_joint_note",
     "not_square_text",
+    "overlap_text",
     "stays_note",
     "stuck_text",
-    "unsupported_text",
 ]
 
 REPAIR_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réparer les assemblages")
@@ -80,8 +80,13 @@ _CHOICE: Final = QT_TRANSLATE_NOOP(
     "Des pièces sont retenues de part et d'autre : choisissez de garder les cotes extérieures ou "
     "l'intérieur.",
 )
-_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "La solution « {solution} » n'est pas encore disponible."
+_FOLLOW: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "{label} est répétée avec « Suivre le redimensionnement » : son pas suit la cote de "
+    "l'ensemble, elle ne peut pas changer de cote sur cet axe.",
+)
+_OVERLAP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les copies de {label} se chevauchent : le pas de la répétition est gardé."
 )
 
 _BY_CAUSE: Final = {
@@ -89,6 +94,8 @@ _BY_CAUSE: Final = {
     Cause.COPY: _COPY,
     Cause.MEMBER: _MEMBER,
     Cause.OTHER_SHAPED: _OTHER_SHAPED,
+    Cause.FOLLOW: _FOLLOW,
+    Cause.OVERLAP: _OVERLAP,
 }
 _AXIS_NAMES: Final = "XYZ"
 
@@ -149,6 +156,6 @@ def choice_text() -> str:
     return translated(_CHOICE)
 
 
-def unsupported_text(label: str) -> str:
-    """Solution pas encore disponible dans cette version."""
-    return translated(_UNSUPPORTED, {"solution": translated(label)})
+def overlap_text(part: DocumentObject) -> str:
+    """Les copies de la répétition de ``part`` se chevaucheraient après la réparation."""
+    return cause_text(Cause.OVERLAP, part)

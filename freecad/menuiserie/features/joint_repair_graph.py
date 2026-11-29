@@ -3,16 +3,17 @@
 assemblages », § 4.3, 4.4 et 4.6) : rien n'est écrit.
 
 Un **groupe** est la composante connexe des pièces liées par des assemblages à au moins une pièce
-en bois modifiée. Le repère de résolution est celui de la première pièce modifiée (par ``Name``) ;
-chaque pièce d'équerre avec lui y est rapportée par une permutation signée de ses axes, les autres
-sont soudées à leurs partenaires. Les rigidités, les blocages (position par expression, membre
-d'ensemble, copie de répétition) et les écarts imposés par le dessin des pièces modifiées s'y
-ajoutent.
+en bois modifiée, familles de répétition comprises (une copie est liée à sa source). Le repère de
+résolution est celui de la première pièce modifiée (par ``Name``) ; chaque pièce d'équerre avec lui
+y est rapportée par une permutation signée de ses axes, les autres sont soudées à leurs
+partenaires. Les rigidités, les blocages (position par expression, membre d'un ensemble qui n'est
+pas libéré, copie sans famille) et les écarts imposés par le dessin des pièces modifiées s'y
+ajoutent. Les ensembles libérés sont ceux qui ont un membre dans le groupe, et leurs parents.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM, Axis
@@ -22,12 +23,14 @@ from freecad.menuiserie.features.drawn_reference import (
     reference_owner,
     reference_state,
 )
-from freecad.menuiserie.features.freecad_types import (
-    DocumentObject,
-    has_expression,
-    placement_expression,
+from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.joint_repair_blocks import block_cause, rigidities_and_blocks
+from freecad.menuiserie.features.joint_repair_distances import distance_links
+from freecad.menuiserie.features.joint_repair_family import (
+    FamilyProblem,
+    distinct_families,
+    family_problem,
 )
-from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.joint_repair_geometry import joint_links, permutation_of
 from freecad.menuiserie.features.joint_repair_model import (
     Cause,
@@ -37,6 +40,13 @@ from freecad.menuiserie.features.joint_repair_model import (
     RepairConflict,
     conflict_of,
 )
+from freecad.menuiserie.features.joint_repair_scope import (
+    Family,
+    closure,
+    families_of,
+    free_furnitures,
+    is_family_copy,
+)
 from freecad.menuiserie.features.joint_repair_text import (
     cause_text,
     no_joint_note,
@@ -45,33 +55,20 @@ from freecad.menuiserie.features.joint_repair_text import (
 )
 from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.shaped_part import is_shaped_part
-from freecad.menuiserie.features.thickness_common import (
-    SIZE_PROPS,
-    attached,
-    joints_of,
-    size_state,
-)
-from freecad.menuiserie.features.wood_part import is_wood_part
-from freecad.menuiserie.kit.resolve import (
-    Block,
-    FaceLink,
-    Imposed,
-    Piece,
-    Problem,
-    Rigidity,
-    Weld,
-)
+from freecad.menuiserie.features.thickness_common import joints_of, size_state
+from freecad.menuiserie.kit.resolve import FaceLink, Imposed, Piece, Problem, Weld
 
-__all__ = ["Group", "block_cause", "build_groups", "pending_parts"]
-
-_THICKNESS = 2  # axe local de l'épaisseur : le brut ne s'étire pas dans ce sens
+__all__ = ["Group", "build_groups", "pending_parts"]
 
 
 @dataclass(frozen=True)
 class Group:
     """Problème d'un groupe et ce qu'il faut pour l'écrire : repère, pièces modifiées, pièces,
     assemblages, permutations, ``Problem`` du résolveur, assemblage qui porte chaque lien (par son
-    nom lisible), compensations, conflits et remarques trouvés à la lecture."""
+    nom lisible), compensations, conflits et remarques trouvés à la lecture ; ensembles libérés
+    (``furnitures``), familles de répétition et ce qu'elles portent (copie de chaque lien, axes
+    bloqués, copies dont les actions ne sont pas écrites, pas gardés) et pièces dont le dessin a
+    changé (``drawn`` : les pièces modifiées et leurs copies)."""
 
     frame: DocumentObject
     modified: tuple[Modified, ...]
@@ -83,18 +80,15 @@ class Group:
     compensations: tuple[Compensation, ...]
     conflicts: tuple[RepairConflict, ...]
     notes: tuple[str, ...]
+    furnitures: tuple[DocumentObject, ...]
+    families: tuple[Family, ...]
+    family: FamilyProblem
+    drawn: frozenset[str]
 
-
-def block_cause(part: DocumentObject) -> Cause | None:
-    """Pourquoi ``part`` ne peut pas être déplacée par l'atelier, ``None`` si elle le peut :
-    copie de répétition, membre d'ensemble, ``Placement`` piloté par une expression."""
-    if is_copy(part):
-        return Cause.COPY
-    if furniture_of(part) is not None:
-        return Cause.MEMBER
-    if placement_expression(part) is not None:
-        return Cause.EXPRESSION
-    return None
+    @property
+    def free(self) -> frozenset[str]:
+        """``Name`` des ensembles libérés."""
+        return frozenset(item.Name for item in self.furnitures)
 
 
 def pending_parts(parts: Iterable[DocumentObject]) -> list[DocumentObject]:
@@ -117,8 +111,9 @@ def _modified_owners(parts: Iterable[DocumentObject]) -> list[DocumentObject]:
     return [owners[key] for key in sorted(owners)]
 
 
-def _read_modified(part: DocumentObject) -> Modified | None:
-    """Écarts, cotes d'avant et mobilité de ``part``, ``None`` si elle n'est pas modifiée."""
+def _read_modified(part: DocumentObject, free: frozenset[str]) -> Modified | None:
+    """Écarts, cotes d'avant et mobilité de ``part`` (``free`` : ensembles libérés), ``None`` si
+    elle n'est pas modifiée."""
     state = reference_state(part)
     drawn = read_bounds(part, DRAWN_BOUNDS)
     if state is None or drawn is None or not state.modified(CONTACT_TOLERANCE_MM):
@@ -126,32 +121,34 @@ def _read_modified(part: DocumentObject) -> Modified | None:
     old = tuple(
         drawn.high[k] - drawn.low[k] - (axis.high - axis.low) for k, axis in enumerate(state.axes)
     )
-    return Modified(part, state, (old[0], old[1], old[2]), block_cause(part) is None)
+    return Modified(part, state, (old[0], old[1], old[2]), block_cause(part, free) is None)
 
 
-def build_groups(parts: Iterable[DocumentObject]) -> list[Group]:
+def build_groups(parts: Iterable[DocumentObject], released: Collection[str] = ()) -> list[Group]:
     """Groupes à réparer autour des pièces en bois modifiées de ``parts`` (ou de la source de
-    leurs copies), dans l'ordre des ``Name``."""
+    leurs copies), dans l'ordre des ``Name``. ``released`` : ensembles que l'utilisateur a choisi
+    de libérer (``Name``), même copie ou pilotés par une formule."""
     groups: list[Group] = []
     seen: set[tuple[str, str]] = set()
     owners = _modified_owners(parts)
     for owner in owners:
         if (owner.Document.Name, owner.Name) in seen:
             continue
-        members = sorted(attached(owner), key=lambda part: part.Name)
+        members = sorted(closure(owner), key=lambda part: part.Name)
         names = {part.Name for part in members}
         inside = [item for item in owners if item.Document == owner.Document and item.Name in names]
         seen.update((item.Document.Name, item.Name) for item in inside)
-        groups.append(_group_of(members, inside))
+        groups.append(_group_of(members, inside, released))
     return groups
 
 
-def _group_of(members: list[DocumentObject], modified_parts: list[DocumentObject]) -> Group:
+def _group_of(
+    members: list[DocumentObject], modified_parts: list[DocumentObject], released: Collection[str]
+) -> Group:
     """Groupe des pièces ``members`` (par ``Name``) autour des pièces modifiées ``modified_parts``
     (non vide, par ``Name``)."""
     frame = modified_parts[0]
     permutations: dict[str, Permutation | None] = {}
-    notes: list[str] = []
     usable: list[DocumentObject] = []
     for part in members:
         try:
@@ -159,15 +156,43 @@ def _group_of(members: list[DocumentObject], modified_parts: list[DocumentObject
         except ValueError:
             continue  # pas une pièce de bois valide : ni elle ni ses assemblages
         usable.append(part)
-    infos = {m.part.Name: m for part in modified_parts if (m := _read_modified(part))}
-    conflicts = _copy_conflicts(modified_parts)
-    conflicts += _not_square(frame, infos, permutations)
+    furnitures = free_furnitures(usable, released)
+    free = frozenset(item.Name for item in furnitures)
+    infos = {m.part.Name: m for part in modified_parts if (m := _read_modified(part, free))}
+    olds = _with_copies(infos, usable)
+    families = distinct_families(f for part in usable for f in families_of(part))
+    return _problem_of(frame, usable, permutations, (infos, olds), (furnitures, families))
+
+
+def _problem_of(
+    frame: DocumentObject,
+    usable: list[DocumentObject],
+    permutations: dict[str, Permutation | None],
+    modified: tuple[dict[str, Modified], dict[str, Modified]],
+    scope: tuple[tuple[DocumentObject, ...], list[Family]],
+) -> Group:
+    """Problème du résolveur et groupe des pièces ``usable`` : ``modified`` pièces modifiées et
+    leurs copies (avec leurs cotes d'avant), ``scope`` ensembles libérés et familles."""
+    infos, olds = modified
+    furnitures, families = scope
+    free = frozenset(item.Name for item in furnitures)
+    notes: list[str] = []
+    conflicts = [*_copy_conflicts(infos), *_not_square(frame, infos, permutations)]
     joints = _joints_of(usable, permutations)
-    links, welds, link_joints = _links_of(joints, permutations, infos, notes)
+    links, welds, link_joints = _links_of(joints, permutations, olds, notes)
     imposed, compensations = _imposed(infos, permutations, notes)
-    rigid, blocks = _rigidities_and_blocks(usable, permutations, infos)
-    pieces = tuple(_piece(part, permutations[part.Name], infos) for part in usable)
-    problem = Problem(pieces, tuple(links), tuple(welds), rigid, blocks, imposed)
+    rigid, blocks = rigidities_and_blocks(usable, permutations, set(olds), free)
+    family = family_problem(frame, families, permutations, olds)
+    kept = distance_links(frame, permutations)
+    pieces = tuple(_piece(part, permutations[part.Name], olds) for part in usable)
+    problem = Problem(
+        pieces,
+        (*links, *kept, *family.links),
+        (*welds, *family.welds),
+        rigid,
+        (*blocks, *family.blocks),
+        imposed,
+    )
     notes += _lonely_notes(infos, joints)
     return Group(
         frame,
@@ -180,16 +205,32 @@ def _group_of(members: list[DocumentObject], modified_parts: list[DocumentObject
         compensations,
         tuple(conflicts),
         tuple(notes),
+        furnitures,
+        tuple(families),
+        family,
+        frozenset(olds),
     )
 
 
-def _copy_conflicts(modified_parts: list[DocumentObject]) -> list[RepairConflict]:
-    """Copies de répétition des pièces modifiées : elles suivent leur source, leurs assemblages
-    ne sont pas réparés dans ce lot (conflit avec la solution « Dissocier »)."""
+def _with_copies(infos: dict[str, Modified], parts: list[DocumentObject]) -> dict[str, Modified]:
+    """``infos`` complétées par les copies liées des pièces modifiées : leur dessin a changé de
+    même (elles lient le même corps)."""
+    found = dict(infos)
+    for part in parts:
+        owner = reference_owner(part)
+        if part.Name not in found and owner.Name in infos and is_copy(part):
+            found[part.Name] = infos[owner.Name]
+    return found
+
+
+def _copy_conflicts(infos: dict[str, Modified]) -> list[RepairConflict]:
+    """Copies des pièces modifiées qui ne suivent pas une famille de répétition (copie d'un membre
+    rangée dans un ensemble copie, ADR 0065 point 6) : leurs assemblages ne sont pas réparés,
+    conflit avec la solution « Dissocier »."""
     found: list[RepairConflict] = []
-    for owner in modified_parts:
-        for copy in owner.Document.Objects:
-            if is_copy(copy) and reference_owner(copy) == owner:
+    for info in infos.values():
+        for copy in info.part.Document.Objects:
+            if is_copy(copy) and reference_owner(copy) == info.part and not is_family_copy(copy):
                 text = cause_text(Cause.COPY, copy)
                 found.append(conflict_of(Cause.COPY, copy.Name, text, (copy.Name,)))
     return found
@@ -276,54 +317,10 @@ def _imposed(
     return tuple(imposed), tuple(compensations)
 
 
-def _rigidities_and_blocks(
-    parts: list[DocumentObject],
-    permutations: dict[str, Permutation | None],
-    infos: dict[str, Modified],
-) -> tuple[tuple[Rigidity, ...], tuple[Block, ...]]:
-    """Rigidités et blocages des pièces non modifiées (voir spécification § 4.6)."""
-    rigidities: list[Rigidity] = []
-    blocks: list[Block] = []
-    for part in parts:
-        turn = permutations[part.Name]
-        if part.Name in infos and turn is not None:
-            continue  # ses écarts sont imposés par son dessin
-        blocks.extend(_blocks(part, turn))
-        if turn is not None:
-            rigidities.extend(_rigidities(part, turn))
-    return tuple(rigidities), tuple(blocks)
-
-
-def _rigidities(part: DocumentObject, turn: Permutation) -> list[Rigidity]:
-    """Pièce en bois : rigide sur ses trois axes. Pièce de bois : rigide en épaisseur et sur toute
-    cote pilotée par une expression ; sa longueur et sa largeur libres sont facultativement
-    rigides (règle « garder l'intérieur »)."""
-    found = []
-    for local in range(3):
-        fixed = (
-            not is_wood_part(part)
-            or local == _THICKNESS
-            or has_expression(part, SIZE_PROPS[local])
-            or bool(getattr(part, "Locked", False))
-        )
-        found.append(Rigidity(part.Name, turn.global_axis(local), optional=not fixed))
-    return found
-
-
-def _blocks(part: DocumentObject, turn: Permutation | None) -> list[Block]:
-    """Blocages : membre d'ensemble et copie, toutes faces ; ``Placement`` par expression, faces
-    basses de la pièce."""
-    cause = block_cause(part)
-    if cause is None:
-        return []
-    if cause is not Cause.EXPRESSION or turn is None:
-        return [Block(part.Name)]
-    return [Block(part.Name, turn.face(part.Name, Axis.of(local, -1))) for local in range(3)]
-
-
-def _piece(part: DocumentObject, turn: Permutation | None, infos: dict[str, Modified]) -> Piece:
-    """Pièce du résolveur : cotes d'avant pour une pièce modifiée, rangées par axe du repère."""
-    info = infos.get(part.Name)
+def _piece(part: DocumentObject, turn: Permutation | None, olds: dict[str, Modified]) -> Piece:
+    """Pièce du résolveur : cotes d'avant pour une pièce modifiée ou sa copie, rangées par axe du
+    repère."""
+    info = olds.get(part.Name)
     size = info.old_size if info is not None else size_state(part)
     return Piece(part.Name, size if turn is None else turn.sized(size))
 

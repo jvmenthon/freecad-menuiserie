@@ -8,13 +8,14 @@ l'appelant) : solutions choisies, compensation des pièces modifiées, déplacem
 recalcul **dans la transaction**, contrôle de chaque assemblage du groupe, puis référence des
 pièces modifiées mise à l'état courant. :func:`accept_drawing` est « Laisser en l'état ».
 
-Ce lot traite les pièces seules ; les ensembles (membres libérés puis reliés) et les copies de
-répétition sont des conflits expliqués (lot RA-d). Aucun import de ``FreeCADGui``.
+Les ensembles qui ont un membre dans le groupe (et leurs parents) sont libérés puis reliés, boîtes
+recalées (ADR 0065) ; les copies d'une répétition à pas fixe suivent leur source et leurs
+assemblages recopiés sont remis à jour (lot RA-d). Aucun import de ``FreeCADGui``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 
 import FreeCAD as App
 
@@ -29,8 +30,6 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.joint_repair_conflicts import actions_of, classified, writable
 from freecad.menuiserie.features.joint_repair_graph import Group, build_groups, pending_parts
 from freecad.menuiserie.features.joint_repair_model import (
-    SOLUTION_LABELS,
-    SUPPORTED_SOLUTIONS,
     Cause,
     GroupPlan,
     RepairConflict,
@@ -39,17 +38,18 @@ from freecad.menuiserie.features.joint_repair_model import (
     SolutionKind,
     conflict_of,
 )
+from freecad.menuiserie.features.joint_repair_repeat import overlaps
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     REPAIR_TRANSACTION,
     choice_text,
     joint_text,
-    unsupported_text,
 )
 from freecad.menuiserie.features.joint_repair_write import (
     apply_solutions,
+    released_furnitures,
     transaction,
-    write_group,
+    write_plan,
 )
 from freecad.menuiserie.features.joints.feasible import plan_error
 from freecad.menuiserie.features.shaped_part import is_shaped_part
@@ -64,14 +64,20 @@ def shaped_parts_of(doc: App.Document) -> list[DocumentObject]:
     return sorted(found, key=lambda part: part.Name)
 
 
-def plan_repair(parts: Iterable[DocumentObject], policy: LoopPolicy | None = None) -> RepairPlan:
+def plan_repair(
+    parts: Iterable[DocumentObject],
+    policy: LoopPolicy | None = None,
+    released: Collection[str] = (),
+) -> RepairPlan:
     """Réparation des assemblages des pièces en bois modifiées parmi ``parts`` (ou dont une copie
     l'est), sans rien écrire : actions, conflits avec leur raison traduite et leurs solutions
     proposées, et besoin de choisir la règle de boucle (``policy`` : ``None`` tant qu'elle n'est
-    pas choisie). Une pièce modifiée sans assemblage ne reçoit que sa compensation."""
+    pas choisie). Une pièce modifiée sans assemblage ne reçoit que sa compensation. ``released`` :
+    ``Name`` des ensembles que l'utilisateur a choisi de libérer (copie, ou piloté par une
+    formule : sinon leurs membres restent bloqués)."""
     items = list(parts)
-    groups = tuple(_plan_group(group, policy) for group in build_groups(items))
-    return RepairPlan(groups, policy, tuple(pending_parts(items)))
+    groups = tuple(_plan_group(group, policy) for group in build_groups(items, released))
+    return RepairPlan(groups, policy, tuple(pending_parts(items)), frozenset(released))
 
 
 def _plan_group(group: Group, policy: LoopPolicy | None) -> GroupPlan:
@@ -102,6 +108,9 @@ def _plan_group(group: Group, policy: LoopPolicy | None) -> GroupPlan:
         notes,
         solution.choice_required,
         group.permutations,
+        group.furnitures,
+        tuple({family.repeat.Name: family.repeat for family in group.families}.values()),
+        tuple(group.family.spacing),
     )
 
 
@@ -112,41 +121,47 @@ def apply_repair(
     transaction_open: bool = False,
 ) -> RepairOutcome:
     """Écrit ``plan`` dans le document, en une seule transaction « Réparer les assemblages »
-    (``transaction_open`` : c'est celle de l'appelant, qui la valide). ``choices`` donne la
-    solution choisie par conflit (clé : ``RepairConflict.subject``, défaut « laisser défait »).
+    (``transaction_open`` : c'est celle de l'appelant, qui la valide ou l'abandonne). ``choices``
+    donne la solution choisie par conflit (clé : ``RepairConflict.subject``, défaut « laisser
+    défait » ; « Modifier son dessin » n'écrit rien, l'interface ferme alors le panneau).
 
-    Ordre : solutions choisies (le plan est alors refait), compensation des pièces modifiées,
-    déplacements et allongements sans réaction d'``onChanged``, recalcul dans la transaction,
-    contrôle de chaque assemblage de chaque groupe (impossible : conflit, solution « Supprimer
-    l'assemblage »), référence des pièces modifiées mise à l'état courant. ``ValueError``
-    traduite, avant toute écriture, si une règle de boucle est à choisir ou si une solution
-    choisie n'est pas encore disponible."""
+    Ordre : solutions choisies (le plan est alors refait), liaisons des ensembles libérés mises de
+    côté, compensation des pièces modifiées, déplacements et allongements sans réaction
+    d'``onChanged``, recalcul dans la transaction, boîtes recalées et membres reliés, Std Parts
+    recalés, assemblages des répétitions remis à jour, recalcul, contrôle de chaque assemblage de
+    chaque groupe (impossible : conflit, solution « Supprimer l'assemblage ») et des pas gardés
+    (copies qui se chevauchent), référence des pièces modifiées mise à l'état courant.
+    ``ValueError`` traduite, avant toute écriture, si une règle de boucle est à choisir ; pendant
+    l'écriture, si un ensemble ne peut pas être relié : la transaction est alors abandonnée (celle
+    de l'appelant : il doit l'abandonner) et la raison est dans le message."""
     wanted = dict(choices or {})
-    _check(plan, wanted)
+    _check(plan)
     doc = _document_of(plan)
     if doc is None:
         return RepairOutcome((), (), (), False, False)
     with transaction(doc, REPAIR_TRANSACTION, own=not transaction_open):
-        if apply_solutions(doc, plan.conflicts, wanted):
-            plan = plan_repair([*plan.modified, *plan.pending], plan.policy)
-            _check(plan, {})
-        for group in plan.groups:
-            write_group(group)
-        doc.recompute()
+        released = released_furnitures(doc, plan.conflicts, wanted)
+        if apply_solutions(doc, plan.conflicts, wanted) or released:
+            doc.recompute()  # copies et assemblages à leur place avant de refaire le plan
+            plan = plan_repair(
+                [*plan.modified, *plan.pending], plan.policy, plan.released | released
+            )
+            _check(plan)
+        done = write_plan(doc, plan)
         failed = [item for group in plan.groups for item in _control(group)]
+        failed += overlaps(spacing for group in plan.groups for spacing in group.spacing)
         for part in {*plan.modified, *plan.pending}:
             accept_reference(reference_owner(part))
-    return RepairOutcome(plan.actions, (*plan.conflicts, *failed), plan.notes, False, True)
+    notes = (*plan.notes, *done.notes)
+    return RepairOutcome(
+        plan.actions, (*plan.conflicts, *failed), notes, False, True, tuple(done.created)
+    )
 
 
-def _check(plan: RepairPlan, choices: Mapping[str, SolutionKind]) -> None:
-    """``ValueError`` traduite si ``plan`` demande une règle de boucle ou si une solution choisie
-    ne peut pas encore être écrite."""
+def _check(plan: RepairPlan) -> None:
+    """``ValueError`` traduite si ``plan`` demande une règle de boucle."""
     if plan.choice_required:
         raise ValueError(choice_text())
-    for solution in choices.values():
-        if solution not in SUPPORTED_SOLUTIONS:
-            raise ValueError(unsupported_text(SOLUTION_LABELS[solution]))
 
 
 def _document_of(plan: RepairPlan) -> App.Document | None:

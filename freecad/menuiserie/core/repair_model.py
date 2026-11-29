@@ -18,7 +18,6 @@ from freecad.menuiserie.kit.resolve import Face, Side
 __all__ = [
     "SOLUTIONS",
     "SOLUTION_LABELS",
-    "SUPPORTED_SOLUTIONS",
     "ActionKind",
     "Cause",
     "Permutation",
@@ -44,6 +43,8 @@ class Cause(str, Enum):
     BOUNDS = "bounds"
     NOT_SQUARE = "not_square"
     JOINT = "joint"  # assemblage encore impossible après la réparation
+    FOLLOW = "follow"  # répétition sous « Suivre le redimensionnement » sur l'axe résolu
+    OVERLAP = "overlap"  # copies d'une répétition qui se chevaucheraient (pas fixe gardé)
 
 
 class SolutionKind(str, Enum):
@@ -84,13 +85,9 @@ SOLUTIONS: Final = MappingProxyType(
         Cause.BOUNDS: (SolutionKind.LEAVE, SolutionKind.DELETE_JOINT),
         Cause.NOT_SQUARE: (SolutionKind.LEAVE,),
         Cause.JOINT: (SolutionKind.LEAVE, SolutionKind.DELETE_JOINT),
+        Cause.FOLLOW: (SolutionKind.LEAVE, SolutionKind.UNCHECK_FOLLOW),
+        Cause.OVERLAP: (SolutionKind.LEAVE,),
     }
-)
-
-# Solutions que ``apply_repair`` sait écrire dans ce lot ; les autres (ensembles, répétitions,
-# dessin) viennent avec les lots RA-d et RA-e.
-SUPPORTED_SOLUTIONS: Final = frozenset(
-    {SolutionKind.LEAVE, SolutionKind.REMOVE_EXPRESSION, SolutionKind.DELETE_JOINT}
 )
 
 

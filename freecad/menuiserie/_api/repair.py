@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from freecad.menuiserie._api.joints import show_joint
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.joint_repair import repair_parts
 from freecad.menuiserie.features.joint_repair_model import RepairOutcome
@@ -34,5 +35,16 @@ def repair_joints(
     les solutions proposées (``conflicts``), des remarques (``notes``) et ``applied``. Avec
     ``apply=True``, une seule transaction « Réparer les assemblages » est ouverte (annulable en
     une fois), le document est recalculé et chaque assemblage du groupe est contrôlé ; les
-    assemblages encore impossibles sont des conflits, non supprimés."""
-    return repair_parts(parts, policy, apply=apply)
+    assemblages encore impossibles sont des conflits, non supprimés.
+
+    Ensembles : ceux qui ont un membre dans le groupe, et leurs parents, sont libérés (liaisons
+    mises de côté), leurs boîtes recalées et leurs membres reliés ; un ensemble copie ou piloté par
+    une formule garde ses membres bloqués (conflit). Si un ensemble ne peut pas être relié,
+    ``ValueError`` traduite et rien n'est écrit. Répétitions à pas fixe : seule la source est
+    écrite, les copies suivent, et les assemblages recopiés sont remis à jour (``created``
+    donne ceux qui ont été créés) ; un pas qui ferait chevaucher les copies, ou une répétition
+    sous « Suivre le redimensionnement », est un conflit."""
+    outcome = repair_parts(parts, policy, apply=apply)
+    for joint in outcome.created:
+        show_joint(joint)
+    return outcome

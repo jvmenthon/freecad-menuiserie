@@ -185,14 +185,17 @@ def test_solution_retirer_l_expression(document: Any) -> None:
     assert caisson.parts["D"].Placement.Base.x == pytest.approx(350.0)
 
 
-def test_solution_pas_encore_disponible_refusee_avant_ecriture(document: Any) -> None:
+def test_modifier_son_dessin_est_accepte_comme_laisser_defait(document: Any) -> None:
+    """L'interface ferme le panneau : rien n'est écrit pour cette solution, le reste l'est."""
     caisson = build_caisson(document, shaped="T")
     pin_right_side(caisson)
     redraw(caisson.sketches["T"], 0.0, 0.0, SPAN + 10.0, 120.0)
     plan = repair.plan_repair([caisson.parts["T"]])
-    with pytest.raises(ValueError, match="pas encore disponible"):
-        repair.apply_repair(plan, {plan.conflicts[0].subject: model.SolutionKind.DISSOCIATE})
-    assert caisson.parts["S"].Length.Value == pytest.approx(SPAN)  # rien n'a été écrit
+    choices = {plan.conflicts[0].subject: model.SolutionKind.EDIT_DRAWING}
+    outcome = repair.apply_repair(plan, choices)
+    assert [c.cause for c in outcome.conflicts] == [model.Cause.EXPRESSION]
+    assert caisson.parts["D"].Placement.Base.x == pytest.approx(340.0)
+    assert caisson.parts["S"].Length.Value == pytest.approx(SPAN + 10.0)
 
 
 def test_controle_d_un_assemblage_devenu_impossible(document: Any) -> None:
@@ -224,19 +227,3 @@ def test_solution_supprimer_l_assemblage(document: Any) -> None:
             repair.apply_solutions(document, (conflict,), {conflict.subject: conflict.solutions[1]})
     document.recompute()
     assert not [name for name in names if document.getObject(name) is not None]
-
-
-def test_copie_de_repetition_conflit_avec_la_solution_dissocier(document: Any) -> None:
-    """Les copies suivent leur source (lot RA-d pour leurs assemblages) : conflit expliqué."""
-    caisson = build_caisson(document, shaped="T")
-    shelf = caisson.parts["T"]
-    repetition = api.make_repeat([shelf], api.RepeatParams(count=2, step=150.0, axis="Y"))
-    redraw(caisson.sketches["T"], 0.0, 0.0, SPAN + 10.0, 120.0)
-    plan = repair.plan_repair([shelf])
-    assert plan.conflicts  # une par copie
-    for conflict in plan.conflicts:
-        assert conflict.cause is model.Cause.COPY
-        assert conflict.parts and conflict.parts[0] != shelf.Name
-        assert conflict.solutions == (model.SolutionKind.LEAVE, model.SolutionKind.DISSOCIATE)
-    assert repetition is not None
-    assert caisson.parts["D"].Placement.Base.x == pytest.approx(340.0)  # rien d'écrit

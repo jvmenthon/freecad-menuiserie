@@ -13,19 +13,18 @@ from freecad.menuiserie.core.drawn_bounds import BoundsDeltas
 from freecad.menuiserie.core.repair_model import (
     SOLUTION_LABELS,
     SOLUTIONS,
-    SUPPORTED_SOLUTIONS,
     ActionKind,
     Cause,
     Permutation,
     SolutionKind,
 )
+from freecad.menuiserie.core.repeat import RepeatAxis
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.kit.resolve import LoopPolicy, Move, Resize
 
 __all__ = [
     "SOLUTIONS",
     "SOLUTION_LABELS",
-    "SUPPORTED_SOLUTIONS",
     "ActionKind",
     "Cause",
     "Compensation",
@@ -37,6 +36,7 @@ __all__ = [
     "RepairOutcome",
     "RepairPlan",
     "SolutionKind",
+    "Spacing",
     "conflict_of",
 ]
 
@@ -50,6 +50,18 @@ class Modified:
     deltas: BoundsDeltas
     old_size: tuple[float, float, float]
     compensable: bool  # son ``Placement`` peut être déplacé (sinon : coin bas fixe)
+
+
+@dataclass(frozen=True)
+class Spacing:
+    """Pas fixe d'une répétition sur un axe, gardé par la réparation : cote de la source le long
+    de cet axe avant (mm) ; des copies qui se chevaucheraient après sont un conflit."""
+
+    repeat: DocumentObject
+    source: DocumentObject
+    axis: RepeatAxis
+    step: float
+    old_extent: float
 
 
 @dataclass(frozen=True)
@@ -98,7 +110,9 @@ class GroupPlan:
 
     ``steps`` sont les actions du résolveur à écrire (déplacements et allongements des pièces non
     modifiées) ; ``compensations`` celles des pièces modifiées. ``frame`` est la première pièce
-    modifiée, dont les axes sont ceux du repère de résolution.
+    modifiée, dont les axes sont ceux du repère de résolution. ``furnitures`` sont les ensembles
+    libérés (leurs liaisons sont mises de côté pendant l'écriture), ``repeats`` les répétitions
+    dont une pièce est dans le groupe, ``spacing`` les pas gardés.
     """
 
     frame: DocumentObject
@@ -112,6 +126,9 @@ class GroupPlan:
     notes: tuple[str, ...]
     choice_required: bool
     permutations: Mapping[str, Permutation | None]  # par ``Name`` ; ``None`` : pièce soudée
+    furnitures: tuple[DocumentObject, ...] = ()
+    repeats: tuple[DocumentObject, ...] = ()
+    spacing: tuple[Spacing, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -124,6 +141,7 @@ class RepairOutcome:
     notes: tuple[str, ...]
     choice_required: bool
     applied: bool
+    created: tuple[DocumentObject, ...] = ()  # assemblages recopiés créés (répétitions)
 
 
 @dataclass(frozen=True)
@@ -133,6 +151,7 @@ class RepairPlan:
     groups: tuple[GroupPlan, ...]
     policy: LoopPolicy | None
     pending: tuple[DocumentObject, ...] = ()  # pièces à référence absente, à initialiser
+    released: frozenset[str] = frozenset()  # ensembles que l'utilisateur a choisi de libérer
 
     @property
     def actions(self) -> tuple[RepairAction, ...]:
@@ -158,6 +177,16 @@ class RepairPlan:
     def modified(self) -> tuple[DocumentObject, ...]:
         """Pièces en bois modifiées de tous les groupes."""
         return tuple(item.part for group in self.groups for item in group.modified)
+
+    @property
+    def furnitures(self) -> tuple[DocumentObject, ...]:
+        """Ensembles libérés de tous les groupes."""
+        return tuple(item for group in self.groups for item in group.furnitures)
+
+    @property
+    def repeats(self) -> tuple[DocumentObject, ...]:
+        """Répétitions dont une pièce est dans un groupe."""
+        return tuple(item for group in self.groups for item in group.repeats)
 
     @property
     def is_empty(self) -> bool:
