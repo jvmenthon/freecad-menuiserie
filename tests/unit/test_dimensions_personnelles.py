@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Épaisseurs et formats de panneaux personnels (issue #71, ADR 0028) : lecture, ajout, refus."""
+"""Épaisseurs et formats de panneaux personnels (issue #71, ADR 0028) : lecture, ajout, refus.
+Épaisseurs rangées par matériau depuis le 2026-11-29 (format 2)."""
 
 from __future__ import annotations
+
+from typing import Final
 
 import pytest
 
 from freecad.menuiserie.core.i18n import TemplatedError
 from freecad.menuiserie.core.user_dimensions import (
     MAX_FILE_BYTES,
+    MAX_MATERIALS,
     MAX_SHEETS,
     UserDimensions,
     dimensions_from_text,
@@ -17,15 +21,32 @@ from freecad.menuiserie.core.user_dimensions import (
 )
 
 
+MDF: Final = (("mdf", (12.0, 19.0)),)
+
+
 def test_aller_retour() -> None:
-    dimensions = UserDimensions((12.0, 19.0), ((2800.0, 2070.0),))
+    dimensions = UserDimensions((("cp-bouleau", (8.0,)), *MDF), ((2800.0, 2070.0),))
     assert dimensions_from_text(dimensions_to_text(dimensions)) == dimensions
+    assert dimensions.thicknesses_of("mdf") == (12.0, 19.0)
+    assert dimensions.thicknesses_of("chene") == ()
 
 
 def test_fichier_minimal_et_valeurs_triees_sans_doublon() -> None:
-    assert dimensions_from_text('{"format": 1}') == UserDimensions()
-    text = '{"format": 1, "thicknesses": [19, 12, 19.01], "sheets": [[2000, 1000], [2000, 1000]]}'
-    assert dimensions_from_text(text) == UserDimensions((12.0, 19.0), ((2000.0, 1000.0),))
+    assert dimensions_from_text('{"format": 2}') == UserDimensions()
+    text = (
+        '{"format": 2, "thicknesses": {"mdf": [19, 12, 19.01], "chene": []},'
+        ' "sheets": [[2000, 1000], [2000, 1000]]}'
+    )
+    assert dimensions_from_text(text) == UserDimensions(MDF, ((2000.0, 1000.0),))
+
+
+def test_ancien_format_epaisseurs_communes_ignorees() -> None:
+    """Format 1 (une liste pour tous les matériaux) : formats gardés, épaisseurs ignorées (on ne
+    sait à quel matériau les rattacher) ; une valeur invalide rend toujours le fichier invalide."""
+    text = '{"format": 1, "thicknesses": [19, 12], "sheets": [[2000, 1000]]}'
+    assert dimensions_from_text(text) == UserDimensions((), ((2000.0, 1000.0),))
+    with pytest.raises(TemplatedError, match="invalide"):
+        dimensions_from_text('{"format": 1, "thicknesses": [0]}')
 
 
 @pytest.mark.parametrize(
@@ -33,8 +54,12 @@ def test_fichier_minimal_et_valeurs_triees_sans_doublon() -> None:
     [
         "",
         "[]",
-        '{"format": 2}',
+        '{"format": 3}',
         '{"format": true}',
+        '{"format": 2, "thicknesses": [12]}',
+        '{"format": 2, "thicknesses": {"MDF": [12]}}',
+        '{"format": 2, "thicknesses": {"mdf": 12}}',
+        '{"format": 2, "thicknesses": {"mdf": [0]}}',
         '{"format": 1, "thicknesses": "12"}',
         '{"format": 1, "thicknesses": [0]}',
         '{"format": 1, "thicknesses": [301]}',
@@ -59,18 +84,26 @@ def test_fichier_trop_gros_ou_trop_de_valeurs() -> None:
     sheets = ",".join(f"[{1000 + i}, 500]" for i in range(MAX_SHEETS + 1))
     with pytest.raises(TemplatedError, match="trop de valeurs"):
         dimensions_from_text('{"format": 1, "sheets": [' + sheets + "]}")
+    many = ",".join(f'"m{i}": [10]' for i in range(MAX_MATERIALS + 1))
+    with pytest.raises(TemplatedError, match="trop de valeurs"):
+        dimensions_from_text('{"format": 2, "thicknesses": {' + many + "}}")
 
 
-def test_ajout_d_une_epaisseur() -> None:
-    dimensions = with_thickness(UserDimensions((19.0,)), 12.0)
-    assert dimensions.thicknesses == (12.0, 19.0)
-    assert with_thickness(dimensions, 19.0) == dimensions  # déjà présente
+def test_ajout_d_une_epaisseur_au_seul_materiau() -> None:
+    dimensions = with_thickness(UserDimensions((("mdf", (19.0,)),)), "mdf", 12.0)
+    assert dimensions.thicknesses == MDF
+    assert with_thickness(dimensions, "mdf", 19.0) == dimensions  # déjà présente
+    both = with_thickness(dimensions, "cp-bouleau", 8.0)
+    assert both.thicknesses_of("cp-bouleau") == (8.0,)
+    assert both.thicknesses_of("mdf") == (12.0, 19.0)  # les autres matériaux ne changent pas
+    with pytest.raises(ValueError, match="identifiant"):
+        with_thickness(dimensions, "MDF !", 8.0)
 
 
 @pytest.mark.parametrize("value", [0.0, -3.0, 301.0, float("nan"), float("inf")])
 def test_epaisseur_refusee(value: float) -> None:
     with pytest.raises(TemplatedError, match="comprise entre"):
-        with_thickness(UserDimensions(), value)
+        with_thickness(UserDimensions(), "mdf", value)
 
 
 def test_ajout_d_un_format() -> None:
@@ -86,6 +119,7 @@ def test_format_refuse(size: tuple[float, float]) -> None:
 
 
 def test_liste_pleine() -> None:
-    full = UserDimensions(tuple(float(i + 1) for i in range(50)))
+    full = UserDimensions((("mdf", tuple(float(i + 1) for i in range(50))),))
     with pytest.raises(TemplatedError, match="Trop de valeurs"):
-        with_thickness(full, 99.5)
+        with_thickness(full, "mdf", 99.5)
+    assert with_thickness(full, "chene", 99.5).thicknesses_of("chene") == (99.5,)

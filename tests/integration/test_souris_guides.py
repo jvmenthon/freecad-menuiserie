@@ -294,15 +294,17 @@ def test_epaisseur_d_un_panneau_poignee_du_bas(document: Any) -> None:
 def test_epaisseur_d_un_panneau_avec_les_epaisseurs_personnelles(
     document: Any, bibliotheque_temporaire: Any
 ) -> None:
-    """Les épaisseurs personnelles (ADR 0028) sont des crans de plus, au-delà de celles du
-    matériau compris ; le massif reste libre."""
+    """Les épaisseurs personnelles du matériau (ADR 0028, par matériau depuis le 2026-11-29)
+    sont des crans de plus, au-delà de celles du matériau compris ; celles d'un autre matériau
+    ne comptent pas ; le massif reste libre."""
     user_dimensions = pytest.importorskip("freecad.menuiserie.features.user_dimensions")
-    user_dimensions.add_thickness(30.0)
+    user_dimensions.add_thickness("cp-bouleau", 30.0)
+    user_dimensions.add_thickness("mdf", 40.0)
     panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
     assert drag.panel_steps(panneau)[-2:] == (24.0, 30.0)
     memento = drag.begin_drag(panneau)
-    drag.resize_part(memento, "Thickness", 28.0, Vec3(0, 0, 0))
-    assert panneau.Thickness.Value == 30.0
+    drag.resize_part(memento, "Thickness", 38.0, Vec3(0, 0, 0))
+    assert panneau.Thickness.Value == 30.0  # 40 mm est au MDF, pas au contreplaqué
     drag.restore(memento)
     massif = api.make_wood_part(400, 100, 22, "chene", doc=document)
     assert drag.panel_steps(massif) == ()

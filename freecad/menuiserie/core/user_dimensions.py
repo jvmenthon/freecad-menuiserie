@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Épaisseurs et formats de panneaux ajoutés par l'utilisateur, partagés entre projets (ADR 0028).
 
-Modèle pur : lecture stricte d'un texte JSON ``{"format": 1, "thicknesses": [mm...], "sheets":
-[[longueur, largeur]...]}``, ajout d'une valeur, sérialisation. Le fichier est lu et écrit par
+Modèle pur : lecture stricte d'un texte JSON ``{"format": 2, "thicknesses": {"<id du matériau>":
+[mm...]}, "sheets": [[longueur, largeur]...]}``, ajout d'une valeur, sérialisation. Les épaisseurs
+personnelles sont rangées **par matériau** (jv, 2026-11-29) ; un fichier du format 1 (une liste
+pour tous les matériaux) est encore lu : ses formats sont gardés, ses épaisseurs, qu'on ne peut
+rattacher à aucun matériau, sont ignorées. Le fichier est lu et écrit par
 :mod:`freecad.menuiserie.features.user_dimensions`. Toutes les longueurs sont en mm.
 """
 
@@ -15,12 +18,13 @@ from typing import Any, Final
 
 from freecad.menuiserie.core._validation import MAX_DIMENSION_MM, MIN_DIMENSION_MM
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
-from freecad.menuiserie.core.materials import MAX_THICKNESS_MM, MAX_THICKNESSES
+from freecad.menuiserie.core.materials import MAX_THICKNESS_MM, MAX_THICKNESSES, normalized_id
 
 __all__ = [
     "DEFAULT_SHEETS",
     "FORMAT_VERSION",
     "MAX_FILE_BYTES",
+    "MAX_MATERIALS",
     "MAX_SHEETS",
     "UserDimensions",
     "dimensions_from_text",
@@ -29,9 +33,11 @@ __all__ = [
     "with_thickness",
 ]
 
-FORMAT_VERSION: Final = 1
+FORMAT_VERSION: Final = 2
+_FIRST_FORMAT: Final = 1  # une seule liste d'épaisseurs pour tous les matériaux (avant 2026-11-29)
 MAX_FILE_BYTES: Final = 65_536
 MAX_SHEETS: Final = 50
+MAX_MATERIALS: Final = 200  # matériaux qui ont des épaisseurs personnelles
 # Formats courants du commerce (longueur x largeur), proposés avec ceux de l'utilisateur.
 DEFAULT_SHEETS: Final = ((2500.0, 1250.0), (2440.0, 1220.0), (3050.0, 1525.0))
 _SAME_MM: Final = 0.05  # deux valeurs plus proches sont la même
@@ -53,10 +59,15 @@ TOO_MANY: Final = QT_TRANSLATE_NOOP(
 
 @dataclass(frozen=True)
 class UserDimensions:
-    """Épaisseurs (triées, sans doublon) et formats de panneaux (longueur, largeur) en mm."""
+    """Épaisseurs personnelles par matériau (``(id, épaisseurs triées sans doublon)``, rangés
+    par id) et formats de panneaux (longueur, largeur) en mm."""
 
-    thicknesses: tuple[float, ...] = ()
+    thicknesses: tuple[tuple[str, tuple[float, ...]], ...] = ()
     sheets: tuple[tuple[float, float], ...] = ()
+
+    def thicknesses_of(self, material_id: str) -> tuple[float, ...]:
+        """Épaisseurs personnelles (mm) du matériau ``material_id`` ; vide s'il n'en a pas."""
+        return dict(self.thicknesses).get(material_id, ())
 
 
 def _number(value: Any) -> float | None:
@@ -89,7 +100,7 @@ def _invalid(reason: str) -> TemplatedError:
 
 
 def _document(text: str) -> dict[str, Any]:
-    """Objet JSON du fichier, ``format`` 1 vérifié."""
+    """Objet JSON du fichier, ``format`` 1 ou 2 vérifié."""
     if len(text.encode("utf-8")) > MAX_FILE_BYTES:
         raise _invalid("fichier trop volumineux")
 
@@ -103,8 +114,8 @@ def _document(text: str) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise _invalid("un objet JSON est attendu")
     version = document.get("format")
-    if isinstance(version, bool) or version != FORMAT_VERSION:
-        raise _invalid("« format » doit valoir 1")
+    if isinstance(version, bool) or version not in (_FIRST_FORMAT, FORMAT_VERSION):
+        raise _invalid("« format » doit valoir 1 ou 2")
     return dict(document)
 
 
@@ -122,24 +133,52 @@ def _sheet(item: Any) -> tuple[float, float]:
     raise _invalid("format de panneau : [longueur, largeur] en mm attendu")
 
 
-def dimensions_from_text(text: str) -> UserDimensions:
-    """Dimensions du fichier JSON ``text`` ; ``TemplatedError`` si le fichier est invalide
-    (texte trop long, JSON illisible, mauvais format ou valeur hors bornes)."""
-    document = _document(text)
-    raw_thicknesses = document.get("thicknesses", [])
-    raw_sheets = document.get("sheets", [])
-    if not isinstance(raw_thicknesses, list) or not isinstance(raw_sheets, list):
-        raise _invalid("« thicknesses » et « sheets » sont des listes")
-    if len(raw_thicknesses) > MAX_THICKNESSES or len(raw_sheets) > MAX_SHEETS:
+def _thickness_list(raw: Any) -> tuple[float, ...]:
+    """Liste d'épaisseurs du fichier, triée sans doublon, ou erreur."""
+    if not isinstance(raw, list):
+        raise _invalid("les épaisseurs sont des listes")
+    if len(raw) > MAX_THICKNESSES:
         raise _invalid("trop de valeurs")
     thicknesses: list[float] = []
-    for value in raw_thicknesses:
+    for value in raw:
         number = _thickness(value)
         if number is None:
             raise _invalid(f"épaisseur hors de {MIN_DIMENSION_MM:g} à {MAX_THICKNESS_MM:g} mm")
         thicknesses.append(number)
-    sheets = [_sheet(item) for item in raw_sheets]
-    return UserDimensions(_unique(thicknesses), _unique_sheets(sheets))
+    return _unique(thicknesses)
+
+
+def _by_material(raw: Any) -> tuple[tuple[str, tuple[float, ...]], ...]:
+    """Épaisseurs du format 2 : ``{"<id du matériau>": [mm...]}``, ou erreur."""
+    if not isinstance(raw, dict):
+        raise _invalid("« thicknesses » associe un matériau à ses épaisseurs")
+    if len(raw) > MAX_MATERIALS:
+        raise _invalid("trop de valeurs")
+    pairs = []
+    for key, values in raw.items():
+        if normalized_id(key) is None:
+            raise _invalid("identifiant de matériau invalide")
+        thicknesses = _thickness_list(values)
+        if thicknesses:
+            pairs.append((str(key), thicknesses))
+    return tuple(sorted(pairs))
+
+
+def dimensions_from_text(text: str) -> UserDimensions:
+    """Dimensions du fichier JSON ``text`` ; ``TemplatedError`` si le fichier est invalide
+    (texte trop long, JSON illisible, mauvais format ou valeur hors bornes). Format 1 : les
+    épaisseurs, communes à tous les matériaux, sont vérifiées puis ignorées."""
+    document = _document(text)
+    raw_sheets = document.get("sheets", [])
+    if not isinstance(raw_sheets, list):
+        raise _invalid("« sheets » est une liste")
+    if len(raw_sheets) > MAX_SHEETS:
+        raise _invalid("trop de valeurs")
+    sheets = _unique_sheets([_sheet(item) for item in raw_sheets])
+    if document["format"] == _FIRST_FORMAT:
+        _thickness_list(document.get("thicknesses", []))
+        return UserDimensions((), sheets)
+    return UserDimensions(_by_material(document.get("thicknesses", {})), sheets)
 
 
 def _unique_sheets(sheets: list[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
@@ -156,23 +195,32 @@ def dimensions_to_text(dimensions: UserDimensions) -> str:
     """Texte JSON du fichier (UTF-8, indenté, terminé par un retour à la ligne)."""
     document = {
         "format": FORMAT_VERSION,
-        "thicknesses": list(dimensions.thicknesses),
+        "thicknesses": {key: list(values) for key, values in dimensions.thicknesses},
         "sheets": [list(sheet) for sheet in dimensions.sheets],
     }
     return json.dumps(document, indent=2) + "\n"
 
 
-def with_thickness(dimensions: UserDimensions, thickness: float) -> UserDimensions:
-    """``dimensions`` avec ``thickness`` (mm) en plus ; ``TemplatedError`` hors bornes ou si la
-    liste est pleine ; sans changement si la valeur y est déjà."""
+def with_thickness(
+    dimensions: UserDimensions, material_id: str, thickness: float
+) -> UserDimensions:
+    """``dimensions`` avec ``thickness`` (mm) en plus pour le matériau ``material_id`` ;
+    ``TemplatedError`` hors bornes ou liste pleine, ``ValueError`` si l'identifiant est invalide ;
+    sans changement si la valeur y est déjà."""
     if _thickness(thickness) is None:
         raise TemplatedError(
             THICKNESS_OUT_OF_RANGE, {"min": f"{MIN_DIMENSION_MM:g}", "max": f"{MAX_THICKNESS_MM:g}"}
         )
-    values = _unique([*dimensions.thicknesses, float(thickness)])
-    if len(values) > MAX_THICKNESSES:
+    if normalized_id(material_id) is None:  # les identifiants viennent de la bibliothèque
+        raise ValueError(f"identifiant de matériau invalide : {material_id!r}")
+    by_material = dict(dimensions.thicknesses)
+    values = _unique([*by_material.get(material_id, ()), float(thickness)])
+    if len(values) > MAX_THICKNESSES or (
+        material_id not in by_material and len(by_material) >= MAX_MATERIALS
+    ):
         raise TemplatedError(TOO_MANY, {"max": str(MAX_THICKNESSES)})
-    return UserDimensions(values, dimensions.sheets)
+    by_material[material_id] = values
+    return UserDimensions(tuple(sorted(by_material.items())), dimensions.sheets)
 
 
 def with_sheet(dimensions: UserDimensions, length: float, width: float) -> UserDimensions:

@@ -56,16 +56,21 @@ def _solid(part: DocumentObject) -> bool:
 
 def panel_steps(part: DocumentObject) -> tuple[float, ...]:
     """Crans (mm, croissants) de l'épaisseur tirée à la souris de la brute ``part`` : épaisseurs
-    standard de son matériau et épaisseurs personnelles (ADR 0028), si c'est un panneau ; vide
-    pour le massif (épaisseur libre) ou un panneau sans aucune épaisseur standard (jv,
-    2026-11-26, ADR 0021 point 1 modifié)."""
+    standard de son matériau et épaisseurs personnelles **de ce matériau** (ADR 0028), si c'est un
+    panneau ; vide pour le massif (épaisseur libre) ou un panneau sans aucune épaisseur (jv,
+    2026-11-26 et 2026-11-29, ADR 0021)."""
     if _solid(part):
         return ()
-    return thickness_steps((*_standard(part), *user_dimensions.read_dimensions().thicknesses))
+    personal = user_dimensions.read_dimensions().thicknesses_of(_material_id(part))
+    return thickness_steps((*_standard(part), *personal))
+
+
+def _material_id(part: DocumentObject) -> str:
+    return str(getattr(part, "MaterialId", ""))
 
 
 def _standard(part: DocumentObject) -> tuple[float, ...]:
-    material = get_library().find(str(getattr(part, "MaterialId", "")))
+    material = get_library().find(_material_id(part))
     return material.thicknesses if material is not None else ()
 
 

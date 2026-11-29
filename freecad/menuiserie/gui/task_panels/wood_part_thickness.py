@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Outils d'épaisseur du panneau de la pièce de bois : menu des épaisseurs standard du matériau
 et de l'utilisateur, ajout d'une épaisseur personnelle (issue #71, ADR 0028) et avertissement
-« hors standard » (panneaux). Les formats de panneau n'y sont plus (jv, 2026-11-26).
+« hors standard » (panneaux). Les formats de panneau n'y sont plus (jv, 2026-11-26) ; les
+épaisseurs personnelles sont celles du matériau de la pièce (jv, 2026-11-29).
 
 Séparés de :mod:`freecad.menuiserie.gui.task_panels.wood_part` pour garder chaque panneau
 court. Le menu écrit l'épaisseur choisie dans le champ du formulaire, qui la remet au panneau.
@@ -29,14 +30,16 @@ from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.gui.task_panels.base import connect
 
 _ADD_THICKNESS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Ajouter une épaisseur…")
-_ADD_THICKNESS_PROMPT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Épaisseur à ajouter (mm) :")
+_ADD_THICKNESS_PROMPT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Épaisseur à ajouter à ce matériau (mm) :"
+)
 _REFUSED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Valeur refusée")
 ADD_THICKNESS_ACTION: Final = "addThicknessAction"  # repérée par les vérifications du panneau
 
 
 class ThicknessTools:
     """Bouton « épaisseurs standard » et avertissement du formulaire ``form`` pour ``obj`` ;
-    le menu propose aussi les épaisseurs personnelles et leur ajout."""
+    le menu propose aussi les épaisseurs personnelles du matériau et leur ajout."""
 
     def __init__(self, form: Any, obj: DocumentObject) -> None:
         self._form = form
@@ -53,14 +56,16 @@ class ThicknessTools:
         button.setEnabled(material is not None and not has_expression(self._obj, "Thickness"))
         thickness = self._obj.Thickness.Value
         warn = material is not None and is_nonstandard_panel_thickness(
-            material, thickness, self._personal.thicknesses
+            material, thickness, self._personal.thicknesses_of(material.id)
         )
         self._form.thicknessWarning.setVisible(warn)
 
     def _fill_menu(self, material: Material | None) -> None:
         self._menu.clear()
-        standard = material.thicknesses if material is not None else ()
-        for thickness in (*standard, *self._personal.thicknesses):
+        if material is None:
+            return
+        personal = self._personal.thicknesses_of(material.id)  # du matériau seulement
+        for thickness in (*material.thicknesses, *personal):
             action = self._menu.addAction(_length_text(thickness))
             connect(action, "triggered()", partial(self._choose, thickness))
         add = self._menu.addAction(translated(_ADD_THICKNESS))
@@ -85,9 +90,11 @@ class ThicknessTools:
         return float(value) if accepted else None
 
     def _add_thickness(self) -> None:
+        """Épaisseur personnelle ajoutée au matériau de la pièce (jv, 2026-11-29)."""
+        material_id = str(self._obj.MaterialId)
         value = self._ask(_ADD_THICKNESS_PROMPT, MAX_THICKNESS_MM)
         if value is not None:
-            self._save(lambda: user_dimensions.add_thickness(value))
+            self._save(lambda: user_dimensions.add_thickness(material_id, value))
 
     def _save(self, action: Callable[[], UserDimensions]) -> None:
         """Enregistre une valeur personnelle, puis met à jour le menu ; un refus s'affiche."""
