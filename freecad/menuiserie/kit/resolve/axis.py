@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Résolution d'un axe (ADR 0074, spécification § 4.7).
+
+Ordre : écarts imposés, liens obligatoires et soudures, rigidités obligatoires et blocages,
+bouts libres, puis règle de boucle et liens facultatifs, puis zéro pour le reste. Tout est trié
+par identifiant : le résultat ne dépend pas de l'ordre des données.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+
+from .model import (
+    AXIS_NAMES,
+    BLOCKED,
+    TWO_VALUES,
+    Block,
+    Conflict,
+    Face,
+    FaceLink,
+    Imposed,
+    LoopPolicy,
+    Problem,
+    Rigidity,
+    Side,
+    Weld,
+)
+from .partition import Partition
+
+Pairs = list[tuple[Face, Face]]
+
+
+@dataclass(frozen=True)
+class AxisResult:
+    """Écart de chaque face d'un axe, conflits trouvés et besoin de choisir une règle."""
+
+    values: dict[Face, float]
+    conflicts: tuple[Conflict, ...]
+    choice_required: bool
+
+
+class AxisSolver:
+    """Résout un axe d'un problème."""
+
+    def __init__(self, problem: Problem, axis: int, tolerance: float) -> None:
+        self._problem = problem
+        self._axis = axis
+        self._tolerance = tolerance
+        self._part = Partition(tolerance)
+        self._conflicts: list[Conflict] = []
+        self._pieces = sorted(piece.id for piece in problem.pieces)
+        for name in self._pieces:
+            self._part.add(self._face(name, Side.LOW))
+            self._part.add(self._face(name, Side.HIGH))
+
+    def _face(self, piece: str, side: Side) -> Face:
+        return Face(piece, self._axis, side)
+
+    def _ends(self, piece: str) -> tuple[Face, Face]:
+        return self._face(piece, Side.LOW), self._face(piece, Side.HIGH)
+
+    def _conflict(self, subject: str, reason: str) -> None:
+        self._conflicts.append(Conflict(subject, reason))
+
+    def solve(self, policy: LoopPolicy | None) -> AxisResult:
+        """Applique les étapes et renvoie les écarts de toutes les faces de l'axe."""
+        self._apply_imposed()
+        self._apply_mandatory_links()
+        self._apply_rigidities_and_blocks()
+        self._follow_free_ends()
+        if policy is None and self._needs_choice():
+            return AxisResult({}, tuple(self._conflicts), True)
+        if policy is LoopPolicy.KEEP_INSIDE:
+            self._add_optional_rigidities()
+        self._follow_free_ends()
+        self._add_optional_links()
+        self._follow_free_ends()
+        self._zero_the_rest()
+        values = {
+            face: value
+            for name in self._pieces
+            for face in self._ends(name)
+            if (value := self._part.value(face)) is not None
+        }
+        return AxisResult(values, tuple(self._conflicts), False)
+
+    # 1. Écarts imposés
+    def _apply_imposed(self) -> None:
+        items: list[Imposed] = sorted(
+            item for item in self._problem.imposed if item.face.axis == self._axis
+        )
+        for item in items:
+            if not self._part.set_value(item.face, item.value):
+                self._conflict(item.face.label, TWO_VALUES)
+
+    # 2. Liens obligatoires et soudures, dans l'ordre trié des noms
+    def _apply_mandatory_links(self) -> None:
+        items: list[tuple[str, Pairs]] = [
+            (link.label, [(link.first, link.second)])
+            for link in self._problem.links
+            if link.first.axis == self._axis and not link.optional
+        ]
+        items.extend(self._weld_item(weld) for weld in self._problem.welds)
+        for label, pairs in sorted(items, key=lambda item: item[0]):
+            if not self._part.union_all(pairs):
+                self._conflict(label, TWO_VALUES)
+
+    def _weld_item(self, weld: Weld) -> tuple[str, Pairs]:
+        first_low, first_high = self._ends(weld.first)
+        second_low, second_high = self._ends(weld.second)
+        pairs = [(first_low, first_high), (first_low, second_low), (first_low, second_high)]
+        return weld.label(self._axis), pairs
+
+    # 3. Rigidités obligatoires et blocages
+    def _apply_rigidities_and_blocks(self) -> None:
+        rigidities: list[Rigidity] = sorted(
+            (r for r in self._problem.rigidities if r.axis == self._axis and not r.optional),
+            key=lambda rigidity: rigidity.label,
+        )
+        for rigidity in rigidities:
+            if not self._part.union_all([self._ends(rigidity.piece)]):
+                self._conflict(rigidity.label, TWO_VALUES)
+        for block in sorted(self._problem.blocks, key=lambda b: (b.piece, str(b.face))):
+            self._apply_block(block)
+
+    def _apply_block(self, block: Block) -> None:
+        if block.face is None:
+            faces = list(self._ends(block.piece))
+        elif block.face.axis == self._axis:
+            faces = [block.face]
+        else:
+            return
+        known = [self._part.value(face) for face in faces]
+        if any(v is not None and abs(v) > self._tolerance for v in known):
+            self._conflict(f"{block.piece}@{AXIS_NAMES[self._axis]}", BLOCKED)
+            return
+        for face in faces:
+            self._part.set_value(face, 0.0)
+
+    # 5. Bouts libres
+    def _follow_free_ends(self) -> None:
+        changed = True
+        while changed:
+            changed = False
+            for name in self._pieces:
+                changed = self._follow_piece(name) or changed
+
+    def _follow_piece(self, name: str) -> bool:
+        low, high = self._ends(name)
+        if self._part.same(low, high):
+            return False
+        changed = False
+        for end, other in ((low, high), (high, low)):
+            value = self._part.value(other)
+            if value is None or self._part.value(end) is not None or self._part.size(end) != 1:
+                continue
+            changed = self._part.set_value(end, value) or changed
+        return changed
+
+    # 6. Boucle : y a-t-il un choix à faire ?
+    def _needs_choice(self) -> bool:
+        for name in self._pieces:
+            low, high = self._ends(name)
+            values = (self._part.value(low), self._part.value(high))
+            if None in values and any(v is not None and abs(v) > self._tolerance for v in values):
+                return True
+        return False
+
+    # 7. KEEP_INSIDE : rigidités facultatives, de la plus proche de la pièce modifiée
+    def _add_optional_rigidities(self) -> None:
+        optional: dict[str, list[Rigidity]] = {}
+        for rigidity in self._problem.rigidities:
+            if rigidity.axis == self._axis and rigidity.optional:
+                optional.setdefault(rigidity.piece, []).append(rigidity)
+        for name in self._breadth_first_order():
+            if name in optional:
+                self._part.union_all([self._ends(name)])
+
+    def _breadth_first_order(self) -> list[str]:
+        neighbours = self._neighbours()
+        sources = sorted({i.face.piece for i in self._problem.imposed if i.face.axis == self._axis})
+        seen = set(sources)
+        queue = deque(sources)
+        order: list[str] = []
+        while queue:
+            name = queue.popleft()
+            order.append(name)
+            for other in sorted(neighbours[name] - seen):
+                seen.add(other)
+                queue.append(other)
+        order.extend(name for name in self._pieces if name not in seen)
+        return order
+
+    def _neighbours(self) -> dict[str, set[str]]:
+        neighbours: dict[str, set[str]] = {name: set() for name in self._pieces}
+        for members in self._part.classes().values():
+            names = {face.piece for face in members}
+            for name in names:
+                neighbours[name] |= names - {name}
+        return neighbours
+
+    # 7. Liens facultatifs (« à fleur »), seulement s'ils ne créent pas de conflit
+    def _add_optional_links(self) -> None:
+        links: list[FaceLink] = sorted(
+            (k for k in self._problem.links if k.first.axis == self._axis and k.optional),
+            key=lambda link: link.label,
+        )
+        for link in links:
+            self._part.union_all([(link.first, link.second)])
+
+    def _zero_the_rest(self) -> None:
+        for name in self._pieces:
+            for face in self._ends(name):
+                if self._part.value(face) is None:
+                    self._part.set_value(face, 0.0)
