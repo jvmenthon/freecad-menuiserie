@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ## [Non publié]
 
+### Modifié
+
+- Panneau « Structure » (ADR 0074) : « Supprimer » (menu ou touche Suppr) sur un ensemble le supprime avec toutes ses pièces, ses sous-ensembles, leurs pièces usinées, profils, assemblages, Distances et Std Parts, sans fenêtre et d'un seul Ctrl+Z. Une pièce du dehors assemblée à l'ensemble reste à sa place (l'assemblage part) ; un sous-ensemble supprimé seul laisse son parent relié et recalé ; les copies d'un ensemble source restent, dissociées. Ailleurs (pièces, arbre natif) rien ne change. API `delete_furniture`.
+
 ### Ajouté
 
 - Configuration de l'atelier, lot CA-b (#148, ADR 0031 et 0069) : page « Menuiserie » dans Édition > Préférences (maquette B de jv) : recherche d'un réglage, case « Afficher les réglages avancés », un groupe repliable par groupe du catalogue (replié : « (N réglages, M modifiés) »), un éditeur par réglage selon sa nature (case, nombre avec bornes et unité, liste, texte, dossier), valeur par défaut en gris, libellé en gras si modifié, case « Dernier utilisé », « Rétablir » par ligne et « Rétablir tout » ; les valeurs ne sont écrites qu'à « OK » et « Appliquer ». Les réglages sont lus à la création : cotes, matériau et surcotes d'une pièce neuve, arête cassée sur les pièces neuves (pièce de bois, pièce en bois, pièces des gabarits ; pas les copies ni les répétitions), profil et cote proposés par la finition des chants, jeux, débouchant, languette, angle d'aronde et taille libre des faux tenons des assemblages neufs. « Dernier utilisé » retient les valeurs de la dernière pièce, du dernier assemblage ou du dernier profil validé. Sans réglage modifié, rien ne change.

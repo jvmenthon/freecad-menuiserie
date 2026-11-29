@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Vérifications d'interface : « Supprimer » un ensemble depuis le panneau « Structure » (menu et
+touche Suppr) le supprime avec toutes ses pièces, sans fenêtre, d'un seul Ctrl+Z (ADR 0074).
+
+Module importé par ``verifier_atelier.py`` (lancé par FreeCAD hors écran) ; chaque vérification
+renvoie la liste de ses problèmes."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui
+
+from freecad.menuiserie.core.structure_menu import Action
+from freecad.menuiserie.features.furniture import furniture_of
+from freecad.menuiserie.features.furniture_container import is_std_part, is_workshop
+from freecad.menuiserie.gui.structure_sync import StructureSync
+from freecad.menuiserie.gui.structure_tree_widget import item_for
+from tests.gui.verifications_assemblages import choix_de_suppression
+from tests.gui.verifications_panneau import ecarts
+from tests.gui.verifications_structure import avec_panneau, traiter
+from tests.gui.verifications_structure_lot3 import actions_de
+from tests.integration.bureau import Bureau
+
+
+def _contenu(doc: Any) -> list[str]:
+    """Objets de l'atelier et Std Parts du document, par nom."""
+    return sorted(o.Name for o in doc.Objects if is_workshop(o) or is_std_part(o))
+
+
+def _apres(bureau: Bureau, avant: list[str], questions: list[Any], quoi: str) -> list[str]:
+    """Tout est parti sans question, une entrée d'annulation ; Ctrl+Z rend tout."""
+    doc = bureau.doc
+    problemes = [
+        *ecarts(f"{quoi} : aucune fenêtre", questions, []),
+        *ecarts(f"{quoi} : tout est supprimé", _contenu(doc), []),
+        *ecarts(f"{quoi} : une entrée d'annulation", len(doc.UndoNames), 1),
+    ]
+    doc.undo()
+    doc.recompute()
+    traiter()
+    return [
+        *problemes,
+        *ecarts(f"{quoi} : Ctrl+Z rend tout", _contenu(doc), avant),
+        *ecarts(f"{quoi} : pièce reliée", furniture_of(bureau.parts["P"]), bureau.furniture),
+    ]
+
+
+def _preparer(bureau: Bureau) -> list[str]:
+    doc = bureau.doc
+    doc.UndoMode = 1
+    doc.recompute()
+    doc.clearUndos()
+    traiter()
+    return _contenu(doc)
+
+
+def _verifier_menu(bureau: Bureau, dock: Any, _arbre: Any, _synchro: StructureSync) -> list[str]:
+    avant = _preparer(bureau)
+    with choix_de_suppression(True) as questions:
+        fait = actions_de(dock).run_action(Action.DELETE, [bureau.furniture.Name])
+        traiter()
+    return ecarts("menu : entrée active", fait, True) + _apres(bureau, avant, questions, "menu")
+
+
+def _touche(arbre: Any, filtre: Any, genre: Any) -> bool:
+    evenement = QtGui.QKeyEvent(genre, QtCore.Qt.Key_Delete, QtCore.Qt.NoModifier)
+    return bool(filtre.eventFilter(arbre, evenement))
+
+
+def _verifier_touche(bureau: Bureau, dock: Any, arbre: Any, _synchro: StructureSync) -> list[str]:
+    avant = _preparer(bureau)
+    ligne = item_for(arbre, bureau.furniture.Name)
+    if ligne is None:
+        return ["aucune ligne pour l'ensemble"]
+    arbre.clearSelection()
+    ligne.setSelected(True)
+    traiter()
+    filtre = actions_de(dock)
+    with choix_de_suppression(True) as questions:
+        prise = [
+            _touche(arbre, filtre, QtCore.QEvent.ShortcutOverride),
+            _touche(arbre, filtre, QtCore.QEvent.KeyPress),
+        ]
+        traiter()
+    Gui.Selection.clearSelection()
+    problemes = ecarts("Suppr : prise par le panneau", prise, [True, True])
+    return problemes + _apres(bureau, avant, questions, "Suppr")
+
+
+def verifier_structure_supprimer_ensemble() -> list[str]:
+    return avec_panneau(_verifier_menu)
+
+
+def verifier_structure_touche_suppr() -> list[str]:
+    return avec_panneau(_verifier_touche)
+
+
+VERIFICATIONS_STRUCTURE_SUPPRESSION: tuple[Callable[[], list[str]], ...] = (
+    verifier_structure_supprimer_ensemble,
+    verifier_structure_touche_suppr,
+)
