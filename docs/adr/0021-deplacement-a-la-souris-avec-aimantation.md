@@ -142,6 +142,13 @@ au clavier reste libre, avec l'avertissement « hors standard ». « Agrandir ju
 (ADR 0039) n'agrandit pas l'épaisseur d'un panneau : un cran ne comblerait pas l'écart
 exactement. Le statut reste **accepté**.
 
+## Note (2026-11-29, ADR 0073)
+
+Les crans sont les épaisseurs du matériau et ses épaisseurs personnelles (par matériau) ; Maj
+enfoncée, l'épaisseur d'un panneau n'est plus limitée à la liste. Toute cote tirée à une poignée
+avance d'un pas réglable (1 mm par défaut), sauf face aimantée. Voir
+l'[ADR 0073](0073-epaisseurs-par-materiau-et-pas-des-poignees.md). Le statut reste **accepté**.
+
 ## Note (2026-10-27, B7 modifié par l'ADR 0026)
 
 Le critère B7 (assemblage qui ne touche plus : déplacement gardé, avertissement) est **modifié**

@@ -76,6 +76,7 @@ DRAWINGS: Final = output.DRAWINGS
 MARK_PREFIX: Final = output.MARK_PREFIX
 DISPLAY: Final = interface.DISPLAY
 ROTATION_STEP: Final = interface.ROTATION_STEP
+HANDLE_STEP: Final = interface.HANDLE_STEP
 STRUCTURE_AUTO_OPEN: Final = interface.STRUCTURE_AUTO_OPEN
 
 # Clés (noms des paramètres FreeCAD, figés : une clé renommée perd la valeur de l'utilisateur).

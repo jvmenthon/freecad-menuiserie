@@ -233,17 +233,24 @@ def _on_step(memento: DragMemento, value: float, shift: Vec3, lowered: bool) -> 
 
 
 def resize_part(
-    memento: DragMemento, prop: str, value: float, origin_shift: Vec3, *, lowered: bool = False
+    memento: DragMemento,
+    prop: str,
+    value: float,
+    origin_shift: Vec3,
+    *,
+    lowered: bool = False,
+    free: bool = False,
 ) -> str:
     """Fixe ``Length``, ``Width`` ou ``Thickness`` (``prop``) de la brute à ``value`` mm et décale
     son origine de ``origin_shift`` (repère de la pièce, d'après le début ; poignée de début) (B2).
     Seule la brute et sa pièce usinée sont recalculées, pas le document. ``ValueError`` traduite
     si la cote ne peut pas être tirée (:func:`drag_limits`). Épaisseur (``lowered`` : poignée de
-    début) : les pièces à fleur suivent ; sinon butée, raison traduite renvoyée (ADR 0060)."""
+    début) : les pièces à fleur suivent ; sinon butée, raison traduite renvoyée (ADR 0060). Celle
+    d'un panneau va à l'épaisseur listée la plus proche, sauf ``free`` (Maj enfoncée)."""
     allowed = drag_limits(memento.part).resizable_axes
     if prop not in SIZE_PROPS or SIZE_PROPS.index(prop) not in allowed:
         raise ValueError(translated(_FIXED_SIZE, {"label": str(memento.part.Label)}))
-    if prop == "Thickness":
+    if prop == "Thickness" and not free:  # Maj (``free``) : hors des épaisseurs listées
         value, origin_shift = _on_step(memento, value, origin_shift, lowered)
         stop = _resize_thickness(memento, value, origin_shift, lowered)
     else:

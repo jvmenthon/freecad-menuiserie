@@ -147,8 +147,11 @@ class Target(ABC):
         """Déplace de ``delta`` mm (repère de la boîte au début) depuis la position du début."""
 
     @abstractmethod
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
-        """Écrit la cote ``result`` (face de ``handle``) depuis les cotes du début."""
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
+        """Écrit la cote ``result`` (face de ``handle``) depuis les cotes du début ; ``free``
+        (Maj enfoncée) : l'épaisseur d'un panneau n'est pas mise à ses épaisseurs listées."""
 
     @abstractmethod
     def rotate(self, memento: Memento, axis: int, angle: float) -> bool:
@@ -212,14 +215,18 @@ class PartTarget(Target):
     def move(self, memento: Memento, delta: Vec3) -> None:
         move_part(_part(memento), delta)
 
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
         part = _part(memento)
         prop = SIZE_PROPS[handle.axis]
-        stop = resize_part(part, prop, result.size, result.origin_shift, lowered=not handle.at_end)
+        lowered = not handle.at_end
+        stop = resize_part(part, prop, result.size, result.origin_shift, lowered=lowered, free=free)
         if stop:  # butée : l'épaisseur reste celle du début (ADR 0060)
             return Step(part.thickness, stop)
-        # panneau : épaisseur au cran standard le plus proche (jv, 2026-11-26)
-        return Step(stepped_size(part, prop, result.size), note=part.follows.note())
+        # panneau : épaisseur listée la plus proche (jv, 2026-11-26), sauf Maj (2026-11-29)
+        written = result.size if free else stepped_size(part, prop, result.size)
+        return Step(written, note=part.follows.note())
 
     def rotate(self, memento: Memento, axis: int, angle: float) -> bool:
         return rotate_by(_part(memento), axis, angle)

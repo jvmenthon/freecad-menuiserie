@@ -31,6 +31,7 @@ from freecad.menuiserie.core.magnet import (
     magnet,
     overlaps,
     resize,
+    stepped,
 )
 from freecad.menuiserie.core.rotation import (
     align_offsets,
@@ -42,7 +43,7 @@ from freecad.menuiserie.core.rotation import (
 )
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.i18n import report_warning, translate_text, translated
-from freecad.menuiserie.features.interface_settings import rotation_step
+from freecad.menuiserie.features.interface_settings import handle_step, rotation_step
 from freecad.menuiserie.features.part_drag import DragCancelledError
 from freecad.menuiserie.features.solids import rigid_transform
 from freecad.menuiserie.gui import joint_choice
@@ -362,13 +363,16 @@ class Resizing(Dragging):
         self.throttle = Throttle(grab.target.resize_rate)
         self.pending: _Pending | None = None
         self.scheduled = False
+        self.size_step = handle_step()  # pas réglé dans l'atelier, relu à chaque geste
 
     def apply(self, session: DragSession, delta: float) -> None:
         handle = parse_key(self.grabbed)
         if not isinstance(handle, Handle):  # clé d'une flèche : rien à faire ici
             return
         guides = () if self.shift else self.guides
-        result = resize(self.box, handle, delta, guides, self.tolerance, self.target.min_size)
+        minimum = self.target.min_size
+        result = resize(self.box, handle, delta, guides, self.tolerance, minimum)
+        result = stepped(self.box, handle, result, self.size_step, minimum)  # sauf aimantée
         hit = [] if result.hit is None else [self.guides[result.hit.guide]]
         low = self.box.lo(handle.axis) + result.origin_shift.component(handle.axis)
         resized = self.box.with_range(handle.axis, low, low + result.size)
@@ -392,7 +396,7 @@ class Resizing(Dragging):
         pending, self.pending = self.pending, None
         if pending is None:
             return
-        step = self.target.resize(self.memento, pending.handle, pending.result)
+        step = self.target.resize(self.memento, pending.handle, pending.result, free=self.shift)
         if self.target.shows_size:
             self.note = _size_note(step, pending.anchor)
         # cote mise au cran (épaisseur d'un panneau) : le guide visé n'est plus atteint

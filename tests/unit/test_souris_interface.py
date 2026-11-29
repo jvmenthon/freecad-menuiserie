@@ -697,3 +697,14 @@ def test_une_seule_etiquette_par_cote_avec_cote_figee() -> None:
     assert grey.state is BadgeState.LOCKED and grey.position.z < 30  # côté de la face de début
     ends = {t.key for t in pixel_targets(placed, project) if t.radius}
     assert locked_key(Handle(2, False)) in ends and locked_key(Handle(2, True)) not in ends
+
+
+def test_poignee_mise_au_pas_apres_l_aimant_et_maj_transmise() -> None:
+    """Pas des poignées (jv, 2026-11-29) : la cote aimantée puis mise au pas ; Maj (``shift``)
+    arrive jusqu'à la cible (épaisseur d'un panneau hors liste) ; le pas est lu au début."""
+    states = "gui/drag/states.py"
+    apply = _calls(states, "apply", "Resizing")
+    assert apply.index("resize") < apply.index("stepped")
+    assert "handle_step" in _calls(states, "__init__", "Resizing")
+    source = (PACKAGE / states).read_text(encoding="utf-8")
+    assert "free=self.shift" in source

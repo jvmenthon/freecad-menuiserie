@@ -79,6 +79,7 @@ def test_valeurs_par_defaut_celles_du_code(modules: Modules) -> None:
         config.CUTLIST_EXPORT_FOLDER: "",
         config.DRAWING_FORMAT: DEFAULT_FORMAT,
         config.ROTATION_STEP: DEFAULT_STEP_DEGREES,
+        config.HANDLE_STEP: 1.0,  # pas des poignées (jv, 2026-11-29)
         config.STRUCTURE_AUTO_OPEN: True,
         **{key: getattr(carcass, name) for name, key in config.CARCASS_FIELDS.items()},
     }
@@ -97,6 +98,7 @@ def test_groupes_et_choix_du_lot(modules: Modules) -> None:
         config.CUTLIST_EXPORT_FOLDER: config.CUTLIST,
         config.DRAWING_FORMAT: config.DRAWINGS,
         config.ROTATION_STEP: config.DISPLAY,
+        config.HANDLE_STEP: config.DISPLAY,
         config.STRUCTURE_AUTO_OPEN: config.DISPLAY,
     }
     for key, group in groups.items():
@@ -122,6 +124,7 @@ def test_dernier_utilise_seulement_pour_les_valeurs_proposees(modules: Modules) 
         config.MARK_PREFIX,
         config.CUTLIST_EXPORT_FOLDER,
         config.ROTATION_STEP,
+        config.HANDLE_STEP,
         config.STRUCTURE_AUTO_OPEN,
     ):
         assert not config.CATALOG.get(key).remember_last, key
@@ -131,6 +134,7 @@ def test_bornes_des_nouveaux_reglages(modules: Modules) -> None:
     config, values = modules.config, modules.values
     bounds = {
         config.ROTATION_STEP: (1.0, 90.0),
+        config.HANDLE_STEP: (0.1, 100.0),
         config.SHELF_PIN_DIAMETER: (1.0, 30.0),
         config.SHELF_PIN_DEPTH: (1.0, 100.0),
         config.SHELF_PIN_PITCH: (AUTO_DIAMETER_MM + MIN_WALL_MM, 200.0),

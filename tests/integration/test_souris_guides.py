@@ -291,6 +291,20 @@ def test_epaisseur_d_un_panneau_poignee_du_bas(document: Any) -> None:
     assert (panneau.Thickness.Value, panneau.Placement.Base.z) == (18.0, 0.0)
 
 
+def test_epaisseur_d_un_panneau_hors_liste_avec_maj(document: Any) -> None:
+    """Maj enfoncée (``free``) : l'épaisseur d'un panneau n'est plus limitée aux épaisseurs
+    listées (jv, 2026-11-29) ; relâchée, elle y revient."""
+    panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
+    memento = drag.begin_drag(panneau)
+    drag.resize_part(memento, "Thickness", 20.0, Vec3(0, 0, 0), free=True)
+    assert panneau.Thickness.Value == 20.0
+    drag.resize_part(memento, "Thickness", 50.0, Vec3(0, 0, -32.0), lowered=True, free=True)
+    assert (panneau.Thickness.Value, panneau.Placement.Base.z) == (50.0, -32.0)
+    drag.resize_part(memento, "Thickness", 20.0, Vec3(0, 0, 0))
+    assert panneau.Thickness.Value == 21.0
+    drag.restore(memento)
+
+
 def test_epaisseur_d_un_panneau_avec_les_epaisseurs_personnelles(
     document: Any, bibliotheque_temporaire: Any
 ) -> None:

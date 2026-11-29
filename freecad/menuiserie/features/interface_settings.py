@@ -14,12 +14,23 @@ from freecad.menuiserie.core.cutlist import DEFAULT_MARK_PREFIX
 from freecad.menuiserie.features import settings as config
 from freecad.menuiserie.kit.config.folder import absolute_path
 
-__all__ = ["export_folder", "mark_prefix", "rotation_step", "structure_auto_open"]
+__all__ = [
+    "export_folder",
+    "handle_step",
+    "mark_prefix",
+    "rotation_step",
+    "structure_auto_open",
+]
 
 
 def rotation_step() -> float:
     """Pas de l'aimant d'angle d'une rotation à la souris (degrés)."""
     return float(config.settings().value(config.ROTATION_STEP))
+
+
+def handle_step() -> float:
+    """Pas (mm) d'une cote tirée à la souris, hors aimantation (jv, 2026-11-29)."""
+    return float(config.settings().value(config.HANDLE_STEP))
 
 
 def structure_auto_open() -> bool:
