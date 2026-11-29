@@ -1,7 +1,7 @@
 # ADR 0074 — Réparer les assemblages défaits par la modification d'une pièce en bois
 
-- Statut : **proposé** (étude demandée par jv le 2026-11-29 ; Q1, Q3, Q4, Q6, compensation et
-  maquette A tranchées par jv le 2026-11-29 ; questions restantes au § 12 de la spécification)
+- Statut : **accepté** (jv, 2026-11-29 : toutes les questions de la spécification tranchées,
+  maquette A, icône C)
 - Date : 2026-11-29
 - Issue : #283
 - Spécification : [docs/specs/reparer-les-assemblages.md](../specs/reparer-les-assemblages.md)
@@ -51,8 +51,8 @@ et parfois sur plusieurs pièces à la fois.
    invalide, elle est initialisée au premier contrôle sans proposition. `Version` inchangée. Une
    copie liée n'a pas de référence propre.
 2. **Compensation** : le résolveur déplace le `Placement` de la pièce modifiée de l'écart de sa
-   face basse (faces inchangées du dessin en place) ; un dessin seulement déplacé (`Δ⁻ = Δ⁺`) ne
-   bouge rien ; une pièce qui ne peut pas bouger garde le coin bas fixe.
+   face basse (faces inchangées du dessin en place) ; un dessin seulement déplacé (`Δ⁻ = Δ⁺`) est
+   suivi par la pièce et ses partenaires ; une pièce qui ne peut pas bouger garde le coin bas fixe.
 3. **Liens de faces déclarés par chaque stratégie d'assemblage** (`face_links`, registre de
    `core/joints`) : contact, face d'entrée (superposition), à fleur (onglet), jeu (coulisse), aucun
    (taquets, pieds) ; Distances gardées ; familles de copies à pas fixe ; soudure des pièces en

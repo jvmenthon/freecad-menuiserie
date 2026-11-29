@@ -1,7 +1,7 @@
 # Réparer les assemblages après la modification d'une pièce en bois
 
-- Statut : **étude** (aucun code), à valider par jv ; révision 2 après revue (4 bloquants, 8 majeurs
-  corrigés)
+- Statut : **validée** par jv le 2026-11-29 (toutes les questions tranchées, § 12) ; révision 2
+  après revue (4 bloquants, 8 majeurs corrigés)
 - Date : 2026-11-29
 - Issue : #283
 - ADR : [0074 — Réparer les assemblages défaits par la modification d'une pièce en bois](../adr/0074-reparer-les-assemblages.md)
@@ -94,13 +94,13 @@ assemblée à elle ; Δ = déplacement d'une face le long de sa normale.
 | U6 | Tablette ordinaire répétée, assemblée à une joue convertie qui s'épaissit | La tablette source est raccourcie ; ses copies suivent par leurs expressions (jamais écrites) |
 | U7 | Membre converti d'un ensemble (caisson du bureau) ; le plateau, membre du parent, est posé dessus | Liaisons des ensembles concernés mises de côté (caisson et bureau), pièces déplacées ou allongées, boîtes recalées (ADR 0065), membres reliés |
 | U8 | Tiroir (Std Part) dont la façade convertie change, assemblée à un côté du caisson (autre Std Part) | Mêmes écarts, exprimés dans le repère du conteneur de chaque pièce (ADR 0054) |
-| U9 | Une pièce devrait bouger mais ne le peut pas (position par expression, copie sous « Suivre le redimensionnement », autre pièce en bois à allonger, cote hors bornes) | Le conflit est listé avec sa raison ; selon Q6, le reste est appliqué ou rien ; « Laisser en l'état » accepte le dessin |
+| U9 | Une pièce devrait bouger mais ne le peut pas (position par expression, copie sous « Suivre le redimensionnement », autre pièce en bois à allonger, cote hors bornes) | Le conflit est listé avec sa raison et une solution proposée ; le reste est appliqué ; « Laisser en l'état » accepte le dessin |
 | U10 | Le dessin change sans changer l'encombrement (perçage, chanfrein, congé) | Rien à réparer, aucune proposition |
 | U11 | Le dessin est modifié dans un autre atelier (Sketcher, PartDesign), ou le document est rouvert plus tard | La proposition vient au retour dans l'atelier Menuiserie |
 | U12 | Le repère de la pièce est tourné d'un quart de tour (`SourceAxes`), copies comprises | La référence est tournée avec lui ; aucune proposition |
-| U13 | Le dessin est seulement **déplacé** dans son corps (esquisse déplacée, protrusion inversée) : mêmes cotes | Rien ne bouge dans le meuble (Q3 bis) |
+| U13 | Le dessin est seulement **déplacé** dans son corps (esquisse déplacée, protrusion inversée) : mêmes cotes | La pièce **suit** son dessin (même écart sur ses deux faces) et ses partenaires la suivent (jv, Q3 bis) |
 | U14 | Le dessin suit une expression de l'utilisateur (tableur, cote d'un ensemble) ; un seul tableur change plusieurs corps | Une seule proposition pour toutes les pièces modifiées ; le résolveur ne se déclenche pas pendant un redimensionnement d'ensemble fait par l'atelier (ADR 0019) |
-| U15 | `ProfileThickness` d'une pièce en bois tirée d'une esquisse, changée dans le panneau de l'atelier | Le panneau garde la main (transaction ouverte) : la proposition vient à sa fermeture, comme pour U11 (Q9) |
+| U15 | `ProfileThickness` d'une pièce en bois tirée d'une esquisse, changée dans le panneau de l'atelier | Le panneau garde la main (transaction ouverte) : la proposition vient à sa fermeture, seulement s'il y a quelque chose à corriger (jv, Q9) |
 
 ## 4. Principe
 
@@ -138,8 +138,8 @@ superposition, profondeur du tenon, jeu d'une coulisse) sont gardés.
 - **Écarts** : face basse `Δ⁻ = min(DrawnBounds) − min(SourceBounds)`, face haute
   `Δ⁺ = max(DrawnBounds) − max(SourceBounds)`, sur chaque axe de la pièce ; pièce modifiée si un
   écart dépasse `CONTACT_TOLERANCE_MM`.
-- **Translation pure du dessin** (U13) : sur un axe où `Δ⁻ = Δ⁺` à la tolérance près, l'écart
-  est ignoré (le dessin a bougé, pas la pièce), selon Q3 bis.
+- **Translation pure du dessin** (U13) : aucun cas particulier (jv, Q3 bis : « il faut suivre ») ;
+  `Δ⁻ = Δ⁺` déplace la pièce comme son dessin, et ses partenaires la suivent.
 
 ### 4.2 Compensation du côté du dessin (U4)
 
@@ -187,7 +187,7 @@ trois axes pour leurs six faces, aucune déformation.
 **Liens facultatifs « à fleur »** : deux pièces assemblées dont des faces tangentes au contact
 étaient coplanaires dans l'état de référence (détection de l'ADR 0058 : dessus en applique sur les
 joues, rive d'une feuillure filante) reçoivent un lien facultatif, appliqué seulement s'il ne crée
-pas de conflit (Q7).
+pas de conflit (jv, Q7 : oui).
 
 ### 4.5 Familles de répétition
 
@@ -289,8 +289,8 @@ Une seule transaction « Réparer les assemblages » :
    créés, comme « Modifier la répétition »).
 6. `doc.recompute()` **dans la transaction ouverte** : les copies prennent leur place (expressions).
 7. **Contrôle** : chaque assemblage du groupe essayé par `plan_error` sur le document recalculé ;
-   un assemblage impossible (tenon sorti de sa mortaise, U3) devient un conflit et, selon Q6, la
-   transaction est abandonnée ou le groupe concerné rendu.
+   un assemblage impossible (tenon sorti de sa mortaise, U3) devient un conflit, listé avec ses
+   solutions (§ 4.7) ; le reste est gardé.
 8. `SourceBounds` et `SourceBoundsAxes` des pièces modifiées mises à l'état courant ; fermeture de
    la transaction.
 
@@ -369,7 +369,7 @@ Nouvelle interface : **3 maquettes à choisir** avant tout code (règle du proje
 Dans les trois, rien n'est écrit sans que les actions aient été montrées. Icône de la commande :
 jv demande des icônes plus travaillées (2026-11-29) ; 3 nouvelles propositions dans le style des
 icônes de l'atelier (chêne isométrique, pastille bleue), `icones-v2/planche.png` : A (la pièce
-revient au contact), B ★ (clé sur l'assemblage), C (assemblage remis au contact).
+revient au contact), B (clé sur l'assemblage), C (assemblage remis au contact), **choisie par jv**.
 
 Textes : professionnels, concis (règle du 2026-11-25). Exemples :
 
@@ -418,7 +418,7 @@ Textes : professionnels, concis (règle du 2026-11-25). Exemples :
   sont pas d'équerre entre elles dans un même groupe sont un conflit.
 - Contacts lus sur la boîte d'encombrement (ADR 0020) : une forme libre dont la face au contact
   est courbe garde l'avertissement existant.
-- Pièces posées sans assemblage : selon Q8.
+- Pièces posées sans assemblage : elles ne bougent pas (jv, Q8).
 - Familles sous « Suivre le redimensionnement » : conflit (Q10).
 - La modification du dessin et la réparation sont deux entrées d'annulation : Ctrl+Z annule
   d'abord la réparation.
@@ -437,26 +437,18 @@ Réponses :
 - **Q6 Conflit** : lister et proposer une solution (§ 4.7, tableau des conflits).
 - **Maquette** : A. Icône : nouvelles propositions plus travaillées (§ 8).
 
-Questions restantes (★ = recommandation) :
+Réponses du 2026-11-29, 22 h 52 (toutes les questions sont tranchées) :
 
-- **Q2 Pièce tenue d'un seul côté** (traverse sous un plateau qui descend) : (a) ★ elle suit ;
-  (b) elle s'allonge ; (c) demander aussi.
-- **Q3 bis Dessin seulement déplacé** dans son corps, mêmes cotes (U13) : (a) ★ rien ne bouge dans
-  le meuble ; (b) la pièce suit le déplacement du dessin.
-- **Q5 Pièces de bois** (cote changée par l'éditeur de propriétés, une expression, un tableur) :
-  (a) ★ plus tard, avec le même résolveur ; (b) dès ce jalon.
-- **Q7 Pièces « à fleur » sans contact** (dessus en applique, rive de feuillure) : (a) ★ gardées à
-  fleur si possible ; (b) ignorées.
-- **Q8 Pièces posées sans assemblage** : (a) ★ ne suivent pas ; (b) suivent si elles touchent la
-  face qui bouge.
-- **Q9 `ProfileThickness` changée dans le panneau de la pièce** : (a) ★ même proposition, à la
-  fermeture du panneau ; (b) encadré dans le panneau, comme l'épaisseur de l'ADR 0060.
-- **Q10 Répétition sous « Suivre le redimensionnement »** : (a) ★ conflit avec la solution
-  « Décocher » dans ce jalon, traitement complet plus tard ; (b) traité dès ce jalon.
-- **Q11 Coulisse** dont le jeu change : (a) ★ le tiroir est déplacé pour garder le jeu de ce côté,
-  l'autre jeu devient un conflit si la coulisse opposée ne tient plus ; (b) toujours un conflit.
-- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : (a) ★ compensation appliquée
-  aussi, sans panneau (la pièce reste en place, message dans la vue rapport) ; (b) rien.
-- **Q13 Pièce « fixe »** (propriété pour imposer qu'une pièce ne bouge jamais, montant fixé au
-  mur) : (a) ★ plus tard ; (b) dès ce jalon.
-- **Q15 Icône** : A, B ★ ou C (`icones-v2/planche.png`).
+- **Q2 Pièce tenue d'un seul côté** : elle suit (règle des bouts libres, § 4.7 étape 6).
+- **Q3 bis Dessin seulement déplacé** : la pièce suit son dessin, ses partenaires aussi (U13).
+- **Q5 Pièces de bois** : plus tard, avec le même résolveur.
+- **Q7 Pièces à fleur sans contact** : gardées à fleur si possible.
+- **Q8 Pièces posées sans assemblage** : elles ne bougent pas.
+- **Q9 `ProfileThickness` changée dans le panneau** : proposition à la fermeture du panneau,
+  seulement s'il y a quelque chose à corriger.
+- **Q10 « Suivre le redimensionnement »** : conflit avec la solution « Décocher » dans ce jalon.
+- **Q11 Coulisse** : le tiroir est déplacé pour garder le jeu du côté modifié.
+- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : elle reste en place et grandit
+  vers le bas, sans panneau (message dans la vue rapport).
+- **Q13 Pièce « fixe »** : plus tard.
+- **Q15 Icône** : C (assemblage remis au contact, pastille coche), `icones-v2/Menuiserie_RepairJoints-C.svg`.
