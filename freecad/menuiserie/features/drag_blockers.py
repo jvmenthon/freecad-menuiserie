@@ -31,7 +31,7 @@ class SizeBlock(Enum):
     LOCKED = "locked"  # « Cotes fixes » (ADR 0019)
     FORMULA = "formula"  # formule de l'utilisateur sur la cote
     POSITION = "position"  # formule de l'utilisateur sur la position de l'axe
-    PANEL = "panel"  # épaisseur d'un panneau : celle de la bibliothèque (Q4)
+    PANEL = "panel"  # panneau dont le matériau n'a aucune épaisseur standard (aucun cran)
 
 
 _TEXTS: Final = {
@@ -62,10 +62,10 @@ _TEXTS: Final = {
     SizeBlock.PANEL: (
         QT_TRANSLATE_NOOP("Menuiserie", "Épaisseur non modifiable"),
         QT_TRANSLATE_NOOP(
-            "Menuiserie", "Un panneau garde l'épaisseur de la bibliothèque : {thickness} mm."
+            "Menuiserie", "Ce matériau n'a aucune épaisseur standard : {thickness} mm."
         ),
         QT_TRANSLATE_NOOP(
-            "Menuiserie", "→ Choisir une autre épaisseur standard dans le panneau de la pièce."
+            "Menuiserie", "→ Ajouter une épaisseur au matériau dans le panneau de la pièce."
         ),
     ),
 }

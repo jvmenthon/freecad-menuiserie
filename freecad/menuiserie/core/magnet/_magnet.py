@@ -21,6 +21,7 @@ from freecad.menuiserie.core.magnet._model import (
 
 HANDLE_RADIUS_PX = 8.0
 _TIE = 9  # décimales au-delà desquelles deux distances sont à égalité
+_STEP_DIGITS = 6  # décimales gardées d'une cote mise au pas
 Face = tuple[bool, float]  # (face de fin ?, position de la face sur l'axe)
 Point2 = tuple[float, float]
 
@@ -149,8 +150,8 @@ def resize(
 
     Seule cette face bouge, aimantée aux guides ; la cote reste au moins ``minimum``. Les trois
     axes sont permis, y compris l'épaisseur (axe Z) : savoir si la pièce a une poignée dessus est
-    l'affaire de l'appelant (massif seulement). ``origin_shift`` vaut la translation de l'origine
-    (non nulle seulement pour la poignée de début).
+    l'affaire de l'appelant (crans d'un panneau compris). ``origin_shift`` vaut la translation de
+    l'origine (non nulle seulement pour la poignée de début).
     """
     _check_tolerance(tolerance)
     if not math.isfinite(delta) or not math.isfinite(minimum) or minimum <= 0:
@@ -171,6 +172,24 @@ def resize(
     shift = [0.0, 0.0, 0.0]
     shift[axis] = new_low - low
     return ResizeResult(new_high - new_low, Vec3.of(shift), hit)
+
+
+def stepped(
+    box: Box, handle: Handle, result: ResizeResult, step: float, minimum: float = MIN_SIZE_MM
+) -> ResizeResult:
+    """``result`` avec la cote arrondie au multiple de ``step`` mm le plus proche, au moins
+    ``minimum`` (jv, 2026-11-29) ; inchangé si la face est aimantée (``hit``) ou si ``step`` n'est
+    pas un nombre positif. L'autre face ne bouge pas : la poignée de début décale l'origine."""
+    if result.hit is not None or not math.isfinite(step) or step <= 0:
+        return result
+    size = round(result.size / step) * step
+    if size < minimum:
+        size = math.ceil(minimum / step) * step
+    size = round(size, _STEP_DIGITS)  # 0,1 x 3 vaut 0,30000000000000004
+    shift = [0.0, 0.0, 0.0]
+    if not handle.at_end:
+        shift[handle.axis] = box.hi(handle.axis) - size - box.lo(handle.axis)
+    return ResizeResult(size, Vec3.of(shift), None)
 
 
 def _segment_distance(point: Point2, start: Point2, end: Point2) -> float | None:

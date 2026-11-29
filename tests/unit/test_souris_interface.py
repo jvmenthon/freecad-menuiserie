@@ -530,6 +530,18 @@ def test_panneau_de_chaque_piece_branche_la_session_du_glissement(panel: str, na
     assert _calls(path, "after_drag", name) is not None
 
 
+@pytest.mark.parametrize("method", ["begin", "_begin_rotation"])
+def test_panneau_fige_avant_le_memento_du_geste(method: str) -> None:
+    """Revue Copilot de la PR #264 : l'encadré d'épaisseur est fermé (ensemble relié) avant la
+    transaction et le mémento du geste, jamais pendant le glissement."""
+    calls = _calls("gui/drag/session.py", method, "DragSession")
+    assert calls.index("self._settle_panel") < calls.index("open_transaction")
+    assert calls.index("self._settle_panel") < calls.index("target.begin")
+    assert "self._conflict.forget" in _calls(
+        "gui/task_panels/wood_part.py", "before_drag", "WoodPartTaskPanel"
+    )
+
+
 @pytest.mark.parametrize(
     ("value", "text"),
     [(19.0, "19"), (19.04, "19"), (380.46, "380.5"), (0.05, "0.1"), (math.inf, "?")],
@@ -685,3 +697,14 @@ def test_une_seule_etiquette_par_cote_avec_cote_figee() -> None:
     assert grey.state is BadgeState.LOCKED and grey.position.z < 30  # côté de la face de début
     ends = {t.key for t in pixel_targets(placed, project) if t.radius}
     assert locked_key(Handle(2, False)) in ends and locked_key(Handle(2, True)) not in ends
+
+
+def test_poignee_mise_au_pas_apres_l_aimant_et_maj_transmise() -> None:
+    """Pas des poignées (jv, 2026-11-29) : la cote aimantée puis mise au pas ; Maj (``shift``)
+    arrive jusqu'à la cible (épaisseur d'un panneau hors liste) ; le pas est lu au début."""
+    states = "gui/drag/states.py"
+    apply = _calls(states, "apply", "Resizing")
+    assert apply.index("resize") < apply.index("stepped")
+    assert "handle_step" in _calls(states, "__init__", "Resizing")
+    source = (PACKAGE / states).read_text(encoding="utf-8")
+    assert "free=self.shift" in source

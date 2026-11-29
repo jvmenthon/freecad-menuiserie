@@ -75,11 +75,11 @@ def write_dimensions(dimensions: UserDimensions) -> None:
         ) from None
 
 
-def add_thickness(thickness: float) -> UserDimensions:
-    """Ajoute ``thickness`` (mm) aux épaisseurs personnelles et enregistre ; ``ValueError``
-    traduite si elle est refusée ou si l'écriture échoue."""
+def add_thickness(material_id: str, thickness: float) -> UserDimensions:
+    """Ajoute ``thickness`` (mm) aux épaisseurs personnelles du matériau ``material_id`` et
+    enregistre ; ``ValueError`` traduite si elle est refusée ou si l'écriture échoue."""
     with translated_errors():
-        updated = with_thickness(read_dimensions(), thickness)
+        updated = with_thickness(read_dimensions(), material_id, thickness)
     write_dimensions(updated)
     return updated
 

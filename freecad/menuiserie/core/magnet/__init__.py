@@ -29,6 +29,7 @@ from freecad.menuiserie.core.magnet._magnet import (
     magnet,
     mm_per_pixel,
     resize,
+    stepped,
 )
 from freecad.menuiserie.core.magnet._model import (
     MIN_SIZE_MM,
@@ -76,4 +77,5 @@ __all__ = [
     "overlaps",
     "resize",
     "snap_field",
+    "stepped",
 ]

@@ -176,7 +176,10 @@ class FurnitureTarget(Target):
     def move(self, memento: Memento, delta: Vec3) -> None:
         move_furniture_by(_furniture(memento), delta)
 
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
+        del free  # un ensemble n'a pas d'épaisseurs listées
         found = _furniture(memento)
         step = resize_furniture_to(found, resized_by(found.box, handle, result))
         return Step(step.box.size(handle.axis), step.message)

@@ -24,6 +24,7 @@ from freecad.menuiserie.features.settings_exchange import (
     workshop_file,
 )
 from freecad.menuiserie.features.user_dimensions import read_dimensions
+from freecad.menuiserie.gui.dimensions_row import material_names
 from freecad.menuiserie.kit.config import import_model as model
 from freecad.menuiserie.kit.config.page_exchange import ExchangeActions
 from freecad.menuiserie.kit.config.page_model import Choices
@@ -38,7 +39,7 @@ def import_offer(path: Path, choices: Choices) -> model.ImportOffer:
     rows = model.build_rows(CATALOG, changes, translate_text, choices)
     imported = result.sections.get(DIMENSIONS)
     if isinstance(imported, UserDimensions):
-        extra = edit.import_row(read_dimensions(), imported)
+        extra = edit.import_row(read_dimensions(), imported, names=material_names())
         if extra is not None:
             rows.append(extra)
     return model.ImportOffer(tuple(rows), result.ignored)

@@ -49,12 +49,14 @@ def _no_size_field(axis: int) -> bool:
 @dataclass(frozen=True)
 class PanelContext:
     """Panneau de tâche de la pièce ``part`` : ``refresh`` relit ses champs, ``is_open`` dit s'il
-    est encore ouvert, ``edit_size`` met le curseur dans le champ de la cote d'un axe (faux s'il
-    n'y en a pas). Aucun widget n'est gardé ici."""
+    est encore ouvert, ``settle`` fige ses saisies en cours avant qu'un geste commence (encadré
+    d'épaisseur, ADR 0060), ``edit_size`` met le curseur dans le champ de la cote d'un axe (faux
+    s'il n'y en a pas). Aucun widget n'est gardé ici."""
 
     part: DocumentObject
     refresh: Callable[[], None]
     is_open: Callable[[], bool]
+    settle: Callable[[], None] | None = None
     edit_size: Callable[[int], bool] = _no_size_field
 
 

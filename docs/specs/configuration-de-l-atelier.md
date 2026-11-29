@@ -174,8 +174,8 @@ assemblage). Les règles :
   « Nouveau projet ») et les réglages avancés (E) de l'inventaire.
   Fait : édition de `dimensions.json`. Groupe « Épaisseurs et formats » (avant « Stockage »),
   ligne « Épaisseurs et formats personnels » : résumé (« 3 épaisseurs, 1 format ») et
-  « Modifier… », qui ouvre `gui/dimensions_dialog.py` (deux listes, valeurs de l'atelier en gris
-  non supprimables, ajout borné par les règles de `core/user_dimensions.py`, suppression).
+  « Modifier… », qui ouvre `gui/dimensions_dialog.py` (épaisseurs personnelles en arbre par
+  matériau, formats en liste avec ceux de l'atelier en gris non supprimables, ADR 0073 ; ajout borné par les règles de `core/user_dimensions.py`, suppression).
   L'édition reste en attente dans la page et n'est écrite (écriture atomique) qu'à OK ou Appliquer.
   « Rétablir tout » ne touche pas à `dimensions.json` (dit dans l'infobulle de la ligne). Un import
   coché reprend aussi les dimensions dans l'état en attente de l'éditeur.
@@ -196,6 +196,7 @@ assemblage). Les règles :
   | Liste de débit | Dossier d'export (`CutListExportFolder`, vide = dossier du document) | lu à l'ouverture de la boîte d'export CSV et PDF |
   | Plans cotés | Format de feuille (`DrawingPageFormat`, A3, clé déjà utilisée) ; dernier utilisé | proposé par le formulaire du plan ; plan fait sans format : celui du réglage |
   | Affichage | Pas de rotation aimanté (`RotationSnapStep`, 15°, de 1° à 90°) | lu au début de chaque rotation à la souris |
+  | Affichage | Pas des poignées de taille (`HandleSizeStep`, 1 mm, de 0,1 à 100 mm) | lu au début de chaque geste ; sans effet quand la face est aimantée (ADR 0073) |
   | Affichage | Ouvrir le panneau Structure au démarrage (`StructureAutoOpen`, oui) | lu à l'activation de l'atelier ; le panneau fermé par l'utilisateur reste fermé |
 
   Écarté, à décider : **cartouche préféré** (§ 12 de l'inventaire). L'atelier fournit son propre

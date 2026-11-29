@@ -24,6 +24,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.user_dimensions import UserDimensions
 from freecad.menuiserie.features import settings as config
+from freecad.menuiserie.features.dimensions_edit import MaterialChoice
 from freecad.menuiserie.features.user_dimensions import (
     dimensions_path,
     read_dimensions,
@@ -34,8 +35,8 @@ from freecad.menuiserie.gui.preferences_page import MenuiseriePreferencePage
 from tests.qtest.doublures_echange import Doublures, cliquer
 from tests.qtest.qttest import QTest
 
-PERSONNELLES = UserDimensions((22.0,), ((2800.0, 2070.0),))
-INTEGREES = (12.0, 19.0)
+PERSONNELLES = UserDimensions((("mdf", (22.0,)),), ((2800.0, 2070.0),))
+MATERIAUX = (MaterialChoice("chene", "Chêne"), MaterialChoice("mdf", "MDF"))
 
 _APPLICATION = QtGui.QApplication.instance() or QtGui.QApplication([])
 
@@ -51,6 +52,20 @@ def _taper(champ: Any, texte: str) -> None:
     QTest.keyClicks(champ, texte)
     QTest.keyClick(champ, QtCore.Qt.Key.Key_Return)
     _traiter()
+
+
+def _selectionner_epaisseur(arbre: Any, texte: str) -> None:
+    (item,) = arbre.findItems(
+        texte, QtCore.Qt.MatchFlag.MatchExactly | QtCore.Qt.MatchFlag.MatchRecursive
+    )
+    arbre.setCurrentItem(item)
+    _traiter()
+
+
+def _arbre(arbre: Any) -> list[tuple[str, list[str]]]:
+    """(matériau, épaisseurs) de chaque nœud de l'arbre, dans l'ordre affiché."""
+    noeuds = (arbre.topLevelItem(i) for i in range(arbre.topLevelItemCount()))
+    return [(n.text(0), [n.child(j).text(0) for j in range(n.childCount())]) for n in noeuds]
 
 
 def _selectionner(liste: Any, texte: str) -> None:
@@ -69,9 +84,10 @@ class Editeur:
         self.fenetres: list[DimensionsDialog] = []
 
     def __call__(
-        self, parent: Any, dimensions: UserDimensions, _integrees: tuple[float, ...]
+        self, parent: Any, dimensions: UserDimensions, _materiaux: tuple[MaterialChoice, ...]
     ) -> UserDimensions | None:
-        fenetre = DimensionsDialog(dimensions, INTEGREES, parent)
+        fenetre = DimensionsDialog(dimensions, MATERIAUX, parent)
+        fenetre.material_combo.setCurrentIndex(1)  # MDF, matériau des ajouts
         fenetre.show()
         self.fenetres.append(fenetre)
         if self.gestes is not None:
@@ -133,7 +149,8 @@ class PageMenuiserie(unittest.TestCase):
         self.assertTrue(self.page.has_pending())
         self.assertFalse(dimensions_path().exists())  # rien n'est écrit avant « Appliquer »
         self.page.saveSettings()
-        self.assertEqual(read_dimensions(), UserDimensions((30.0,), ((2800.0, 2070.0),)))
+        attendu = UserDimensions((("mdf", (30.0,)),), ((2800.0, 2070.0),))
+        self.assertEqual(read_dimensions(), attendu)  # rangée au matériau choisi (MDF)
         self.assertFalse(self.page.has_pending())
 
     def test_suppression_d_une_valeur_personnelle(self) -> None:
@@ -143,7 +160,10 @@ class PageMenuiserie(unittest.TestCase):
 
         def gestes(fenetre: DimensionsDialog) -> None:
             self.assertFalse(fenetre.thicknesses.remove.isEnabled())  # rien de sélectionné
-            _selectionner(fenetre.thicknesses.list, "22")
+            self.assertEqual(_arbre(fenetre.thicknesses.tree), [("MDF", ["22"])])
+            _selectionner_epaisseur(fenetre.thicknesses.tree, "MDF")  # le matériau : rien
+            self.assertFalse(fenetre.thicknesses.remove.isEnabled())
+            _selectionner_epaisseur(fenetre.thicknesses.tree, "22")
             self.assertTrue(fenetre.thicknesses.remove.isEnabled())
             cliquer(fenetre.thicknesses.remove)
             _selectionner(fenetre.sheets.list, "2800 x 2070")
@@ -156,23 +176,42 @@ class PageMenuiserie(unittest.TestCase):
         self.page.saveSettings()
         self.assertEqual(read_dimensions(), UserDimensions())
 
-    def test_valeurs_integrees_en_gris_et_non_supprimables(self) -> None:
+    def test_formats_integres_en_gris_et_arbre_vide(self) -> None:
         def gestes(fenetre: DimensionsDialog) -> None:
-            liste = fenetre.thicknesses.list
-            self.assertEqual([liste.item(i).text() for i in range(liste.count())], ["12", "19"])
+            self.assertEqual(_arbre(fenetre.thicknesses.tree), [])  # aucune épaisseur personnelle
+            self.assertFalse(fenetre.thicknesses.remove.isEnabled())
+            liste = fenetre.sheets.list
+            self.assertEqual(liste.count(), 3)  # formats du commerce
             for index in range(liste.count()):
                 item = liste.item(index)
                 self.assertFalse(item.flags() & QtCore.Qt.ItemFlag.ItemIsSelectable)
                 self.assertEqual(item.foreground().color().name(), "#808080")
             liste.setCurrentRow(0)  # refusé : la ligne n'est pas sélectionnable
             _traiter()
-            self.assertFalse(fenetre.thicknesses.remove.isEnabled())
-            self.assertEqual(fenetre.sheets.list.count(), 3)  # formats du commerce
             self.assertFalse(fenetre.sheets.remove.isEnabled())
 
         self.editeur.gestes = gestes
         cliquer(self.page._dimensions.button)
         self.assertEqual(self.editeur.fenetres[0].result_dimensions(), UserDimensions())
+
+    def test_ajout_range_sous_le_materiau_choisi(self) -> None:
+        """Maquette B : l'épaisseur va au matériau du menu ; chaque matériau a son nœud."""
+
+        def gestes(fenetre: DimensionsDialog) -> None:
+            _taper(fenetre.thickness_spin, "28")
+            cliquer(fenetre.thicknesses.add)  # MDF
+            fenetre.material_combo.setCurrentIndex(0)  # Chêne
+            _taper(fenetre.thickness_spin, "45")
+            cliquer(fenetre.thicknesses.add)
+            arbre = _arbre(fenetre.thicknesses.tree)
+            self.assertEqual(arbre, [("Chêne", ["45"]), ("MDF", ["28"])])
+
+        self.editeur.gestes = gestes
+        cliquer(self.page._dimensions.button)
+        shown = self.page._dimensions.shown()
+        self.assertEqual(
+            (shown.thicknesses_of("chene"), shown.thicknesses_of("mdf")), ((45.0,), (28.0,))
+        )
 
     def test_saisie_bornee_comme_le_modele(self) -> None:
         def gestes(fenetre: DimensionsDialog) -> None:
@@ -187,7 +226,7 @@ class PageMenuiserie(unittest.TestCase):
 
         self.editeur.gestes = gestes
         cliquer(self.page._dimensions.button)
-        self.assertEqual(self.page._dimensions.shown().thicknesses, (0.1,))
+        self.assertEqual(self.page._dimensions.shown().thicknesses_of("mdf"), (0.1,))
 
     def test_annuler_ne_change_rien_et_charger_abandonne_l_attente(self) -> None:
         self.editeur.annuler = True
@@ -225,7 +264,7 @@ class PageMenuiserie(unittest.TestCase):
         self.page.loadSettings()
         contenu = json.loads(self.exporter().read_text(encoding="utf-8"))
         self.assertEqual(contenu["settings"][config.LENGTH], 1234.0)
-        self.assertEqual(contenu["dimensions"]["thicknesses"], [22.0])
+        self.assertEqual(contenu["dimensions"]["thicknesses"], {"mdf": [22.0]})
         self.assertEqual(contenu["dimensions"]["sheets"], [[2800.0, 2070.0]])
         ((texte, erreur),) = self.doublures.messages
         self.assertFalse(erreur)
@@ -247,7 +286,7 @@ class PageMenuiserie(unittest.TestCase):
         lignes, entete, avertissement = self.doublures.apercus[-1]
         self.assertEqual([ligne.key for ligne in lignes], [config.LENGTH, "dimensions"])
         self.assertEqual(lignes[1].label, "Épaisseurs et formats personnels")
-        self.assertEqual(lignes[1].imported, "22 mm ; 2800 x 2070 mm")
+        self.assertEqual(lignes[1].imported, "MDF : 22 mm ; 2800 x 2070 mm")
         self.assertEqual((avertissement, self.doublures.messages), ("", []))
         self.assertIn("2 réglages changés", entete)
         ligne = self.page._rows[config.LENGTH]

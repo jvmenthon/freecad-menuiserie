@@ -11,7 +11,6 @@ en donne le texte traduit.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Final
 
@@ -19,7 +18,8 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.user_dimensions import (
     FORMAT_VERSION,
     UserDimensions,
-    dimensions_from_text,
+    dimensions_from_document,
+    dimensions_to_document,
 )
 from freecad.menuiserie.features.i18n import translate_text, translated, translated_errors
 from freecad.menuiserie.features.settings import CATALOG, settings, workshop_folder
@@ -109,18 +109,19 @@ def error_message(error: ExchangeError) -> str:
 
 
 def _validate_dimensions(raw: dict[str, Any]) -> UserDimensions:
-    """Section « dimensions » : mêmes règles que ``dimensions.json`` (``ValueError`` traduite)."""
-    text = json.dumps({**raw, "format": FORMAT_VERSION})
+    """Section « dimensions » : mêmes règles que ``dimensions.json`` (``ValueError`` traduite).
+    Un export d'avant le 2026-11-29 (épaisseurs en liste, communes à tous les matériaux) est lu
+    comme le format 1 : ses épaisseurs sont ignorées."""
+    version = 1 if isinstance(raw.get("thicknesses"), list) else FORMAT_VERSION
     with translated_errors():
-        return dimensions_from_text(text)
+        return dimensions_from_document({**raw, "format": version})
 
 
 def _dimensions_section() -> dict[str, Any]:
-    dimensions = read_dimensions()
-    return {
-        "thicknesses": list(dimensions.thicknesses),
-        "sheets": [list(sheet) for sheet in dimensions.sheets],
-    }
+    """Section « dimensions » de l'export : le document du fichier, sans sa clé ``format``."""
+    document = dimensions_to_document(read_dimensions())
+    del document["format"]
+    return document
 
 
 def export_workshop(path: Path) -> None:

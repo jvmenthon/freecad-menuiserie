@@ -31,6 +31,7 @@ from freecad.menuiserie.core.magnet import (
     magnet,
     overlaps,
     resize,
+    stepped,
 )
 from freecad.menuiserie.core.rotation import (
     align_offsets,
@@ -41,8 +42,8 @@ from freecad.menuiserie.core.rotation import (
     snapped_turn,
 )
 from freecad.menuiserie.features.drag_joints import JointChoice
-from freecad.menuiserie.features.i18n import report_warning, translate_text
-from freecad.menuiserie.features.interface_settings import rotation_step
+from freecad.menuiserie.features.i18n import report_warning, translate_text, translated
+from freecad.menuiserie.features.interface_settings import handle_step, rotation_step
 from freecad.menuiserie.features.part_drag import DragCancelledError
 from freecad.menuiserie.features.solids import rigid_transform
 from freecad.menuiserie.gui import joint_choice
@@ -62,7 +63,11 @@ from freecad.menuiserie.gui.drag.view import Point
 if TYPE_CHECKING:
     from freecad.menuiserie.gui.drag.session import DragSession
 
+_SAME_SIZE_MM: Final = 1e-6
 _ALIGNED_TEXT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Alignée sur une pièce voisine")
+_ABORTED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Glissement annulé, la pièce est rendue : erreur inattendue ({error})."
+)
 
 __all__ = [
     "BadgePressed",
@@ -239,6 +244,10 @@ class Gesture(State):
             report_warning(str(error))
             self._close(session, commit=False)
             return
+        except Exception as error:  # pylint: disable=broad-exception-caught  # rappel Qt
+            report_warning(translated(_ABORTED, {"error": str(error)}))  # pièce déjà rendue
+            self._close(session, commit=False)
+            return
         for warning in warnings:
             report_warning(warning)
         self._close(session, commit=True)
@@ -354,13 +363,16 @@ class Resizing(Dragging):
         self.throttle = Throttle(grab.target.resize_rate)
         self.pending: _Pending | None = None
         self.scheduled = False
+        self.size_step = handle_step()  # pas réglé dans l'atelier, relu à chaque geste
 
     def apply(self, session: DragSession, delta: float) -> None:
         handle = parse_key(self.grabbed)
         if not isinstance(handle, Handle):  # clé d'une flèche : rien à faire ici
             return
         guides = () if self.shift else self.guides
-        result = resize(self.box, handle, delta, guides, self.tolerance, self.target.min_size)
+        minimum = self.target.min_size
+        result = resize(self.box, handle, delta, guides, self.tolerance, minimum)
+        result = stepped(self.box, handle, result, self.size_step, minimum)  # sauf aimantée
         hit = [] if result.hit is None else [self.guides[result.hit.guide]]
         low = self.box.lo(handle.axis) + result.origin_shift.component(handle.axis)
         resized = self.box.with_range(handle.axis, low, low + result.size)
@@ -384,17 +396,19 @@ class Resizing(Dragging):
         pending, self.pending = self.pending, None
         if pending is None:
             return
-        step = self.target.resize(self.memento, pending.handle, pending.result)
+        step = self.target.resize(self.memento, pending.handle, pending.result, free=self.shift)
         if self.target.shows_size:
             self.note = _size_note(step, pending.anchor)
-        session.written([] if step.message else pending.hit, self.frame)
+        # cote mise au cran (épaisseur d'un panneau) : le guide visé n'est plus atteint
+        moved = abs(step.size - pending.result.size) > _SAME_SIZE_MM
+        session.written([] if step.message or moved else pending.hit, self.frame)
 
 
 def _size_note(step: Step, anchor: Vec3) -> Label:
     """Cote écrite (puis, si le pas est arrêté, le message du refus) près de la souris."""
     text = f"{step.size:.1f} mm"
     if not step.message:
-        return Label(HOVER_COLOR, text, anchor)
+        return Label(HOVER_COLOR, f"{text}\n{step.note}" if step.note else text, anchor)
     return Label(REFUSAL_COLOR, f"{text}\n{step.message}", anchor)
 
 

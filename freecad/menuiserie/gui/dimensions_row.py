@@ -25,22 +25,27 @@ from freecad.menuiserie.kit.config.page_dialogs import plain_message
 from freecad.menuiserie.kit.config.page_model import ExtraRow, Widget
 from freecad.menuiserie.kit.config.page_rows import ignoring_arguments
 
-__all__ = ["TEXTS", "DimensionsRow"]
+__all__ = ["TEXTS", "DimensionsRow", "library_materials", "material_names"]
 
 _MODIFY: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier…")
 _NOT_SAVED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dimensions personnelles non enregistrées")
 TEXTS: Final = (_MODIFY, _NOT_SAVED)
 
-Editor = Callable[[Widget, UserDimensions, tuple[float, ...]], UserDimensions | None]
+Editor = Callable[[Widget, UserDimensions, tuple[edit.MaterialChoice, ...]], UserDimensions | None]
 
 
-def library_thicknesses() -> tuple[float, ...]:
-    """Épaisseurs intégrées : celles des matériaux de la bibliothèque (vides si elle est
-    illisible : la fenêtre s'ouvre quand même)."""
+def library_materials() -> tuple[edit.MaterialChoice, ...]:
+    """Matériaux de la bibliothèque (aucun si elle est illisible : la fenêtre s'ouvre quand
+    même, sans matériau où ajouter une épaisseur)."""
     try:
-        return edit.builtin_thicknesses([material.thicknesses for material in get_library()])
+        return edit.material_choices([(material.id, material.name()) for material in get_library()])
     except (OSError, ValueError):
         return ()
+
+
+def material_names() -> dict[str, str]:
+    """Nom de chaque matériau de la bibliothèque, par identifiant (aperçu d'un import)."""
+    return {choice.id: choice.name for choice in library_materials()}
 
 
 class DimensionsRow:
@@ -95,7 +100,7 @@ class DimensionsRow:
 
     def edit(self) -> None:
         """Ouvre l'éditeur ; son résultat est mis en attente."""
-        result = self._editor(self.widget, self.shown(), library_thicknesses())
+        result = self._editor(self.widget, self.shown(), library_materials())
         if result is not None:
             self.set_pending(result)
 

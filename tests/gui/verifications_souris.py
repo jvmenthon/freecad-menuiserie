@@ -235,11 +235,12 @@ def _poignees_du_panneau(doc: Any) -> list[str]:
     choisir(form.materialCombo, "mdf")
     session.sync()
     problemes += [
-        *ecarts("panneau MDF : quatre poignées", len(session.layout.handles), 4),
+        # épaisseur d'un panneau par crans standard (jv, 2026-11-26, ADR 0021)
+        *ecarts("panneau MDF : six poignées", len(session.layout.handles), 6),
         *ecarts(
-            "panneau MDF : aucune poignée d'épaisseur",
-            [h for h, _ in session.layout.handles if h.axis == 2],
-            [],
+            "panneau MDF : poignées d'épaisseur",
+            sorted((h.axis, h.at_end) for h, _ in session.layout.handles if h.axis == 2),
+            [(2, False), (2, True)],
         ),
         *_poignees_grisees(session, piece),
         *_clic_sur_etiquette(session, form, piece),
@@ -284,11 +285,22 @@ def _images_posees() -> bool:
 
 
 def _poignees_grisees(session: Any, piece: Any) -> list[str]:
-    """ADR 0068 : panneau de MDF, les deux poignées d'épaisseur sont grisées ; survolées, elles
+    """ADR 0068 : épaisseur pilotée par une formule, les deux poignées d'épaisseur sont grisées
+    (celle d'un panneau de MDF ne l'est plus : elle va par crans, ADR 0073) ; survolées, elles
     donnent leur raison ; cliquées, rien ne bouge et le clic est consommé."""
+    piece.setExpression("Thickness", f"{piece.Thickness.Value} mm")
+    session.sync()
+    try:
+        return _poignees_grisees_par_formule(session, piece)
+    finally:
+        piece.setExpression("Thickness", None)
+        session.sync()
+
+
+def _poignees_grisees_par_formule(session: Any, piece: Any) -> list[str]:
     grisees = [(h.axis, h.at_end) for h, _, _ in session.layout.locked]
     problemes = [
-        *ecarts("MDF : poignées d'épaisseur grisées", sorted(grisees), [(2, False), (2, True)]),
+        *ecarts("formule : poignées d'épaisseur grisées", sorted(grisees), [(2, False), (2, True)]),
         *ecarts("une étiquette par cote et six ronds (maquette K)", images_incrustees(), 9),
         *ecarts("image des étiquettes posée", _images_posees(), True),
     ]
@@ -296,7 +308,7 @@ def _poignees_grisees(session: Any, piece: Any) -> list[str]:
     pixel_grise = pixel(session, *_xyz(point))
     session.move(pixel_grise)
     infobulle = session.tooltip() or ""
-    raison = "Épaisseur non modifiable" in infobulle
+    raison = "pilotée par une formule" in infobulle
     problemes += ecarts("infobulle de la poignée grisée", raison, True)
     epaisseur = piece.Thickness.Value
     problemes += ecarts("clic sur la poignée grisée consommé", session.press(pixel_grise), True)
@@ -343,8 +355,8 @@ def _clic_sur_etiquette(session: Any, form: Any, piece: Any) -> list[str]:
 
 
 def verifier_souris_poignees_du_panneau() -> list[str]:
-    """C1 : panneau de la pièce ouvert, flèches et poignées (six pour le massif, quatre pour un
-    panneau de MDF) ; fermé, poignées enlevées."""
+    """C1 : panneau de la pièce ouvert, flèches et six poignées (massif, et panneau de MDF dont
+    l'épaisseur va par crans depuis le 2026-11-26) ; fermé, poignées enlevées."""
     return avec_document("VerifSourisPoignees", _poignees_du_panneau)
 
 

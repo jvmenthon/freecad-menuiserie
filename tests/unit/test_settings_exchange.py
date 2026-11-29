@@ -36,7 +36,7 @@ def test_aller_retour_reglages_et_dimensions(module: Any, tmp_path: Path) -> Non
     base = importlib.import_module("freecad.menuiserie.features.settings")
     base.settings().set(base.LENGTH, 1234.0)
     base.settings().set_remember_last(base.BROKEN_EDGE_SIZE, True)
-    _dimensions().add_thickness(22.0)
+    _dimensions().add_thickness("mdf", 22.0)
     _dimensions().add_sheet(2800.0, 2070.0)
     path = tmp_path / "export.json"
     module.export_workshop(path)
@@ -51,7 +51,21 @@ def test_aller_retour_reglages_et_dimensions(module: Any, tmp_path: Path) -> Non
     assert _dimensions().read_dimensions() == UserDimensions()  # le chargement n'écrit rien
     assert result.values[base.LENGTH] == 1234.0
     assert result.values[base.BROKEN_EDGE_SIZE + "RememberLast"] is True
-    assert result.sections[module.DIMENSIONS] == UserDimensions((22.0,), ((2800.0, 2070.0),))
+    assert result.sections[module.DIMENSIONS] == UserDimensions(
+        (("mdf", (22.0,)),), ((2800.0, 2070.0),)
+    )
+
+
+def test_import_d_un_ancien_export_epaisseurs_communes_ignorees(
+    module: Any, tmp_path: Path
+) -> None:
+    """Export d'avant le 2026-11-29 : épaisseurs en liste, communes à tous les matériaux ; elles
+    sont ignorées, les formats sont repris."""
+    path = tmp_path / "export.json"
+    old = '{"format": 1, "dimensions": {"thicknesses": [22], "sheets": [[2800, 2070]]}}'
+    path.write_text(old, encoding="utf-8")
+    result, _ = module.load_workshop(path)
+    assert result.sections[module.DIMENSIONS] == UserDimensions((), ((2800.0, 2070.0),))
 
 
 def test_import_sans_section_dimensions(module: Any, tmp_path: Path) -> None:
@@ -71,7 +85,7 @@ def test_export_avec_dimensions_illisibles_ecrit_une_section_vide(
     path = tmp_path / "export.json"
     module.export_workshop(path)
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert document[module.DIMENSIONS] == {"thicknesses": [], "sheets": []}
+    assert document[module.DIMENSIONS] == {"thicknesses": {}, "sheets": []}
 
 
 def test_message_de_refus_nettoie_le_detail(module: Any) -> None:
