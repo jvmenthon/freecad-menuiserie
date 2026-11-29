@@ -31,6 +31,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from freecad.menuiserie.core.repeat import RepeatAxis
+from freecad.menuiserie.features.drawn_reference import accept_reference
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_bindings import members_of, rebind
@@ -157,6 +158,8 @@ def _unlink_own(copy: DocumentObject) -> None:
             if copy.getTypeIdOfProperty(name) in _SINGLE_LINKS:
                 setattr(copy, name, None)  # sinon FreeCAD garde le lien retour (faux cycle)
             copy.removeProperty(name)
+    if is_shaped_part(copy):
+        accept_reference(copy)  # devenue libre, sa référence est son état courant (ADR 0074)
 
 
 def _inner_copies(copy: DocumentObject, seen: set[str] | None = None) -> list[DocumentObject]:

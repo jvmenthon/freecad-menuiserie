@@ -14,9 +14,9 @@ from typing import Any, ClassVar
 import pytest
 
 from tests.unit.aides_freecad import simulated_freecad
-from tests.unit.aides_piece_en_bois import FakeSolid, FakeSource, workshop_proxy
+from tests.unit.aides_piece_en_bois import FakePart, FakeSolid, FakeSource, workshop_proxy
 
-MODES = {0: [], 1: ["ReadOnly"], 2: ["Hidden"]}
+BOUNDS = ((0.0, 0.0, 0.0), (720.0, 95.0, 45.0))
 MATERIAL_NAMES = (
     "Material",
     "MaterialId",
@@ -66,55 +66,6 @@ def modules(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.SimpleNamespace]:
             wood_schema=wood_part_schema,
             report=report,
         )
-
-
-class FakePart:
-    """Objet FreeCAD minimal : propriétés, modes d'édition, statuts, écritures journalisées."""
-
-    def __init__(self, **props: Any) -> None:
-        values = {"Label": "P1", "Mark": "", **props}
-        object.__setattr__(self, "props", values)
-        object.__setattr__(self, "State", [])
-        object.__setattr__(self, "Document", types.SimpleNamespace(Transacting=False))
-        object.__setattr__(self, "modes", {})
-        object.__setattr__(self, "status", {})
-        object.__setattr__(self, "writes", [])
-        object.__setattr__(self, "ExpressionEngine", [])
-
-    @property
-    def PropertiesList(self) -> list[str]:  # nom imposé par FreeCAD
-        return list(self.props)
-
-    def __getattr__(self, name: str) -> Any:
-        try:
-            return object.__getattribute__(self, "props")[name]
-        except KeyError:
-            raise AttributeError(name) from None
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        self.writes.append(name)
-        self.props[name] = value
-
-    def getEditorMode(self, name: str) -> list[str]:  # nom imposé par FreeCAD
-        modes: list[str] = self.modes.get(name, [])
-        return modes
-
-    def setEditorMode(self, name: str, mode: int) -> None:  # nom imposé par FreeCAD
-        self.writes.append(f"mode:{name}")
-        self.modes[name] = MODES[mode]
-
-    def getPropertyStatus(self, name: str) -> list[str]:  # nom imposé par FreeCAD
-        status: list[str] = self.status.get(name, [])
-        return status
-
-    def setPropertyStatus(self, name: str, value: str) -> None:  # nom imposé par FreeCAD
-        self.status.setdefault(name, []).append(value)
-
-    def setExpression(self, name: str, expression: str | None) -> None:  # nom imposé par FreeCAD
-        kept = [(path, text) for path, text in self.ExpressionEngine if path != name]
-        if expression is not None:
-            kept.append((name, expression))
-        object.__setattr__(self, "ExpressionEngine", kept)
 
 
 def shaped_proxy(modules: types.SimpleNamespace) -> Any:
@@ -342,7 +293,7 @@ def dims(length: float, width: float, thickness: float) -> dict[str, Any]:
 def test_execute_ecrit_les_cotes_qui_changent_seulement(
     modules: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    form = types.SimpleNamespace(shape="SHAPE", extents=(720.0, 95.0, 45.0))
+    form = types.SimpleNamespace(shape="SHAPE", extents=(720.0, 95.0, 45.0), bounds=BOUNDS)
     monkeypatch.setattr(modules.shaped, "shaped_form", lambda _obj: form)
     part = with_proxy(modules, Placement="PLACEMENT", **dims(720.0, 90.0, 45.0))
     part.Proxy.execute(part)
@@ -356,7 +307,7 @@ def test_execute_ecrit_les_cotes_qui_changent_seulement(
 def test_execute_ne_touche_aucune_cote_inchangee(
     modules: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    form = types.SimpleNamespace(shape="SHAPE", extents=(720.0, 95.0, 45.0))
+    form = types.SimpleNamespace(shape="SHAPE", extents=(720.0, 95.0, 45.0), bounds=BOUNDS)
     monkeypatch.setattr(modules.shaped, "shaped_form", lambda _obj: form)
     part = with_proxy(modules, Placement="P", **dims(720.0, 95.0, 45.0))
     part.Proxy.execute(part)
@@ -434,7 +385,9 @@ def test_cote_hors_bornes_met_la_piece_en_erreur(
     monkeypatch.setattr(
         modules.shaped,
         "local_form",
-        lambda raw, axes: types.SimpleNamespace(shape=raw, frame=axes, extents=extents),
+        lambda raw, axes: types.SimpleNamespace(
+            shape=raw, frame=axes, extents=extents, bounds=BOUNDS
+        ),
     )
     part = with_proxy(modules, Label="Pied", SourceAxes=object())
     with pytest.raises(ValueError, match="Cote invalide"):
@@ -442,7 +395,9 @@ def test_cote_hors_bornes_met_la_piece_en_erreur(
 
 
 def test_forme_dans_le_repere_de_la_piece(modules: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    form = types.SimpleNamespace(shape="LOCAL", frame="F", extents=(720.0, 95.0, 45.0))
+    form = types.SimpleNamespace(
+        shape="LOCAL", frame="F", extents=(720.0, 95.0, 45.0), bounds=BOUNDS
+    )
     monkeypatch.setattr(modules.shaped, "source_solid", lambda _obj: "RAW")
     monkeypatch.setattr(modules.shaped, "placement_axes", lambda _placement: "AXES")
     monkeypatch.setattr(modules.shaped, "local_form", lambda raw, axes: form)
@@ -479,6 +434,11 @@ class Created:
         object.__setattr__(self, "journal", journal)
         object.__setattr__(self, "container", container)
         object.__setattr__(self, "values", {})
+        object.__setattr__(self, "State", [])
+
+    @property
+    def PropertiesList(self) -> list[str]:  # nom imposé par FreeCAD
+        return list(self.values)
 
     def __setattr__(self, name: str, value: Any) -> None:
         self.journal.events.append(("part", name))
@@ -549,7 +509,7 @@ def creation(modules: Any, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNames
         create,
         "local_form",
         lambda _solid, _axes: types.SimpleNamespace(
-            shape="S", frame="FRAME", extents=(720.0, 95.0, 45.0)
+            shape="S", frame="FRAME", extents=(720.0, 95.0, 45.0), bounds=BOUNDS
         ),
     )
     monkeypatch.setattr(create, "axes_placement", lambda axes: f"placement({axes})")
@@ -666,7 +626,9 @@ def test_cote_hors_bornes_ne_cree_rien(
     monkeypatch.setattr(
         creation.create,
         "local_form",
-        lambda _solid, _axes: types.SimpleNamespace(shape="S", frame="F", extents=(0.0, 5.0, 5.0)),
+        lambda _solid, _axes: types.SimpleNamespace(
+            shape="S", frame="F", extents=(0.0, 5.0, 5.0), bounds=BOUNDS
+        ),
     )
     source = source_with(creation, 1.0)
     with pytest.raises(ValueError, match="Cote invalide"):

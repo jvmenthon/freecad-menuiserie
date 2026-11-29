@@ -16,7 +16,13 @@ from typing import Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import quoted_value
-from freecad.menuiserie.features.freecad_types import EDITABLE, HIDDEN, READ_ONLY, DocumentObject
+from freecad.menuiserie.features.freecad_types import (
+    EDITABLE,
+    HIDDEN,
+    HIDDEN_READ_ONLY,
+    READ_ONLY,
+    DocumentObject,
+)
 from freecad.menuiserie.features.i18n import report_warning, translated
 
 __all__ = [
@@ -56,7 +62,12 @@ DISTANCE: Final = "App::PropertyDistance"
 ANGLE: Final = "App::PropertyAngle"
 # Mode d'édition tel que le renvoie ``getEditorMode``.
 _MODE_NAMES: Final[Mapping[int, list[str]]] = MappingProxyType(
-    {EDITABLE: [], READ_ONLY: ["ReadOnly"], HIDDEN: ["Hidden"]}
+    {
+        EDITABLE: [],
+        READ_ONLY: ["ReadOnly"],
+        HIDDEN: ["Hidden"],
+        HIDDEN_READ_ONLY: ["ReadOnly", "Hidden"],
+    }
 )
 
 

@@ -11,8 +11,9 @@ repère (origine au coin minimal de l'encombrement, X = longueur, Y = largeur, Z
 ``Placement`` est libre, comme celui d'une pièce de bois. ``execute()`` ne lit que ``Source``,
 ``SourceAxes``, ``ProfileThickness`` et le solide désigné (``SolidIndex``, ``SolidSignature``).
 Exception documentée à la règle « ``execute()`` ne fait que reconstruire ``obj.Shape`` » (ADR 0020,
-décision 5) : il écrit aussi les trois cotes d'encombrement **de son propre objet**, en statut
-``Output`` et seulement si elles changent ; il n'écrit jamais dans un autre objet.
+décision 5, étendue par l'ADR 0074) : il écrit aussi les trois cotes d'encombrement et
+``DrawnBounds`` (coins de l'encombrement du dessin) **de son propre objet**, en statut ``Output``
+et seulement si elles changent ; il n'écrit jamais dans un autre objet.
 
 Les propriétés sont décrites dans :mod:`.shaped_part_schema`, la lecture des sources dans
 :mod:`.shaped_sources`, le repère dans :mod:`.shaped_frame`, la création dans :mod:`.shaped_create`.
@@ -24,12 +25,14 @@ from typing import Any, ClassVar, Final
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.drawn_bounds import Bounds
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.materials import Material, MaterialLibrary
 from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.shaped import ShapeSignature
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
+from freecad.menuiserie.features.drawn_bounds_store import write_bounds
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression, proxy_is
 from freecad.menuiserie.features.furniture import MEMBER_OPTIONS, furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
@@ -38,10 +41,12 @@ from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.shaped_frame import LocalForm, local_form, placement_axes
 from freecad.menuiserie.features.shaped_part_schema import (
     DIMENSION_NAMES,
+    DRAWN_BOUNDS,
     MODEL_VERSION,
     NOUN,
     PROPERTIES,
     add_missing_properties,
+    add_reference_properties,
     apply_editor_modes,
     is_from_newer_version,
 )
@@ -153,6 +158,7 @@ class ShapedPart(MaterialProxy):
         library = get_library()
         with self._synchronizing():
             version = schema.restored_version(obj, MODEL_VERSION, NOUN)
+            add_reference_properties(obj)  # document d'avant l'ADR 0074 ; ``Version`` inchangée
             mistyped = schema.remove_mistyped_properties(obj, PROPERTIES, NOUN)
             restore_enumerations(obj, library, keep_unknown=version > self.VERSION)
             self._migrate(obj, library, version, repair=bool(mistyped))
@@ -199,9 +205,9 @@ class ShapedPart(MaterialProxy):
 
     def execute(self, obj: DocumentObject) -> None:
         """Reconstruit la forme depuis la source, dans le repère de la pièce, sans toucher au
-        ``Placement`` ; écrit les cotes d'encombrement (propriétés de sortie) si elles changent,
-        et avertit si c'est un membre d'ensemble. ``ValueError`` ou ``TypeError`` traduite si la
-        source manque, a changé ou est refusée."""
+        ``Placement`` ; écrit les cotes d'encombrement et ``DrawnBounds`` (propriétés de sortie)
+        si elles changent, et avertit si c'est un membre d'ensemble. ``ValueError`` ou
+        ``TypeError`` traduite si la source manque, a changé ou est refusée."""
         form = shaped_form(obj)
         placement = obj.Placement
         obj.Shape = form.shape
@@ -212,6 +218,7 @@ class ShapedPart(MaterialProxy):
             if old != value:
                 changed = changed or old > 0.0
                 setattr(obj, name, value)
+        write_bounds(obj, DRAWN_BOUNDS, Bounds(*form.bounds))
         if changed and furniture_of(obj) is not None:
             # Les voisines gardent leurs constantes figées (ADR 0019) : simple avertissement,
             # la pièce n'écrit pas dans un autre objet.

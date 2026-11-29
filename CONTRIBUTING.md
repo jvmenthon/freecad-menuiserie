@@ -97,10 +97,12 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    Un test vérifie automatiquement les imports de `core/` et `features/`.
 2. **FeaturePython** : propriétés groupées avec infobulles, `execute()` déterministe qui ne
    fait que reconstruire `obj.Shape`, sérialisation du proxy par `dumps`/`loads`, propriété
-   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020) : `execute()` peut
-   écrire les cotes de sortie de son propre objet (`Length`, `Width`, `Thickness` de la pièce
-   en bois à forme libre), déclarées `Output` et en lecture seule, seulement si leur valeur a
-   changé et jamais dans un autre objet.
+   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020, étendue par l'ADR 0074) :
+   `execute()` peut écrire les valeurs de sortie de son propre objet (`Length`, `Width`,
+   `Thickness` et `DrawnBounds`, l'encombrement du dessin, de la pièce en bois à forme libre),
+   déclarées `Output` et en lecture seule, seulement si leur valeur a changé et jamais dans un
+   autre objet. Les références `SourceBounds` et `SourceBoundsAxes` ne sont jamais écrites
+   pendant un recalcul.
 3. **Annuler / rétablir** : chaque commande encadrée par `openTransaction` / `commitTransaction`.
 4. **Chargement léger** : imports différés dans `Initialize()`.
 5. **Qt** : toujours `from PySide import QtCore, QtGui` (couche de compatibilité FreeCAD),
