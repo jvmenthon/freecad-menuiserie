@@ -1,7 +1,7 @@
 # ADR 0074 — Réparer les assemblages défaits par la modification d'une pièce en bois
 
-- Statut : **proposé** (étude demandée par jv le 2026-11-29 ; questions Q1 à Q14 de la
-  spécification en attente)
+- Statut : **proposé** (étude demandée par jv le 2026-11-29 ; Q1, Q3, Q4, Q6, compensation et
+  maquette A tranchées par jv le 2026-11-29 ; questions restantes au § 12 de la spécification)
 - Date : 2026-11-29
 - Issue : #283
 - Spécification : [docs/specs/reparer-les-assemblages.md](../specs/reparer-les-assemblages.md)
@@ -74,7 +74,7 @@ et parfois sur plusieurs pièces à la fois.
    bois et à la fin d'une édition ; reporté pendant une édition, un panneau ouvert, une transaction
    ou un recalcul ; jamais après annuler / rétablir ; refus mémorisés par l'instance de
    l'observateur. Commande « Réparer les assemblages » et `api.repair_joints`. Rien n'est écrit sans
-   que les actions aient été montrées. Interface selon la maquette choisie par jv.
+   que les actions aient été montrées. Interface : panneau de tâche (maquette A, choisie par jv).
 7. **Modules** : `kit/resolve/` (Python pur, sans FreeCAD, Qt ni `freecad.menuiserie`, testé),
    `face_links` dans `core/joints`, `features/joint_repair_graph.py`, `features/joint_repair.py`,
    `gui/joint_repair_watch.py`, `gui/commands/joint_repair.py`, `gui/task_panels/joint_repair.py`.

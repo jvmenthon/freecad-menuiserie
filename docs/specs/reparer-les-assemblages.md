@@ -228,8 +228,11 @@ axe :
 6. **Bout libre** : une classe sans valeur qui ne contient qu'une face (rien ne la retient sur cet
    axe) prend la valeur de l'autre face de sa pièce, si celle-ci en a une : la pièce **suit**, elle
    ne s'étire pas (U3, tablette tenue d'un seul côté). Répété jusqu'à stabilité.
-7. **Règle de boucle** (patron Stratégie, `LoopPolicy`) pour les classes encore sans valeur :
-   - `KEEP_OUTSIDE` ★ : elles prennent un écart nul ; les pièces retenues des deux côtés
+7. **Règle de boucle** (patron Stratégie, `LoopPolicy`) pour les classes encore sans valeur.
+   **Aucune règle par défaut** (jv, 2026-11-29 : « demander à l'utilisateur ») : s'il reste une
+   boucle, le panneau demande la règle et « OK » reste inactif tant qu'elle n'est pas choisie ;
+   sans boucle, rien n'est demandé. Pour l'API, `policy=None` donne un conflit « choix requis ».
+   - `KEEP_OUTSIDE` : elles prennent un écart nul ; les pièces retenues des deux côtés
      s'allongent ou se raccourcissent ;
    - `KEEP_INSIDE` : rigidités facultatives des pièces de bois libres ajoutées de la plus proche
      de la pièce modifiée à la plus éloignée (parcours en largeur), tant qu'elles ne créent pas de
@@ -245,8 +248,21 @@ Le résultat est une liste d'**actions** (objets valeur immuables) : `Move(pièc
 `Resize(pièce, cote, écart, côté)`, `Conflict(lien ou pièce, raison)`. Aucune rotation n'est
 jamais écrite.
 
-**Portée d'un conflit** : un **groupe** est une composante connexe des pièces (liens de tous les
-axes confondus). Le choix entre « tout ou rien par groupe » et « appliquer le reste » est Q6.
+**Conflits** (jv, 2026-11-29 : « lister et proposer une solution ») : un conflit n'empêche pas
+d'écrire le reste. Chaque conflit est listé avec sa raison et **une solution proposée**, que
+l'utilisateur choisit dans une liste (défaut : « Laisser défait ») :
+
+| Raison | Solutions proposées |
+| --- | --- |
+| Position ou cote pilotée par une expression | Retirer l'expression ; laisser défait |
+| Copie de répétition qui devrait bouger seule | Dissocier la répétition (ADR 0067) ; laisser défait |
+| Membre d'un ensemble non concerné | Libérer aussi cet ensemble (il est recalé) ; laisser défait |
+| Autre pièce en bois qu'il faudrait allonger | Modifier son dessin (le panneau se ferme, la proposition revient après) ; laisser défait |
+| Cote hors bornes, assemblage encore impossible après réparation | Supprimer l'assemblage (comme ADR 0026) ; laisser défait |
+| Répétition sous « Suivre le redimensionnement » | Décocher « Suivre le redimensionnement » ; laisser défait |
+
+Une solution choisie relance la résolution (aperçu). Un **groupe** est une composante connexe des
+pièces (liens de tous les axes confondus) ; une solution ne touche que son groupe.
 
 Exemples (pièces d'équerre) :
 
@@ -291,9 +307,8 @@ l'ADR 0060 point 2.
   la pièce modifiée impose l'écart à sa source, même si la source ne l'est pas ; les assemblages de
   la source entrent alors dans la résolution.
 - **Pas de la répétition** : quand la cote de la source change sur l'axe de répétition, le pas
-  fixe est gardé ★ (ADR 0043, entraxe inchangé) ; un chevauchement des copies, ou une grille
-  (ADR 0045) dont des copies jointives sont assemblées entre elles, devient un conflit. Alternative
-  « garder l'espace » (pas + écart) : Q4.
+  fixe est gardé (jv, 2026-11-29 : entraxe inchangé, ADR 0043) ; un chevauchement des copies, ou une grille
+  (ADR 0045) dont des copies jointives sont assemblées entre elles, devient un conflit.
 - **« Suivre le redimensionnement »** : conflit expliqué dans ce jalon (§ 4.5, Q10).
 - **Assemblages recopiés** : remis à jour après la réparation (§ 4.8, étape 5).
 - **Butée** (ADR 0047) : lien vers une face suivi par la carte des éléments (ADR 0056) ; le nombre
@@ -332,7 +347,7 @@ l'ADR 0060 point 2.
 - **Commande** « Réparer les assemblages » (`gui/commands/joint_repair.py`) : même interface, à
   tout moment, sur la sélection ou sur tout le document ; grisée avec sa raison (ADR 0052) si rien
   n'est à réparer.
-- **API** : `api.repair_joints(parts=None, *, policy=LoopPolicy.KEEP_OUTSIDE, apply=False)` renvoie
+- **API** : `api.repair_joints(parts=None, *, policy=None, apply=False)` renvoie
   les actions et les conflits ; `apply=True` les écrit.
 
 ## 8. Interface
@@ -340,9 +355,9 @@ l'ADR 0060 point 2.
 Nouvelle interface : **3 maquettes à choisir** avant tout code (règle du projet), dans
 `/mnt/project-files/reparer-assemblages/` :
 
-- **A ★ Panneau « Réparer les assemblages »** (panneau de tâche) : pièces modifiées et leurs
-  écarts, choix de la règle de boucle, liste des actions (déplacer, allonger, raccourcir), conflits
-  en rouge avec leur raison, aperçu en direct (pièces touchées en surbrillance, comme ADR 0060).
+- **A, choisie par jv (2026-11-29)** : panneau de tâche « Réparer les assemblages » (révision
+  `maquette-A-v2.png`) : pièces modifiées et leurs écarts, règle de boucle demandée quand il le faut, liste des actions (déplacer, allonger, raccourcir), conflits
+  en rouge avec leur raison et une liste de solutions, aperçu en direct (pièces touchées en surbrillance, comme ADR 0060).
   « OK » écrit ; « Laisser en l'état » accepte le dessin sans rien déplacer (transaction
   « Accepter le dessin », les assemblages défaits restent en erreur) ; « Annuler » ferme sans rien
   écrire (la proposition ne revient pas pour ce même dessin).
@@ -352,8 +367,9 @@ Nouvelle interface : **3 maquettes à choisir** avant tout code (règle du proje
   boutons « Réparer », « Garder l'intérieur », « Laisser en l'état ».
 
 Dans les trois, rien n'est écrit sans que les actions aient été montrées. Icône de la commande :
-3 propositions dans la même planche (`icones.png`) ; B ★ (clé sur un assemblage), la plus lisible à
-16 px.
+jv demande des icônes plus travaillées (2026-11-29) ; 3 nouvelles propositions dans le style des
+icônes de l'atelier (chêne isométrique, pastille bleue), `icones-v2/planche.png` : A (la pièce
+revient au contact), B ★ (clé sur l'assemblage), C (assemblage remis au contact).
 
 Textes : professionnels, concis (règle du 2026-11-25). Exemples :
 
@@ -409,38 +425,38 @@ Textes : professionnels, concis (règle du 2026-11-25). Exemples :
 - Coût : `DrawnBounds` évite de relire les sources ; un `plan_error` par assemblage du groupe ; à
   mesurer sur un meuble réel (grille répétée de l'ADR 0045).
 
-## 12. Questions pour jv
+## 12. Réponses de jv (2026-11-29) et questions restantes
 
-★ = recommandation.
+Réponses :
 
-- **Q1 Déclenchement** : (a) ★ proposé automatiquement au retour dans l'atelier ou à la fin de
-  l'édition du dessin, plus la commande ; (b) commande seulement.
+- **Q1 Déclenchement** : proposé automatiquement quand il y a quelque chose à réparer, plus la
+  commande (« oui si besoin »).
+- **Q3 Boucle** : aucune règle par défaut, la question est posée à l'utilisateur (§ 4.7, étape 7).
+- **Compensation** (U4) : oui, les faces inchangées du dessin restent en place.
+- **Q4 Répétition** : garder l'entraxe.
+- **Q6 Conflit** : lister et proposer une solution (§ 4.7, tableau des conflits).
+- **Maquette** : A. Icône : nouvelles propositions plus travaillées (§ 8).
+
+Questions restantes (★ = recommandation) :
+
 - **Q2 Pièce tenue d'un seul côté** (traverse sous un plateau qui descend) : (a) ★ elle suit ;
-  (b) elle s'allonge.
-- **Q3 Boucle** (U1, U2) : (a) ★ garder les cotes extérieures (les pièces retenues des deux côtés
-  s'allongent ou se raccourcissent) ; (b) garder l'intérieur (les pièces sont poussées). L'autre
-  règle reste au choix.
-- **Q3 bis Compensation** : (a) ★ les faces inchangées du dessin restent en place (U4) et un
-  dessin seulement déplacé ne bouge rien (U13) ; (b) coin bas fixe, comme aujourd'hui.
-- **Q4 Pas d'une répétition** quand la cote de la source change sur son axe : (a) ★ garder le pas
-  (entraxe) ; (b) garder l'espace entre les copies.
+  (b) elle s'allonge ; (c) demander aussi.
+- **Q3 bis Dessin seulement déplacé** dans son corps, mêmes cotes (U13) : (a) ★ rien ne bouge dans
+  le meuble ; (b) la pièce suit le déplacement du dessin.
 - **Q5 Pièces de bois** (cote changée par l'éditeur de propriétés, une expression, un tableur) :
   (a) ★ plus tard, avec le même résolveur ; (b) dès ce jalon.
-- **Q6 Conflit** : (a) ★ appliquer le reste et laisser défaits les assemblages en conflit
-  (listés) ; (b) ne rien écrire pour le groupe touché.
 - **Q7 Pièces « à fleur » sans contact** (dessus en applique, rive de feuillure) : (a) ★ gardées à
   fleur si possible ; (b) ignorées.
 - **Q8 Pièces posées sans assemblage** : (a) ★ ne suivent pas ; (b) suivent si elles touchent la
   face qui bouge.
 - **Q9 `ProfileThickness` changée dans le panneau de la pièce** : (a) ★ même proposition, à la
   fermeture du panneau ; (b) encadré dans le panneau, comme l'épaisseur de l'ADR 0060.
-- **Q10 Répétition sous « Suivre le redimensionnement »** : (a) ★ conflit expliqué dans ce jalon,
-  traité plus tard ; (b) traité dès ce jalon.
-- **Q11 Coulisse** dont le jeu change (côté de caisson converti épaissi) : (a) ★ le tiroir est
-  déplacé pour garder le jeu de ce côté, l'autre jeu devient un conflit si la coulisse opposée ne
-  tient plus ; (b) toujours un conflit.
-- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : (a) ★ compensation proposée
-  aussi (la pièce reste en place) ; (b) rien.
+- **Q10 Répétition sous « Suivre le redimensionnement »** : (a) ★ conflit avec la solution
+  « Décocher » dans ce jalon, traitement complet plus tard ; (b) traité dès ce jalon.
+- **Q11 Coulisse** dont le jeu change : (a) ★ le tiroir est déplacé pour garder le jeu de ce côté,
+  l'autre jeu devient un conflit si la coulisse opposée ne tient plus ; (b) toujours un conflit.
+- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : (a) ★ compensation appliquée
+  aussi, sans panneau (la pièce reste en place, message dans la vue rapport) ; (b) rien.
 - **Q13 Pièce « fixe »** (propriété pour imposer qu'une pièce ne bouge jamais, montant fixé au
   mur) : (a) ★ plus tard ; (b) dès ce jalon.
-- **Q14 Maquette** : A ★, B ou C ; icône A, B ★ ou C.
+- **Q15 Icône** : A, B ★ ou C (`icones-v2/planche.png`).
