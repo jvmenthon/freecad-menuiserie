@@ -244,7 +244,8 @@ def test_profil_d_arete_et_objet_de_l_utilisateur(undoable: Any) -> None:
     where = box.getGlobalPlacement()
     doc.clearUndos()
     messages = delete(doc, furniture)
-    assert workshop(doc) == []  # profil d'arête et pièce usinée compris
+    outside = sorted(desk.parts[m].Name for m in ("JD", "V"))  # hors de l'ensemble : restent
+    assert workshop(doc) == outside  # profil d'arête et pièce usinée compris
     assert doc.getObject("Boite") is not None and box.getParentGeoFeatureGroup() is None
     assert box.getGlobalPlacement().isSame(where, 1e-6)
     assert any(box.Label in m for m in messages)
