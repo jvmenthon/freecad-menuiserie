@@ -179,7 +179,9 @@ avec un **écart gardé** (0 au contact) :
 | Coulisse | face du côté de caisson ~ face du côté de tiroir, **jeu gardé** |
 | Taquets (hôte et invitée en vis-à-vis, ou même pièce), pieds (même pièce) | **aucun lien** |
 
-Les fonctions existantes de `_bridge` sont réutilisées, pas réécrites. Une **Distance gardée**
+Les fonctions existantes de `_bridge` sont réutilisées, pas réécrites. Les liens sont lus sur l'**état d'avant** :
+la pièce modifiée à ses anciennes cotes, au même `Placement` (son coin bas n'a pas bougé tant que
+la compensation n'est pas écrite), ses partenaires à leur place actuelle. Une **Distance gardée**
 (ADR 0022) donne un lien de même nature (écart mesuré). Un lien dont la normale n'est pas un axe
 du repère de résolution (pièce en biais, ADR 0024) **soude** les deux pièces : mêmes écarts sur les
 trois axes pour leurs six faces, aucune déformation.
