@@ -23,7 +23,7 @@ des autres d'abord, pour ne laisser aucun pointeur mort (PR #204).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -39,15 +39,22 @@ from freecad.menuiserie.features.furniture_entry import relocate
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import machined_part_of
-from freecad.menuiserie.features.repeat import is_repeat, sources_of
+from freecad.menuiserie.features.repeat import copies_of, is_copy, is_repeat, sources_of
 from freecad.menuiserie.features.repeat_members import descendants_of
+from freecad.menuiserie.features.shaped_part import is_timber
 
 __all__ = ["delete_with_contents", "top_furnitures"]
 
 _MOVED_OUT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "« {label} » n'est pas une pièce de l'ensemble supprimé : il sort du Std Part « {part} » "
-    "et garde sa place.",
+    "« {label} » ne fait pas partie de l'ensemble supprimé : sorti du Std Part « {part} », à la "
+    "même place.",
+)
+
+_COPIES_KEPT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Copies de « {label} » hors de la suppression : {count}, conservées et dissociées de la "
+    "répétition.",
 )
 
 
@@ -56,7 +63,9 @@ def top_furnitures(furnitures: Sequence[DocumentObject]) -> list[DocumentObject]
     sous-ensemble choisi avec son parent part avec lui), sans doublon, dans l'ordre."""
     chosen = {obj.Name: obj for obj in furnitures if is_furniture(obj)}
     inner = {item.Name for obj in chosen.values() for item in descendants_of(obj)}
-    return [obj for name, obj in chosen.items() if name not in inner]
+    tops = [obj for name, obj in chosen.items() if name not in inner]
+    # document forgé où des ensembles se contiennent l'un l'autre : le premier les emporte tous
+    return tops or list(chosen.values())[:1]
 
 
 def _names(objects: Sequence[DocumentObject]) -> list[str]:
@@ -83,27 +92,31 @@ def _around(pieces: Sequence[DocumentObject]) -> tuple[list[DocumentObject], ...
     return machined, profiles, joints
 
 
-def _empty_std_parts(doc: Document, parts: Sequence[DocumentObject]) -> list[str]:
+def _empty_std_parts(doc: Document, parts: Sequence[str], quiet: Collection[str]) -> list[str]:
     """Std Parts ``parts`` (les plus profonds d'abord) supprimés ; ce qui y reste (objet de
-    l'utilisateur) sort d'abord dans le conteneur du Std Part, à la même position. Renvoie les
-    messages traduits."""
+    l'utilisateur, source d'une pièce en bois) sort d'abord dans le conteneur du Std Part, à la
+    même position. Renvoie les messages traduits (aucun pour les objets ``quiet`` : sources des
+    pièces en bois supprimées)."""
     messages: list[str] = []
-    for part in parts:
-        if doc.getObject(part.Name) is None:
+    for name in parts:
+        part = doc.getObject(name)
+        if part is None:
             continue
         rest = [obj for obj in part.Group if obj.TypeId != "App::Origin"]
         if rest:
             relocate(rest, part.getParentGeoFeatureGroup())
             params = {"part": str(part.Label)}
-            messages += [translated(_MOVED_OUT, {**params, "label": str(o.Label)}) for o in rest]
+            told = [obj for obj in rest if obj.Name not in quiet]
+            messages += [translated(_MOVED_OUT, {**params, "label": str(o.Label)}) for o in told]
         doc.removeObject(part.Name)
     return messages
 
 
 def _without_source(doc: Document, name: str) -> bool:
-    """Vrai si la répétition ``name`` est encore là mais n'a plus de source."""
+    """Vrai si la répétition ``name`` est encore là, sans source ni copie liée (une copie restée
+    liée, faute d'avoir pu être dissociée, disparaîtrait avec elle : la répétition reste)."""
     repeat = doc.getObject(name)
-    return repeat is not None and not sources_of(repeat)
+    return repeat is not None and not sources_of(repeat) and not copies_of(repeat)
 
 
 @dataclass(frozen=True)
@@ -119,13 +132,13 @@ class _Contents:
     pieces: list[str]
     repeats: list[str]  # répétitions d'une source supprimée (supprimées si sans source)
     sources: list[str]  # sources des pièces en bois, réaffichées
-    parts: list[DocumentObject]  # Std Parts, les plus profonds d'abord
+    parts: list[str]  # Std Parts, les plus profonds d'abord
 
 
 def _contents(tops: Sequence[DocumentObject]) -> _Contents:
     trees = [item for top in tops for item in (top, *descendants_of(top))]
     furnitures = [obj for obj in trees if is_furniture(obj)]
-    pieces = [obj for obj in trees if not is_furniture(obj)]
+    pieces = [obj for obj in trees if is_timber(obj)]  # jamais un objet d'un autre atelier
     names = frozenset(obj.Name for obj in trees)
     machined, profiles, joints = _around(pieces)
     doc = tops[0].Document
@@ -135,15 +148,26 @@ def _contents(tops: Sequence[DocumentObject]) -> _Contents:
         joints=list({obj.Name: obj for obj in joints}.values()),
         machined=_names(machined),
         furnitures=_names(furnitures),
-        pieces=_names(pieces),
+        pieces=_names(sorted(pieces, key=lambda obj: not is_copy(obj))),  # copies d'abord
         repeats=[
             obj.Name
             for obj in doc.Objects
             if is_repeat(obj) and {src.Name for src in sources_of(obj)} & names
         ],
         sources=_names([s for o in pieces if (s := getattr(o, "Source", None)) is not None]),
-        parts=[found for obj in reversed(furnitures) if (found := std_part_of(obj)) is not None],
+        parts=_names([f for obj in reversed(furnitures) if (f := std_part_of(obj)) is not None]),
     )
+
+
+def _kept_copies(doc: Document, names: frozenset[str]) -> list[str]:
+    """Messages traduits : copies de répétition **hors** de la suppression dont la source est
+    supprimée ; elles restent, dissociées (lu avant toute modification)."""
+    counts: dict[str, int] = {}
+    for obj in doc.Objects:
+        source = getattr(obj, "RepeatSource", None) if is_copy(obj) else None
+        if source is not None and source.Name in names and obj.Name not in names:
+            counts[str(source.Label)] = counts.get(str(source.Label), 0) + 1
+    return [translated(_COPIES_KEPT, {"label": k, "count": str(n)}) for k, n in counts.items()]
 
 
 def _prepare(tops: Sequence[DocumentObject], contents: _Contents) -> None:
@@ -160,12 +184,14 @@ def _prepare(tops: Sequence[DocumentObject], contents: _Contents) -> None:
 
 def delete_with_contents(furnitures: Sequence[DocumentObject]) -> list[str]:
     """Supprime les ensembles ``furnitures`` avec tout leur contenu (voir le module). Renvoie
-    les messages traduits (objets de l'utilisateur sortis d'un Std Part)."""
+    les messages traduits (copies de répétition conservées, objets de l'utilisateur sortis d'un
+    Std Part)."""
     tops = top_furnitures(furnitures)
     if not tops:
         return []
     doc: Document = tops[0].Document
     contents = _contents(tops)
+    messages = _kept_copies(doc, contents.names)
     _prepare(tops, contents)
     remove_touching(doc, contents.names)
     _remove(doc, contents.profiles)
@@ -177,4 +203,4 @@ def delete_with_contents(furnitures: Sequence[DocumentObject]) -> list[str]:
         source = doc.getObject(name)
         if source is not None and name not in contents.names:
             source.Visibility = True
-    return _empty_std_parts(doc, contents.parts)
+    return [*messages, *_empty_std_parts(doc, contents.parts, contents.sources)]

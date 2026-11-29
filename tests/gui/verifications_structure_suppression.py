@@ -13,6 +13,7 @@ from typing import Any
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
+from freecad.menuiserie import api
 from freecad.menuiserie.core.structure_menu import Action
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_container import is_std_part, is_workshop
@@ -41,11 +42,14 @@ def _apres(bureau: Bureau, avant: list[str], questions: list[Any], quoi: str) ->
     doc.undo()
     doc.recompute()
     traiter()
-    return [
-        *problemes,
+    problemes += [
         *ecarts(f"{quoi} : Ctrl+Z rend tout", _contenu(doc), avant),
         *ecarts(f"{quoi} : pièce reliée", furniture_of(bureau.parts["P"]), bureau.furniture),
     ]
+    doc.redo()  # l'observateur du Std Part (atelier actif) ne doit rien réécrire
+    doc.recompute()
+    traiter()
+    return problemes + ecarts(f"{quoi} : Ctrl+Y supprime à nouveau", _contenu(doc), [])
 
 
 def _preparer(bureau: Bureau) -> list[str]:
@@ -90,6 +94,23 @@ def _verifier_touche(bureau: Bureau, dock: Any, arbre: Any, _synchro: StructureS
     return problemes + _apres(bureau, avant, questions, "Suppr")
 
 
+def _verifier_melee(bureau: Bureau, dock: Any, _arbre: Any, _synchro: StructureSync) -> list[str]:
+    """Ensemble et pièce libre choisis ensemble : l'ensemble par l'atelier, puis la pièce par la
+    suppression de FreeCAD (deux entrées d'annulation)."""
+    libre = api.make_wood_part(600, 300, 18, "chene", mark="Libre", doc=bureau.doc)
+    nom = libre.Name
+    _preparer(bureau)
+    with choix_de_suppression(True) as questions:
+        actions_de(dock).run_action(Action.DELETE, [bureau.furniture.Name, nom])
+        traiter()
+    doc = bureau.doc
+    return [
+        *ecarts("mêlée : aucune fenêtre", questions, []),
+        *ecarts("mêlée : tout est supprimé", [_contenu(doc), doc.getObject(nom)], [[], None]),
+        *ecarts("mêlée : deux entrées d'annulation", len(doc.UndoNames), 2),
+    ]
+
+
 def verifier_structure_supprimer_ensemble() -> list[str]:
     return avec_panneau(_verifier_menu)
 
@@ -98,7 +119,12 @@ def verifier_structure_touche_suppr() -> list[str]:
     return avec_panneau(_verifier_touche)
 
 
+def verifier_structure_suppression_melee() -> list[str]:
+    return avec_panneau(_verifier_melee)
+
+
 VERIFICATIONS_STRUCTURE_SUPPRESSION: tuple[Callable[[], list[str]], ...] = (
     verifier_structure_supprimer_ensemble,
     verifier_structure_touche_suppr,
+    verifier_structure_suppression_melee,
 )

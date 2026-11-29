@@ -39,7 +39,9 @@ d'autres objets (PR #204).
      membres restants (ADR 0065) ; un sous-ensemble choisi avec son parent part avec lui ;
    - répétition : une répétition interne à l'ensemble part avec lui ; les copies d'un ensemble
      source supprimé restent, dissociées (ADR 0043), et la répétition sans source est supprimée ;
-     une copie d'ensemble supprimée emporte ses copies de membres ;
+     une copie d'ensemble supprimée emporte ses copies de membres (la répétition garde son nombre
+     de copies : la modifier les recrée, comme après la suppression d'une copie à la main) ; une
+     répétition dont une copie n'a pas pu être dissociée (cycle avec une formule) est gardée ;
    - pièce en bois : sa source (esquisse, corps) est gardée et réaffichée ;
    - objet de l'utilisateur rangé dans un Std Part supprimé : il en sort, à la même position
      globale, avec un message dans la vue rapport.
@@ -51,9 +53,18 @@ d'autres objets (PR #204).
 
 ## Conséquences
 
-- Plus de fenêtre pour supprimer un ensemble depuis le panneau ; le Ctrl+Z est la sécurité.
+- Pas de confirmation, choix assumé (réduction des fenêtres, PR #204) : le Ctrl+Z est la
+  sécurité, tant que l'historique n'est pas vidé ni le document fermé. Une fenêtre de
+  confirmation serait une nouvelle interface (trois maquettes à présenter à jv d'abord).
+- La vue rapport cite les copies de répétition conservées (dissociées) et les objets sortis d'un
+  Std Part. Un objet d'un autre atelier qui porterait le lien `Furniture` d'un membre n'est
+  jamais supprimé : seules les pièces de l'atelier le sont.
 - Un objet d'un autre atelier qui citait une pièce supprimée (lien, expression) perd ce lien sans
   avertissement de FreeCAD (sa fenêtre « dépendances » n'est pas ouverte) ; Ctrl+Z le rend.
 - Sélection mêlée : deux entrées d'annulation (ensembles, puis autres lignes).
+- Touche Suppr refusée (panneau de tâche ouvert, objet d'un autre atelier) : la raison est
+  écrite dans la barre d'état et la vue rapport, sans fenêtre.
+- Rétablir (Ctrl+Y) une suppression rejoue la transaction : l'observateur des Std Parts
+  (ADR 0038, 0061) ne compense plus rien pendant une annulation ou un rétablissement.
 - Le comportement diffère entre le panneau et l'arbre natif (point 5), comme voulu : l'arbre
   natif reste celui de FreeCAD (ADR 0007).

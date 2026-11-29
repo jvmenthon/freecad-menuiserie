@@ -36,6 +36,22 @@ def test_deux_ensembles_dans_l_ordre_choisi() -> None:
     )
 
 
+def test_liste_vide_et_cle_inconnue() -> None:
+    assert split_delete(make_facts(), []) == ((), ())
+    assert split_delete(make_facts(), ["Inconnu", "Armoire"]) == (("Armoire",), ("Inconnu",))
+
+
+def test_repetition_choisie_avec_un_ensemble() -> None:
+    facts = make_facts(repeats={"Repeat": "Répétition"})
+    assert split_delete(facts, ["Repeat", "Bureau"]) == (("Bureau",), ("Repeat",))
+
+
+def test_ensembles_qui_se_contiennent_l_un_l_autre() -> None:
+    """Document forgé : le premier choisi les emporte (jamais une touche sans effet)."""
+    facts = make_facts(furnitures=frozenset({"A", "B"}), parent={"A": "B", "B": "A"})
+    assert split_delete(facts, ["B", "A"]) == (("B",), ())
+
+
 def test_touche_suppr_dans_le_panneau() -> None:
     """Suppr passe par l'entrée « Supprimer » du menu (mêmes refus), pas par le raccourci global
     de FreeCAD qui supprimerait l'ensemble seul."""

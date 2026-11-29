@@ -65,8 +65,9 @@ def _shift(furniture: DocumentObject, shift: App.Vector) -> None:
 def std_part_deleted(part: DocumentObject) -> list[str]:
     """Compense la suppression du Std Part ``part`` (ses objets y sont encore rangés) ; renvoie
     les avertissements traduits. Sans effet si ``part`` n'est pas un Std Part qui contient un
-    ensemble et d'autres objets."""
-    if not is_std_part(part):
+    ensemble et d'autres objets, et pendant une annulation, un rétablissement ou une restauration
+    (les écritures de la compensation sont rejouées par la transaction elle-même)."""
+    if not is_std_part(part) or restoring_or_undoing(part):
         return []
     furnitures = [obj for obj in part.Group if is_furniture(obj)]
     objects = [obj for obj in part.Group if positioned(obj)]

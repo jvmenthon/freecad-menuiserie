@@ -325,6 +325,8 @@ def split_delete(facts: MoveFacts, keys: Sequence[str]) -> tuple[tuple[str, ...]
     chosen = list(dict.fromkeys(keys))
     picked = {key for key in chosen if key in facts.furnitures}
     tops = tuple(key for key in chosen if key in picked and not picked & set(facts.chain(key)))
+    if picked and not tops:  # document forgé : ensembles qui se contiennent l'un l'autre
+        tops = (next(key for key in chosen if key in picked),)
     others = tuple(
         key for key in chosen if key not in picked and not set(tops) & set(facts.chain(key))
     )

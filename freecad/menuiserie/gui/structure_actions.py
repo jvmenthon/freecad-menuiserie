@@ -44,7 +44,7 @@ from freecad.menuiserie.core.structure_menu import Action, MenuEntry, menu_entri
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_members import member_object
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat import repeats_of
 from freecad.menuiserie.features.structure_facts import facts_of
 from freecad.menuiserie.gui import dissociate_confirm
@@ -184,7 +184,7 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
         ``ShortcutOverride`` est accepté pour que la touche arrive à l'arbre plutôt qu'au
         raccourci global de FreeCAD (Suppr supprimerait sinon l'ensemble seul) ; la touche avec
         un modificateur (Ctrl, Maj, Alt) est laissée aux raccourcis."""
-        if watched is not self._tree:
+        if watched is not self._tree or self._renaming:  # boîte « Renommer » ouverte : rien
             return False
         action = _KEY_ACTIONS.get(getattr(event, "key", lambda: None)())
         if action is None or event.modifiers() != QtCore.Qt.NoModifier:
@@ -193,12 +193,24 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
             event.accept()
             return True
         if event.type() == QtCore.QEvent.KeyPress:
-            renaming = action is Action.RENAME and self._renaming
-            if not event.isAutoRepeat() and not renaming:
+            if not event.isAutoRepeat():
                 keys = selected_keys(self._tree)
-                later(partial(report_errors, self.run_action, action, keys))
+                later(partial(report_errors, self._run_key, action, keys))
             return True
         return False
+
+    def _run_key(self, action: Action, keys: Sequence[str]) -> None:
+        """Touche du clavier : l'entrée du menu, ou la raison de son refus (barre d'état et vue
+        rapport, comme une commande grisée), pour qu'une touche ne soit jamais muette."""
+        if self.run_action(action, keys):
+            return
+        facts = current_facts()
+        entries = menu_entries(facts, keys) if facts is not None else []
+        entry = next((e for e in entries if e.action is action), None)
+        reason = decision_text(entry.decision) if entry is not None else translated(NO_DOCUMENT)
+        if reason:  # pas de boîte : une touche refusée ne doit pas ouvrir de fenêtre
+            report_warning(reason)
+            show_notices([reason])
 
     # --- Glisser-déposer ------------------------------------------------------------------
 
