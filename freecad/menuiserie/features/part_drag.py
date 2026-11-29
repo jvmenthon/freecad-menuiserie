@@ -16,10 +16,11 @@ sont l'affaire de ``gui/``.
 
 Points d'extension :
 
-- pièce en bois (``ShapedPart``, #87) : ses cotes sont celles du dessin (sorties), donc pas de
-  poignée (:func:`can_resize`, seul endroit qui décide des poignées d'une pièce) ; elle se
-  déplace comme une pièce de bois, par ``Placement`` ; la famille (massif ou panneau) ne décide
-  que de l'épaisseur (module ``drag_limits``) ;
+- pièce en bois (``ShapedPart``, #87) : ses cotes sont celles du dessin (sorties), donc ses
+  poignées sont grisées (:func:`drag_limits`, seul endroit qui décide des poignées d'une pièce ;
+  ``drag_blockers`` donne la raison) ; elle se déplace comme une pièce de bois, par
+  ``Placement`` ; la famille (massif ou panneau) ne décide que de l'épaisseur (module
+  ``drag_limits``) ;
 - Distance gardée (DI-c, B6) : au relâchement, la ``Value`` des Distances de la pièce prend la
   distance nouvelle (:func:`end_drag`, avant la liaison de l'ensemble) ; Échap la rétablit.
 """
@@ -46,7 +47,6 @@ from freecad.menuiserie.features.drag_joints import (
 from freecad.menuiserie.features.drag_limits import (
     PLACEMENT_BASE,
     DragLimits,
-    can_resize,
     drag_limits,
     panel_steps,
 )
@@ -79,7 +79,6 @@ __all__ = [
     "DragLimits",
     "DragMemento",
     "begin_drag",
-    "can_resize",
     "drag_limits",
     "end_drag",
     "move_part",

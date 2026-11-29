@@ -11,10 +11,11 @@ from typing import Final
 import FreeCAD as App
 
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE
-from freecad.menuiserie.core.magnet import THICKNESS_AXIS
+from freecad.menuiserie.core.magnet import Blocker
 from freecad.menuiserie.core.thickness_steps import thickness_steps
 from freecad.menuiserie.features import user_dimensions
 from freecad.menuiserie.features.distance import AXES, distances_touching
+from freecad.menuiserie.features.drag_blockers import blocked_sizes
 from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
 from freecad.menuiserie.features.furniture_bindings import workshop_expressions
 from freecad.menuiserie.features.library import get_library
@@ -23,7 +24,7 @@ from freecad.menuiserie.features.snap_geometry import to_vec3
 from freecad.menuiserie.features.thickness_common import SIZE_PROPS
 from freecad.menuiserie.features.wood_part_schema import part_kind
 
-__all__ = ["PLACEMENT_BASE", "DragLimits", "can_resize", "drag_limits", "panel_steps"]
+__all__ = ["PLACEMENT_BASE", "DragLimits", "drag_limits", "panel_steps"]
 
 PLACEMENT_BASE: Final = ("Placement.Base.x", "Placement.Base.y", "Placement.Base.z")
 _WHOLE_PLACEMENT: Final = ("Placement", "Placement.Base")
@@ -35,19 +36,14 @@ class DragLimits:
 
     ``fixed_axes`` : axes de la pièce (0 = X, 1 = Y, 2 = Z) dont une formule **de
     l'utilisateur** pilote la position (aucune flèche) ; ``resizable_axes`` : axes dont une
-    poignée est permise (l'axe 2, l'épaisseur : massif, ou panneau qui a des épaisseurs
-    standard, par crans, :func:`panel_steps`), vide si la pièce est verrouillée ou si ses cotes
-    ne se tirent pas (:func:`can_resize`)."""
+    poignée est permise (l'axe 2, l'épaisseur : massif, ou panneau par crans d'épaisseur
+    standard, :func:`panel_steps`), vide si la pièce est verrouillée (``Locked``, ADR 0019) ou en
+    bois (cotes du dessin, #87) ; ``locked_sizes`` : les autres axes, chacun avec la raison
+    traduite (titre, explication, piste) de sa poignée grisée (ADR 0068)."""
 
     fixed_axes: frozenset[int] = frozenset()
     resizable_axes: frozenset[int] = frozenset()
-
-
-def can_resize(part: DocumentObject) -> bool:
-    """Vrai si des poignées sont permises sur la brute ``part`` : pas si elle est verrouillée
-    (``Locked``, ADR 0019, B5), ni si c'est une pièce en bois : ses cotes sont celles du dessin
-    (#87)."""
-    return not (bool(getattr(part, "Locked", False)) or is_shaped_part(part))
+    locked_sizes: tuple[tuple[int, Blocker], ...] = ()
 
 
 def _solid(part: DocumentObject) -> bool:
@@ -77,6 +73,11 @@ def _stepped(part: DocumentObject) -> bool:
     """Vrai si le panneau ``part`` a des crans ; le fichier personnel n'est lu que si son
     matériau n'a aucune épaisseur standard (appelé à chaque pas de la souris)."""
     return bool(_standard(part)) or bool(panel_steps(part))
+
+
+def _thickness_mm(part: DocumentObject) -> float:
+    """Épaisseur de la brute ``part`` en mm (0 si elle n'en a pas), citée par l'infobulle."""
+    return float(getattr(getattr(part, "Thickness", None), "Value", 0.0))
 
 
 def _user_expressions(part: DocumentObject) -> set[str]:
@@ -114,9 +115,13 @@ def drag_limits(part: DocumentObject) -> DragLimits:
     coordinates = _fixed_coordinates(user) | _driven_gap_coordinates(part)
     rotation = part.Placement.Rotation
     fixed = frozenset(i for i in range(3) if _coordinates(i, rotation) & coordinates)
-    if not can_resize(part):
-        return DragLimits(fixed, frozenset())
-    sizes = frozenset(i for i, prop in enumerate(SIZE_PROPS) if prop not in user)
-    if not _solid(part) and not _stepped(part):
-        sizes -= {THICKNESS_AXIS}
-    return DragLimits(fixed, sizes - fixed)
+    blocked = blocked_sizes(
+        locked=bool(getattr(part, "Locked", False)),
+        shaped=is_shaped_part(part),
+        formulas=tuple(prop in user for prop in SIZE_PROPS),
+        fixed=fixed,
+        panel=not _solid(part) and not _stepped(part),  # panneau sans aucun cran
+        thickness=_thickness_mm(part),
+    )
+    resizable = frozenset(range(3)) - {axis for axis, _ in blocked}
+    return DragLimits(fixed, resizable, blocked)
