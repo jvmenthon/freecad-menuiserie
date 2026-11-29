@@ -18,8 +18,9 @@ from freecad.menuiserie.core.user_dimensions import (
     dimensions_to_text,
     with_sheet,
     with_thickness,
+    without_sheet,
+    without_thickness,
 )
-
 
 MDF: Final = (("mdf", (12.0, 19.0)),)
 
@@ -123,3 +124,38 @@ def test_liste_pleine() -> None:
     with pytest.raises(TemplatedError, match="Trop de valeurs"):
         with_thickness(full, "mdf", 99.5)
     assert with_thickness(full, "chene", 99.5).thicknesses_of("chene") == (99.5,)
+
+
+def test_epaisseur_aux_bornes() -> None:
+    assert with_thickness(UserDimensions(), "mdf", 0.1).thicknesses_of("mdf") == (0.1,)
+    assert with_thickness(UserDimensions(), "mdf", 300.0).thicknesses_of("mdf") == (300.0,)
+    with pytest.raises(TemplatedError, match="comprise entre"):
+        with_thickness(UserDimensions(), "mdf", 0.09)  # juste sous le minimum
+    with pytest.raises(TemplatedError, match="comprise entre"):
+        with_thickness(UserDimensions(), "mdf", 300.1)
+
+
+def test_format_aux_bornes() -> None:
+    assert with_sheet(UserDimensions(), 0.1, 20000.0).sheets == ((0.1, 20000.0),)
+    with pytest.raises(TemplatedError, match="comprises entre"):
+        with_sheet(UserDimensions(), 0.09, 100.0)
+    with pytest.raises(TemplatedError, match="comprises entre"):
+        with_sheet(UserDimensions(), 100.0, 20000.1)
+
+
+def test_suppression_d_une_epaisseur() -> None:
+    dimensions = UserDimensions((("cp-bouleau", (8.0,)), *MDF), ((2800.0, 2070.0),))
+    expected = UserDimensions((("cp-bouleau", (8.0,)), ("mdf", (12.0,))), ((2800.0, 2070.0),))
+    assert without_thickness(dimensions, "mdf", 19.0) == expected
+    assert without_thickness(dimensions, "mdf", 19.02) == expected  # à 0,05 mm près
+    assert without_thickness(dimensions, "mdf", 22.0) == dimensions  # absente : rien ne change
+    assert without_thickness(dimensions, "chene", 12.0) == dimensions  # autre matériau
+    emptied = without_thickness(dimensions, "cp-bouleau", 8.0)
+    assert emptied.thicknesses == MDF  # matériau sans épaisseur : retiré de la liste
+
+
+def test_suppression_d_un_format() -> None:
+    dimensions = UserDimensions(MDF, ((2000.0, 1000.0), (2800.0, 2070.0)))
+    assert without_sheet(dimensions, 2800.0, 2070.0).sheets == ((2000.0, 1000.0),)
+    assert without_sheet(dimensions, 2800.0, 2000.0) == dimensions  # largeur différente
+    assert without_sheet(dimensions, 2800.0, 2070.0).thicknesses == MDF
