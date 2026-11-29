@@ -34,7 +34,11 @@ def workshop(doc: Any) -> list[str]:
 def delete(doc: Any, *furnitures: Any) -> tuple[str, ...]:
     """Comme le panneau : une transaction pour toute la suppression."""
     doc.openTransaction("Supprimer l'ensemble")
-    messages: tuple[str, ...] = api.delete_furniture(list(furnitures))
+    try:
+        messages: tuple[str, ...] = api.delete_furniture(list(furnitures))
+    except Exception:
+        doc.abortTransaction()
+        raise
     doc.commitTransaction()
     doc.recompute()
     return messages
@@ -63,7 +67,7 @@ def undoable(document: Any) -> Any:
 
 def test_tout_le_bureau_disparait_et_revient_d_un_ctrl_z(bureau: Any) -> None:
     doc = bureau.doc
-    doc.UndoMode = 1
+    doc.UndoMode = 1  # le bureau est construit avant : pas de fixture « undoable »
     doc.recompute()
     names, before = workshop(doc), geometry(doc)
     assert delete(doc, bureau.furniture) == ()
@@ -77,44 +81,52 @@ def test_tout_le_bureau_disparait_et_revient_d_un_ctrl_z(bureau: Any) -> None:
     assert stale_or_invalid(doc) == []
 
 
-def test_sous_ensemble_seul_le_parent_reste_relie(bureau: Any) -> None:
+def drawer_names(bureau: Any) -> tuple[Any, list[str]]:
+    """Sous-ensemble « Tiroir » (joues et voile, assemblés : ensemble, ADR 0038) du bureau,
+    historique vidé ; noms de ce qu'il emporte, lus avant (un objet supprimé ne se lit plus)."""
     doc = bureau.doc
     doc.UndoMode = 1
-    chosen = [bureau.shown(m) for m in ("JG", "JD", "V")]  # assemblées : ensemble (ADR 0038)
-    sub, _ = api.make_furniture(chosen, "Tiroir")
+    sub, _ = api.make_furniture([bureau.shown(m) for m in ("JG", "JD", "V")], "Tiroir")
     doc.recompute()
     doc.clearUndos()
     gone = [bureau.parts[m].Name for m in ("JG", "JD", "V")] + [j.Name for j in bureau.joints]
-    gone += [sub.Name, container.std_part_of(sub).Name]  # lus avant : supprimés, plus lisibles
-    still = {bureau.parts["P"].Name}
-    kept = {n: v for n, v in geometry(doc).items() if n in still}
+    return sub, [*gone, sub.Name, container.std_part_of(sub).Name]
+
+
+def test_sous_ensemble_seul_le_parent_reste_relie_et_recale(bureau: Any) -> None:
+    doc, plateau = bureau.doc, bureau.parts["P"]
+    sub, gone = drawer_names(bureau)
+    plateau_before = geometry(doc)[plateau.Name]
     delete(doc, sub)
     assert [doc.getObject(n) for n in gone] == [None] * len(gone)
-    assert doc.getObject(bureau.furniture.Name) is not None
-    left = {m.Name for m in bindings.members_of(bureau.furniture)}
-    assert left == {bureau.parts["P"].Name}
-    assert {n: v for n, v in geometry(doc).items() if n in kept} == kept  # rien n'a bougé
-    box = envelope([bureau.parts["P"]])  # boîte recalée sur le plateau seul (ADR 0065)
+    assert {m.Name for m in bindings.members_of(bureau.furniture)} == {plateau.Name}
+    assert geometry(doc)[plateau.Name] == plateau_before  # le plateau n'a pas bougé
+    box = envelope([plateau])  # boîte recalée sur le plateau seul (ADR 0065)
     furniture = bureau.furniture
     sizes = (furniture.Width.Value, furniture.Depth.Value, furniture.Height.Value)
     assert sizes == pytest.approx((box.XLength, box.YLength, box.ZLength))
     assert stale_or_invalid(doc) == []
+    furniture.Width = 1400  # le parent pilote encore sa pièce
+    doc.recompute()
+    assert stale_or_invalid(doc) == []
+
+
+def test_sous_ensemble_annuler_puis_retablir(bureau: Any) -> None:
+    doc = bureau.doc
+    sub, gone = drawer_names(bureau)
+    delete(doc, sub)
     undo(doc)
     assert [doc.getObject(n) is not None for n in gone] == [True] * len(gone)
     assert stale_or_invalid(doc) == []
-    doc.redo()  # rétablir : même résultat
+    doc.redo()
     doc.recompute()
     assert [doc.getObject(n) for n in gone] == [None] * len(gone)
-    assert stale_or_invalid(doc) == []
-    bureau.furniture.Width = 1400  # le parent pilote encore sa pièce
-    doc.recompute()
     assert stale_or_invalid(doc) == []
 
 
 def test_sous_ensemble_choisi_avec_son_parent_part_avec_lui(bureau: Any) -> None:
     doc = bureau.doc
-    sub, _ = api.make_furniture([bureau.shown(m) for m in ("JG", "JD", "V")], "Tiroir")
-    doc.recompute()
+    sub, _ = drawer_names(bureau)
     delete(doc, sub, bureau.furniture)
     assert workshop(doc) == []
     assert stale_or_invalid(doc) == []
@@ -131,12 +143,14 @@ def test_piece_du_dehors_assemblee_reste_a_sa_place(undoable: Any) -> None:
     furniture, _ = api.make_furniture([desk.shown(m) for m in ("P", "JG", "JD")], "Bureau")
     doc.recompute()
     doc.clearUndos()
+    taken = voile.getParentGeoFeatureGroup() == container.std_part_of(furniture)
     messages = delete(doc, furniture)
     assert doc.getObject(voile.Name) is not None
     assert api.machined_part_of(voile) is None  # plus aucun assemblage : brute seule
     assert voile.getGlobalPlacement().isSame(where, 1e-6)
     assert [o for o in doc.Objects if container.is_std_part(o)] == []
-    assert all(voile.Label in m for m in messages)  # seul le voile peut sortir du Std Part
+    # rangé dans le Std Part avec les joues (ADR 0038), le voile en sort : un message, le sien
+    assert len(messages) == int(taken) and all(voile.Label in m for m in messages)
     assert workshop(doc) == [voile.Name]
     assert stale_or_invalid(doc) == []
     undo(doc)
@@ -171,7 +185,7 @@ def test_copies_d_un_ensemble_source_restent_libres(undoable: Any) -> None:
     inside = sorted(m.Name for m in bindings.members_of(copy))
     kept = {n: v for n, v in geometry(doc).items() if n in inside}
     messages = delete(doc, source)
-    assert any("Copies de" in m and ": 1," in m for m in messages)
+    assert any(m.startswith("1 copie(s) de") for m in messages)
     assert doc.getObject(rep_name) is None  # plus de source : la répétition part
     assert doc.getObject(copy.Name) is not None and not repeat.is_copy(copy)
     assert sorted(m.Name for m in bindings.members_of(copy)) == inside

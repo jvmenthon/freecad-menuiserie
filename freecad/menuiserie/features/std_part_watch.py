@@ -21,7 +21,8 @@ Contenu gardé (réponse « Non » de FreeCAD) : l'objet ensemble ne reste pas s
 FreeCAD (pointeurs morts, PR #204) : :func:`left_furnitures` note les ensembles rangés dans le
 Std Part, puis l'interface appelle :func:`remove_left_furnitures` une fois la suppression finie,
 dans sa propre transaction « Supprimer l'ensemble » (deux entrées d'annulation). Un ensemble déjà
-supprimé avec le contenu (réponse « Oui ») est ignoré.
+supprimé avec le contenu (réponse « Oui ») est ignoré. Rien n'est fait pendant une annulation ou
+un rétablissement : la transaction rejoue elle-même la compensation (ADR 0074).
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ from freecad.menuiserie.features.furniture_members import detach_members
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat_links import detach_copies
 
-__all__ = ["left_furnitures", "remove_left_furnitures", "std_part_deleted"]
+__all__ = ["REMOVE_TRANSACTION", "left_furnitures", "remove_left_furnitures", "std_part_deleted"]
 
 _TURNED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",

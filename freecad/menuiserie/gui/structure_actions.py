@@ -46,6 +46,7 @@ from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_members import member_object
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat import repeats_of
+from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
 from freecad.menuiserie.gui import dissociate_confirm
 from freecad.menuiserie.gui.commands.base import report_refusal
@@ -63,16 +64,13 @@ _CREATE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un ensemble")
 _CREATE_SUB: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un sous-ensemble")
 _RENAME: Final = QT_TRANSLATE_NOOP("Menuiserie", "Renommer")
 _DISSOCIATE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dissocier la répétition")
-_DELETE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Supprimer l'ensemble")
 _DELETED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {label} » supprimé avec ses pièces (Ctrl+Z pour annuler)."
 )
+_KEY_ACTIONS: Final = {QtCore.Qt.Key_F2: Action.RENAME, QtCore.Qt.Key_Delete: Action.DELETE}
 _RENAME_PROMPT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Nouveau nom :")
 
 Handler = Callable[[MenuEntry], None]
-
-
-_KEY_ACTIONS: Final = {QtCore.Qt.Key_F2: Action.RENAME, QtCore.Qt.Key_Delete: Action.DELETE}
 
 
 def current_facts() -> MoveFacts | None:
@@ -414,7 +412,7 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
                 done = [translated(_DELETED, {"label": label}) for label in labels]
                 return [*done, *messages]
 
-            if run_in_transaction(doc, _DELETE, action) is None:
+            if run_in_transaction(doc, REMOVE_TRANSACTION, action) is None:
                 return  # refus : rien n'a changé, les autres lignes non plus
         Gui.Selection.clearSelection()
         rest = [key for key in others if doc.getObject(key) is not None]

@@ -53,8 +53,7 @@ _MOVED_OUT: Final = QT_TRANSLATE_NOOP(
 
 _COPIES_KEPT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Copies de « {label} » hors de la suppression : {count}, conservées et dissociées de la "
-    "répétition.",
+    "{count} copie(s) de « {label} » conservée(s), dissociée(s) de la répétition.",
 )
 
 
@@ -126,7 +125,7 @@ class _Contents:
 
     names: frozenset[str]  # ensembles et pièces (brutes)
     profiles: list[str]
-    joints: list[DocumentObject]
+    joints: list[str]
     machined: list[str]
     furnitures: list[str]  # les plus hauts d'abord : leurs pièces sont ensuite sans liaison
     pieces: list[str]
@@ -145,7 +144,7 @@ def _contents(tops: Sequence[DocumentObject]) -> _Contents:
     return _Contents(
         names=names,
         profiles=_names(profiles),
-        joints=list({obj.Name: obj for obj in joints}.values()),
+        joints=_names(joints),
         machined=_names(machined),
         furnitures=_names(furnitures),
         pieces=_names(sorted(pieces, key=lambda obj: not is_copy(obj))),  # copies d'abord
@@ -195,7 +194,8 @@ def delete_with_contents(furnitures: Sequence[DocumentObject]) -> list[str]:
     _prepare(tops, contents)
     remove_touching(doc, contents.names)
     _remove(doc, contents.profiles)
-    remove_joints(contents.joints)  # pièces usinées du dehors sans assemblage comprises
+    joints = [found for name in contents.joints if (found := doc.getObject(name)) is not None]
+    remove_joints(joints)  # pièces usinées du dehors sans assemblage comprises
     for names in (contents.machined, contents.furnitures, contents.pieces):
         _remove(doc, names)
     _remove(doc, [name for name in contents.repeats if _without_source(doc, name)])

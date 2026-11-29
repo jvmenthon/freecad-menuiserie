@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """« Supprimer » du panneau « Structure » (ADR 0074) : ensembles supprimés avec leur contenu,
-autres lignes par la suppression de FreeCAD (logique pure, garde-fous statiques)."""
+autres lignes par la suppression de FreeCAD (logique pure ; la touche Suppr est vérifiée
+hors écran, ``tests/gui/verifications_structure_suppression.py``)."""
 
 from __future__ import annotations
 
 from freecad.menuiserie.core.structure_actions import split_delete
-from tests.unit.aides import ROOT
 from tests.unit.test_structure_actions import make_facts
-
-GUI_ACTIONS = ROOT / "freecad" / "menuiserie" / "gui" / "structure_actions.py"
 
 
 def test_un_ensemble_part_avec_son_contenu() -> None:
@@ -50,11 +48,3 @@ def test_ensembles_qui_se_contiennent_l_un_l_autre() -> None:
     """Document forgé : le premier choisi les emporte (jamais une touche sans effet)."""
     facts = make_facts(furnitures=frozenset({"A", "B"}), parent={"A": "B", "B": "A"})
     assert split_delete(facts, ["B", "A"]) == (("B",), ())
-
-
-def test_touche_suppr_dans_le_panneau() -> None:
-    """Suppr passe par l'entrée « Supprimer » du menu (mêmes refus), pas par le raccourci global
-    de FreeCAD qui supprimerait l'ensemble seul."""
-    text = GUI_ACTIONS.read_text(encoding="utf-8")
-    assert "QtCore.Qt.Key_Delete: Action.DELETE" in text
-    assert "api.delete_furniture(" in text
