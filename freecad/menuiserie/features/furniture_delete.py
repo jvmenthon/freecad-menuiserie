@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Suppression d'un ensemble avec tout son contenu (« Supprimer » du panneau « Structure »,
-ADR 0074).
+ADR 0075).
 
 L'ensemble disparaît avec ses pièces, ses sous-ensembles (et leurs pièces), leurs pièces usinées,
 profils d'arête, assemblages, Distances et Std Parts, sans fenêtre de confirmation. Cas limites :

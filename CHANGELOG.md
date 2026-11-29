@@ -7,7 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Modifié
 
-- Panneau « Structure » (ADR 0074) : « Supprimer » (menu ou touche Suppr) sur un ensemble le supprime avec toutes ses pièces, ses sous-ensembles, leurs pièces usinées, profils, assemblages, Distances et Std Parts, sans fenêtre et d'un seul Ctrl+Z. Une pièce du dehors assemblée à l'ensemble reste à sa place (l'assemblage part) ; un sous-ensemble supprimé seul laisse son parent relié et recalé ; les copies d'un ensemble source restent, dissociées. Ailleurs (pièces, arbre natif) rien ne change. API `delete_furniture`.
+- Panneau « Structure » (ADR 0075) : « Supprimer » (menu ou touche Suppr) sur un ensemble le supprime avec toutes ses pièces, ses sous-ensembles, leurs pièces usinées, profils, assemblages, Distances et Std Parts, sans fenêtre et d'un seul Ctrl+Z. Une pièce du dehors assemblée à l'ensemble reste à sa place (l'assemblage part) ; un sous-ensemble supprimé seul laisse son parent relié et recalé ; les copies d'un ensemble source restent, dissociées. Ailleurs (pièces, arbre natif) rien ne change. API `delete_furniture`.
 
 ### Ajouté
 

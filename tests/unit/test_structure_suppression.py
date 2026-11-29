@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""« Supprimer » du panneau « Structure » (ADR 0074) : ensembles supprimés avec leur contenu,
+"""« Supprimer » du panneau « Structure » (ADR 0075) : ensembles supprimés avec leur contenu,
 autres lignes par la suppression de FreeCAD (logique pure ; la touche Suppr est vérifiée
 hors écran, ``tests/gui/verifications_structure_suppression.py``)."""
 

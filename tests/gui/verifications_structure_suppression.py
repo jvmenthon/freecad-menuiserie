@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Vérifications d'interface : « Supprimer » un ensemble depuis le panneau « Structure » (menu et
-touche Suppr) le supprime avec toutes ses pièces, sans fenêtre, d'un seul Ctrl+Z (ADR 0074).
+touche Suppr) le supprime avec toutes ses pièces, sans fenêtre, d'un seul Ctrl+Z (ADR 0075).
 
 Module importé par ``verifier_atelier.py`` (lancé par FreeCAD hors écran) ; chaque vérification
 renvoie la liste de ses problèmes."""

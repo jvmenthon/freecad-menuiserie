@@ -57,7 +57,7 @@ Std Part complets, un objet « Répétition » à la racine, un tableur par list
    renommer, ajouter au sous-ensemble) et **glisser-déposer** (voulu par jv) : déposer une pièce
    sur un ensemble l'y range, comme la commande de l'ADR 0037 ; refus expliqué si la pièce porte
    un assemblage vers l'extérieur (ADR 0026). Toute action passe par l'api de l'atelier, avec une
-   transaction. Depuis l'[ADR 0074](0074-ensemble-supprime-avec-ses-pieces.md), « Supprimer »
+   transaction. Depuis l'[ADR 0075](0075-ensemble-supprime-avec-ses-pieces.md), « Supprimer »
    sur un ensemble le supprime avec toutes ses pièces, sans fenêtre, en une transaction.
 5. **Vocabulaire** : le panneau utilise les mots du débutant (« pièce », « assemblage », « ×3 »),
    sans « (usinée) » ni « Std Part ». Les noms internes et les libellés de l'arbre natif ne

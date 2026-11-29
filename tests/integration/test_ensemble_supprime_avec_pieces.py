@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """« Supprimer » un ensemble depuis le panneau « Structure » : il part avec tout son contenu
-(ADR 0074, ``api.delete_furniture``), dans une seule transaction (un seul Ctrl+Z)."""
+(ADR 0075, ``api.delete_furniture``), dans une seule transaction (un seul Ctrl+Z)."""
 
 from __future__ import annotations
 

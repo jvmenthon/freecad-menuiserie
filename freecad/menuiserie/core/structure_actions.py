@@ -319,7 +319,7 @@ def decide_delete(keys: Sequence[str], *, busy: bool, foreign: Collection[str] =
 def split_delete(facts: MoveFacts, keys: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """« Supprimer » accepté (:func:`decide_delete`) : ``(ensembles, autres)``. Les ensembles
     choisis qui ne sont dans aucun autre ensemble choisi partent avec tout leur contenu (ADR
-    0074) ; les autres lignes choisies hors de ces ensembles passent par la suppression de
+    0075) ; les autres lignes choisies hors de ces ensembles passent par la suppression de
     FreeCAD (mêmes fenêtres que l'arbre natif). Une ligne rangée, même indirectement, dans un
     ensemble choisi n'est pas reprise : elle part avec lui. Chaque clé une fois, dans l'ordre."""
     chosen = list(dict.fromkeys(keys))

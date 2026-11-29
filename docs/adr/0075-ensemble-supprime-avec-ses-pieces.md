@@ -1,4 +1,4 @@
-# ADR 0074 — « Supprimer » un ensemble dans le panneau « Structure » : ses pièces partent avec lui
+# ADR 0075 — « Supprimer » un ensemble dans le panneau « Structure » : ses pièces partent avec lui
 
 - Statut : **proposé** (demande de jv du 2026-11-29 : « si je sélectionne un ensemble dans le
   panneau Structure, la suppression supprime aussi toutes les pièces qui le composent »)

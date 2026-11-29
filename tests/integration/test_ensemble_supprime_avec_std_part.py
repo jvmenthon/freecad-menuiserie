@@ -162,7 +162,7 @@ def test_deux_ensembles_dont_un_seul_supprime(document: Any, observer: Observer)
 
 def test_retablir_ne_compense_pas_deux_fois(bureau: Any, observer: Observer) -> None:
     """Rétablir la suppression d'un Std Part déplacé rejoue la compensation des placements : elle
-    ne doit pas être refaite par l'observateur (ADR 0074)."""
+    ne doit pas être refaite par l'observateur (ADR 0075)."""
     furniture, doc = bureau.furniture, bureau.doc
     doc.UndoMode = 1
     assert api.move_furniture(furniture, (120.0, -40.0, 10.0))

@@ -136,7 +136,7 @@ def remove_from_furniture(
 
 
 def delete_furniture(furnitures: Sequence[DocumentObject]) -> _Notices:
-    """Supprime les ensembles ``furnitures`` avec tout leur contenu (ADR 0074, détail et cas
+    """Supprime les ensembles ``furnitures`` avec tout leur contenu (ADR 0075, détail et cas
     limites : :mod:`.furniture_delete`), puis recale l'ensemble parent qui reste (ADR 0065) et
     recalcule le document. Les objets qui ne sont pas des ensembles sont ignorés. Aucune
     transaction n'est ouverte : c'est à l'appelant (une seule, un seul Ctrl+Z). Renvoie les

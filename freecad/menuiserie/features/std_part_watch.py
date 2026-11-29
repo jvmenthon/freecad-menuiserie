@@ -22,7 +22,7 @@ FreeCAD (pointeurs morts, PR #204) : :func:`left_furnitures` note les ensembles 
 Std Part, puis l'interface appelle :func:`remove_left_furnitures` une fois la suppression finie,
 dans sa propre transaction « Supprimer l'ensemble » (deux entrées d'annulation). Un ensemble déjà
 supprimé avec le contenu (réponse « Oui ») est ignoré. Rien n'est fait pendant une annulation ou
-un rétablissement : la transaction rejoue elle-même la compensation (ADR 0074).
+un rétablissement : la transaction rejoue elle-même la compensation (ADR 0075).
 """
 
 from __future__ import annotations

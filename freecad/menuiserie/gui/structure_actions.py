@@ -178,7 +178,7 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
 
     def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
         """F2 renomme la ligne sélectionnée, comme dans l'arbre de FreeCAD, et Suppr la supprime
-        (un ensemble avec ses pièces, ADR 0074) : mêmes entrées que le menu (donc mêmes refus).
+        (un ensemble avec ses pièces, ADR 0075) : mêmes entrées que le menu (donc mêmes refus).
         ``ShortcutOverride`` est accepté pour que la touche arrive à l'arbre plutôt qu'au
         raccourci global de FreeCAD (Suppr supprimerait sinon l'ensemble seul) ; la touche avec
         un modificateur (Ctrl, Maj, Alt) est laissée aux raccourcis."""
@@ -395,7 +395,7 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
 
     def _delete(self, entry: MenuEntry) -> None:
         """Ensembles choisis : supprimés avec tout leur contenu, sans fenêtre, dans une seule
-        transaction « Supprimer l'ensemble » (ADR 0074). Autres lignes (hors de ces ensembles) :
+        transaction « Supprimer l'ensemble » (ADR 0075). Autres lignes (hors de ces ensembles) :
         « Supprimer » de FreeCAD, donc les mêmes fenêtres que l'arbre natif (fenêtre
         « assemblage lié » de la pièce usinée), dans sa propre transaction."""
         doc = App.ActiveDocument
