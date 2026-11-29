@@ -24,6 +24,8 @@ from freecad.menuiserie.core.joints._base import (
     mm_round,
     mm_text,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import coplanar_links
 from freecad.menuiserie.core.joints._registry import strategy_for
 from freecad.menuiserie.core.joints._roles import guess_roles
 
@@ -38,6 +40,8 @@ __all__ = [
     "JointKind",
     "JointPlan",
     "JointStrategy",
+    "LocalLink",
+    "coplanar_links",
     "guess_roles",
     "mm_round",
     "mm_text",

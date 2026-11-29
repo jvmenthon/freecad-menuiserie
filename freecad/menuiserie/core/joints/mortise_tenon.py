@@ -19,6 +19,8 @@ from freecad.menuiserie.core.joints._base import (
     offset_param,
     validate_params,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import contact_links
 from freecad.menuiserie.core.joints._oblique import build_any
 from freecad.menuiserie.core.joints._oblique_frame import Frame, profile_frame
 from freecad.menuiserie.core.joints._profile import ProfileRules, ProfileValues
@@ -58,6 +60,14 @@ class MortiseTenonStrategy:
         return _values(
             profile_frame(host, guest, end_only=True, reference=params.oblique_reference), params
         )
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: MortiseTenonParams
+    ) -> tuple[LocalLink, ...]:
+        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
+        (ADR 0014, 0016, 0074)."""
+        del params  # le lien ne dépend pas des paramètres
+        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: MortiseTenonParams) -> JointPlan:
         """Tenon ajouté à l'invitée, mortaise enlevée à l'hôte."""

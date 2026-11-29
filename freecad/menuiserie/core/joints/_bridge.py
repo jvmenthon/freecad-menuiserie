@@ -33,7 +33,7 @@ from freecad.menuiserie.core.geometry import (
 from freecad.menuiserie.core.joints._base import JointPlan, square_relation
 from freecad.menuiserie.core.part_model import Dimensions
 
-__all__ = ["Bridge", "bridged", "cut_plan", "through_host", "trimmed"]
+__all__ = ["Bridge", "bridged", "cut_plan", "entry_of", "through_host", "trimmed"]
 
 _IDENTITY = RigidTransform.identity()
 _SIZES = ("length", "width", "thickness")
@@ -136,24 +136,33 @@ def _entry_faces(common: Box, guest: PlacedBlock) -> Iterator[Axis]:
             yield Axis.of(axis, -1)
 
 
-def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
-    """Invitée raccourcie de la partie qui chevauche l'hôte, par la face où elle y entre en
-    perdant le moins de matière (bout d'une traverse dessinée hors tout). Elle reste telle
-    quelle si les pièces ne se chevauchent pas, ou si aucune face ne la ramène au contact :
-    le calcul au contact donne alors son message."""
+def entry_of(host: PlacedBlock, guest: PlacedBlock) -> tuple[Axis, float] | None:
+    """Face de l'invitée par où elle entre dans l'hôte et profondeur de la partie qui y entre,
+    quand les pièces se chevauchent : la face qui perd le moins de matière (bout d'une traverse
+    dessinée hors tout). ``None`` si les pièces ne se chevauchent pas ou si aucune face ne ramène
+    l'invitée au contact."""
     relation = square_relation(host, guest)
     if not isinstance(relation, Overlap):
-        return Bridge(guest)
+        return None
     common = moved_box(relation.common, relative_transform(host, guest).inverse())
     box = guest.local_box()
     faces = sorted(
         _entry_faces(common, guest),
         key=lambda face: (common.size(face.index) / box.size(face.index), face.index),
     )
-    if not faces:
+    return (faces[0], common.size(faces[0].index)) if faces else None
+
+
+def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
+    """Invitée raccourcie de la partie qui chevauche l'hôte, par la face où elle y entre en
+    perdant le moins de matière (:func:`entry_of`). Elle reste telle quelle si les pièces ne se
+    chevauchent pas, ou si aucune face ne la ramène au contact : le calcul au contact donne alors
+    son message."""
+    entry = entry_of(host, guest)
+    if entry is None:
         return Bridge(guest)
-    face = faces[0]
-    bridge, trim = _resized(guest, face, -common.size(face.index))
+    face, depth = entry
+    bridge, trim = _resized(guest, face, -depth)
     return replace(bridge, trim=trim)
 
 

@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Conflits et actions de la réparation des assemblages (ADR 0074, spécification « Réparer les
+assemblages », § 4.7) : le code de raison du résolveur devient une cause, une phrase traduite et des
+solutions proposées ; les actions du résolveur deviennent des phrases par axe.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM
+from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression
+from freecad.menuiserie.features.joint_repair_graph import Group, block_cause
+from freecad.menuiserie.features.joint_repair_model import (
+    ActionKind,
+    Cause,
+    Compensation,
+    RepairAction,
+    RepairConflict,
+    conflict_of,
+)
+from freecad.menuiserie.features.joint_repair_text import (
+    action_text,
+    cause_text,
+    fixed_text,
+    stuck_text,
+)
+from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.features.thickness_common import SIZE_PROPS
+from freecad.menuiserie.kit.resolve import (
+    ABOVE_MAX,
+    BELOW_MIN,
+    BLOCKED,
+    NOT_POSITIVE,
+    Conflict,
+    Move,
+    Resize,
+)
+
+__all__ = ["actions_of", "classified", "writable"]
+
+_BOUNDS_REASONS = frozenset({ABOVE_MAX, BELOW_MIN, NOT_POSITIVE})
+_AXES = "XYZ"
+
+
+def classified(group: Group, conflicts: Iterable[Conflict]) -> list[RepairConflict]:
+    """Conflits du résolveur de ``group``, avec leur cause, leur phrase et leurs solutions."""
+    return [_classify(group, conflict) for conflict in conflicts]
+
+
+def writable(
+    group: Group, steps: Iterable[Move | Resize], conflicts: Iterable[Conflict]
+) -> tuple[Move | Resize, ...]:
+    """``steps`` sans ce qu'une pièce bloquée ne peut pas recevoir : le déplacement d'une pièce
+    dont le ``Placement`` suit une expression, tout pour une copie ou un membre d'ensemble (le
+    conflit est listé ; les autres pièces suivent quand même)."""
+    parts = {part.Name: part for part in group.parts}
+    moves_only: set[str] = set()
+    everything: set[str] = set()
+    for conflict in conflicts:
+        if conflict.reason_code == BLOCKED:
+            piece = conflict.subject.split("@")[0]
+            cause = block_cause(parts[piece])
+            (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
+    return tuple(
+        step
+        for step in steps
+        if step.piece not in everything
+        and not (isinstance(step, Move) and step.piece in moves_only)
+    )
+
+
+def _classify(group: Group, conflict: Conflict) -> RepairConflict:
+    subject, reason = conflict.subject, conflict.reason_code
+    parts = {part.Name: part for part in group.parts}
+    if reason in _BOUNDS_REASONS:
+        piece = subject.split("@")[0]
+        text = cause_text(Cause.BOUNDS, parts[piece], _AXES.index(subject[-1]))
+        return conflict_of(Cause.BOUNDS, subject, text, (piece,), _joints_of(group, {piece}))
+    joint = group.link_joints.get(subject) if reason != BLOCKED else None
+    involved = _involved(group, subject, joint)
+    modified = {item.part.Name for item in group.modified}
+    for part in involved:
+        cause = _cause_of(part, modified)
+        if cause is not None:
+            names = (part.Name,)
+            return conflict_of(cause, subject, cause_text(cause, part), names, _joints(joint))
+    names = tuple(part.Name for part in involved)
+    if joint is not None:
+        text = stuck_text(next(obj for obj in group.joints if obj.Name == joint))
+        return conflict_of(Cause.JOINT, subject, text, names, (joint,))
+    joints = _joints_of(group, set(names))
+    return conflict_of(Cause.JOINT, subject, fixed_text(involved[0]), names, joints)
+
+
+def _joints(name: str | None) -> tuple[str, ...]:
+    return () if name is None else (name,)
+
+
+def _involved(group: Group, subject: str, joint: str | None) -> list[DocumentObject]:
+    """Pièces en cause : les deux pièces de l'assemblage du lien, sinon celle de ``subject``."""
+    if joint is not None:
+        found = next(obj for obj in group.joints if obj.Name == joint)
+        return sorted({found.HostPart, found.GuestPart}, key=lambda part: part.Name)
+    piece = subject.replace("@", ":").split(":")[0]
+    return [part for part in group.parts if part.Name == piece]
+
+
+def _joints_of(group: Group, pieces: set[str]) -> tuple[str, ...]:
+    """Assemblages du groupe qui touchent l'une des pièces ``pieces``."""
+    return tuple(
+        joint.Name for joint in group.joints if {joint.HostPart.Name, joint.GuestPart.Name} & pieces
+    )
+
+
+def _cause_of(part: DocumentObject, modified: set[str]) -> Cause | None:
+    """Ce qui empêche ``part`` de suivre : copie, membre d'ensemble, expression, ou autre pièce en
+    bois (dont les cotes sont celles du dessin) ; ``None`` si rien de tel."""
+    cause = block_cause(part)
+    if cause is not None:
+        return cause
+    if is_shaped_part(part) and part.Name not in modified:
+        return Cause.OTHER_SHAPED
+    if any(has_expression(part, prop) for prop in SIZE_PROPS):
+        return Cause.EXPRESSION
+    return None
+
+
+def actions_of(
+    group_steps: Iterable[Move | Resize],
+    compensations: Iterable[Compensation],
+    parts: dict[str, DocumentObject],
+    group: Group,
+) -> tuple[RepairAction, ...]:
+    """Actions proposées, par pièce et par axe du repère de résolution : compensation des pièces
+    modifiées, puis déplacements et allongements."""
+    found: list[RepairAction] = []
+    for compensation in compensations:
+        name = compensation.part.Name
+        turn = group.permutations[name]
+        if turn is None:  # jamais : une pièce compensée est d'équerre avec le repère
+            continue
+        for local, value in enumerate(compensation.vector):
+            if abs(value) > CONTACT_TOLERANCE_MM:
+                amount = turn.axes[local].sign * value
+                axis = turn.global_axis(local)
+                text = action_text(ActionKind.COMPENSATE, compensation.part, axis, amount)
+                found.append(RepairAction(ActionKind.COMPENSATE, name, axis, amount, text))
+    for step in group_steps:
+        found.extend(_step_actions(step, parts[step.piece]))
+    return tuple(found)
+
+
+def _step_actions(step: Move | Resize, part: DocumentObject) -> list[RepairAction]:
+    if isinstance(step, Resize):
+        text = action_text(ActionKind.RESIZE, part, step.axis, step.delta)
+        return [RepairAction(ActionKind.RESIZE, part.Name, step.axis, step.delta, text)]
+    return [
+        RepairAction(
+            ActionKind.MOVE, part.Name, axis, value, action_text(ActionKind.MOVE, part, axis, value)
+        )
+        for axis, value in enumerate(step.vector)
+        if abs(value) > CONTACT_TOLERANCE_MM
+    ]

@@ -28,6 +28,8 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._bridge import Bridge, bridged
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import contact_links
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 
 __all__ = ["RabbetParams", "RabbetStrategy", "RabbetValues"]
@@ -86,6 +88,14 @@ class RabbetStrategy:
         if not is_square(host, guest):
             return _oblique_values(host, guest)
         return self._resolve(host, _bridge(host, guest, params), params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: RabbetParams
+    ) -> tuple[LocalLink, ...]:
+        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
+        (ADR 0014, 0016, 0074)."""
+        del params  # le lien ne dépend pas des paramètres
+        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: RabbetParams) -> JointPlan:
         """Feuillure enlevée à l'hôte ; invitée inchangée, ou prolongée dans la feuillure si

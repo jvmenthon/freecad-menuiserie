@@ -19,6 +19,8 @@ from freecad.menuiserie.core.joints._base import (
     JointPlan,
     mm_text,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import contact_links
 from freecad.menuiserie.core.joints._profile import ContactFrame, contact_frame
 from freecad.menuiserie.core.joints._slot_shapes import half_stadium, rounded_rectangle
 from freecad.menuiserie.core.joints._spacing import positions, spaced_count, spacing_of
@@ -52,6 +54,14 @@ class _SlotStrategy:
         """Valeurs effectives : taille, nombre et positions."""
         frame = contact_frame(host, guest, end_only=False, face_ok=True)
         return self._checked(frame, params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: SlotParams
+    ) -> tuple[LocalLink, ...]:
+        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
+        (ADR 0014, 0016, 0074)."""
+        del params  # le lien ne dépend pas des paramètres
+        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: SlotParams) -> JointPlan:
         """Mortaises dans les deux pièces ; pièce rapportée (repère de l'hôte)."""

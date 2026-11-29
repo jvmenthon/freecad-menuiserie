@@ -34,6 +34,8 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._dowels_oblique import oblique_dowel_plan, oblique_reach
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import contact_links
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
 from freecad.menuiserie.core.joints._spacing import (
@@ -135,6 +137,14 @@ class DowelStrategy:
         """Valeurs effectives : cotes, nombre et positions des tourillons."""
         frame = profile_frame(host, guest, end_only=False)
         return _checked_values(frame, frame.guest, params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: DowelParams
+    ) -> tuple[LocalLink, ...]:
+        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
+        (ADR 0014, 0016, 0074)."""
+        del params  # le lien ne dépend pas des paramètres
+        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: DowelParams) -> JointPlan:
         """Perçages dans les deux pièces ; tourillons rapportés (repère de l'hôte)."""

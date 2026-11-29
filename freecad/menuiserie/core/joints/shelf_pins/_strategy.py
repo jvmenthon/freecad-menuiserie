@@ -24,6 +24,7 @@ from freecad.menuiserie.core.joints._base import (
     JointPlan,
     mm_text,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.joints._shelf_layout import (
     Layout,
     choose_face,
@@ -68,6 +69,13 @@ class ShelfPinsStrategy:
             return values
         other = opposite[0]
         return replace(values, opposite_pins=other.count, opposite_holes=other.hole_count)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: ShelfPinsParams
+    ) -> tuple[LocalLink, ...]:
+        """Aucun lien : les taquets ne retiennent pas les pièces l'une à l'autre."""
+        del host, guest, params
+        return ()
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: ShelfPinsParams) -> JointPlan:
         """Trous percés dans la face intérieure ; taquets plantés dans les rangs choisis ; de
