@@ -36,6 +36,7 @@ from icones_ensembles import (
     rotation_z,
     structure,
 )
+from icones_reparation import reparer_les_assemblages
 from icones_repetition import (
     dissocier_la_repetition,
     modifier_la_repetition,
@@ -467,6 +468,8 @@ ICONES = {
     "Menuiserie_RepeatEdit.svg": modifier_la_repetition,
     "Menuiserie_RepeatDissociate.svg": dissocier_la_repetition,
     "Menuiserie_RepeatObject.svg": repetition,
+    # Réparer les assemblages (ADR 0074, RA-e)
+    "Menuiserie_RepairJoints.svg": reparer_les_assemblages,
 }
 
 

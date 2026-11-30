@@ -72,6 +72,8 @@ from tests.gui.verifications_piece_en_bois_limites import VERIFICATIONS_PIECE_EN
 from tests.gui.verifications_pieces_proches import VERIFICATIONS_PIECES_PROCHES
 from tests.gui.verifications_plan import VERIFICATIONS_PLAN
 from tests.gui.verifications_queue_aronde import VERIFICATIONS_QUEUE_ARONDE
+from tests.gui.verifications_reparation import VERIFICATIONS_REPARATION
+from tests.gui.verifications_reparation_observateur import VERIFICATIONS_REPARATION_OBSERVATEUR
 from tests.gui.verifications_repetition import VERIFICATIONS_REPETITION
 from tests.gui.verifications_repetition_butee import VERIFICATIONS_REPETITION_BUTEE
 from tests.gui.verifications_repetition_depart import VERIFICATIONS_REPETITION_DEPART
@@ -1339,6 +1341,9 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_SOURIS_COPIE,
     # Coplanarité pendant un glissement et dans le panneau « Répéter » (ADR 0058)
     *VERIFICATIONS_COPLANARITE,
+    # Réparer les assemblages : commande, panneau et observateur (ADR 0074, RA-e)
+    *VERIFICATIONS_REPARATION,
+    *VERIFICATIONS_REPARATION_OBSERVATEUR,
 )
 
 

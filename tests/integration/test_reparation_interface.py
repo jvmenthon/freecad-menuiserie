@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Ce que l'interface de « Réparer les assemblages » lit dans le document (ADR 0074, lot RA-e) :
+pièces modifiées, pièces encore à recalculer, clé d'un refus, périmètre de la commande, compensation
+seule, et résumé lisible de la pièce modifiée (écart, côté, copies). Sans interface : l'affichage
+est vérifié par ``tests/gui`` et ``tests/qtest``."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from tests.integration.aides_reparation import SPAN, Caisson, build_caisson
+from tests.integration.test_reference_encombrement import redraw
+from tests.integration.test_reparation_repetitions import build_rail
+
+pytestmark = pytest.mark.integration
+
+App = pytest.importorskip("FreeCAD")
+api = pytest.importorskip("freecad.menuiserie.api")
+repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
+check = pytest.importorskip("freecad.menuiserie.features.joint_repair_check")
+summary = pytest.importorskip("freecad.menuiserie.features.joint_repair_summary")
+
+WIDTH = 120.0
+
+
+def stretch(caisson: Caisson, low: float = 0.0, high: float = 10.0) -> None:
+    """Dessin de la tablette : ``low`` mm de moins à gauche, ``high`` mm de plus à droite."""
+    redraw(caisson.sketches["T"], -low, 0.0, SPAN + high, WIDTH)
+
+
+def lines(plan: Any) -> list[tuple[str, str]]:
+    return [(line.text, line.copies) for line in summary.modified_lines(plan)]
+
+
+# --- Pièces modifiées -----------------------------------------------------------------------
+
+
+def test_aucune_piece_modifiee_sur_un_caisson_intact(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    assert check.modified_parts(document.Objects) == []
+    assert check.scope_of([], document) == [caisson.parts["T"]]
+
+
+def test_piece_modifiee_vue_une_fois(document: Any) -> None:
+    caisson = build_caisson(document, shaped="TS")
+    stretch(caisson)
+    found = check.modified_parts([*document.Objects, *document.Objects])
+    assert [part.Name for part in found] == [caisson.parts["T"].Name]
+
+
+def test_piece_a_recalculer_ignoree_sauf_demande(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson)
+    tablette = caisson.parts["T"]
+    tablette.touch()
+    assert not check.is_settled(tablette)
+    assert check.modified_parts(document.Objects) == []
+    assert check.modified_parts(document.Objects, settled_only=False) == [tablette]
+    document.recompute()
+    assert check.is_settled(tablette)
+    assert check.modified_parts(document.Objects) == [tablette]
+
+
+def test_perimetre_selection_puis_document(document: Any) -> None:
+    caisson = build_caisson(document, shaped="TS")
+    assert check.scope_of([caisson.parts["G"]], document) == [  # pas une pièce en bois : tout
+        caisson.parts["S"],
+        caisson.parts["T"],
+    ]
+    assert check.scope_of([caisson.parts["T"]], document) == [caisson.parts["T"]]
+
+
+def test_pieces_usinee_d_une_piece_en_bois_vaut_sa_brute(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    usinee = [obj for obj in document.Objects if getattr(obj, "Base", None) == caisson.parts["T"]]
+    assert usinee, "la tablette assemblée a une pièce usinée"
+    assert check.scope_of([usinee[0]], document) == [caisson.parts["T"]]
+
+
+def test_cle_du_refus_suit_le_dessin(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    tablette = caisson.parts["T"]
+    stretch(caisson)
+    first = check.drawing_key(tablette)
+    assert first is not None and first[:2] == (document.Name, tablette.Name)
+    assert check.drawing_key(tablette) == first
+    stretch(caisson, high=20.0)
+    assert check.drawing_key(tablette) != first
+
+
+# --- Compensation seule --------------------------------------------------------------------
+
+
+def test_compensation_seule_sans_assemblage(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T", joints=False)
+    stretch(caisson, low=10.0, high=0.0)
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    assert check.compensation_only(plan)
+    assert plan.notes and not plan.conflicts
+
+
+def test_pas_de_compensation_seule_avec_assemblages_ou_vide(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson)
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    assert plan.groups and not check.compensation_only(plan)
+    assert not check.compensation_only(repair.plan_repair([]))
+
+
+# --- Résumé de la pièce modifiée ------------------------------------------------------------
+
+
+def test_resume_cote_droit(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson)
+    plan = repair.plan_repair([caisson.parts["T"]])
+    mm = App.Units.Quantity(10, App.Units.Length).UserString
+    assert lines(plan) == [(f"« T » : longueur +{mm} (côté droit)", "")]
+
+
+def test_resume_cote_gauche(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson, low=10.0, high=0.0)
+    plan = repair.plan_repair([caisson.parts["T"]])
+    (text, copies) = lines(plan)[0]
+    assert text.endswith("(côté gauche)") and "longueur +" in text and not copies
+
+
+def test_resume_raccourci(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson, high=-10.0)
+    (text, _copies) = lines(repair.plan_repair([caisson.parts["T"]]))[0]
+    assert "longueur -" in text and text.endswith("(côté droit)")
+
+
+def test_resume_dessin_deplace(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    redraw(caisson.sketches["T"], 10.0, 0.0, SPAN + 10.0, WIDTH)  # même longueur, décalé de 10
+    (text, _copies) = lines(repair.plan_repair([caisson.parts["T"]]))[0]
+    assert "dessin déplacé de" in text and "côté droit" in text
+
+
+def test_resume_copies_de_repetition(document: Any) -> None:
+    sketch, bar, _rail, _repetition = build_rail(document, count=3)
+    redraw(sketch, 0.0, 0.0, 380.0, 20.0)  # raccourci de 20 mm
+    (text, copies) = lines(repair.plan_repair([bar]))[0]
+    assert text.startswith("« B » : longueur -")
+    assert copies == "et ses 3 copies"

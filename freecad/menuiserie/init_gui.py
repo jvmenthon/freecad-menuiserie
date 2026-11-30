@@ -24,6 +24,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     MenuText = QT_TRANSLATE_NOOP("Workbench", "Menuiserie")
     ToolTip = QT_TRANSLATE_NOOP("Workbench", "Pièces de bois, assemblages et liste de débit")
     Icon = icon_path("menuiserie.svg")
+    repair_watch: Any = None  # observateur des réparations, posé tant que l'atelier est actif
 
     # Commandes enregistrées par l'atelier, regroupées par thème : une barre d'outils par
     # thème, séparés par un trait dans le menu.
@@ -50,6 +51,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
                 "Menuiserie_HalfLap",
                 "Menuiserie_Dovetail",
                 "Menuiserie_Miter",
+                "Menuiserie_RepairJoints",  # réparer les assemblages (ADR 0074)
             ),
         ),
         (
@@ -143,6 +145,9 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         from freecad.menuiserie.gui.commands import repeat  # répétition de pièces (R-c)
 
         repeat.register()
+        from freecad.menuiserie.gui.commands import joint_repair  # réparer les assemblages (RA-e)
+
+        joint_repair.register()
         # Un menu, thèmes séparés : FreeCAD déforme les accents du titre d'un sous-menu.
         menu: list[str] = []
         for theme, names in self.themes:
@@ -152,28 +157,42 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         self.appendMenu(translate("Workbench", "&Menuiserie"), menu[:-1])
 
     def Activated(self) -> None:
-        """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018) et flèches de
-        déplacement de la pièce sélectionnée (ADR 0021)."""
+        """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018), flèches de
+        déplacement de la pièce sélectionnée (ADR 0021) et contrôle des assemblages à réparer
+        (ADR 0074)."""
         from freecad.menuiserie.gui import double_click
         from freecad.menuiserie.gui.drag import events
+        from freecad.menuiserie.gui.joint_repair_watch import RepairWatch
 
         try:
             double_click.install()
         finally:
-            events.install()
+            try:
+                events.install()
+            finally:
+                if self.repair_watch is not None:
+                    self.repair_watch.uninstall()
+                self.repair_watch = RepairWatch()
+                self.repair_watch.install()
         from freecad.menuiserie.gui.structure_panel import open_by_default_later
 
         open_by_default_later()  # panneau « Structure » ouvert par défaut (ADR 0046)
 
     def Deactivated(self) -> None:
-        """Atelier quitté : filtre du double-clic et flèches sont retirés."""
+        """Atelier quitté : filtre du double-clic, flèches et observateur des assemblages à
+        réparer sont retirés."""
         from freecad.menuiserie.gui import double_click
         from freecad.menuiserie.gui.drag import events
 
+        watch, self.repair_watch = self.repair_watch, None
         try:
             double_click.uninstall()
         finally:
-            events.uninstall()
+            try:
+                events.uninstall()
+            finally:
+                if watch is not None:
+                    watch.uninstall()
 
     def ContextMenu(self, recipient: str) -> None:
         """Menu contextuel de la vue 3D (« View ») et de l'arborescence (« Tree ») : « Définir une

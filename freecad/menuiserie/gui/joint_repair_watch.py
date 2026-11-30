@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Observateur qui propose de réparer les assemblages (ADR 0074, spécification « Réparer les
+assemblages », § 7).
+
+Une instance, posée par ``Activated()`` de l'atelier et retirée par ``Deactivated()`` (ADR 0007 :
+aucun observateur laissé en place hors de l'atelier ; aucun état global, l'atelier la porte). Elle
+contrôle les pièces en bois du document actif à l'activation (éditer un dessin bascule souvent vers
+Sketcher ou PartDesign : c'est le chemin principal), puis, atelier actif, après le recalcul d'une
+pièce en bois et à la fin d'une édition. Les pièces encore à recalculer sont ignorées.
+
+La proposition est **reportée** tant qu'un objet est en édition, qu'un panneau de tâche est ouvert,
+qu'une transaction ou un recalcul est en cours : elle part d'une minuterie Qt qui revérifie ces
+conditions, et se représente tant qu'elles durent (la fermeture du panneau de la pièce, où
+``ProfileThickness`` a pu changer, ne notifie rien). Rien n'est proposé après Annuler ou Rétablir :
+le dessin alors modifié est mémorisé comme refusé. Un refus (« Annuler » du panneau) est mémorisé
+par clé (document, ``Name``, ``DrawnBounds``) : le même dessin n'est pas reproposé, un autre l'est ;
+la mémoire est vidée à la fermeture du document et au retrait de l'observateur.
+
+Une pièce modifiée sans assemblage n'a rien à demander : sa compensation est appliquée sans
+panneau (jv, 2026-11-29) et dite dans la vue rapport.
+"""
+
+from __future__ import annotations
+
+import traceback
+from collections.abc import Sequence
+from functools import partial
+from typing import Any, Final
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.furniture_bindings import report
+from freecad.menuiserie.features.joint_repair import apply_repair, plan_repair, shaped_parts_of
+from freecad.menuiserie.features.joint_repair_check import (
+    DrawingKey,
+    compensation_only,
+    drawing_key,
+    modified_parts,
+)
+from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.gui.task_panels.joint_repair import RefusedCallback, open_panel
+
+__all__ = ["RepairWatch", "refusal_callback"]
+
+RETRY_MS: Final = 500  # nouvel essai tant qu'un panneau, une édition ou une transaction dure
+
+
+class _AppObserver:
+    """Observateur de documents : recalcul d'une pièce en bois, annuler / rétablir, document fermé.
+    Une erreur est écrite dans la vue rapport, jamais relancée dans la notification de FreeCAD."""
+
+    def __init__(self, watch: RepairWatch) -> None:
+        self._watch = watch
+
+    def slotRecomputedObject(self, obj: DocumentObject) -> None:
+        """Pièce en bois recalculée : son document sera contrôlé."""
+        if self._guarded(is_shaped_part, obj):
+            self._guarded(self._watch.request, obj.Document.Name)
+
+    def slotUndoDocument(self, doc: Any) -> None:
+        """Rien n'est proposé après Annuler."""
+        self._guarded(self._watch.silence, doc)
+
+    def slotRedoDocument(self, doc: Any) -> None:
+        """Rien n'est proposé après Rétablir."""
+        self._guarded(self._watch.silence, doc)
+
+    def slotDeletedDocument(self, doc: Any) -> None:
+        """Document fermé : ses refus sont oubliés."""
+        self._guarded(self._watch.forget, doc.Name)
+
+    @staticmethod
+    def _guarded(action: Any, *args: Any) -> Any:
+        try:
+            return action(*args)
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintError(traceback.format_exc())
+            return None
+
+
+class _GuiObserver:
+    """Observateur de l'interface : fin d'une édition."""
+
+    def __init__(self, watch: RepairWatch) -> None:
+        self._watch = watch
+
+    def slotResetEdit(self, view_object: Any) -> None:
+        """Édition terminée (esquisse, corps, panneau de la pièce) : le document est contrôlé."""
+        try:
+            self._watch.request(view_object.Object.Document.Name)
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintError(traceback.format_exc())
+
+
+class RepairWatch:
+    """Contrôle les pièces en bois et propose la réparation (voir le module). Les dépendances de
+    l'interface sont celles de FreeCAD ; ``install`` et ``uninstall`` sont idempotents."""
+
+    def __init__(self) -> None:
+        self._refused: set[DrawingKey] = set()
+        self._pending: set[str] = set()  # documents à contrôler
+        self._armed = False  # une minuterie est en attente
+        self._generation = 0  # change au retrait : les minuteries en attente ne font plus rien
+        self._app = _AppObserver(self)
+        self._gui = _GuiObserver(self)
+        self.installed = False
+
+    # --- Pose et retrait ------------------------------------------------------------------
+
+    def install(self) -> None:
+        """Observateurs posés, puis document actif contrôlé (activation de l'atelier)."""
+        if self.installed:
+            return
+        self.installed = True
+        App.addDocumentObserver(self._app)
+        if hasattr(Gui, "addDocumentObserver"):
+            Gui.addDocumentObserver(self._gui)
+        if App.ActiveDocument is not None:
+            self.request(App.ActiveDocument.Name)
+
+    def uninstall(self) -> None:
+        """Observateurs retirés (chacun tenté même si un autre échoue), mémoire vidée."""
+        if not self.installed:
+            return
+        self.installed = False
+        self._generation += 1
+        self._pending.clear()
+        self._refused.clear()
+        try:
+            App.removeDocumentObserver(self._app)
+        finally:
+            if hasattr(Gui, "removeDocumentObserver"):
+                Gui.removeDocumentObserver(self._gui)
+
+    # --- Demandes -------------------------------------------------------------------------
+
+    def request(self, document: str) -> None:
+        """``document`` à contrôler : proposition lancée par minuterie, hors de la notification."""
+        if not self.installed:
+            return
+        self._pending.add(document)
+        self._arm(0)
+
+    def _arm(self, delay_ms: int) -> None:
+        if self._armed:
+            return
+        self._armed = True
+        QtCore.QTimer.singleShot(delay_ms, partial(self._run, self._generation))
+
+    def _run(self, generation: int) -> None:
+        """Rappel de la minuterie : les documents à contrôler sont revérifiés (conditions de
+        report) ; ceux qui ne peuvent pas l'être encore restent en attente."""
+        self._armed = False
+        if generation != self._generation or not self.installed:
+            return
+        for name in sorted(self._pending):
+            doc = App.listDocuments().get(name)
+            if doc is None or App.ActiveDocument is None or App.ActiveDocument.Name != name:
+                self._pending.discard(name)
+            elif not _busy(doc):
+                self._pending.discard(name)
+                self._propose(doc)
+        if self._pending:
+            self._arm(RETRY_MS)
+
+    def _propose(self, doc: Any) -> None:
+        """Panneau de réparation ouvert sur les pièces modifiées, ou compensation seule appliquée
+        sans panneau ; une erreur est écrite dans la vue rapport."""
+        try:
+            parts = [p for p in modified_parts(shaped_parts_of(doc)) if self._is_new(p)]
+            plan = plan_repair(parts) if parts else None
+            if plan is None or not plan.groups:
+                return
+            if compensation_only(plan):
+                report(apply_repair(plan).notes)
+            else:
+                open_panel(parts, self.refuse)
+        except ValueError as error:  # refus traduit (ensemble non relié, règle à choisir)
+            report([str(error)])
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintError(traceback.format_exc())
+
+    # --- Mémoire des refus ----------------------------------------------------------------
+
+    def _is_new(self, part: DocumentObject) -> bool:
+        return drawing_key(part) not in self._refused
+
+    def refuse(self, parts: Sequence[DocumentObject]) -> None:
+        """Dessin de ``parts`` refusé (« Annuler » du panneau) : il n'est pas reproposé."""
+        self._refused.update(key for part in parts if (key := drawing_key(part)) is not None)
+
+    def silence(self, doc: Any) -> None:
+        """Après Annuler ou Rétablir : rien à contrôler dans ``doc``, et le dessin modifié qui
+        s'y trouve (pièces encore à recalculer comprises) est mémorisé comme refusé."""
+        self._pending.discard(doc.Name)
+        self.refuse(modified_parts(shaped_parts_of(doc), settled_only=False))
+
+    def forget(self, document: str) -> None:
+        """Document fermé : refus et demande oubliés."""
+        self._pending.discard(document)
+        self._refused = {key for key in self._refused if key[0] != document}
+
+    @property
+    def refused_count(self) -> int:
+        """Nombre de dessins refusés mémorisés (vérifications d'interface)."""
+        return len(self._refused)
+
+
+def _busy(doc: Any) -> bool:
+    """Vrai si la proposition doit attendre : objet en édition, panneau de tâche ouvert,
+    transaction ou recalcul en cours."""
+    if Gui.Control.activeDialog() or App.getActiveTransaction() is not None:
+        return True
+    if doc.Recomputing or doc.Transacting:
+        return True
+    try:
+        return Gui.getDocument(doc.Name).getInEdit() is not None
+    except Exception:  # pylint: disable=broad-exception-caught
+        return False  # document sans vue : aucune édition possible
+
+
+def refusal_callback() -> RefusedCallback | None:
+    """Mémoire des refus de l'observateur de l'atelier actif (``None`` si l'atelier n'est pas
+    actif) : « Annuler » d'un panneau ouvert par la commande ne repropose pas le même dessin."""
+    watch = getattr(Gui.activeWorkbench(), "repair_watch", None)
+    return None if watch is None else watch.refuse
