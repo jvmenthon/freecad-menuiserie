@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ## [Non publié]
 
+### Modifié
+
+- Panneau « Structure » (ADR 0075) : « Supprimer » (menu ou touche Suppr) sur un ensemble le supprime avec toutes ses pièces, ses sous-ensembles, leurs pièces usinées, profils, assemblages, Distances et Std Parts, sans fenêtre et d'un seul Ctrl+Z. Une pièce du dehors assemblée à l'ensemble reste à sa place (l'assemblage part) ; un sous-ensemble supprimé seul laisse son parent relié et recalé ; les copies d'un ensemble source restent, dissociées. Ailleurs (pièces, arbre natif) rien ne change. API `delete_furniture`.
+
 ### Ajouté
 
 - Réparer les assemblages, lot RA-e (ADR 0074) : interface. Commande `Menuiserie_RepairJoints` (« Réparer les assemblages », icône, barre et menu « Assemblages », grisée sans dessin modifié avec son prérequis dans l'infobulle) qui agit sur la sélection ou tout le document. Panneau `RepairTaskPanel` : pièces modifiées (écart, côté, « et ses N copies »), règle de boucle à choisir (aucune cochée, OK inactif jusque-là), liste des actions, conflits en rouge avec liste de solutions (« Laisser défait » par défaut), aperçu en direct dans la transaction du panneau (pièces touchées teintées, rejoué à chaque changement), « Laisser en l'état » (`accept_drawing`), Annuler (rien d'écrit, refus mémorisé) ; « Modifier son dessin » ferme le panneau et sélectionne la pièce. Observateur `RepairWatch` (une instance, posée à l'activation de l'atelier et retirée à sa désactivation) : contrôle à l'activation, après recalcul d'une pièce en bois et à la sortie d'édition, reporté tant qu'un corps est en édition, qu'un dialogue, une transaction ou un recalcul est en cours ; rien après Annuler/Rétablir ; refus mémorisés par (document, nom, `DrawnBounds`) et oubliés à la fermeture du document ; pièce modifiée sans assemblage : compensation seule, sans panneau, avec un message dans la vue rapport. Modules `features/joint_repair_check` et `joint_repair_summary` (sans écriture). Tests : vérifications GUI, intégration, scénario QTest `scenario_reparer_assemblages`, capture du panneau.

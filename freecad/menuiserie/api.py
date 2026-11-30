@@ -117,6 +117,7 @@ from freecad.menuiserie._api.edges import (
 from freecad.menuiserie._api.furniture import (
     add_to_furniture,
     align_faces,
+    delete_furniture,
     furniture_of,
     make_carcass,
     make_closed_carcass,
@@ -224,6 +225,7 @@ __all__ = [
     "count_unmarked_parts",
     "cut_list_html",
     "cut_list_of",
+    "delete_furniture",
     "dissociate",
     "edge_profiles_of",
     "edit_repeat",

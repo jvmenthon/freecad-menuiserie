@@ -158,3 +158,23 @@ def test_deux_ensembles_dont_un_seul_supprime(document: Any, observer: Observer)
     assert document.getObject(first_name) is None
     assert document.getObject(second.Name) is not None
     assert container.std_part_of(second) is not None
+
+
+def test_retablir_ne_compense_pas_deux_fois(bureau: Any, observer: Observer) -> None:
+    """Rétablir la suppression d'un Std Part déplacé rejoue la compensation des placements : elle
+    ne doit pas être refaite par l'observateur (ADR 0075)."""
+    furniture, doc = bureau.furniture, bureau.doc
+    doc.UndoMode = 1
+    assert api.move_furniture(furniture, (120.0, -40.0, 10.0))
+    doc.recompute()
+    before = geometry(doc)
+    delete_std_part(doc, furniture)
+    observer.left.clear()  # l'ensemble reste : seule la suppression du Std Part est rejouée
+    doc.recompute()
+    assert geometry(doc) == before
+    doc.undo()
+    doc.recompute()
+    doc.redo()
+    doc.recompute()
+    assert geometry(doc) == before
+    assert observer.left == []
