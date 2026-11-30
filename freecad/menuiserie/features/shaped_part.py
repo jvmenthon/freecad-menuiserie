@@ -21,7 +21,7 @@ Les propriétés sont décrites dans :mod:`.shaped_part_schema`, la lecture des 
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, Protocol
 
 import FreeCAD as App
 
@@ -230,13 +230,21 @@ class ShapedPart(MaterialProxy):
             schema.warn(obj, _DRAWN_SIZE_CHANGED)
 
 
+class SourceEditGate(Protocol):
+    """Contrat que le ViewProvider de la pièce en bois remplit (``gui/``) : ``features`` ne
+    connaît pas l'interface et le sonde par ce seul point."""
+
+    def defers_recompute(self) -> bool:
+        """Vrai si la source de la pièce est en cours d'édition : la pièce garde sa forme, et
+        l'interface la recalcule à la fin de l'édition."""
+
+
 def source_in_edit(obj: DocumentObject) -> bool:
-    """Vrai si l'interface édite la source de ``obj`` ou un objet dont elle dépend : c'est le
-    ViewProvider de la pièce (``source_in_edit``) qui le sait, sans import de ``FreeCADGui`` ici ;
-    faux sans interface."""
+    """Vrai si l'interface édite la source de ``obj`` (ou un objet dont elle dépend) et se charge
+    de recalculer la pièce à la fin de l'édition ; faux sans interface ou sans ce contrat."""
     view = getattr(getattr(obj, "ViewObject", None), "Proxy", None)
-    probe = getattr(view, "source_in_edit", None)
-    return bool(probe()) if callable(probe) else False
+    gate = getattr(view, "defers_recompute", None)
+    return bool(gate()) if callable(gate) else False
 
 
 def source_solid(obj: DocumentObject) -> Any:

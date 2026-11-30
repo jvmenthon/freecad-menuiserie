@@ -43,6 +43,7 @@ __all__ = [
     "SourceReader",
     "SourceReading",
     "container_of",
+    "depends_on_edited",
     "is_workshop_object",
     "picked_solid",
     "read_source",
@@ -328,6 +329,18 @@ def source_holder(source: DocumentObject) -> DocumentObject:
     while parent is not None and parent.isDerivedFrom("PartDesign::Body"):
         holder, parent = parent, parent.getParentGeoFeatureGroup()
     return holder
+
+
+def depends_on_edited(part: DocumentObject, edited: DocumentObject) -> bool:
+    """Vrai si ``edited`` est la source de la pièce en bois ``part``, le corps qui la range ou un
+    objet dont elle dépend (esquisse d'un corps, fonction précédente) ; faux pour la pièce
+    elle-même ou un objet d'un autre document."""
+    source = getattr(part, "Source", None)
+    if source is None or edited == part or edited.Document != part.Document:
+        return False
+    if edited in (source, source_holder(source)):
+        return True
+    return edited in source.OutListRecursive
 
 
 def solid_values(solid: Any) -> list[float]:

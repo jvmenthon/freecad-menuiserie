@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Any, ClassVar, Final
 
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.gui.source_edit import EditEnd, depends_on
+from freecad.menuiserie.gui.source_edit import defer, source_edited
 from freecad.menuiserie.gui.view_providers.wood_part import MaterialViewProvider
 
 ViewObject = Any
@@ -32,7 +32,6 @@ class ViewProviderShapedPart(MaterialViewProvider):
     """
 
     ICON_NAME: ClassVar[str] = ICON
-    _edit_end: EditEnd | None = None  # attente de la fin d'édition de la source
 
     def claimChildren(self) -> list[DocumentObject]:
         """La source apparaît sous la pièce en bois dans l'arbre ; elle reste modifiable par
@@ -40,24 +39,15 @@ class ViewProviderShapedPart(MaterialViewProvider):
         source = getattr(getattr(getattr(self, "vobj", None), "Object", None), "Source", None)
         return [source] if source is not None else []
 
-    def source_in_edit(self) -> bool:
-        """Vrai si l'objet en édition dans ce document est la source de la pièce, son corps ou
-        un objet dont elle dépend (esquisse ouverte dans Sketcher) : la pièce attend la fin de
-        l'édition pour se recalculer (``execute``), puis elle est recalculée."""
-        vobj = getattr(self, "vobj", None)
-        part = getattr(vobj, "Object", None)
-        if part is None:
+    def defers_recompute(self) -> bool:
+        """Contrat ``SourceEditGate`` : vrai si l'objet en édition dans ce document est la source
+        de la pièce, son corps ou un objet dont elle dépend (esquisse ouverte dans Sketcher) ; la
+        pièce est alors inscrite pour être recalculée à la fin de l'édition (``defer``)."""
+        part = getattr(getattr(self, "vobj", None), "Object", None)
+        if part is None or not source_edited(part):
             return False
-        edited = _edited_object(vobj)
-        if edited is None or not depends_on(part, edited):
-            return False
-        if self._edit_end is None:
-            self._edit_end = EditEnd(part, self._edit_ended)
-            self._edit_end.install()
+        defer(part)
         return True
-
-    def _edit_ended(self) -> None:
-        self._edit_end = None
 
     def open_panel(self, vobj: ViewObject) -> bool | None:
         """Mode 0 (double-clic dans l'arbre ou la vue 3D) : panneau de tâche de la pièce."""
@@ -88,12 +78,3 @@ def show_source(source: DocumentObject | None) -> None:
         source.Visibility = True
     except ReferenceError:  # source supprimée dans la même opération
         return
-
-
-def _edited_object(vobj: ViewObject) -> DocumentObject | None:
-    """Objet en édition dans le document de ``vobj`` (``None`` s'il n'y en a pas)."""
-    try:
-        editing = vobj.Document.getInEdit()
-    except (AttributeError, ReferenceError, RuntimeError):
-        return None
-    return getattr(editing, "Object", None) if editing is not None else None
