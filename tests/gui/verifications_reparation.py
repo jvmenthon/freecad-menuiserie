@@ -57,7 +57,9 @@ def verifier_reparation_commande() -> list[str]:
         *ecarts(
             "prérequis dans l'infobulle", "Prérequis : une pièce en bois" in infos["toolTip"], True
         ),
-        *ecarts("emplacements", sorted(emplacements(COMMANDE)), emplacements_attendus(COMMANDE)),
+        *ecarts(  # menus recréés à chaque activation de l'atelier : sans doublons
+            "emplacements", sorted(set(emplacements(COMMANDE))), emplacements_attendus(COMMANDE)
+        ),
         *ecarts("grisée sans document", Gui.Command.get(COMMANDE).isActive(), False),
     ]
 
