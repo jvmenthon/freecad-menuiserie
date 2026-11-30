@@ -71,7 +71,7 @@ NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièce en bois")
 _SHAPE_PROPERTIES: Final = (
     PropertySpec(
         "Source",
-        "App::PropertyLink",
+        "App::PropertyLinkGlobal",  # ADR 0076 : une copie d'ensemble est dans un autre Std Part
         "Forme",
         QT_TRANSLATE_NOOP(
             "App::Property",

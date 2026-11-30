@@ -22,6 +22,7 @@ from freecad.menuiserie.features.freecad_types import (
     HIDDEN_READ_ONLY,
     READ_ONLY,
     DocumentObject,
+    expressions_of,
 )
 from freecad.menuiserie.features.i18n import report_warning, translated
 
@@ -146,6 +147,29 @@ def set_editor_mode(obj: DocumentObject, name: str, mode: int) -> None:
     """Mode d'édition de la propriété ``name``, écrit seulement s'il change."""
     if obj.getEditorMode(name) != _MODE_NAMES[mode]:
         obj.setEditorMode(name, mode)
+
+
+def globalize_links(obj: DocumentObject, specs: Iterable[PropertySpec]) -> list[str]:
+    """Liens ``specs`` enregistrés en ``App::PropertyLink`` (portée locale, document plus ancien)
+    recréés au type du schéma, ``App::PropertyLinkGlobal``, sans perdre l'objet lié ; à appeler
+    avant :func:`remove_mistyped_properties`. Renvoie les noms migrés."""
+    done: list[str] = []
+    for spec in specs:
+        if spec.type_id != "App::PropertyLinkGlobal" or spec.name not in obj.PropertiesList:
+            continue
+        if obj.getTypeIdOfProperty(spec.name) != "App::PropertyLink":
+            continue
+        target = getattr(obj, spec.name)
+        expression = expressions_of(obj).get(spec.name)
+        obj.setPropertyStatus(spec.name, "-ReadOnly")
+        obj.removeProperty(spec.name)
+        add_missing_properties(obj, [spec])
+        setattr(obj, spec.name, target)
+        if expression is not None:
+            obj.setExpression(spec.name, expression)
+        apply_editor_modes(obj, [spec])
+        done.append(spec.name)
+    return done
 
 
 def remove_mistyped_properties(

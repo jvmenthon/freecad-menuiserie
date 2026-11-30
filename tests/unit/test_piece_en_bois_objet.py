@@ -126,7 +126,7 @@ def test_contrat_de_persistance_de_la_piece_en_bois(modules: Any) -> None:
 def test_proprietes_propres_de_la_piece_en_bois(modules: Any) -> None:
     by_name = {spec.name: spec for spec in modules.shaped_schema.PROPERTIES}
     assert [(n, by_name[n].type_id, by_name[n].group, by_name[n].mode) for n in by_name][:8] == [
-        ("Source", "App::PropertyLink", "Forme", 0),
+        ("Source", "App::PropertyLinkGlobal", "Forme", 0),
         ("SourceAxes", "App::PropertyPlacement", "Forme", 2),
         ("ProfileThickness", "App::PropertyLength", "Forme", 2),
         ("SolidIndex", "App::PropertyInteger", "Forme", 1),

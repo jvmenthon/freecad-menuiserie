@@ -159,6 +159,7 @@ class ShapedPart(MaterialProxy):
         with self._synchronizing():
             version = schema.restored_version(obj, MODEL_VERSION, NOUN)
             add_reference_properties(obj)  # document d'avant l'ADR 0074 ; ``Version`` inchangée
+            schema.globalize_links(obj, PROPERTIES)  # ``Source`` locale d'avant l'ADR 0076
             mistyped = schema.remove_mistyped_properties(obj, PROPERTIES, NOUN)
             restore_enumerations(obj, library, keep_unknown=version > self.VERSION)
             self._migrate(obj, library, version, repair=bool(mistyped))

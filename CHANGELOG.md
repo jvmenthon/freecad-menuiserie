@@ -25,6 +25,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Corrigé
 
+- Répéter un ensemble qui contient une pièce en bois ne déplace plus l'original et sa source dans le Std Part de la dernière copie (ADR 0076) : le lien `Source` d'une pièce en bois est global (migration à la réouverture des anciens documents) ; ranger une pièce en bois dans un ensemble ou l'en sortir range toujours sa source avec elle, sauf si une autre pièce rangée là la lie (copie).
 - Configuration de l'atelier, revues testeur et sécurité de la PR #281 (ADR 0069) : pas minimal des taquets porté à 7 mm (diamètre automatique + paroi) ; relation pas/diamètre vérifiée à l'import (fichier refusé) et à l'enregistrement de la page (paire non écrite, message) par un contrôle croisé générique du catalogue ; préfixe des repères limité à 8 caractères ; textes venus d'un fichier affichés en texte brut, raccourcis et sans caractères de contrôle ; droits du fichier conservés à l'écriture atomique ; export non sérialisable signalé par `ExchangeError` ; `apply_workshop` supprimé (non utilisé par l'interface).
 
 ### Modifié

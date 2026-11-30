@@ -44,7 +44,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.placement import local_placement
-from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
 
 __all__ = [
     "EntryNoticeKind",
@@ -58,6 +58,7 @@ __all__ = [
     "write_placement",
 ]
 
+_BODY: Final = "PartDesign::Body"  # corps qui range l'esquisse source
 _STAYS: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "« {label} » est assemblée à une pièce qui reste dans l'ensemble : elle reste dans son Std "
@@ -121,6 +122,42 @@ def write_placement(obj: DocumentObject, placement: App.Placement) -> None:
         obj.Placement = placement
 
 
+def _with_sources(objects: Sequence[DocumentObject]) -> list[DocumentObject]:
+    """``objects`` suivis de la source de chaque pièce en bois qui la range avec elle : le lien
+    ``Source`` est global (ADR 0076), FreeCAD ne la déplace donc plus avec la pièce."""
+    found = list(objects)
+    for obj in objects:
+        source = _own_source(obj)
+        if source is not None and source not in found:
+            found.append(source)
+    return found
+
+
+def _own_source(part: DocumentObject) -> DocumentObject | None:
+    """Source de la pièce en bois ``part`` (son corps si c'est une esquisse ou une fonction d'un
+    corps PartDesign) quand elle est rangée au même endroit que ``part`` et qu'aucune autre pièce
+    en bois rangée là ne la lie (une copie de répétition lie la source de l'original) ; sinon
+    ``None``."""
+    source = getattr(part, "Source", None) if is_shaped_part(part) else None
+    if source is None:
+        return None
+    holder = source
+    parent = holder.getParentGeoFeatureGroup()
+    while parent is not None and parent.TypeId == _BODY:
+        holder, parent = parent, parent.getParentGeoFeatureGroup()
+    where = part.getParentGeoFeatureGroup()
+    if parent != where:
+        return None
+    sharing = [
+        obj
+        for obj in source.InList
+        if is_shaped_part(obj)
+        and getattr(obj, "Source", None) == source
+        and obj.getParentGeoFeatureGroup() == where
+    ]
+    return holder if sharing == [part] else None
+
+
 def _depth(obj: DocumentObject) -> int:
     count, parent = 0, obj.getParentGeoFeatureGroup()
     while parent is not None:
@@ -149,7 +186,7 @@ def relocate(objects: Sequence[DocumentObject], target: DocumentObject | None) -
         return
     doc = objects[0].Document
     kept = _kept_places(doc)
-    for obj in objects:
+    for obj in _with_sources(objects):
         current = obj.getParentGeoFeatureGroup()
         if current == target:
             continue
