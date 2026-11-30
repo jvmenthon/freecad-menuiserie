@@ -45,6 +45,8 @@ __all__ = [
     "NOUN",
     "PROPERTIES",
     "REFERENCE_NAMES",
+    "SOURCE_BOUNDS",
+    "SOURCE_BOUNDS_AXES",
     "add_missing_properties",
     "add_reference_properties",
     "apply_editor_modes",
@@ -58,7 +60,9 @@ MODEL_VERSION: Final = 1
 DIMENSION_NAMES: Final = ("Length", "Width", "Thickness")
 # Encombrement du dessin (écrit par ``execute()``), sa référence et les axes de celle-ci.
 DRAWN_BOUNDS: Final = "DrawnBounds"
-REFERENCE_NAMES: Final = (DRAWN_BOUNDS, "SourceBounds", "SourceBoundsAxes")
+SOURCE_BOUNDS: Final = "SourceBounds"
+SOURCE_BOUNDS_AXES: Final = "SourceBoundsAxes"
+REFERENCE_NAMES: Final = (DRAWN_BOUNDS, SOURCE_BOUNDS, SOURCE_BOUNDS_AXES)
 # Statut des propriétés que ``execute()`` écrit : FreeCAD ne remet pas l'objet à recalculer.
 OUTPUT_STATUS: Final = "Output"
 # Genre de l'objet cité par les avertissements de la réouverture.
@@ -168,7 +172,7 @@ _REFERENCE_PROPERTIES: Final = (
         mode=HIDDEN_READ_ONLY,
     ),
     PropertySpec(
-        "SourceBounds",
+        SOURCE_BOUNDS,
         "App::PropertyVectorList",
         "Forme",
         QT_TRANSLATE_NOOP(

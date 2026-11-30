@@ -40,6 +40,16 @@ class AxisResult:
     choice_required: bool
 
 
+@dataclass(frozen=True)
+class _Mandatory:
+    """Lien obligatoire ou soudure : libellé, paires à réunir, première pièce et lien éventuel."""
+
+    label: str
+    pairs: Pairs
+    piece: str
+    link: FaceLink | None = None
+
+
 class AxisSolver:
     """Résout un axe d'un problème."""
 
@@ -60,8 +70,10 @@ class AxisSolver:
     def _ends(self, piece: str) -> tuple[Face, Face]:
         return self._face(piece, Side.LOW), self._face(piece, Side.HIGH)
 
-    def _conflict(self, subject: str, reason: str) -> None:
-        self._conflicts.append(Conflict(subject, reason))
+    def _conflict(
+        self, subject: str, reason: str, piece: str, link: FaceLink | None = None
+    ) -> None:
+        self._conflicts.append(Conflict(subject, reason, piece, self._axis, link))
 
     def solve(self, policy: LoopPolicy | None) -> AxisResult:
         """Applique les étapes et renvoie les écarts de toutes les faces de l'axe."""
@@ -92,25 +104,25 @@ class AxisSolver:
         )
         for item in items:
             if not self._part.set_value(item.face, item.value):
-                self._conflict(item.face.label, TWO_VALUES)
+                self._conflict(item.face.label, TWO_VALUES, item.face.piece)
 
     # 2. Liens obligatoires et soudures, dans l'ordre trié des noms
     def _apply_mandatory_links(self) -> None:
-        items: list[tuple[str, Pairs]] = [
-            (link.label, [(link.first, link.second)])
+        items: list[_Mandatory] = [
+            _Mandatory(link.label, [(link.first, link.second)], link.first.piece, link)
             for link in self._problem.links
             if link.first.axis == self._axis and not link.optional
         ]
         items.extend(self._weld_item(weld) for weld in self._problem.welds)
-        for label, pairs in sorted(items, key=lambda item: item[0]):
-            if not self._part.union_all(pairs):
-                self._conflict(label, TWO_VALUES)
+        for item in sorted(items, key=lambda entry: entry.label):
+            if not self._part.union_all(item.pairs):
+                self._conflict(item.label, TWO_VALUES, item.piece, item.link)
 
-    def _weld_item(self, weld: Weld) -> tuple[str, Pairs]:
+    def _weld_item(self, weld: Weld) -> _Mandatory:
         first_low, first_high = self._ends(weld.first)
         second_low, second_high = self._ends(weld.second)
         pairs = [(first_low, first_high), (first_low, second_low), (first_low, second_high)]
-        return weld.label(self._axis), pairs
+        return _Mandatory(weld.label(self._axis), pairs, weld.first)
 
     # 3. Rigidités obligatoires et blocages
     def _apply_rigidities_and_blocks(self) -> None:
@@ -120,7 +132,7 @@ class AxisSolver:
         )
         for rigidity in rigidities:
             if not self._part.union_all([self._ends(rigidity.piece)]):
-                self._conflict(rigidity.label, TWO_VALUES)
+                self._conflict(rigidity.label, TWO_VALUES, rigidity.piece)
         for block in sorted(self._problem.blocks, key=lambda b: (b.piece, str(b.face))):
             self._apply_block(block)
 
@@ -133,7 +145,7 @@ class AxisSolver:
             return
         known = [self._part.value(face) for face in faces]
         if any(v is not None and abs(v) > self._tolerance for v in known):
-            self._conflict(f"{block.piece}@{AXIS_NAMES[self._axis]}", BLOCKED)
+            self._conflict(f"{block.piece}@{AXIS_NAMES[self._axis]}", BLOCKED, block.piece)
             return
         for face in faces:
             self._part.set_value(face, 0.0)

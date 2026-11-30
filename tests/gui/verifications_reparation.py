@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie import api, icon_path
 from tests.gui.aides_reparation import (
     COMMANDE,
+    LARGEUR,
     actions,
     attendre,
     bouton_ok_actif,
@@ -28,7 +29,9 @@ from tests.gui.aides_reparation import (
     laisser_passer,
     liste,
     longueur_de,
+    observateur,
     ouvrir,
+    panneau,
     radios,
     texte,
     x_de,
@@ -41,6 +44,8 @@ from tests.gui.verifications_panneau import (
     emplacements_attendus,
     valider,
 )
+from tests.integration.aides_reparation import SPAN, Caisson
+from tests.integration.test_reference_encombrement import redraw
 
 ENTREE = "Réparer les assemblages"
 MM = App.Units.Quantity(10, App.Units.Length).UserString  # « 10.00 mm » selon la langue
@@ -298,6 +303,7 @@ def verifier_reparation_conflits() -> list[str]:
 
 def _modifier_son_dessin(doc: Any) -> list[str]:
     caisson = caisson_allonge(doc, shaped="TS")
+    refus = observateur().refused_count
     form = ouvrir()
     if form is None:
         return ["panneau non ouvert par la commande"]
@@ -306,7 +312,7 @@ def _modifier_son_dessin(doc: Any) -> list[str]:
         return [f"conflit de « S » absent : {conflits(form)}"]
     liste(form, rang).setCurrentIndex(1)  # « Modifier son dessin »
     fermee = attendre(lambda: not Gui.Control.activeDialog())
-    laisser_passer()
+    laisser_passer(900)
     return [
         *ecarts("panneau fermé", fermee, True),
         *ecarts("rien d'écrit", doc.UndoNames, []),
@@ -317,12 +323,31 @@ def _modifier_son_dessin(doc: Any) -> list[str]:
             [caisson.parts["S"].Name],
         ),
         *ecarts("aucune transaction ouverte", App.getActiveTransaction(), None),
+        *ecarts("pas reproposé aussitôt (l'abandon de l'aperçu recalcule)", panneau(), None),
+        *ecarts("dessin mémorisé comme vu", observateur().refused_count, refus + 1),
+        *_dessin_corrige(caisson),
     ]
+
+
+def _dessin_corrige(caisson: Caisson) -> list[str]:
+    """Le dessin de « S » est modifié à son tour : la proposition revient avec les deux pièces
+    (le dessin de « T », déjà vu, est réparé avec son groupe, spécification § 4.7)."""
+    redraw(caisson.sketches["S"], 0.0, 0.0, SPAN + 10.0, LARGEUR)
+    if not attendre(lambda: panneau() is not None):
+        return ["proposition non revenue après la modification de « S »"]
+    form = panneau()
+    problemes = ecarts(
+        "deux pièces modifiées proposées",
+        bool(texte(form, "modifiedText_0") and texte(form, "modifiedText_1")),
+        True,
+    )
+    annuler()
+    return problemes
 
 
 def verifier_reparation_modifier_son_dessin() -> list[str]:
     """« Modifier son dessin » : le panneau se ferme sans rien écrire et la pièce fautive est
-    sélectionnée."""
+    sélectionnée, sans que le panneau se rouvre aussitôt (le dessin est mémorisé comme vu)."""
     return avec_document("VerifReparerDessin", _modifier_son_dessin)
 
 

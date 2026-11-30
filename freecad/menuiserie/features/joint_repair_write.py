@@ -84,10 +84,8 @@ def write_group(group: GroupPlan) -> None:
     parts = {part.Name: part for part in group.parts}
     moved = {step.piece: step for step in group.steps if isinstance(step, Move)}
     resizes = [step for step in group.steps if isinstance(step, Resize)]
-    for name in sorted({*moved, *(step.piece for step in resizes)}):
-        part = parts[name]
-        if name in moved:
-            _move(frame, part, moved[name])
+    for name in sorted(moved):
+        _move(frame, parts[name], moved[name])
     for step in resizes:
         _resize(parts[step.piece], group.permutations[step.piece], step)
 

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from freecad.menuiserie.kit.resolve import LoopPolicy, Move, Problem, Resize, Side
+from freecad.menuiserie.kit.resolve import LoopPolicy, Move, Problem, Resize
 from tests.unit.aides_resolve import (
     HIGH,
     LOW,
@@ -27,7 +27,6 @@ def test_u1_tablette_allongee_sans_choix() -> None:
     assert not solution.conflicts
     assert moves(solution) == {"D": (10.0, 0.0, 0.0)}
     assert resizes(solution) == {("F", 0): 10.0, ("S", 0): 10.0, ("T", 0): 10.0}
-    assert all(a.side is Side.HIGH for a in solution.actions if isinstance(a, Resize))
 
 
 def test_u2_choix_requis_sans_regle() -> None:

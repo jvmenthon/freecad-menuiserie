@@ -25,7 +25,7 @@ from freecad.menuiserie.core.joints._base import square_relation
 from freecad.menuiserie.core.joints._bridge import entry_of
 from freecad.menuiserie.core.joints._link_types import LocalLink
 
-__all__ = ["contact_links", "coplanar_links", "flush_link", "guest_axis"]
+__all__ = ["ContactLinks", "contact_links", "coplanar_links", "flush_link", "guest_axis"]
 
 
 def guest_axis(host: PlacedBlock, guest: PlacedBlock, axis: Axis) -> Axis:
@@ -89,3 +89,16 @@ def _entry_links(host: PlacedBlock, guest: PlacedBlock) -> tuple[LocalLink, ...]
     transform = relative_transform(host, guest)
     # face de l'hôte du côté d'où vient l'invitée : opposée au sens du bout qui entre
     return (LocalLink(moved_axis(transform, face).opposite(), face, -depth),)
+
+
+class ContactLinks:
+    """Liens de faces communs aux assemblages dont l'invitée touche ou entre dans l'hôte (ADR 0014,
+    0016, 0074), à hériter par leur stratégie : face de l'invitée ~ face de contact de l'hôte, ou
+    face d'entrée si elles se chevauchent. Le lien ne dépend pas des paramètres."""
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: object
+    ) -> tuple[LocalLink, ...]:
+        """Liens de faces de l'assemblage (voir :func:`contact_links`)."""
+        del params
+        return contact_links(host, guest)

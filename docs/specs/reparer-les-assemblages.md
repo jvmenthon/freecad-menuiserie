@@ -343,9 +343,21 @@ l'ADR 0060 point 2.
   (`Gui.Control.activeDialog()`), qu'une transaction est en cours ou qu'un recalcul est en cours ;
   la proposition est lancée par minuterie Qt, qui revérifie ces conditions en tête de rappel.
 - **Annuler / rétablir** : aucune proposition après `slotUndoDocument` / `slotRedoDocument`.
-- **Mémoire des propositions refusées** (« Annuler » du panneau), par clé (document, `Name`,
-  `DrawnBounds`), portée par l'instance de l'observateur, vidée à la fermeture du document et au
-  retrait de l'observateur : pas d'état global.
+- **Initialisation de la référence** : avant toute proposition (observateur et commande), la
+  référence des pièces réglées dont `SourceBounds` est absente ou invalide est écrite à l'état
+  courant, et celle dont `SourceAxes` a changé est recalée (§ 4.1), sans panneau, dans une
+  transaction « Initialiser les références » (aucune s'il n'y a rien à écrire). Sans cela, un
+  dessin modifié avant la première référence ne serait jamais vu comme modifié.
+- **Mémoire des propositions refusées** (« Annuler » du panneau, « Modifier son dessin »), par clé
+  (document, `Name`, `DrawnBounds`), portée par l'atelier (un ensemble passé à l'observateur et à
+  la commande : pas d'état global) et **gardée jusqu'à la fermeture du document**, à travers les
+  activations de l'atelier (éditer un dessin passe par Sketcher ou PartDesign). Les refus des
+  documents fermés sont oubliés à la fermeture, ou à la prochaine activation de l'atelier si le
+  document a été fermé hors de l'atelier. Un dessin déjà vu ne déclenche rien seul, mais il est
+  réparé avec son groupe dès qu'une pièce liée change à son tour (après « Modifier son dessin »,
+  la proposition revient avec les deux pièces).
+- **Document non actif** : la demande est gardée et reprise quand le document redevient actif
+  (`slotActivateDocument`), sans minuterie.
 - **Commande** « Réparer les assemblages » (`gui/commands/joint_repair.py`) : même interface, à
   tout moment, sur la sélection ou sur tout le document ; grisée avec sa raison (ADR 0052) si rien
   n'est à réparer.
@@ -377,6 +389,7 @@ Textes : professionnels, concis (règle du 2026-11-25). Exemples :
 
 - « « Tablette » a changé : 3 assemblages à réparer. »
 - « Déplacer « Joue droite » de 10 mm (X). »
+- « Recaler « Tablette » sur son dessin : 10 mm (-X). »
 - « Allonger « Dessus » de 10 mm. »
 - « « Plinthe » ne peut pas bouger : sa position suit une expression. »
 
@@ -450,8 +463,8 @@ Réponses du 2026-11-29, 22 h 52 (toutes les questions sont tranchées) :
   seulement s'il y a quelque chose à corriger.
 - **Q10 « Suivre le redimensionnement »** : conflit avec la solution « Décocher » dans ce jalon.
 - **Q11 Coulisse** : le tiroir est déplacé pour garder le jeu du côté modifié.
-- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : elle reste en place et grandit
-  vers le bas, sans panneau (message dans la vue rapport). Cela vaut aussi au contrôle de
+- **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : elle suit son dessin (ses faces
+  inchangées restent en place), sans panneau (message dans la vue rapport). Cela vaut aussi au contrôle de
   l'activation de l'atelier : le document ouvert est alors marqué modifié, et « Annuler » rend
   l'état d'avant (revue sécurité 2026-11-30).
 - **Q13 Pièce « fixe »** : plus tard.

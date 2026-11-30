@@ -33,8 +33,10 @@ from freecad.menuiserie.features.repeat import (
     stored_lines,
 )
 from freecad.menuiserie.features.thickness_common import attached
+from freecad.menuiserie.kit.resolve import AXIS_COUNT
 
 __all__ = [
+    "ALIGNED",
     "MAX_PARTS",
     "Family",
     "axis_in_frame",
@@ -54,7 +56,7 @@ _TOO_MANY: Final = QT_TRANSLATE_NOOP(
 )
 
 _UNIT = (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))
-_ALIGNED = 0.999  # produit scalaire à partir duquel une direction suit un axe
+ALIGNED: Final = 0.999  # produit scalaire au-delà duquel une direction suit un axe
 
 
 @dataclass(frozen=True)
@@ -143,8 +145,8 @@ def axis_in_frame(
     turn = holder.getGlobalPlacement().Rotation if holder is not None else App.Rotation()
     local = frame.getGlobalPlacement().Rotation.inverted().multVec(turn.multVec(_UNIT[axis]))
     parts = (local.x, local.y, local.z)
-    best = max(range(3), key=lambda index: abs(parts[index]))
-    if abs(parts[best]) <= _ALIGNED:
+    best = max(range(AXIS_COUNT), key=lambda index: abs(parts[index]))
+    if abs(parts[best]) <= ALIGNED:
         return None
     return best, 1 if parts[best] > 0 else -1
 
@@ -156,7 +158,7 @@ def resolution_axes(frame: DocumentObject, family: Family) -> frozenset[int]:
     holder = family.source.getParentGeoFeatureGroup()
     for axis in family.followed:
         mapped = axis_in_frame(frame, holder, axis_index(axis))
-        found |= {0, 1, 2} if mapped is None else {mapped[0]}
+        found |= set(range(AXIS_COUNT)) if mapped is None else {mapped[0]}
     return frozenset(found)
 
 
@@ -166,9 +168,9 @@ def size_along(
     """Cote de ``part`` (``sizes``, repère de la pièce) le long de l'axe ``axis`` de son
     conteneur ; ``None`` si aucun de ses axes n'y est aligné."""
     turn = part.Placement.Rotation
-    for local in range(3):
+    for local in range(AXIS_COUNT):
         direction = turn.multVec(_UNIT[local])
-        if abs(direction.dot(_UNIT[axis_index(axis)])) > _ALIGNED:
+        if abs(direction.dot(_UNIT[axis_index(axis)])) > ALIGNED:
             return sizes[local]
     return None
 

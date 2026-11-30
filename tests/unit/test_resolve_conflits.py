@@ -51,6 +51,26 @@ def test_conflit_attribue_au_premier_lien_trie() -> None:
     assert Conflict("B:X-~C:X-", TWO_VALUES) not in solution.conflicts
 
 
+def test_conflit_porte_piece_axe_et_lien_sans_relire_le_libelle() -> None:
+    """Le conflit désigne la pièce, l'axe et le lien fautif par des champs typés."""
+    broken = link("A", LOW, "B", LOW, axis=1)
+    problem = Problem(
+        pieces=(piece("A"), piece("B")),
+        links=(broken,),
+        imposed=(impose("A", LOW, 1.0, 1), impose("B", LOW, 2.0, 1)),
+    )
+    (conflict,) = run(problem).conflicts
+    assert (conflict.piece, conflict.axis, conflict.link) == ("A", 1, broken)
+
+
+def test_conflit_blocage_porte_piece_et_axe() -> None:
+    problem = Problem(
+        pieces=(piece("A"),), blocks=(Block("A"),), imposed=(impose("A", LOW, 1.0, 2),)
+    )
+    (conflict,) = run(problem).conflicts
+    assert (conflict.piece, conflict.axis, conflict.link) == ("A", 2, None)
+
+
 def test_conflit_deux_valeurs_imposees_sur_une_face() -> None:
     """Deux écarts imposés différents sur la même face : conflit sur la face."""
     problem = Problem(pieces=(piece("A"),), imposed=(impose("A", LOW, 1.0), impose("A", LOW, 2.0)))

@@ -17,8 +17,10 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joint_repair_model import GroupPlan, Modified, RepairPlan
+from freecad.menuiserie.features.joint_repair_scope import ALIGNED
 from freecad.menuiserie.features.repeat import copies_of
 from freecad.menuiserie.features.thickness_common import length_text, quoted
+from freecad.menuiserie.kit.resolve import AXIS_COUNT
 
 __all__ = ["ModifiedLine", "modified_lines"]
 
@@ -47,7 +49,6 @@ _OWN_SIDES: Final = (
     QT_TRANSLATE_NOOP("Menuiserie", "extrémité basse"),
     QT_TRANSLATE_NOOP("Menuiserie", "extrémité haute"),
 )
-_ALIGNED: Final = 0.99  # cosinus au-delà duquel une face est dite tournée vers un axe du document
 
 
 @dataclass(frozen=True)
@@ -113,12 +114,12 @@ def _growth_text(part: DocumentObject, axis: int, high: bool, growth: float) -> 
 def _side_text(part: DocumentObject, axis: int, high: bool) -> str:
     """Côté de la face haute ou basse de l'axe local ``axis`` : celui qu'elle regarde dans le
     document si elle est tournée vers un axe, sinon son extrémité."""
-    unit = App.Vector(*(1.0 if k == axis else 0.0 for k in range(3)))
+    unit = App.Vector(*(1.0 if k == axis else 0.0 for k in range(AXIS_COUNT)))
     direction = part.Placement.Rotation.multVec(unit)
     if not high:
         direction = direction * -1.0
     components = (direction.x, direction.y, direction.z)
     for index, value in enumerate(components):
-        if abs(value) >= _ALIGNED:
+        if abs(value) > ALIGNED:
             return translated(_SIDES[(index, 1 if value > 0 else -1)])
     return translated(_OWN_SIDES[1 if high else 0])

@@ -61,7 +61,8 @@ et parfois sur plusieurs pièces à la fois.
 4. **Résolution axe par axe** dans le repère de la première pièce modifiée (permutation signée des
    axes des autres pièces), par union-find à écarts : écarts imposés, liens, rigidités, blocages ;
    conflit attribué au premier lien qui réunit deux valeurs ; **bouts libres** qui suivent ; règle
-   de boucle `LoopPolicy` (`KEEP_OUTSIDE` par défaut, `KEEP_INSIDE` au choix) ; bornes des cotes.
+   de boucle `LoopPolicy` (`KEEP_OUTSIDE` ou `KEEP_INSIDE`, sans valeur par défaut : la règle est
+   demandée à l'utilisateur, spécification § 4.7) ; bornes des cotes.
    Ordre déterministe (`Name`). Jamais de rotation. Familles sous « Suivre le redimensionnement » :
    conflit expliqué.
 5. **Écriture** dans une transaction « Réparer les assemblages », hors recalcul : ensembles
@@ -72,8 +73,9 @@ et parfois sur plusieurs pièces à la fois.
 6. **Déclenchement** : contrôle à l'activation de l'atelier (chemin principal, l'édition d'un
    dessin passe souvent par un autre atelier) et, atelier actif, après le recalcul d'une pièce en
    bois et à la fin d'une édition ; reporté pendant une édition, un panneau ouvert, une transaction
-   ou un recalcul ; jamais après annuler / rétablir ; refus mémorisés par l'instance de
-   l'observateur. Commande « Réparer les assemblages » et `api.repair_joints`. Rien n'est écrit sans
+   ou un recalcul ; jamais après annuler / rétablir ; refus mémorisés jusqu'à la fermeture du document, à travers
+   les activations de l'atelier (ensemble porté par l'atelier, passé à l'observateur et à la
+   commande). La référence absente ou recalée est écrite au contrôle, sans panneau. Commande « Réparer les assemblages » et `api.repair_joints`. Rien n'est écrit sans
    que les actions aient été montrées. Interface : panneau de tâche (maquette A, choisie par jv).
 7. **Modules** : `kit/resolve/` (Python pur, sans FreeCAD, Qt ni `freecad.menuiserie`, testé),
    `face_links` dans `core/joints`, `features/joint_repair_graph.py`, `features/joint_repair.py`,

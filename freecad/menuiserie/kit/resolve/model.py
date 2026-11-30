@@ -9,7 +9,7 @@ Un « déplacement » est l'écart, le long de l'axe, d'une face par rapport à 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 
 AXIS_COUNT = 3
@@ -70,7 +70,8 @@ class Face:
 
 @dataclass(frozen=True)
 class FaceLink:
-    """Deux faces qui gardent leur écart ``gap`` (0 au contact) : elles bougent ensemble.
+    """Deux faces qui bougent ensemble (même déplacement). ``gap`` est l'écart d'origine (0 au
+    contact), purement informatif : le résolveur travaille en déplacements et ne le lit pas.
 
     Un lien facultatif (par exemple « à fleur ») n'est appliqué que s'il ne crée pas de conflit.
     """
@@ -180,22 +181,26 @@ class Move:
 class Resize:
     """Allongement (ou raccourcissement si négatif) d'une pièce sur un axe.
 
-    Appliqué après le déplacement ; ``side`` est le bout qui bouge par rapport à la pièce déjà
-    déplacée (toujours le bout haut : le déplacement porte l'écart de la face basse).
+    Appliqué après le déplacement, au bout haut (le déplacement porte l'écart de la face basse).
     """
 
     piece: str
     axis: int
     delta: float
-    side: Side
 
 
 @dataclass(frozen=True)
 class Conflict:
-    """Ce qui ne peut pas être appliqué : le lien ou la pièce fautif et le code de raison."""
+    """Ce qui ne peut pas être appliqué : le sujet (libellé d'affichage et clé), le code de
+    raison, et ce que le sujet désigne, sans avoir à relire le libellé : ``piece`` (la première
+    pièce en cause), ``axis`` (0, 1, 2) et ``link`` (le lien fautif, s'il y en a un). Ces trois
+    champs ne comptent pas dans l'égalité : le sujet identifie le conflit."""
 
     subject: str
     reason_code: str
+    piece: str | None = field(default=None, compare=False)
+    axis: int | None = field(default=None, compare=False)
+    link: FaceLink | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

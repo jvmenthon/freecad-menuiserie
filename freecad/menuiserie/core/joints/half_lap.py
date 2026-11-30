@@ -35,8 +35,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._bridge import cut_plan, through_host
-from freecad.menuiserie.core.joints._link_types import LocalLink
-from freecad.menuiserie.core.joints._links import contact_links
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 
 __all__ = ["HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
@@ -82,7 +81,7 @@ class HalfLapValues:
     guest_cut: Box | Polyhedron  # repère de l'invitée
 
 
-class HalfLapStrategy:
+class HalfLapStrategy(ContactLinks):
     """L'hôte perd le haut (+Z local) de la boîte commune sur ``depth``, l'invitée le bas sur
     le reste de l'épaisseur ; ``flip_side`` inverse haut et bas."""
 
@@ -113,14 +112,6 @@ class HalfLapStrategy:
             host_cut=lap.common.with_range(THICKNESS_AXIS, *host_range),
             guest_cut=moved_box(moved_box(guest_cut, lap.to_host.inverse()), bridge.to_guest),
         )
-
-    def face_links(
-        self, host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams
-    ) -> tuple[LocalLink, ...]:
-        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
-        (ADR 0014, 0016, 0074)."""
-        del params  # le lien ne dépend pas des paramètres
-        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams) -> JointPlan:
         """Une entaille dans chaque pièce ; l'invitée posée au contact est prolongée."""

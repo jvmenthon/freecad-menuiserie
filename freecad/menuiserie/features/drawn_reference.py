@@ -14,8 +14,9 @@ Une copie liée de répétition n'a pas de référence propre : son état est ce
 
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any
+from collections.abc import Iterable
+from contextlib import AbstractContextManager, nullcontext
+from typing import Any, Final
 
 from freecad.menuiserie.core.drawn_bounds import (
     IDENTITY_TURN,
@@ -29,6 +30,12 @@ from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM, Matrix3
 from freecad.menuiserie.features.drawn_bounds_store import read_bounds, write_bounds
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.features.shaped_part_schema import (
+    DRAWN_BOUNDS,
+    SOURCE_BOUNDS,
+    SOURCE_BOUNDS_AXES,
+)
 from freecad.menuiserie.features.solids import rigid_transform
 
 __all__ = [
@@ -37,16 +44,17 @@ __all__ = [
     "SOURCE_BOUNDS_AXES",
     "accept_reference",
     "copy_reference",
+    "has_stale_axes",
     "is_modified",
+    "is_settled",
     "realign_reference",
     "reference_owner",
+    "reference_owners",
     "reference_state",
 ]
 
-DRAWN_BOUNDS = "DrawnBounds"
-SOURCE_BOUNDS = "SourceBounds"
-SOURCE_BOUNDS_AXES = "SourceBoundsAxes"
-_RECOMPUTING = ("Recompute", "Recompute2")
+_RECOMPUTING: Final = ("Recompute", "Recompute2")
+_UNSETTLED: Final = ("Touched", "Invalid", *_RECOMPUTING)
 
 
 def reference_owner(part: DocumentObject) -> DocumentObject:
@@ -55,6 +63,40 @@ def reference_owner(part: DocumentObject) -> DocumentObject:
     if is_copy(part) and part.RepeatSource is not None:
         return part.RepeatSource
     return part
+
+
+def is_settled(part: DocumentObject) -> bool:
+    """Vrai si ``part`` n'est ni à recalculer (``Touched``), ni invalide, ni en cours de recalcul :
+    son encombrement dessiné est celui de sa source. Faux pour un objet supprimé."""
+    try:
+        return not any(state in part.State for state in _UNSETTLED)
+    except (ReferenceError, RuntimeError):
+        return False
+
+
+def reference_owners(
+    parts: Iterable[DocumentObject],
+    *,
+    include_pending: bool = False,
+    settled_only: bool = False,
+) -> list[DocumentObject]:
+    """Pièces qui portent la référence modifiée des pièces en bois de ``parts`` (la source pour
+    une copie liée de répétition), une fois chacune, par ``Name``. ``include_pending`` : y ajouter
+    celles dont la référence est à initialiser ; ``settled_only`` : ignorer celles qui sont encore
+    à recalculer (la pièce comme sa source), jusqu'au recalcul suivant."""
+    found: dict[tuple[str, str], DocumentObject] = {}
+    for part in parts:
+        if not is_shaped_part(part):
+            continue
+        owner = reference_owner(part)
+        if settled_only and not (is_settled(part) and is_settled(owner)):
+            continue
+        state = reference_state(owner)
+        if (state is None and include_pending) or (
+            state is not None and state.modified(CONTACT_TOLERANCE_MM)
+        ):
+            found[(owner.Document.Name, owner.Name)] = owner
+    return [found[key] for key in sorted(found)]
 
 
 def reference_state(part: DocumentObject) -> BoundsDeltas | None:
@@ -101,16 +143,25 @@ def realign_reference(part: DocumentObject) -> bool:
     courant (``DrawnBounds``), sans proposition. Sans effet sur une copie liée (elle n'a pas de
     référence propre), sur une référence absente (initialisée au premier contrôle) ou à jour.
     Vrai si quelque chose a été écrit. À appeler après un recalcul, jamais pendant."""
-    if is_copy(part) or _recomputing(part) or SOURCE_BOUNDS_AXES not in part.PropertiesList:
+    if _recomputing(part) or not has_stale_axes(part):
         return False
     reference = read_bounds(part, SOURCE_BOUNDS)
     if reference is None:
         return False
     before, after = _axes(part, SOURCE_BOUNDS_AXES), _axes(part, "SourceAxes")
-    if quarter_turn(before, after) == IDENTITY_TURN:
-        return False
     rotated = rotated_bounds(reference, before, after)
     return _store_reference(part, read_bounds(part, DRAWN_BOUNDS) if rotated is None else rotated)
+
+
+def has_stale_axes(part: DocumentObject) -> bool:
+    """Vrai si la référence de ``part`` existe et que ``SourceAxes`` n'est plus celui de
+    ``SourceBoundsAxes`` (à recaler). Faux pour une copie liée, qui n'a pas de référence propre."""
+    if is_copy(part) or SOURCE_BOUNDS_AXES not in part.PropertiesList:
+        return False
+    if read_bounds(part, SOURCE_BOUNDS) is None:
+        return False
+    before, after = _axes(part, SOURCE_BOUNDS_AXES), _axes(part, "SourceAxes")
+    return quarter_turn(before, after) != IDENTITY_TURN
 
 
 def _aligned_reference(owner: DocumentObject) -> Bounds | None:
@@ -145,7 +196,7 @@ def _recomputing(part: DocumentObject) -> bool:
     return any(state in part.State for state in _RECOMPUTING)
 
 
-def _quiet(part: DocumentObject) -> Any:
+def _quiet(part: DocumentObject) -> AbstractContextManager[None]:
     """Contexte où les écritures de ``part`` ne sont pas lues comme des changements de
     l'utilisateur (``synchronizing`` du proxy) ; sans effet si le proxy n'en a pas."""
     proxy: Any = getattr(part, "Proxy", None)

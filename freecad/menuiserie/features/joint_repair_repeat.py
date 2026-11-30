@@ -32,7 +32,7 @@ from freecad.menuiserie.features.repeat_dissociate import dissociate_repeat
 from freecad.menuiserie.features.repeat_joints import skipped_message, update_joints
 from freecad.menuiserie.features.thickness_common import is_alive, size_state
 
-__all__ = ["dissociate_copies", "overlaps", "uncheck_follow", "update_repeats"]
+__all__ = ["dissociate_copies", "overlaps", "uncheck_follow_of", "update_repeats"]
 
 
 def update_repeats(

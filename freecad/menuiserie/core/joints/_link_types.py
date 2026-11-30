@@ -17,8 +17,9 @@ __all__ = ["LocalLink"]
 
 @dataclass(frozen=True)
 class LocalLink:
-    """Face de l'hôte et face de l'invitée qui gardent leur écart ``gap`` (mm, 0 au contact ou à
-    fleur) quand l'une d'elles bouge : elles se déplacent ensemble le long de leur normale.
+    """Face de l'hôte et face de l'invitée qui se déplacent ensemble le long de leur normale quand
+    l'une d'elles bouge. ``gap`` est leur écart d'origine (mm, 0 au contact ou à fleur), purement
+    informatif : le résolveur travaille en déplacements et ne le lit pas.
 
     Un lien facultatif n'est appliqué que s'il ne crée pas de conflit.
     """

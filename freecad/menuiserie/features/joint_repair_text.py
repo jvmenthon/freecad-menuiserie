@@ -12,9 +12,11 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joint_repair_model import ActionKind, Cause
 from freecad.menuiserie.features.thickness_common import length_text, quoted
+from freecad.menuiserie.kit.resolve import AXIS_NAMES
 
 __all__ = [
     "ACCEPT_TRANSACTION",
+    "INITIALIZE_TRANSACTION",
     "REPAIR_TRANSACTION",
     "action_text",
     "cause_text",
@@ -31,6 +33,7 @@ __all__ = [
 
 REPAIR_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réparer les assemblages")
 ACCEPT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Accepter le dessin")
+INITIALIZE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Initialiser les références")
 
 _STALE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -38,19 +41,23 @@ _STALE: Final = QT_TRANSLATE_NOOP(
 )
 _COMPENSATE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Déplacer {label} de {amount} ({axis}) : les faces que le dessin n'a pas changées restent "
-    "en place.",
+    "Recaler {label} sur son dessin : {amount} ({axis}).",
 )
 _MOVE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Déplacer {label} de {amount} ({axis}).")
 _LONGER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Allonger {label} de {amount}.")
 _SHORTER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Raccourcir {label} de {amount}.")
 _NO_JOINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "{label} a changé et n'a pas d'assemblage : elle reste en place et grandit du côté de son "
-    "dessin.",
+    "{label} a changé et n'a pas d'assemblage : elle suit son dessin.",
 )
-_STAYS: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "{label} ne peut pas bouger : sa position suit une expression ou un ensemble."
+_STAYS_EXPRESSION: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "{label} ne peut pas bouger : sa position suit une expression."
+)
+_STAYS_COPY: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "{label} ne peut pas bouger : c'est une copie de répétition."
+)
+_STAYS_MEMBER: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "{label} ne peut pas bouger : elle est membre d'un ensemble."
 )
 _EXPRESSION: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "{label} ne peut pas bouger : sa position ou ses cotes suivent une expression."
@@ -65,7 +72,7 @@ _OTHER_SHAPED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "{label} est une pièce en bois : il faudrait modifier son dessin."
 )
 _BOUNDS: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "{label} sortirait des cotes permises (axe {axis}) : elle n'est pas modifiée."
+    "Menuiserie", "{label} sortirait des cotes permises (axe {axis}) : elle n'est pas allongée."
 )
 _NOT_SQUARE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -102,11 +109,15 @@ _BY_CAUSE: Final = {
     Cause.FOLLOW: _FOLLOW,
     Cause.OVERLAP: _OVERLAP,
 }
-_AXIS_NAMES: Final = "XYZ"
+_STAYS_BY_CAUSE: Final = {
+    Cause.EXPRESSION: _STAYS_EXPRESSION,
+    Cause.COPY: _STAYS_COPY,
+    Cause.MEMBER: _STAYS_MEMBER,
+}
 
 
 def _axis_text(axis: int, amount: float) -> str:
-    return ("+" if amount >= 0 else "-") + _AXIS_NAMES[axis]
+    return ("+" if amount >= 0 else "-") + AXIS_NAMES[axis]
 
 
 def action_text(kind: ActionKind, part: DocumentObject, axis: int, amount: float) -> str:
@@ -123,15 +134,15 @@ def no_joint_note(part: DocumentObject) -> str:
     return translated(_NO_JOINT, {"label": quoted(part)})
 
 
-def stays_note(part: DocumentObject) -> str:
-    """Pièce modifiée qui ne peut pas bouger : son coin bas reste fixe."""
-    return translated(_STAYS, {"label": quoted(part)})
+def stays_note(part: DocumentObject, cause: Cause) -> str:
+    """Pièce modifiée qui ne peut pas bouger pour la raison ``cause`` : son coin bas reste fixe."""
+    return translated(_STAYS_BY_CAUSE[cause], {"label": quoted(part)})
 
 
 def cause_text(cause: Cause, part: DocumentObject, axis: int | None = None) -> str:
     """Phrase d'un conflit dû à ``part`` (``axis`` : pour une cote hors bornes)."""
     if cause is Cause.BOUNDS:
-        names = _AXIS_NAMES[axis or 0]
+        names = AXIS_NAMES[axis or 0]
         return translated(_BOUNDS, {"label": quoted(part), "axis": names})
     return translated(_BY_CAUSE[cause], {"label": quoted(part)})
 

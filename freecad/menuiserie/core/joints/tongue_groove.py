@@ -19,8 +19,7 @@ from freecad.menuiserie.core.joints._base import (
     offset_param,
     validate_params,
 )
-from freecad.menuiserie.core.joints._link_types import LocalLink
-from freecad.menuiserie.core.joints._links import contact_links
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique import build_any
 from freecad.menuiserie.core.joints._oblique_frame import Frame, profile_frame
 from freecad.menuiserie.core.joints._profile import ProfileRules, ProfileValues
@@ -46,7 +45,7 @@ class TongueGrooveParams:
         validate_params(self)
 
 
-class TongueGrooveStrategy:
+class TongueGrooveStrategy(ContactLinks):
     """Languette au tiers de l'épaisseur sur toute la longueur du contact, rainure filante."""
 
     kind: ClassVar[JointKind] = JointKind.TONGUE_GROOVE
@@ -58,14 +57,6 @@ class TongueGrooveStrategy:
         return _values(
             profile_frame(host, guest, end_only=False, reference=params.oblique_reference), params
         )
-
-    def face_links(
-        self, host: PlacedBlock, guest: PlacedBlock, params: TongueGrooveParams
-    ) -> tuple[LocalLink, ...]:
-        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
-        (ADR 0014, 0016, 0074)."""
-        del params  # le lien ne dépend pas des paramètres
-        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: TongueGrooveParams) -> JointPlan:
         """Languette ajoutée à l'invitée, rainure enlevée à l'hôte."""

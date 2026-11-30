@@ -6,7 +6,8 @@ objets sont importés dans ``Initialize`` uniquement, pour ne pas ralentir
 le lancement de FreeCAD tant que l'atelier n'est pas activé.
 """
 
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -14,8 +15,28 @@ import FreeCADGui as Gui
 from freecad.menuiserie import ICONS_DIR, TRANSLATIONS_DIR, icon_path
 from freecad.menuiserie.features.i18n import format_text
 
+if TYPE_CHECKING:
+    from freecad.menuiserie.features.joint_repair_check import DrawingKey
+    from freecad.menuiserie.gui.joint_repair_watch import RepairWatch
+
 translate = App.Qt.translate
 QT_TRANSLATE_NOOP = App.Qt.QT_TRANSLATE_NOOP
+
+
+def _attempt_all(actions: list[Callable[[], None]]) -> None:
+    """Chaque action est tentée, même si une autre échoue ; la première erreur est ensuite
+    relancée, les suivantes sont écrites dans la vue rapport."""
+    first: Exception | None = None
+    for action in actions:
+        try:
+            action()
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            if first is None:
+                first = error
+            else:
+                App.Console.PrintError(f"{error}\n")
+    if first is not None:
+        raise first
 
 
 class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
@@ -24,7 +45,10 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     MenuText = QT_TRANSLATE_NOOP("Workbench", "Menuiserie")
     ToolTip = QT_TRANSLATE_NOOP("Workbench", "Pièces de bois, assemblages et liste de débit")
     Icon = icon_path("menuiserie.svg")
-    repair_watch: Any = None  # observateur des réparations, posé tant que l'atelier est actif
+    repair_watch: "RepairWatch | None" = None  # observateur des réparations, posé tant qu'actif
+    # Dessins refusés (ADR 0074), gardés jusqu'à la fermeture de leur document, à travers les
+    # activations : passés à l'observateur et à la commande.
+    repair_refused: "set[DrawingKey]"
 
     # Commandes enregistrées par l'atelier, regroupées par thème : une barre d'outils par
     # thème, séparés par un trait dans le menu.
@@ -147,7 +171,8 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         repeat.register()
         from freecad.menuiserie.gui.commands import joint_repair  # réparer les assemblages (RA-e)
 
-        joint_repair.register()
+        self.repair_refused = set()
+        joint_repair.register(self.repair_refused)
         # Un menu, thèmes séparés : FreeCAD déforme les accents du titre d'un sous-menu.
         menu: list[str] = []
         for theme, names in self.themes:
@@ -159,40 +184,41 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     def Activated(self) -> None:
         """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018), flèches de
         déplacement de la pièce sélectionnée (ADR 0021) et contrôle des assemblages à réparer
-        (ADR 0074)."""
-        from freecad.menuiserie.gui import double_click
-        from freecad.menuiserie.gui.drag import events
-        from freecad.menuiserie.gui.joint_repair_watch import RepairWatch
-
-        try:
-            double_click.install()
-        finally:
-            try:
-                events.install()
-            finally:
-                if self.repair_watch is not None:
-                    self.repair_watch.uninstall()
-                self.repair_watch = RepairWatch()
-                self.repair_watch.install()
+        (ADR 0074). Chaque pose est tentée même si une autre échoue."""
+        _attempt_all([install for install, _ in self._hooks()])
         from freecad.menuiserie.gui.structure_panel import open_by_default_later
 
         open_by_default_later()  # panneau « Structure » ouvert par défaut (ADR 0046)
 
     def Deactivated(self) -> None:
         """Atelier quitté : filtre du double-clic, flèches et observateur des assemblages à
-        réparer sont retirés."""
+        réparer sont retirés, chacun tenté même si un autre échoue."""
+        _attempt_all([remove for _, remove in self._hooks()])
+
+    def _hooks(self) -> list[tuple[Callable[[], None], Callable[[], None]]]:
+        """Paires (pose, retrait) de ce que l'atelier pose à son activation."""
         from freecad.menuiserie.gui import double_click
         from freecad.menuiserie.gui.drag import events
 
+        return [
+            (double_click.install, double_click.uninstall),
+            (events.install, events.uninstall),
+            (self._install_watch, self._remove_watch),
+        ]
+
+    def _install_watch(self) -> None:
+        """Observateur des assemblages à réparer posé (un précédent est d'abord retiré)."""
+        from freecad.menuiserie.gui.joint_repair_watch import RepairWatch
+
+        self._remove_watch()
+        self.repair_watch = RepairWatch(self.repair_refused)
+        self.repair_watch.install()
+
+    def _remove_watch(self) -> None:
+        """Observateur des assemblages à réparer retiré, s'il est posé ; ses refus sont gardés."""
         watch, self.repair_watch = self.repair_watch, None
-        try:
-            double_click.uninstall()
-        finally:
-            try:
-                events.uninstall()
-            finally:
-                if watch is not None:
-                    watch.uninstall()
+        if watch is not None:
+            watch.uninstall()
 
     def ContextMenu(self, recipient: str) -> None:
         """Menu contextuel de la vue 3D (« View ») et de l'arborescence (« Tree ») : « Définir une

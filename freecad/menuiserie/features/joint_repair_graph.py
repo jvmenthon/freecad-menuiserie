@@ -21,6 +21,7 @@ from freecad.menuiserie.features.drawn_bounds_store import read_bounds
 from freecad.menuiserie.features.drawn_reference import (
     DRAWN_BOUNDS,
     reference_owner,
+    reference_owners,
     reference_state,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
@@ -56,7 +57,7 @@ from freecad.menuiserie.features.joint_repair_text import (
 from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 from freecad.menuiserie.features.thickness_common import joints_of, size_state
-from freecad.menuiserie.kit.resolve import FaceLink, Imposed, Piece, Problem, Weld
+from freecad.menuiserie.kit.resolve import AXIS_COUNT, FaceLink, Imposed, Piece, Problem, Weld
 
 __all__ = ["Group", "build_groups", "pending_parts"]
 
@@ -98,19 +99,6 @@ def pending_parts(parts: Iterable[DocumentObject]) -> list[DocumentObject]:
     return [found[name] for name in sorted(found) if reference_state(found[name]) is None]
 
 
-def _modified_owners(parts: Iterable[DocumentObject]) -> list[DocumentObject]:
-    """Pièces qui portent une référence modifiée (la source d'une copie liée), par ``Name``."""
-    owners = {}
-    for part in parts:
-        if not is_shaped_part(part):
-            continue
-        owner = reference_owner(part)
-        state = reference_state(owner)
-        if state is not None and state.modified(CONTACT_TOLERANCE_MM):
-            owners[(owner.Document.Name, owner.Name)] = owner
-    return [owners[key] for key in sorted(owners)]
-
-
 def _read_modified(part: DocumentObject, free: frozenset[str]) -> Modified | None:
     """Écarts, cotes d'avant et mobilité de ``part`` (``free`` : ensembles libérés), ``None`` si
     elle n'est pas modifiée."""
@@ -130,7 +118,7 @@ def build_groups(parts: Iterable[DocumentObject], released: Collection[str] = ()
     de libérer (``Name``), même copie ou pilotés par une formule."""
     groups: list[Group] = []
     seen: set[tuple[str, str]] = set()
-    owners = _modified_owners(parts)
+    owners = reference_owners(parts)
     for owner in owners:
         if (owner.Document.Name, owner.Name) in seen:
             continue
@@ -159,30 +147,43 @@ def _group_of(
     furnitures = free_furnitures(usable, released)
     free = frozenset(item.Name for item in furnitures)
     infos = {m.part.Name: m for part in modified_parts if (m := _read_modified(part, free))}
-    olds = _with_copies(infos, usable)
-    families = distinct_families(f for part in usable for f in families_of(part))
-    return _problem_of(frame, usable, permutations, (infos, olds), (furnitures, families))
+    reading = _Reading(
+        infos=infos,
+        olds=_with_copies(infos, usable),
+        furnitures=furnitures,
+        families=distinct_families(f for part in usable for f in families_of(part)),
+        free=free,
+    )
+    return _problem_of(frame, usable, permutations, reading)
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """Ce qui a été lu avant de poser le problème : pièces modifiées (``infos``) et avec leurs
+    copies (``olds``, cotes d'avant), ensembles libérés (``free``: leurs ``Name``) et familles."""
+
+    infos: dict[str, Modified]
+    olds: dict[str, Modified]
+    furnitures: tuple[DocumentObject, ...]
+    families: list[Family]
+    free: frozenset[str]
 
 
 def _problem_of(
     frame: DocumentObject,
     usable: list[DocumentObject],
     permutations: dict[str, Permutation | None],
-    modified: tuple[dict[str, Modified], dict[str, Modified]],
-    scope: tuple[tuple[DocumentObject, ...], list[Family]],
+    reading: _Reading,
 ) -> Group:
-    """Problème du résolveur et groupe des pièces ``usable`` : ``modified`` pièces modifiées et
-    leurs copies (avec leurs cotes d'avant), ``scope`` ensembles libérés et familles."""
-    infos, olds = modified
-    furnitures, families = scope
-    free = frozenset(item.Name for item in furnitures)
+    """Problème du résolveur et groupe des pièces ``usable``."""
+    infos, olds, free = reading.infos, reading.olds, reading.free
     notes: list[str] = []
     conflicts = [*_copy_conflicts(infos), *_not_square(frame, infos, permutations)]
     joints = _joints_of(usable, permutations)
     links, welds, link_joints = _links_of(joints, permutations, olds, notes)
-    imposed, compensations = _imposed(infos, permutations, notes)
+    imposed, compensations = _imposed(infos, permutations, free, notes)
     rigid, blocks = rigidities_and_blocks(usable, permutations, set(olds), free)
-    family = family_problem(frame, families, permutations, olds)
+    family = family_problem(frame, reading.families, permutations, olds)
     kept = distance_links(frame, permutations)
     pieces = tuple(_piece(part, permutations[part.Name], olds) for part in usable)
     problem = Problem(
@@ -195,20 +196,20 @@ def _problem_of(
     )
     notes += _lonely_notes(infos, joints)
     return Group(
-        frame,
-        tuple(infos.values()),
-        tuple(usable),
-        tuple(joints),
-        permutations,
-        problem,
-        link_joints,
-        compensations,
-        tuple(conflicts),
-        tuple(notes),
-        furnitures,
-        tuple(families),
-        family,
-        frozenset(olds),
+        frame=frame,
+        modified=tuple(infos.values()),
+        parts=tuple(usable),
+        joints=tuple(joints),
+        permutations=permutations,
+        problem=problem,
+        link_joints=link_joints,
+        compensations=compensations,
+        conflicts=tuple(conflicts),
+        notes=tuple(notes),
+        furnitures=reading.furnitures,
+        families=tuple(reading.families),
+        family=family,
+        drawn=frozenset(olds),
     )
 
 
@@ -277,7 +278,7 @@ def _links_of(
         if permutations[host.Name] is None or permutations[guest.Name] is None:
             weld = Weld(host.Name, guest.Name)  # pièce en biais : soudée à son partenaire
             welds.append(weld)
-            owners.update({weld.label(axis): joint.Name for axis in range(3)})
+            owners.update({weld.label(axis): joint.Name for axis in range(AXIS_COUNT)})
             continue
         try:
             found = joint_links(joint, permutations, infos)
@@ -290,7 +291,10 @@ def _links_of(
 
 
 def _imposed(
-    infos: dict[str, Modified], permutations: dict[str, Permutation | None], notes: list[str]
+    infos: dict[str, Modified],
+    permutations: dict[str, Permutation | None],
+    free: frozenset[str],
+    notes: list[str],
 ) -> tuple[tuple[Imposed, ...], tuple[Compensation, ...]]:
     """Écarts imposés par le dessin des pièces modifiées et compensations de leur ``Placement`` :
     les faces inchangées du dessin restent en place (``Δ⁻`` en bas, ``Δ⁺`` en haut) ; une pièce qui
@@ -306,14 +310,15 @@ def _imposed(
             low, high = (
                 (deltas.low, deltas.high) if info.compensable else (0.0, deltas.high - deltas.low)
             )
-            lows.append(deltas.low if info.compensable else 0.0)
+            lows.append(low)
             sign = float(turn.axes[local].sign)
             imposed.append(Imposed(turn.face(name, Axis.of(local, -1)), sign * low))
             imposed.append(Imposed(turn.face(name, Axis.of(local, 1)), sign * high))
-        if not info.compensable:
-            notes.append(stays_note(info.part))
+        cause = block_cause(info.part, free)
+        if cause is not None:
+            notes.append(stays_note(info.part, cause))
         elif any(abs(low) > CONTACT_TOLERANCE_MM for low in lows):
-            compensations.append(Compensation(info.part, (lows[0], lows[1], lows[2])))
+            compensations.append(Compensation(info.part, (lows[0], lows[1], lows[2]), turn))
     return tuple(imposed), tuple(compensations)
 
 

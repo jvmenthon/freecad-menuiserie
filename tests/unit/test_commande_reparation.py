@@ -86,12 +86,14 @@ def _method(path: Path, class_name: str, method: str) -> str:
 def test_observateur_pose_a_l_activation_et_retire_a_la_desactivation() -> None:
     """ADR 0007 : l'observateur n'existe que tant que l'atelier est actif, porté par l'atelier."""
     init_gui = PACKAGE / "init_gui.py"
-    activated = _method(init_gui, "MenuiserieWorkbench", "Activated")
-    deactivated = _method(init_gui, "MenuiserieWorkbench", "Deactivated")
-    assert "RepairWatch()" in activated
-    assert "repair_watch.install()" in activated
-    assert "uninstall()" in deactivated
-    assert "self.repair_watch, None" in deactivated  # l'atelier ne garde plus l'observateur
+    hooks = _method(init_gui, "MenuiserieWorkbench", "_hooks")
+    install = _method(init_gui, "MenuiserieWorkbench", "_install_watch")
+    remove = _method(init_gui, "MenuiserieWorkbench", "_remove_watch")
+    assert "self._install_watch, self._remove_watch" in hooks  # parcourus à l'activation / retrait
+    assert "RepairWatch(self.repair_refused)" in install  # les refus sont portés par l'atelier
+    assert "repair_watch.install()" in install
+    assert "uninstall()" in remove
+    assert "self.repair_watch, None" in remove  # l'atelier ne garde plus l'observateur
 
 
 def test_observateur_sans_etat_global() -> None:

@@ -37,7 +37,7 @@ __all__ = [
     "section_title",
 ]
 
-POLICY_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réparation (à choisir)")
+POLICY_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Règle à appliquer")
 _POLICY_LABELS: Final = {
     LoopPolicy.KEEP_OUTSIDE: QT_TRANSLATE_NOOP("Menuiserie", "Garder les cotes extérieures"),
     LoopPolicy.KEEP_INSIDE: QT_TRANSLATE_NOOP("Menuiserie", "Garder l'intérieur"),

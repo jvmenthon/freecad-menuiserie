@@ -2,7 +2,8 @@
 """Observateur qui propose de réparer les assemblages (ADR 0074, lot RA-e) : contrôle à
 l'activation de l'atelier (retour de Part ou de Sketcher), report pendant un panneau ou une
 édition, refus mémorisé par dessin, rien après annuler ou rétablir, compensation seule d'une pièce
-sans assemblage, mémoire vidée au retrait et à la fermeture du document.
+sans assemblage, référence absente initialisée au contrôle, demande d'un document inactif reprise
+à son activation, refus gardés à travers les activations et vidés à la fermeture du document.
 
 Module importé par ``verifier_atelier.py`` (lancé par FreeCAD hors écran).
 """
@@ -16,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.menuiserie import api
+from freecad.menuiserie.features.drawn_reference import reference_state
 from freecad.menuiserie.features.joint_repair_check import modified_parts
 from tests.gui.aides_reparation import (
     LARGEUR,
@@ -28,13 +30,20 @@ from tests.gui.aides_reparation import (
     texte,
     x_de,
 )
-from tests.gui.verifications_panneau import annuler, avec_document, ecarts, valider
+from tests.gui.verifications_panneau import (
+    annuler,
+    avec_document,
+    ecarts,
+    nouveau_document,
+    valider,
+)
 from tests.integration.aides_reparation import SPAN, build_caisson
 from tests.integration.test_reference_encombrement import redraw
 
 ATELIER = "MenuiserieWorkbench"
 AUTRE = "PartWorkbench"
 ENTREE = "Réparer les assemblages"
+INITIALISATION = "Initialiser les références"
 
 
 def _dans_un_autre_atelier(doc: Any, modifier: Callable[[], None]) -> None:
@@ -75,21 +84,22 @@ def _retour(doc: Any) -> list[str]:
     redraw(caisson.sketches["T"], 0.0, 0.0, SPAN + 20.0, LARGEUR)
     problemes += ecarts("autre dessin proposé", attendre(lambda: panneau() is not None), True)
     annuler()
-    # sortir de l'atelier vide la mémoire : au retour, la proposition revient
+    laisser_passer(700)
+    # sortir de l'atelier puis y revenir (Sketcher, PartDesign) garde les refus : rien de reproposé
     Gui.activateWorkbench(AUTRE)
     Gui.activateWorkbench(ATELIER)
+    laisser_passer(900)
     problemes += [
-        *ecarts("mémoire vidée au retrait", observateur().refused_count, 0),
-        *ecarts("proposé de nouveau", attendre(lambda: panneau() is not None), True),
+        *ecarts("refus gardés à travers les activations", observateur().refused_count, 2),
+        *ecarts("rien reproposé au retour", panneau(), None),
     ]
-    annuler()
     return problemes
 
 
 def verifier_observateur_retour_dans_l_atelier() -> list[str]:
     """Retour dans l'atelier après une modification faite ailleurs : le panneau est proposé ; un
-    refus n'est pas reproposé pour ce dessin mais l'est pour un autre ; sortir de l'atelier vide
-    la mémoire."""
+    refus n'est pas reproposé pour ce dessin mais l'est pour un autre ; sortir de l'atelier puis y
+    revenir garde les refus."""
     return avec_document("VerifObservateurRetour", _retour)
 
 
@@ -119,6 +129,51 @@ def verifier_observateur_compensation_seule() -> list[str]:
     """Pièce modifiée sans assemblage : sa compensation est appliquée sans panneau et dite dans la
     vue rapport."""
     return avec_document("VerifObservateurSeule", _compensation_seule)
+
+
+def _reference_absente(doc: Any) -> list[str]:
+    caisson = build_caisson(doc, shaped="T")
+    tablette = caisson.parts["T"]
+    tablette.SourceBounds = []  # fichier ancien : pas encore de référence du dessin
+    doc.clearUndos()
+    observateur().request(doc.Name)
+    laisser_passer(900)
+    problemes = [
+        *ecarts("référence initialisée sans panneau", panneau(), None),
+        *ecarts("référence écrite", reference_state(tablette) is not None, True),
+        *ecarts("une entrée d'annulation", doc.UndoNames, [INITIALISATION]),
+    ]
+    redraw(caisson.sketches["T"], 0.0, 0.0, SPAN + 10.0, LARGEUR)  # le dessin change ensuite
+    problemes += ecarts("dessin modifié proposé", attendre(lambda: panneau() is not None), True)
+    return problemes
+
+
+def verifier_observateur_reference_absente() -> list[str]:
+    """Pièce sans référence (fichier ancien) : elle est initialisée au contrôle, sans panneau ;
+    le dessin modifié ensuite est proposé."""
+    return avec_document("VerifObservateurReference", _reference_absente)
+
+
+def _document_inactif(doc: Any) -> list[str]:
+    autre = nouveau_document("VerifObservateurInactif")  # devient le document actif
+    try:
+        caisson_allonge(doc)  # modifié pendant qu'il n'est pas actif
+        laisser_passer(900)
+        problemes = ecarts("rien proposé pour un document inactif", panneau(), None)
+        App.setActiveDocument(doc.Name)
+        problemes += ecarts(
+            "proposé quand il redevient actif", attendre(lambda: panneau() is not None), True
+        )
+        return problemes
+    finally:
+        if Gui.Control.activeDialog():
+            annuler()
+        App.closeDocument(autre.Name)
+
+
+def verifier_observateur_document_inactif() -> list[str]:
+    """La demande d'un document qui n'est pas actif est gardée et reprise à son activation."""
+    return avec_document("VerifObservateurAutre", _document_inactif)
 
 
 def _annuler_retablir(doc: Any) -> list[str]:
@@ -219,6 +274,8 @@ def verifier_observateur_report_pendant_un_panneau() -> list[str]:
 VERIFICATIONS_REPARATION_OBSERVATEUR = (
     verifier_observateur_retour_dans_l_atelier,
     verifier_observateur_compensation_seule,
+    verifier_observateur_reference_absente,
+    verifier_observateur_document_inactif,
     verifier_observateur_annuler_retablir,
     verifier_observateur_document_ferme,
     verifier_observateur_pieces_a_recalculer,

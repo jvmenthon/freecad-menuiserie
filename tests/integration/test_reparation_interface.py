@@ -20,6 +20,7 @@ App = pytest.importorskip("FreeCAD")
 api = pytest.importorskip("freecad.menuiserie.api")
 repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
 check = pytest.importorskip("freecad.menuiserie.features.joint_repair_check")
+reference = pytest.importorskip("freecad.menuiserie.features.drawn_reference")
 summary = pytest.importorskip("freecad.menuiserie.features.joint_repair_summary")
 
 WIDTH = 120.0
@@ -55,11 +56,11 @@ def test_piece_a_recalculer_ignoree_sauf_demande(document: Any) -> None:
     stretch(caisson)
     tablette = caisson.parts["T"]
     tablette.touch()
-    assert not check.is_settled(tablette)
+    assert not reference.is_settled(tablette)
     assert check.modified_parts(document.Objects) == []
     assert check.modified_parts(document.Objects, settled_only=False) == [tablette]
     document.recompute()
-    assert check.is_settled(tablette)
+    assert reference.is_settled(tablette)
     assert check.modified_parts(document.Objects) == [tablette]
 
 
@@ -158,3 +159,64 @@ def test_resume_copies_de_repetition(document: Any) -> None:
     (text, copies) = lines(repair.plan_repair([bar]))[0]
     assert text.startswith("« B » : longueur -")
     assert copies == "et ses 3 copies"
+
+
+# --- Référence initialisée au contrôle (sans panneau) -----------------------------------------
+
+
+def clear_reference(part: Any) -> None:
+    """Fichier ancien : la pièce n'a pas encore de référence de son dessin."""
+    part.SourceBounds = []
+    assert reference.reference_state(part) is None
+
+
+def test_reference_absente_initialisee_puis_dessin_modifie_propose(document: Any) -> None:
+    document.UndoMode = 1
+    caisson = build_caisson(document, shaped="T")
+    tablette = caisson.parts["T"]
+    clear_reference(tablette)
+    document.clearUndos()
+    assert repair.settle_references(document) == 1  # premier contrôle : référence au dessin
+    assert document.UndoNames == ["Initialiser les références"]
+    assert not reference.is_modified(tablette)
+    stretch(caisson)  # le dessin change ensuite
+    assert check.modified_parts(document.Objects) == [tablette]
+    assert repair.plan_repair([tablette]).actions  # la réparation est proposée
+
+
+def test_reference_absente_jamais_initialisee_masque_le_dessin_modifie(document: Any) -> None:
+    """Sans contrôle d'initialisation, le dessin modifié n'est vu comme modifié par personne."""
+    caisson = build_caisson(document, shaped="T")
+    clear_reference(caisson.parts["T"])
+    stretch(caisson)
+    assert check.modified_parts(document.Objects) == []
+
+
+def test_rien_a_initialiser_n_ouvre_aucune_transaction(document: Any) -> None:
+    document.UndoMode = 1
+    build_caisson(document, shaped="T")
+    document.clearUndos()
+    assert repair.settle_references(document) == 0
+    assert document.UndoNames == []
+
+
+def test_reference_recalee_au_controle_apres_un_quart_de_tour(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    tablette = caisson.parts["T"]
+    rotation = App.Placement(App.Vector(), App.Rotation(App.Vector(0, 0, 1), 90.0))
+    tablette.SourceAxes = tablette.SourceAxes.multiply(rotation)
+    document.recompute()
+    assert reference.has_stale_axes(tablette)
+    assert repair.settle_references(document) == 1
+    assert not reference.has_stale_axes(tablette)
+    assert not reference.is_modified(tablette)
+
+
+def test_pieces_a_recalculer_ne_sont_pas_initialisees(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    tablette = caisson.parts["T"]
+    clear_reference(tablette)
+    tablette.touch()
+    assert repair.settle_references(document) == 0
+    document.recompute()
+    assert repair.settle_references(document) == 1

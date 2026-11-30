@@ -18,9 +18,9 @@ from freecad.menuiserie.features.furniture_bindings import workshop_expressions
 from freecad.menuiserie.features.joint_repair_model import Cause, Permutation
 from freecad.menuiserie.features.joint_repair_scope import is_family_copy
 from freecad.menuiserie.features.repeat import is_copy, repeated_properties
-from freecad.menuiserie.features.thickness_common import SIZE_PROPS
+from freecad.menuiserie.features.thickness_common import PLACEMENT, SIZE_PROPS
 from freecad.menuiserie.features.wood_part import is_wood_part
-from freecad.menuiserie.kit.resolve import Block, Rigidity
+from freecad.menuiserie.kit.resolve import AXIS_COUNT, Block, Rigidity
 
 __all__ = [
     "block_cause",
@@ -30,7 +30,6 @@ __all__ = [
 ]
 
 _THICKNESS = 2  # axe local de l'épaisseur : le brut ne s'étire pas dans ce sens
-_PLACEMENT = "Placement"
 
 
 def user_expressions(part: DocumentObject) -> dict[str, str]:
@@ -57,7 +56,7 @@ def block_cause(part: DocumentObject, free: Collection[str] = ()) -> Cause | Non
     owner = furniture_of(part)
     if owner is not None and owner.Name not in free:
         return Cause.MEMBER
-    if any(path.split(".")[0] == _PLACEMENT for path in user_expressions(part)):
+    if any(path.split(".")[0] == PLACEMENT for path in user_expressions(part)):
         return Cause.EXPRESSION
     return None
 
@@ -87,7 +86,7 @@ def _rigidities(part: DocumentObject, turn: Permutation) -> list[Rigidity]:
     cote pilotée par une expression ; sa longueur et sa largeur libres sont facultativement
     rigides (règle « garder l'intérieur »). Membre à cotes fixes (``Locked``) : rigide."""
     found = []
-    for local in range(3):
+    for local in range(AXIS_COUNT):
         fixed = (
             not is_wood_part(part)
             or local == _THICKNESS
@@ -106,4 +105,6 @@ def _blocks(part: DocumentObject, turn: Permutation | None, free: Collection[str
         return []
     if cause is not Cause.EXPRESSION or turn is None:
         return [Block(part.Name)]
-    return [Block(part.Name, turn.face(part.Name, Axis.of(local, -1))) for local in range(3)]
+    return [
+        Block(part.Name, turn.face(part.Name, Axis.of(local, -1))) for local in range(AXIS_COUNT)
+    ]

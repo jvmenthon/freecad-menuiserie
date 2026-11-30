@@ -66,10 +66,12 @@ class Spacing:
 
 @dataclass(frozen=True)
 class Compensation:
-    """Déplacement du ``Placement`` d'une pièce modifiée de ``Δ⁻`` (repère de la pièce)."""
+    """Déplacement du ``Placement`` d'une pièce modifiée de ``Δ⁻`` (repère de la pièce) ; ``turn``
+    range ses axes dans le repère de résolution (une pièce compensée est d'équerre avec lui)."""
 
     part: DocumentObject
     vector: tuple[float, float, float]
+    turn: Permutation
 
 
 @dataclass(frozen=True)

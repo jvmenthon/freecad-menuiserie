@@ -41,7 +41,6 @@ from freecad.menuiserie.kit.resolve import (
 __all__ = ["actions_of", "classified", "writable"]
 
 _BOUNDS_REASONS = frozenset({ABOVE_MAX, BELOW_MIN, NOT_POSITIVE})
-_AXES = "XYZ"
 
 
 def classified(group: Group, conflicts: Iterable[Conflict]) -> list[RepairConflict]:
@@ -61,7 +60,7 @@ def writable(
     everything: set[str] = set(group.family.silent)
     for conflict in conflicts:
         if conflict.reason_code == BLOCKED and conflict.subject not in group.family.followed:
-            piece = conflict.subject.split("@")[0]
+            piece = _piece_of(conflict)
             cause = block_cause(parts[piece], group.free)
             (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
     return tuple(
@@ -72,18 +71,25 @@ def writable(
     )
 
 
+def _piece_of(conflict: Conflict) -> str:
+    """Pièce en cause d'un conflit du résolveur (toujours renseignée par lui)."""
+    if conflict.piece is None:
+        raise ValueError(f"Conflit sans pièce : {conflict.subject}")
+    return conflict.piece
+
+
 def _classify(group: Group, conflict: Conflict) -> RepairConflict:
     subject, reason = conflict.subject, conflict.reason_code
     parts = {part.Name: part for part in group.parts}
     if reason in _BOUNDS_REASONS:
-        piece = subject.split("@")[0]
-        text = cause_text(Cause.BOUNDS, parts[piece], _AXES.index(subject[-1]))
+        piece = _piece_of(conflict)
+        text = cause_text(Cause.BOUNDS, parts[piece], conflict.axis or 0)
         return conflict_of(Cause.BOUNDS, subject, text, (piece,), _joints_of(group, {piece}))
     family = _family_conflict(group, parts, conflict)
     if family is not None:
         return family
     joint = group.link_joints.get(subject) if reason != BLOCKED else None
-    involved = _involved(group, subject, joint)
+    involved = _involved(group, _piece_of(conflict), joint)
     for part in involved:
         cause = _cause_of(part, group)
         if cause is not None:
@@ -91,7 +97,7 @@ def _classify(group: Group, conflict: Conflict) -> RepairConflict:
             return conflict_of(cause, subject, cause_text(cause, part), names, _joints(joint))
     names = tuple(part.Name for part in involved)
     if joint is not None:
-        text = stuck_text(next(obj for obj in group.joints if obj.Name == joint))
+        text = stuck_text(_joint_named(group, joint))
         return conflict_of(Cause.JOINT, subject, text, names, (joint,))
     joints = _joints_of(group, set(names))
     return conflict_of(Cause.JOINT, subject, fixed_text(involved[0]), names, joints)
@@ -104,7 +110,7 @@ def _family_conflict(
     (solution « Décocher »), ou lien entre une copie et sa source (solution « Dissocier »)."""
     subject = conflict.subject
     if conflict.reason_code == BLOCKED and subject in group.family.followed:
-        cause, name = Cause.FOLLOW, subject.split("@")[0]
+        cause, name = Cause.FOLLOW, _piece_of(conflict)
     elif subject in group.family.owners:
         cause, name = Cause.COPY, group.family.owners[subject]
     else:
@@ -118,12 +124,16 @@ def _joints(name: str | None) -> tuple[str, ...]:
     return () if name is None else (name,)
 
 
-def _involved(group: Group, subject: str, joint: str | None) -> list[DocumentObject]:
-    """Pièces en cause : les deux pièces de l'assemblage du lien, sinon celle de ``subject``."""
+def _joint_named(group: Group, name: str) -> DocumentObject:
+    """Assemblage du groupe nommé ``name``."""
+    return next(obj for obj in group.joints if obj.Name == name)
+
+
+def _involved(group: Group, piece: str, joint: str | None) -> list[DocumentObject]:
+    """Pièces en cause : les deux pièces de l'assemblage du lien, sinon ``piece``."""
     if joint is not None:
-        found = next(obj for obj in group.joints if obj.Name == joint)
+        found = _joint_named(group, joint)
         return sorted({found.HostPart, found.GuestPart}, key=lambda part: part.Name)
-    piece = subject.replace("@", ":").split(":")[0]
     return [part for part in group.parts if part.Name == piece]
 
 
@@ -149,19 +159,14 @@ def _cause_of(part: DocumentObject, group: Group) -> Cause | None:
 
 
 def actions_of(
-    group_steps: Iterable[Move | Resize],
-    compensations: Iterable[Compensation],
-    parts: dict[str, DocumentObject],
-    group: Group,
+    group_steps: Iterable[Move | Resize], compensations: Iterable[Compensation], group: Group
 ) -> tuple[RepairAction, ...]:
     """Actions proposées, par pièce et par axe du repère de résolution : compensation des pièces
     modifiées, puis déplacements et allongements."""
     found: list[RepairAction] = []
+    parts = {part.Name: part for part in group.parts}
     for compensation in compensations:
-        name = compensation.part.Name
-        turn = group.permutations[name]
-        if turn is None:  # jamais : une pièce compensée est d'équerre avec le repère
-            continue
+        name, turn = compensation.part.Name, compensation.turn
         for local, value in enumerate(compensation.vector):
             if abs(value) > CONTACT_TOLERANCE_MM:
                 amount = turn.axes[local].sign * value

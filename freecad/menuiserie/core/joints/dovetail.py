@@ -37,8 +37,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._dovetail_oblique import oblique_dovetail_plan
-from freecad.menuiserie.core.joints._link_types import LocalLink
-from freecad.menuiserie.core.joints._links import contact_links
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
 
@@ -104,7 +103,7 @@ class DovetailValues:
     tails: tuple[tuple[float, float], ...]
 
 
-class DovetailStrategy:
+class DovetailStrategy(ContactLinks):
     """Queues de largeur égale entre des griffes de largeur ``p`` côté pointe (griffes des
     bords comprises, droites du côté du bord), flancs inclinés de l'angle choisi ; 3 queues
     environ par largeur de trois épaisseurs."""
@@ -116,14 +115,6 @@ class DovetailStrategy:
     ) -> DovetailValues:
         """Valeurs effectives : nombre, griffes, angle et positions des queues."""
         return _values(_through_frame(host, guest), params)
-
-    def face_links(
-        self, host: PlacedBlock, guest: PlacedBlock, params: DovetailParams
-    ) -> tuple[LocalLink, ...]:
-        """Face de l'invitée ~ face de contact de l'hôte, ou face d'entrée si elles se chevauchent
-        (ADR 0014, 0016, 0074)."""
-        del params  # le lien ne dépend pas des paramètres
-        return contact_links(host, guest)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: DovetailParams) -> JointPlan:
         """Queues ajoutées à l'invitée, logements traversants enlevés à l'hôte."""

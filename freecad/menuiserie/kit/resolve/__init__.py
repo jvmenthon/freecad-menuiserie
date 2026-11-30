@@ -14,6 +14,8 @@ Réutilisable par tout atelier qui pose des blocs contre des blocs. Plus strict 
 
 from .model import (
     ABOVE_MAX,
+    AXIS_COUNT,
+    AXIS_NAMES,
     BELOW_MIN,
     BLOCKED,
     NOT_POSITIVE,
@@ -38,6 +40,8 @@ from .solver import solve
 
 __all__ = [
     "ABOVE_MAX",
+    "AXIS_COUNT",
+    "AXIS_NAMES",
     "BELOW_MIN",
     "BLOCKED",
     "NOT_POSITIVE",

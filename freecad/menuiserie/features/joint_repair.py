@@ -21,10 +21,16 @@ import FreeCAD as App
 
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
+from freecad.menuiserie.features.drawn_bounds_store import read_bounds
 from freecad.menuiserie.features.drawn_reference import (
+    DRAWN_BOUNDS,
     accept_reference,
+    has_stale_axes,
     is_modified,
+    is_settled,
+    realign_reference,
     reference_owner,
+    reference_owners,
     reference_state,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
@@ -42,6 +48,7 @@ from freecad.menuiserie.features.joint_repair_model import (
 from freecad.menuiserie.features.joint_repair_repeat import overlaps
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
+    INITIALIZE_TRANSACTION,
     REPAIR_TRANSACTION,
     choice_text,
     joint_text,
@@ -54,16 +61,50 @@ from freecad.menuiserie.features.joint_repair_write import (
     write_plan,
 )
 from freecad.menuiserie.features.joints.feasible import plan_error
+from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 from freecad.menuiserie.kit.resolve import LoopPolicy, solve
 
-__all__ = ["accept_drawing", "apply_repair", "plan_repair", "repair_parts", "shaped_parts_of"]
+__all__ = [
+    "accept_drawing",
+    "apply_repair",
+    "plan_repair",
+    "repair_parts",
+    "settle_references",
+    "shaped_parts_of",
+]
 
 
 def shaped_parts_of(doc: App.Document) -> list[DocumentObject]:
     """Pièces en bois de ``doc``, par ``Name``."""
     found = [obj for obj in doc.Objects if is_shaped_part(obj)]
     return sorted(found, key=lambda part: part.Name)
+
+
+def settle_references(doc: App.Document) -> int:
+    """Contrôle d'initialisation, sans proposition : la référence des pièces en bois réglées de
+    ``doc`` (ni à recalculer, ni en cours de recalcul) est recalée si ``SourceAxes`` a changé, ou
+    initialisée au dessin courant si elle est absente ou invalide (fichier ancien). Sans cela, un
+    dessin modifié avant la première référence ne serait jamais vu comme modifié. Une transaction
+    « Initialiser le dessin de référence », ouverte seulement s'il y a quelque chose à écrire ;
+    renvoie le nombre de pièces écrites."""
+    parts = [part for part in shaped_parts_of(doc) if is_settled(part) and not is_copy(part)]
+    todo = [part for part in parts if _needs_reference(part)]
+    if not todo:
+        return 0
+    written = 0
+    with transaction(doc, INITIALIZE_TRANSACTION, own=True):
+        for part in todo:
+            if realign_reference(part) or accept_reference(part):
+                written += 1
+    return written
+
+
+def _needs_reference(part: DocumentObject) -> bool:
+    """Vrai si la référence de ``part`` est à recaler, ou absente alors que son dessin est connu."""
+    if has_stale_axes(part):
+        return True
+    return reference_state(part) is None and read_bounds(part, DRAWN_BOUNDS) is not None
 
 
 def plan_repair(
@@ -96,23 +137,21 @@ def _plan_group(group: Group, policy: LoopPolicy | None) -> GroupPlan:
     steps = tuple(step for step in solution.actions if step.piece not in squared)
     steps = writable(group, steps, solution.conflicts)
     conflicts = (*group.conflicts, *classified(group, solution.conflicts))
-    notes = (*group.notes, choice_text()) if solution.choice_required else group.notes
-    parts = {part.Name: part for part in group.parts}
     return GroupPlan(
-        group.frame,
-        group.modified,
-        group.parts,
-        group.joints,
-        steps,
-        group.compensations,
-        actions_of(steps, group.compensations, parts, group),
-        conflicts,
-        notes,
-        solution.choice_required,
-        group.permutations,
-        group.furnitures,
-        tuple({family.repeat.Name: family.repeat for family in group.families}.values()),
-        tuple(group.family.spacing),
+        frame=group.frame,
+        modified=group.modified,
+        parts=group.parts,
+        joints=group.joints,
+        steps=steps,
+        compensations=group.compensations,
+        actions=actions_of(steps, group.compensations, group),
+        conflicts=conflicts,
+        notes=group.notes,
+        choice_required=solution.choice_required,
+        permutations=group.permutations,
+        furnitures=group.furnitures,
+        repeats=tuple({family.repeat.Name: family.repeat for family in group.families}.values()),
+        spacing=tuple(group.family.spacing),
     )
 
 
@@ -154,7 +193,7 @@ def apply_repair(
         done = write_plan(doc, plan)
         failed = [item for group in plan.groups for item in _control(group)]
         failed += overlaps(spacing for group in plan.groups for spacing in group.spacing)
-        for part in {*plan.modified, *plan.pending}:
+        for part in sorted({*plan.modified, *plan.pending}, key=lambda item: item.Name):
             accept_reference(reference_owner(part))
     notes = (*plan.notes, *done.notes)
     return RepairOutcome(
@@ -221,15 +260,7 @@ def accept_drawing(parts: Iterable[DocumentObject], *, transaction_open: bool = 
     initialiser) de ``parts`` pour référence, sans rien déplacer, dans une transaction « Accepter
     le dessin ». Les assemblages défaits restent en erreur. Renvoie le nombre de pièces
     acceptées."""
-    owners = {}
-    for part in parts:
-        if not is_shaped_part(part):
-            continue
-        owner = reference_owner(part)
-        state = reference_state(owner)
-        if state is None or state.modified(CONTACT_TOLERANCE_MM):
-            owners[(owner.Document.Name, owner.Name)] = owner
-    chosen = [owners[key] for key in sorted(owners)]
+    chosen = reference_owners(parts, include_pending=True)
     if not chosen:
         return 0
     with transaction(chosen[0].Document, ACCEPT_TRANSACTION, own=not transaction_open):

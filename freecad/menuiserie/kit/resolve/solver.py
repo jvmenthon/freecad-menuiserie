@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import math
+
 from .axis import AxisResult, AxisSolver
 from .model import (
     ABOVE_MAX,
@@ -37,7 +39,7 @@ def solve(
     ``tolerance`` sert aux comparaisons de valeurs, ``min_size`` et ``max_size`` bornent les
     cotes obtenues après un ``Resize`` (une cote nulle ou négative est toujours refusée).
     """
-    if tolerance < 0 or min_size > max_size:
+    if not math.isfinite(tolerance) or tolerance < 0 or min_size > max_size:
         raise ValueError("Tolérance négative ou bornes de cote incohérentes.")
     results = [AxisSolver(problem, axis, tolerance).solve(policy) for axis in range(AXIS_COUNT)]
     conflicts = [conflict for result in results for conflict in result.conflicts]
@@ -66,9 +68,10 @@ def _piece_actions(
         if abs(delta) > tolerance:
             reason = _bounds_reason(piece.size[axis] + delta, limits)
             if reason is None:
-                resizes.append(Resize(piece.id, axis, delta, Side.HIGH))
+                resizes.append(Resize(piece.id, axis, delta))
             else:
-                conflicts.append(Conflict(f"{piece.id}@{AXIS_NAMES[axis]}", reason))
+                subject = f"{piece.id}@{AXIS_NAMES[axis]}"
+                conflicts.append(Conflict(subject, reason, piece.id, axis))
     actions: list[Move | Resize] = []
     if any(lows):
         actions.append(Move(piece.id, (lows[0], lows[1], lows[2])))

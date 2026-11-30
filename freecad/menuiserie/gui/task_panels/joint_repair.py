@@ -45,7 +45,6 @@ from freecad.menuiserie.features.joint_repair_summary import modified_lines
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     REPAIR_TRANSACTION,
-    choice_text,
 )
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
@@ -218,8 +217,7 @@ class RepairTaskPanel(TransactionTaskPanel):
         self._actions_title.setVisible(bool(actions))
         self._actions.setVisible(bool(actions))
         self._show_conflicts(plan.conflicts if outcome is None else outcome.conflicts)
-        kept = [note for note in notes if note != choice_text()]
-        show_message(self._notes, "\n".join(kept))
+        show_message(self._notes, "\n".join(notes))
         show_message(self._error, error)
         waiting = self._needs_policy and self._policy is None
         show_message(self._hint, translated(_CHOICE_HINT) if waiting else "")
@@ -307,7 +305,10 @@ class RepairTaskPanel(TransactionTaskPanel):
             report([*outcome.notes, *(conflict.text for conflict in outcome.conflicts)])
 
     def reject(self) -> bool:
-        """« Annuler » : rien n'est écrit ; ce dessin n'est pas reproposé."""
+        """« Annuler » (et « Modifier son dessin », qui ferme le panneau de la même façon) : rien
+        n'est écrit ; ce dessin n'est pas reproposé. La mémoire sert aussi à « Modifier son
+        dessin » : l'abandon de l'aperçu recalcule les pièces et redemanderait aussitôt la
+        proposition ; le dessin modifié ensuite a une autre clé et est proposé."""
         modified = list(self._origin.modified)
         done = super().reject()
         if self._on_refused is not None:

@@ -13,8 +13,15 @@ qu'une transaction ou un recalcul est en cours : elle part d'une minuterie Qt qu
 conditions, et se représente tant qu'elles durent (la fermeture du panneau de la pièce, où
 ``ProfileThickness`` a pu changer, ne notifie rien). Rien n'est proposé après Annuler ou Rétablir :
 le dessin alors modifié est mémorisé comme refusé. Un refus (« Annuler » du panneau) est mémorisé
-par clé (document, ``Name``, ``DrawnBounds``) : le même dessin n'est pas reproposé, un autre l'est ;
-la mémoire est vidée à la fermeture du document et au retrait de l'observateur.
+par clé (document, ``Name``, ``DrawnBounds``) : le même dessin n'est pas reproposé, un autre l'est.
+L'ensemble des refus est porté par l'atelier et passé à l'observateur : il survit aux activations
+de l'atelier (éditer un dessin passe par Sketcher ou PartDesign) et n'est vidé qu'à la fermeture du
+document. Une demande pour un document qui n'est pas actif est gardée et reprise quand il le
+redevient.
+
+Au contrôle, la référence des pièces dont le dessin n'a jamais été mesuré (fichier ancien) ou dont
+le repère a tourné est écrite d'abord, sans panneau (:func:`settle_references`) : sinon un dessin
+modifié avant la première référence ne serait jamais vu comme modifié.
 
 Une pièce modifiée sans assemblage n'a rien à demander : sa compensation est appliquée sans
 panneau (jv, 2026-11-29) et dite dans la vue rapport.
@@ -33,7 +40,12 @@ from PySide import QtCore
 
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_bindings import report
-from freecad.menuiserie.features.joint_repair import apply_repair, plan_repair, shaped_parts_of
+from freecad.menuiserie.features.joint_repair import (
+    apply_repair,
+    plan_repair,
+    settle_references,
+    shaped_parts_of,
+)
 from freecad.menuiserie.features.joint_repair_check import (
     DrawingKey,
     compensation_only,
@@ -43,7 +55,7 @@ from freecad.menuiserie.features.joint_repair_check import (
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 from freecad.menuiserie.gui.task_panels.joint_repair import RefusedCallback, open_panel
 
-__all__ = ["RepairWatch", "refusal_callback"]
+__all__ = ["RepairWatch", "refusal_callback", "remember_refusal"]
 
 RETRY_MS: Final = 500  # nouvel essai tant qu'un panneau, une édition ou une transaction dure
 MAX_RETRIES: Final = 120  # 60 s d'attente au plus ; la fin de l'édition ou un recalcul redemande
@@ -71,6 +83,10 @@ class _AppObserver:
     def slotRedoDocument(self, doc: Any) -> None:
         """Rien n'est proposé après Rétablir."""
         self._guarded(self._watch.silence, doc)
+
+    def slotActivateDocument(self, doc: Any) -> None:
+        """Document devenu actif : sa demande gardée en attente est reprise."""
+        self._guarded(self._watch.resume, doc.Name)
 
     def slotDeletedDocument(self, doc: Any) -> None:
         """Document fermé : ses refus sont oubliés."""
@@ -101,11 +117,13 @@ class _GuiObserver:
 
 class RepairWatch:
     """Contrôle les pièces en bois et propose la réparation (voir le module). Les dépendances de
-    l'interface sont celles de FreeCAD ; ``install`` et ``uninstall`` sont idempotents."""
+    l'interface sont celles de FreeCAD ; ``install`` et ``uninstall`` sont idempotents. ``refused``
+    est l'ensemble des dessins refusés, porté par l'atelier (il survit à l'observateur)."""
 
-    def __init__(self) -> None:
-        self._refused: set[DrawingKey] = set()
+    def __init__(self, refused: set[DrawingKey]) -> None:
+        self._refused = refused
         self._pending: set[str] = set()  # documents à contrôler
+        self._parked: set[str] = set()  # demandes de documents non actifs, reprises à l'activation
         self._armed = False  # une minuterie est en attente
         self._retries = 0  # essais reportés depuis la dernière demande
         self._generation = 0  # change au retrait : les minuteries en attente ne font plus rien
@@ -116,10 +134,13 @@ class RepairWatch:
     # --- Pose et retrait ------------------------------------------------------------------
 
     def install(self) -> None:
-        """Observateurs posés, puis document actif contrôlé (activation de l'atelier)."""
+        """Observateurs posés, puis document actif contrôlé (activation de l'atelier). Les refus de
+        documents qui ne sont plus ouverts sont oubliés."""
         if self.installed:
             return
         self.installed = True
+        for name in {key[0] for key in self._refused} - set(App.listDocuments()):
+            self.forget(name)
         App.addDocumentObserver(self._app)
         if hasattr(Gui, "addDocumentObserver"):
             Gui.addDocumentObserver(self._gui)
@@ -127,13 +148,13 @@ class RepairWatch:
             self.request(App.ActiveDocument.Name)
 
     def uninstall(self) -> None:
-        """Observateurs retirés (chacun tenté même si un autre échoue), mémoire vidée."""
+        """Observateurs retirés (chacun tenté même si un autre échoue) ; les refus sont gardés."""
         if not self.installed:
             return
         self.installed = False
         self._generation += 1
         self._pending.clear()
-        self._refused.clear()
+        self._parked.clear()
         try:
             App.removeDocumentObserver(self._app)
         finally:
@@ -164,8 +185,11 @@ class RepairWatch:
             return
         for name in sorted(self._pending):
             doc = App.listDocuments().get(name)
-            if doc is None or App.ActiveDocument is None or App.ActiveDocument.Name != name:
+            if doc is None:
                 self._pending.discard(name)
+            elif App.ActiveDocument is None or App.ActiveDocument.Name != name:
+                self._pending.discard(name)
+                self._parked.add(name)  # reprise quand le document redevient actif
             elif not self._still_busy(doc):
                 self._pending.discard(name)
                 self._propose(doc)
@@ -177,6 +201,12 @@ class RepairWatch:
             return
         self._arm(RETRY_MS)
 
+    def resume(self, document: str) -> None:
+        """``document`` est redevenu actif : sa demande gardée en attente est reprise."""
+        if document in self._parked:
+            self._parked.discard(document)
+            self.request(document)
+
     @staticmethod
     def _still_busy(doc: Any) -> bool:
         """``_busy`` protégé : une erreur est écrite dans la vue rapport et le contrôle attend."""
@@ -187,10 +217,12 @@ class RepairWatch:
             return True
 
     def _propose(self, doc: Any) -> None:
-        """Panneau de réparation ouvert sur les pièces modifiées, ou compensation seule appliquée
-        sans panneau ; une erreur est écrite dans la vue rapport."""
+        """Références initialisées ou recalées sans panneau, puis panneau de réparation ouvert sur
+        les pièces modifiées, ou compensation seule appliquée sans panneau ; une erreur est écrite
+        dans la vue rapport."""
         try:
-            parts = [p for p in modified_parts(shaped_parts_of(doc)) if self._is_new(p)]
+            settle_references(doc)
+            parts = self._to_propose(modified_parts(shaped_parts_of(doc)))
             plan = plan_repair(parts) if parts else None
             if plan is None or not plan.groups:
                 return
@@ -208,9 +240,19 @@ class RepairWatch:
     def _is_new(self, part: DocumentObject) -> bool:
         return drawing_key(part) not in self._refused
 
+    def _to_propose(self, modified: Sequence[DocumentObject]) -> list[DocumentObject]:
+        """Pièces modifiées des groupes qui ont au moins un dessin nouveau : un dessin déjà vu
+        (refusé, ou laissé pour « Modifier son dessin ») ne déclenche rien seul, mais il est
+        réparé avec le groupe quand une pièce liée change à son tour (spécification § 4.7)."""
+        if not any(self._is_new(part) for part in modified):
+            return []
+        groups = plan_repair(modified).groups
+        wanted = [g for g in groups if any(self._is_new(item.part) for item in g.modified)]
+        return list({i.part.Name: i.part for g in wanted for i in g.modified}.values())
+
     def refuse(self, parts: Sequence[DocumentObject]) -> None:
         """Dessin de ``parts`` refusé (« Annuler » du panneau) : il n'est pas reproposé."""
-        self._refused.update(key for part in parts if (key := drawing_key(part)) is not None)
+        remember_refusal(self._refused, parts)
 
     def silence(self, doc: Any) -> None:
         """Après Annuler ou Rétablir : rien à contrôler dans ``doc``, et le dessin modifié qui
@@ -221,7 +263,8 @@ class RepairWatch:
     def forget(self, document: str) -> None:
         """Document fermé : refus et demande oubliés."""
         self._pending.discard(document)
-        self._refused = {key for key in self._refused if key[0] != document}
+        self._parked.discard(document)
+        self._refused.difference_update({key for key in self._refused if key[0] == document})
 
     @property
     def refused_count(self) -> int:
@@ -242,8 +285,12 @@ def _busy(doc: Any) -> bool:
         return False  # document sans vue : aucune édition possible
 
 
-def refusal_callback() -> RefusedCallback | None:
-    """Mémoire des refus de l'observateur de l'atelier actif (``None`` si l'atelier n'est pas
-    actif) : « Annuler » d'un panneau ouvert par la commande ne repropose pas le même dessin."""
-    watch = getattr(Gui.activeWorkbench(), "repair_watch", None)
-    return None if watch is None else watch.refuse
+def remember_refusal(refused: set[DrawingKey], parts: Sequence[DocumentObject]) -> None:
+    """Dessin de ``parts`` ajouté à ``refused`` : il n'est pas reproposé."""
+    refused.update(key for part in parts if (key := drawing_key(part)) is not None)
+
+
+def refusal_callback(refused: set[DrawingKey]) -> RefusedCallback:
+    """Rappel du panneau ouvert par la commande : « Annuler » mémorise le dessin dans ``refused``
+    (l'ensemble de l'atelier), pour que ce même dessin ne soit pas reproposé."""
+    return partial(remember_refusal, refused)

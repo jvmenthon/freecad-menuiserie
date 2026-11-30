@@ -18,6 +18,8 @@ from freecad.menuiserie.features.joint_repair_model import Modified, Permutation
 from freecad.menuiserie.features.joint_repair_scope import Family, resolution_axes, size_along
 from freecad.menuiserie.features.thickness_common import size_state
 from freecad.menuiserie.kit.resolve import (
+    AXIS_COUNT,
+    AXIS_NAMES,
     Block,
     Face,
     FaceLink,
@@ -27,8 +29,6 @@ from freecad.menuiserie.kit.resolve import (
 )
 
 __all__ = ["FamilyProblem", "distinct_families", "family_problem"]
-
-_AXES = "XYZ"
 
 
 @dataclass
@@ -85,8 +85,8 @@ def _block(
     """Sous « Suivre le redimensionnement » : faces de ``name`` bloquées sur les axes ``axes``."""
     if not family.followed:
         return
-    for axis in range(3) if turn is None else sorted(axes):
-        found.followed[f"{name}@{_AXES[axis]}"] = family.repeat.Name
+    for axis in range(AXIS_COUNT) if turn is None else sorted(axes):
+        found.followed[f"{name}@{AXIS_NAMES[axis]}"] = family.repeat.Name
     if turn is None:
         found.blocks.append(Block(name))
         return
@@ -110,7 +110,7 @@ def _tie(
         if not family.followed:
             weld = Weld(source, copy)
             found.welds.append(weld)
-            found.owners.update({weld.label(axis): copy for axis in range(3)})
+            found.owners.update({weld.label(axis): copy for axis in range(AXIS_COUNT)})
         return
     for link in family_links(source, copy):
         if link.first.axis not in blocked:
