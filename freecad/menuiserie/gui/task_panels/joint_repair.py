@@ -358,6 +358,7 @@ def open_panel(parts: Sequence[DocumentObject], on_refused: RefusedCallback | No
     if not plan.groups:
         return False
     doc = parts[0].Document
+    factory = partial(RepairTaskPanel, doc, list(parts), plan, on_refused)
     doc.openTransaction(translated(REPAIR_TRANSACTION))
-    base.show_panel(partial(RepairTaskPanel, doc, list(parts), plan, on_refused))
+    base.show_panel(factory)
     return True

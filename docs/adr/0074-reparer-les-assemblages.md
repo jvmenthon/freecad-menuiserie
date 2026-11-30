@@ -88,6 +88,9 @@ et parfois sur plusieurs pièces à la fois.
 - Une pièce que l'utilisateur n'a pas touchée peut être déplacée ou allongée : c'est montré avant
   l'écriture et dit dans la vue rapport.
 - La modification du dessin et la réparation sont deux entrées d'annulation.
+- Une pièce sans assemblage dont le dessin a changé est compensée sans panneau (choix de jv), y
+  compris au contrôle de l'activation de l'atelier : le document est alors marqué modifié, la vue
+  rapport le dit et « Annuler » rend l'état d'avant. Aucun autre objet n'est écrit sans panneau.
 - Les pièces de bois pourront utiliser le même résolveur (cote changée hors de nos outils,
   ADR 0026 point 7) ; hors de ce jalon sauf choix de jv.
 - Limites : pièces en biais soudées ; contacts sur la boîte d'encombrement ; familles sous « Suivre

@@ -8,6 +8,7 @@ recalcul se fait dans la transaction ouverte.
 
 from __future__ import annotations
 
+import traceback
 from collections.abc import Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
@@ -67,7 +68,10 @@ def _own_transaction(doc: App.Document, title: str) -> Iterator[None]:
     try:
         yield
     except BaseException:
-        doc.abortTransaction()
+        try:
+            doc.abortTransaction()
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintError(traceback.format_exc())  # l'erreur d'origine prime
         raise
     doc.commitTransaction()
 

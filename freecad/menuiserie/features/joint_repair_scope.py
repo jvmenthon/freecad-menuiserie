@@ -13,14 +13,17 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from typing import Final
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import AxisRepeat, RepeatAxis, axis_index
 from freecad.menuiserie.features.distance import distances_touching, kept_gap_of
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import ancestors, furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_envelope import is_driven
+from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat import (
     copies_of,
     is_copy,
@@ -32,6 +35,7 @@ from freecad.menuiserie.features.repeat import (
 from freecad.menuiserie.features.thickness_common import attached
 
 __all__ = [
+    "MAX_PARTS",
     "Family",
     "axis_in_frame",
     "blocked_furniture",
@@ -42,6 +46,12 @@ __all__ = [
     "resolution_axes",
     "size_along",
 ]
+
+MAX_PARTS: Final = 2000  # au-delà, la résolution est refusée (interface figée sinon)
+_TOO_MANY: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Plus de {count} pièces sont liées à cet assemblage : réparez-les par parties.",
+)
 
 _UNIT = (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))
 _ALIGNED = 0.999  # produit scalaire à partir duquel une direction suit un axe
@@ -107,13 +117,20 @@ def closure(root: DocumentObject) -> list[DocumentObject]:
     """``root``, les pièces qui lui sont assemblées de proche en proche, celles qu'une Distance
     gardée lui lie et les familles de répétition de chacune (la source d'une copie assemblée entre
     dans la résolution avec ses propres assemblages)."""
-    found = attached(root)
+    found = list(attached(root))
+    seen = {part.Name for part in found}
     index = 0
     while index < len(found):
         linked = [p for family in families_of(found[index]) for p in family.parts]
         for part in (*linked, *_kept_partners(found[index])):
-            if part not in found:
-                found.extend(other for other in attached(part) if other not in found)
+            if part.Name in seen:
+                continue
+            for other in attached(part):
+                if other.Name not in seen:
+                    seen.add(other.Name)
+                    found.append(other)
+        if len(found) > MAX_PARTS:
+            raise ValueError(translated(_TOO_MANY, {"count": str(MAX_PARTS)}))
         index += 1
     return found
 

@@ -46,6 +46,7 @@ from freecad.menuiserie.gui.task_panels.joint_repair import RefusedCallback, ope
 __all__ = ["RepairWatch", "refusal_callback"]
 
 RETRY_MS: Final = 500  # nouvel essai tant qu'un panneau, une édition ou une transaction dure
+MAX_RETRIES: Final = 120  # 60 s d'attente au plus ; la fin de l'édition ou un recalcul redemande
 
 
 class _AppObserver:
@@ -57,8 +58,11 @@ class _AppObserver:
 
     def slotRecomputedObject(self, obj: DocumentObject) -> None:
         """Pièce en bois recalculée : son document sera contrôlé."""
-        if self._guarded(is_shaped_part, obj):
-            self._guarded(self._watch.request, obj.Document.Name)
+        self._guarded(self._request_if_shaped, obj)
+
+    def _request_if_shaped(self, obj: DocumentObject) -> None:
+        if is_shaped_part(obj):
+            self._watch.request(obj.Document.Name)
 
     def slotUndoDocument(self, doc: Any) -> None:
         """Rien n'est proposé après Annuler."""
@@ -103,6 +107,7 @@ class RepairWatch:
         self._refused: set[DrawingKey] = set()
         self._pending: set[str] = set()  # documents à contrôler
         self._armed = False  # une minuterie est en attente
+        self._retries = 0  # essais reportés depuis la dernière demande
         self._generation = 0  # change au retrait : les minuteries en attente ne font plus rien
         self._app = _AppObserver(self)
         self._gui = _GuiObserver(self)
@@ -142,6 +147,7 @@ class RepairWatch:
         if not self.installed:
             return
         self._pending.add(document)
+        self._retries = 0
         self._arm(0)
 
     def _arm(self, delay_ms: int) -> None:
@@ -160,11 +166,25 @@ class RepairWatch:
             doc = App.listDocuments().get(name)
             if doc is None or App.ActiveDocument is None or App.ActiveDocument.Name != name:
                 self._pending.discard(name)
-            elif not _busy(doc):
+            elif not self._still_busy(doc):
                 self._pending.discard(name)
                 self._propose(doc)
-        if self._pending:
-            self._arm(RETRY_MS)
+        if not self._pending:
+            return
+        self._retries += 1
+        if self._retries > MAX_RETRIES:
+            self._pending.clear()  # abandon : la prochaine fin d'édition ou recalcul redemande
+            return
+        self._arm(RETRY_MS)
+
+    @staticmethod
+    def _still_busy(doc: Any) -> bool:
+        """``_busy`` protégé : une erreur est écrite dans la vue rapport et le contrôle attend."""
+        try:
+            return _busy(doc)
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintError(traceback.format_exc())
+            return True
 
     def _propose(self, doc: Any) -> None:
         """Panneau de réparation ouvert sur les pièces modifiées, ou compensation seule appliquée

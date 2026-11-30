@@ -101,6 +101,16 @@ def test_compensation_seule_sans_assemblage(document: Any) -> None:
     assert plan.notes and not plan.conflicts
 
 
+def test_compensation_appliquee_ne_repropose_rien(document: Any) -> None:
+    """Le recalcul de la compensation rappelle l'observateur : plus rien n'est à réparer."""
+    caisson = build_caisson(document, shaped="T", joints=False)
+    stretch(caisson, low=10.0, high=0.0)
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    repair.apply_repair(plan)
+    document.recompute()
+    assert check.modified_parts(document.Objects) == []
+
+
 def test_pas_de_compensation_seule_avec_assemblages_ou_vide(document: Any) -> None:
     caisson = build_caisson(document, shaped="T")
     stretch(caisson)

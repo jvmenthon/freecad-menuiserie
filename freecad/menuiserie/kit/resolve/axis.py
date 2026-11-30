@@ -140,11 +140,14 @@ class AxisSolver:
 
     # 5. Bouts libres
     def _follow_free_ends(self) -> None:
-        changed = True
-        while changed:
+        # Chaque tour donne une valeur à au moins une classe : 2 par pièce au plus.
+        for _ in range(2 * len(self._pieces) + 1):
             changed = False
             for name in self._pieces:
                 changed = self._follow_piece(name) or changed
+            if not changed:
+                return
+        raise RuntimeError("bouts libres : la propagation ne converge pas")
 
     def _follow_piece(self, name: str) -> bool:
         low, high = self._ends(name)

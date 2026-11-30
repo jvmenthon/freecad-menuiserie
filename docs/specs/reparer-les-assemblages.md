@@ -451,6 +451,8 @@ Réponses du 2026-11-29, 22 h 52 (toutes les questions sont tranchées) :
 - **Q10 « Suivre le redimensionnement »** : conflit avec la solution « Décocher » dans ce jalon.
 - **Q11 Coulisse** : le tiroir est déplacé pour garder le jeu du côté modifié.
 - **Q12 Pièce sans assemblage dont le dessin grandit vers le bas** : elle reste en place et grandit
-  vers le bas, sans panneau (message dans la vue rapport).
+  vers le bas, sans panneau (message dans la vue rapport). Cela vaut aussi au contrôle de
+  l'activation de l'atelier : le document ouvert est alors marqué modifié, et « Annuler » rend
+  l'état d'avant (revue sécurité 2026-11-30).
 - **Q13 Pièce « fixe »** : plus tard.
 - **Q15 Icône** : C (assemblage remis au contact, pastille coche), `icones-v2/Menuiserie_RepairJoints-C.svg`.
