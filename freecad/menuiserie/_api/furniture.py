@@ -21,6 +21,7 @@ from freecad.menuiserie.core.templates.closing_params import ClosingParams
 from freecad.menuiserie.features import (
     closing,
     distance_move,
+    furniture_delete,
     furniture_drag,
     furniture_edges,
     furniture_locks,
@@ -131,6 +132,25 @@ def remove_from_furniture(
     report(messages)
     if objects:
         objects[0].Document.recompute()
+    return tuple(messages)
+
+
+def delete_furniture(furnitures: Sequence[DocumentObject]) -> _Notices:
+    """Supprime les ensembles ``furnitures`` avec tout leur contenu (ADR 0075, détail et cas
+    limites : :mod:`.furniture_delete`), puis recale l'ensemble parent qui reste (ADR 0065) et
+    recalcule le document. Les objets qui ne sont pas des ensembles sont ignorés. Aucune
+    transaction n'est ouverte : c'est à l'appelant (une seule, un seul Ctrl+Z). Renvoie les
+    avertissements traduits, aussi écrits dans la vue rapport."""
+    chosen = [obj for obj in furnitures if is_furniture(obj)]
+    if not chosen:
+        return ()
+    doc = chosen[0].Document
+    parents = [_member_furniture(obj) for obj in chosen]
+    messages = furniture_delete.delete_with_contents(chosen)
+    framed, failures = reframe_all(parents)  # parent supprimé lui aussi : passé (is_alive)
+    messages += [*notice_messages(framed), *failures]
+    report(messages)
+    doc.recompute()
     return tuple(messages)
 
 

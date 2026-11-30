@@ -5,7 +5,7 @@ FreeCAD déplace avec un objet toute sa **fermeture de liens** (pièce usinée, 
 assemblées, objet cité par une expression, source d'une pièce en bois) : on range donc un
 sous-ensemble avant de poser ses liaisons, on défait ses liaisons avant de le sortir, et une pièce
 assemblée à une pièce qui reste ne peut pas sortir seule (:func:`stays`). Les positions globales de
-tout ce que FreeCAD range ainsi sont conservées (:func:`_relocate`). Ni transaction ni recalcul :
+tout ce que FreeCAD range ainsi sont conservées (:func:`relocate`). Ni transaction ni recalcul :
 c'est à l'appelant de les faire.
 """
 
@@ -52,6 +52,7 @@ __all__ = [
     "dissolve",
     "leave",
     "positioned",
+    "relocate",
     "stays",
     "taken_along",
     "write_placement",
@@ -140,7 +141,7 @@ def _kept_places(doc: Document) -> dict[str, App.Placement]:
     return found
 
 
-def _relocate(objects: Sequence[DocumentObject], target: DocumentObject | None) -> None:
+def relocate(objects: Sequence[DocumentObject], target: DocumentObject | None) -> None:
     """Range ``objects`` dans ``target`` (``None`` : racine) en gardant la position globale de tout
     ce que FreeCAD range avec eux (brutes, Std Parts, source des pièces en bois : leur ``Placement``
     est relu dans le nouveau repère), sauf si une expression pilote leur ``Placement``."""
@@ -180,7 +181,7 @@ def _nest(sub: DocumentObject, container: DocumentObject) -> None:
     part = std_part_of(sub)
     if part is None:  # ensemble ancien sans Std Part (E5) : son Origin porte sa position
         return
-    _relocate([part], container)
+    relocate([part], container)
     origin = origin_of(sub)
     shift = App.Vector(origin.x, origin.y, origin.z)
     if shift.Length == 0:
@@ -202,7 +203,7 @@ def adopt(furniture: DocumentObject, members: Sequence[DocumentObject]) -> None:
     pieces = [obj for obj in members if not is_furniture(obj)]
     for sub in (obj for obj in members if is_furniture(obj)):
         _nest(sub, part)
-    _relocate([item for obj in pieces for item in bundle(obj)], part)
+    relocate([item for obj in pieces for item in bundle(obj)], part)
 
 
 def stays(members: Sequence[DocumentObject]) -> set[str]:
@@ -233,7 +234,7 @@ def leave(members: Sequence[DocumentObject]) -> list[str]:
     moving = [obj for obj in inside if obj.Name not in kept]
     for holder in {h.Name: h for obj, h in holders if is_std_part(h)}.values():
         mine = [obj for obj in moving if _holder(obj) == holder]
-        _relocate([item for obj in mine for item in bundle(obj)], holder.getParentGeoFeatureGroup())
+        relocate([item for obj in mine for item in bundle(obj)], holder.getParentGeoFeatureGroup())
     return [translated(_STAYS, {"label": str(obj.Label)}) for obj in inside if obj.Name in kept]
 
 
