@@ -26,8 +26,11 @@ lie localement, donc la source, puis l'original qui la lie.
    (`schema.globalize_links`, partagé avec la migration de l'ADR 0054). `Version` inchangée.
 3. **La source suit encore l'original** : ranger une pièce en bois dans un ensemble ou l'en sortir
    (`furniture_entry.relocate`) range aussi sa source (le corps PartDesign si c'est une esquisse
-   ou une fonction d'un corps), comme FreeCAD le faisait, si elle est au même endroit que la pièce
-   et qu'aucune autre pièce en bois rangée là ne la lie (une copie ne l'emmène pas).
+   ou une fonction d'un corps : `shaped_sources.source_holder`), comme FreeCAD le faisait, si elle
+   est au même endroit que la pièce et que toutes les pièces en bois rangées là qui en dépendent
+   (même corps compris) sont déplacées avec elle : une copie restée là, ou une autre pièce tirée
+   du même corps, garde la source où elle est. `own_std_part` reconnaît ce corps comme rangé par
+   l'atelier.
 
 ## Conséquences
 
@@ -35,3 +38,6 @@ lie localement, donc la source, puis l'original qui la lie.
   de son ensemble copie.
 - Un document enregistré avec cette version et rouvert avec une version plus ancienne de l'atelier
   perd le lien `Source` (type inattendu supprimé avec un avertissement), comme pour l'ADR 0054.
+- Un document déjà abîmé par le bug (original et source rangés dans le Std Part d'une copie)
+  n'est pas réparé à la réouverture : il faut ressortir la pièce de cet ensemble et la ranger dans
+  le sien.
