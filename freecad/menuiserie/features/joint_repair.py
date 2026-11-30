@@ -23,6 +23,7 @@ from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
 from freecad.menuiserie.features.drawn_reference import (
     accept_reference,
+    is_modified,
     reference_owner,
     reference_state,
 )
@@ -44,6 +45,7 @@ from freecad.menuiserie.features.joint_repair_text import (
     REPAIR_TRANSACTION,
     choice_text,
     joint_text,
+    stale_text,
 )
 from freecad.menuiserie.features.joint_repair_write import (
     apply_solutions,
@@ -136,9 +138,11 @@ def apply_repair(
     de l'appelant : il doit l'abandonner) et la raison est dans le message."""
     wanted = dict(choices or {})
     _check(plan)
-    doc = _document_of(plan)
-    if doc is None:
+    current = _current(plan)
+    doc = None if current is None else _document_of(current)
+    if current is None or doc is None:
         return RepairOutcome((), (), (), False, False)
+    plan = current
     with transaction(doc, REPAIR_TRANSACTION, own=not transaction_open):
         released = released_furnitures(doc, plan.conflicts, wanted)
         if apply_solutions(doc, plan.conflicts, wanted) or released:
@@ -156,6 +160,24 @@ def apply_repair(
     return RepairOutcome(
         plan.actions, (*plan.conflicts, *failed), notes, False, True, tuple(done.created)
     )
+
+
+def _current(plan: RepairPlan) -> RepairPlan | None:
+    """``plan`` s'il est encore à jour ; refait sur les pièces encore modifiées si une partie est
+    déjà écrite (plan rejoué) ; ``None`` s'il n'y a plus rien à faire. ``ValueError`` traduite si
+    une pièce du plan a été supprimée."""
+    try:
+        still = [part for part in plan.modified if is_modified(part)]
+        pending = pending_parts(plan.pending)
+    except ReferenceError:  # objet supprimé depuis la proposition
+        raise ValueError(stale_text()) from None
+    if len(still) == len(plan.modified) and len(pending) == len(plan.pending):
+        return plan
+    if not still and not pending:
+        return None
+    replanned = plan_repair([*still, *pending], plan.policy, plan.released)
+    _check(replanned)
+    return replanned
 
 
 def _check(plan: RepairPlan) -> None:

@@ -24,6 +24,7 @@ __all__ = [
     "no_joint_note",
     "not_square_text",
     "overlap_text",
+    "stale_text",
     "stays_note",
     "stuck_text",
 ]
@@ -31,6 +32,10 @@ __all__ = [
 REPAIR_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réparer les assemblages")
 ACCEPT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Accepter le dessin")
 
+_STALE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Le document a changé depuis la proposition : relancez « Réparer les assemblages ».",
+)
 _COMPENSATE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Déplacer {label} de {amount} ({axis}) : les faces que le dessin n'a pas changées restent "
@@ -154,6 +159,11 @@ def fixed_text(part: DocumentObject) -> str:
 def choice_text() -> str:
     """Une règle de boucle est à choisir."""
     return translated(_CHOICE)
+
+
+def stale_text() -> str:
+    """Une pièce du plan a été supprimée depuis la proposition."""
+    return translated(_STALE)
 
 
 def overlap_text(part: DocumentObject) -> str:

@@ -284,12 +284,9 @@ def test_deux_meubles_distincts_une_seule_transaction(document: Any) -> None:
     assert not invalid(document)
 
 
-# --- Défauts constatés (xfail stricts : le test passe au rouge quand le défaut est corrigé) ------
+# --- Plan rejoué ou périmé -----------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="défaut : un plan déjà écrit, rejoué, déplace et allonge une seconde fois"
-)
 def test_un_plan_deja_ecrit_rejoue_ne_change_plus_rien(document: Any) -> None:
     caisson = build_caisson(document, shaped="T")
     stretch(caisson, 10.0)
@@ -299,3 +296,12 @@ def test_un_plan_deja_ecrit_rejoue_ne_change_plus_rien(document: Any) -> None:
     assert caisson.parts["D"].Placement.Base.x == pytest.approx(350.0)
     assert caisson.parts["S"].Length.Value == pytest.approx(SPAN + 10.0)
     assert not invalid(document)
+
+
+def test_plan_dont_une_piece_est_supprimee_est_refuse(document: Any) -> None:
+    caisson = build_caisson(document, shaped="T")
+    stretch(caisson, 10.0)
+    plan = repair.plan_repair([caisson.parts["T"]])
+    document.removeObject(caisson.parts["T"].Name)
+    with pytest.raises(ValueError, match="relancez"):
+        repair.apply_repair(plan)

@@ -8,6 +8,7 @@ Un « déplacement » est l'écart, le long de l'axe, d'une face par rapport à 
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import Enum, IntEnum
 
@@ -82,6 +83,8 @@ class FaceLink:
     def __post_init__(self) -> None:
         if self.first.axis != self.second.axis:
             raise ValueError("Un lien relie deux faces du même axe.")
+        if not math.isfinite(self.gap):
+            raise ValueError("L'écart gardé d'un lien doit être fini.")
 
     @property
     def label(self) -> str:
@@ -147,6 +150,10 @@ class Imposed:
     face: Face
     value: float
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.value):
+            raise ValueError("L'écart imposé doit être fini.")
+
 
 @dataclass(frozen=True)
 class Piece:
@@ -157,6 +164,8 @@ class Piece:
 
     def __post_init__(self) -> None:
         check_piece(self.id)
+        if len(self.size) != 3 or not all(math.isfinite(v) and v > 0 for v in self.size):
+            raise ValueError("Les trois cotes d'une pièce doivent être finies et positives.")
 
 
 @dataclass(frozen=True)
