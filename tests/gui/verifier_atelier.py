@@ -45,6 +45,7 @@ from tests.gui.verifications_dissocier_confirmation import VERIFICATIONS_DISSOCI
 from tests.gui.verifications_distance import VERIFICATIONS_DISTANCE
 from tests.gui.verifications_distance_gardee import VERIFICATIONS_DISTANCE_GARDEE
 from tests.gui.verifications_double_clic import VERIFICATIONS_DOUBLE_CLIC
+from tests.gui.verifications_edition_source import VERIFICATIONS_EDITION_SOURCE
 from tests.gui.verifications_ensemble import VERIFICATIONS_ENSEMBLE
 from tests.gui.verifications_ensemble_revue import VERIFICATIONS_ENSEMBLE_REVUE
 from tests.gui.verifications_epaisseur_cote import VERIFICATIONS_EPAISSEUR_COTE
@@ -1346,6 +1347,8 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     # Réparer les assemblages : commande, panneau et observateur (ADR 0074, RA-e)
     *VERIFICATIONS_REPARATION,
     *VERIFICATIONS_REPARATION_OBSERVATEUR,
+    # Pièce en bois : recalcul à la fermeture de son esquisse
+    *VERIFICATIONS_EDITION_SOURCE,
 )
 
 

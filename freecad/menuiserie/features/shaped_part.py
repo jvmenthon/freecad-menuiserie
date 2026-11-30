@@ -208,7 +208,11 @@ class ShapedPart(MaterialProxy):
         """Reconstruit la forme depuis la source, dans le repère de la pièce, sans toucher au
         ``Placement`` ; écrit les cotes d'encombrement et ``DrawnBounds`` (propriétés de sortie)
         si elles changent, et avertit si c'est un membre d'ensemble. ``ValueError`` ou
-        ``TypeError`` traduite si la source manque, a changé ou est refusée."""
+        ``TypeError`` traduite si la source manque, a changé ou est refusée. Rien n'est recalculé
+        tant que la source est en cours d'édition (esquisse ouverte dans Sketcher, corps dans
+        PartDesign) : la forme d'avant reste, la pièce est recalculée à la fermeture."""
+        if source_in_edit(obj):
+            return
         form = shaped_form(obj)
         placement = obj.Placement
         obj.Shape = form.shape
@@ -224,6 +228,15 @@ class ShapedPart(MaterialProxy):
             # Les voisines gardent leurs constantes figées (ADR 0019) : simple avertissement,
             # la pièce n'écrit pas dans un autre objet.
             schema.warn(obj, _DRAWN_SIZE_CHANGED)
+
+
+def source_in_edit(obj: DocumentObject) -> bool:
+    """Vrai si l'interface édite la source de ``obj`` ou un objet dont elle dépend : c'est le
+    ViewProvider de la pièce (``source_in_edit``) qui le sait, sans import de ``FreeCADGui`` ici ;
+    faux sans interface."""
+    view = getattr(getattr(obj, "ViewObject", None), "Proxy", None)
+    probe = getattr(view, "source_in_edit", None)
+    return bool(probe()) if callable(probe) else False
 
 
 def source_solid(obj: DocumentObject) -> Any:
