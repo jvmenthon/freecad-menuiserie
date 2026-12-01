@@ -136,7 +136,7 @@ def test_dessin_modifie_d_un_membre_avertit(table: Table, vue_rapport: Any) -> N
     table.legs["A"].Source.Height = 700.0
     table.doc.recompute()
     assert table.sizes(table.legs["A"])[0] == 700.0
-    assert any("Relier les pièces" in text for text in vue_rapport.de_niveau("Warning"))
+    assert any("Réparer les assemblages" in text for text in vue_rapport.de_niveau("Warning"))
 
 
 def test_le_redimensionnement_avertit(table: Table) -> None:

@@ -10,6 +10,8 @@ Module importé par ``verifier_atelier.py`` (lancé par FreeCAD hors écran).
 
 from __future__ import annotations
 
+import os
+import tempfile
 from collections.abc import Callable
 from typing import Any
 
@@ -44,6 +46,7 @@ ATELIER = "MenuiserieWorkbench"
 AUTRE = "PartWorkbench"
 ENTREE = "Réparer les assemblages"
 INITIALISATION = "Initialiser les références"
+REFERENCE = ("DrawnBounds", "SourceBounds", "SourceBoundsAxes")
 
 
 def _dans_un_autre_atelier(doc: Any, modifier: Callable[[], None]) -> None:
@@ -152,6 +155,55 @@ def verifier_observateur_reference_absente() -> list[str]:
     """Pièce sans référence (fichier ancien) : elle est initialisée au contrôle, sans panneau ;
     le dessin modifié ensuite est proposé."""
     return avec_document("VerifObservateurReference", _reference_absente)
+
+
+def _ancien_fichier(dossier: str) -> Any:
+    """Caisson enregistré sans les propriétés de référence (fichier d'avant l'ADR 0074), rouvert."""
+    doc = nouveau_document("VerifObservateurAncien")
+    build_caisson(doc, shaped="T")
+    for obj in doc.Objects:
+        for prop in REFERENCE:
+            if prop in obj.PropertiesList:
+                obj.removeProperty(prop)
+    chemin = os.path.join(dossier, "ancien.FCStd")
+    doc.saveAs(chemin)
+    App.closeDocument(doc.Name)
+    return App.openDocument(chemin)
+
+
+def verifier_observateur_ancien_fichier_esquisse_editee() -> list[str]:
+    """Fichier d'avant l'ADR 0074 : l'esquisse ouverte dans Sketcher puis refermée, la réparation
+    est proposée dès la fin de l'édition (la référence est le dessin enregistré)."""
+    with tempfile.TemporaryDirectory() as dossier:
+        doc = _ancien_fichier(dossier)
+        try:
+            return _esquisse_editee(doc)
+        finally:
+            if Gui.Control.activeDialog():
+                annuler()
+            App.closeDocument(doc.Name)
+
+
+def _esquisse_editee(doc: Any) -> list[str]:
+    laisser_passer(300)
+    problemes = ecarts("rien proposé à l'ouverture", panneau(), None)
+    esquisse, vue = doc.getObject("ProfilT"), Gui.getDocument(doc.Name)
+    vue.setEdit(esquisse.Name)
+    if not attendre(lambda: vue.getInEdit() is not None):
+        return [*problemes, "esquisse non ouverte en édition"]
+    redraw(esquisse, 0.0, 0.0, SPAN + 10.0, LARGEUR)
+    doc.recompute()
+    vue.resetEdit()
+    doc.recompute()  # comme Sketcher à la fermeture
+    propose = attendre(lambda: panneau() is not None)
+    problemes += ecarts("proposé à la fin de l'édition", propose, True)
+    if panneau() is not None:
+        modifiee = "« T » : longueur" in texte(panneau(), "modifiedText_0")
+        problemes += ecarts("pièce modifiée", modifiee, True)
+        annuler()
+        laisser_passer(500)
+    actif = Gui.Command.get("Menuiserie_RepairJoints").isActive()
+    return [*problemes, *ecarts("commande active après « Annuler »", actif, True)]
 
 
 def _document_inactif(doc: Any) -> list[str]:
@@ -275,6 +327,7 @@ VERIFICATIONS_REPARATION_OBSERVATEUR = (
     verifier_observateur_retour_dans_l_atelier,
     verifier_observateur_compensation_seule,
     verifier_observateur_reference_absente,
+    verifier_observateur_ancien_fichier_esquisse_editee,
     verifier_observateur_document_inactif,
     verifier_observateur_annuler_retablir,
     verifier_observateur_document_ferme,

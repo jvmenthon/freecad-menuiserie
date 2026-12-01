@@ -32,7 +32,7 @@ from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.shaped import ShapeSignature
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
-from freecad.menuiserie.features.drawn_bounds_store import write_bounds
+from freecad.menuiserie.features.drawn_bounds_store import read_bounds, write_bounds
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression, proxy_is
 from freecad.menuiserie.features.furniture import MEMBER_OPTIONS, furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
@@ -45,6 +45,7 @@ from freecad.menuiserie.features.shaped_part_schema import (
     MODEL_VERSION,
     NOUN,
     PROPERTIES,
+    SOURCE_BOUNDS,
     add_missing_properties,
     add_reference_properties,
     apply_editor_modes,
@@ -65,6 +66,7 @@ __all__ = [
     "ShapedPart",
     "base_shape_of",
     "dimensions_of",
+    "initialize_reference",
     "is_profile",
     "is_shaped_part",
     "is_timber",
@@ -88,8 +90,8 @@ _AXES_UNREADABLE: Final = QT_TRANSLATE_NOOP(
 )
 _DRAWN_SIZE_CHANGED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Les cotes dessinées de « {label} » ont changé : relancez « Relier les pièces » sur son "
-    "ensemble pour que les pièces voisines en tiennent compte.",
+    "Les cotes dessinées de « {label} » ont changé : « Réparer les assemblages » replace les "
+    "pièces voisines.",
 )
 _DIMENSION_EXPRESSION: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -153,8 +155,9 @@ class ShapedPart(MaterialProxy):
 
     def onDocumentRestored(self, obj: DocumentObject) -> None:
         """Version et types des propriétés contrôlés, énumérations canoniques, migration, modes
-        d'édition (``Material`` en lecture seule si le document est plus récent), puis liste des
-        matériaux de la bibliothèque locale ; libellé rendu unique après une copie."""
+        d'édition (``Material`` en lecture seule si le document est plus récent), liste des
+        matériaux de la bibliothèque locale, référence du dessin initialisée si elle manque ;
+        libellé rendu unique après une copie."""
         library = get_library()
         with self._synchronizing():
             version = schema.restored_version(obj, MODEL_VERSION, NOUN)
@@ -170,6 +173,7 @@ class ShapedPart(MaterialProxy):
                 profile=is_profile(obj),
             )
             restore_material_choices(obj, library)
+            initialize_reference(obj)  # document d'avant l'ADR 0074 : dessin enregistré
         from freecad.menuiserie.features.furniture_restore import restore_member
 
         restore_member(obj)  # membre d'un ensemble (J4) ; sans effet sinon
@@ -273,6 +277,25 @@ def shaped_form(obj: DocumentObject) -> LocalForm:
     with translated_errors():
         Dimensions(*form.extents)
     return form
+
+
+def initialize_reference(obj: DocumentObject) -> bool:
+    """Référence du dessin de ``obj`` absente (document d'avant l'ADR 0074) : le dessin tel qu'il
+    est enregistré, lu dans sa source, est pris pour référence dès l'ouverture. Sinon, une esquisse
+    modifiée avant le premier contrôle de l'atelier serait prise pour référence et la réparation
+    ne verrait rien à faire. Rien pour une copie liée (sa référence est celle de sa source), ni si
+    la source est illisible (le contrôle de l'atelier l'initialisera). Vrai si elle est écrite."""
+    from freecad.menuiserie.features.drawn_reference import accept_reference
+    from freecad.menuiserie.features.repeat import is_copy
+
+    if read_bounds(obj, SOURCE_BOUNDS) is not None or is_copy(obj):
+        return False
+    try:
+        form = shaped_form(obj)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return False  # source absente ou refusée : l'état de la pièce le dira au recalcul
+    write_bounds(obj, DRAWN_BOUNDS, Bounds(*form.bounds))
+    return accept_reference(obj)
 
 
 def signature_of(obj: DocumentObject) -> ShapeSignature:

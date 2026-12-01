@@ -48,7 +48,10 @@ et parfois sur plusieurs pièces à la fois.
    point 5), `SourceBounds` (référence) et `SourceBoundsAxes` (axes de la mesure), masquées. La
    référence n'est écrite qu'à la conversion, par une réparation ou par « Laisser en l'état » ;
    elle est tournée avec `SourceAxes` (quart de tour exact), sinon réinitialisée ; absente ou
-   invalide, elle est initialisée au premier contrôle sans proposition. `Version` inchangée. Une
+   invalide, elle est initialisée à l'ouverture du document au dessin enregistré, lu dans la
+   source (jv, 2026-12-01 : sinon une esquisse modifiée avant le premier contrôle devenait la
+   référence et rien n'était proposé), sinon au premier contrôle sans proposition si la source est
+   illisible. `Version` inchangée. Une
    copie liée n'a pas de référence propre.
 2. **Compensation** : le résolveur déplace le `Placement` de la pièce modifiée de l'écart de sa
    face basse (faces inchangées du dessin en place) ; un dessin seulement déplacé (`Δ⁻ = Δ⁺`) est

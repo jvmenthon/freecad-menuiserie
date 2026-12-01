@@ -127,8 +127,9 @@ superposition, profondeur du tenon, jeu d'une coulisse) sont gardés.
   proposition. Aucune écriture pendant le recalcul : ce recalage est fait au contrôle.
 - **Validation à la lecture** : exactement deux points finis, minimal ≤ maximal ; sinon la
   référence est vue comme absente.
-- **Absente** (document ancien, référence invalide) : initialisée à l'état courant au premier
-  contrôle, sans proposition. `Version` n'est pas augmentée : une propriété absente suffit, et un
+- **Absente** (document ancien, référence invalide) : initialisée à l'ouverture du document au
+  dessin enregistré, lu dans la source (`initialize_reference`, depuis `onDocumentRestored`) ; si
+  la source est illisible, à l'état courant au premier contrôle, sans proposition. `Version` n'est pas augmentée : une propriété absente suffit, et un
   passage à 2 mettrait le matériau en lecture seule dans les versions antérieures de l'atelier
   (`is_from_newer_version`). Rien n'est lu dans `onDocumentRestored` (la source n'y est pas
   forcément restaurée).

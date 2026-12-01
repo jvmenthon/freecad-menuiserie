@@ -343,17 +343,38 @@ def test_ancien_fichier_sans_les_proprietes(document: Any, rouvrir: Reopen) -> N
         assert old.getEditorMode(prop) == ["ReadOnly", "Hidden"]
         assert "Output" in old.getPropertyStatus(prop)
     assert old.Version == 1  # jamais portée à 2
-    assert corners(old, "DrawnBounds") == []  # rien n'est calculé ni lu à l'ouverture
-    assert corners(old, "SourceBounds") == []
-    assert deltas(old) == []  # à initialiser au premier contrôle
+    assert_corners(old, (0, 0, 0), SIZE, "DrawnBounds")  # dessin enregistré, lu à l'ouverture
+    assert_corners(old, (0, 0, 0), SIZE, "SourceBounds")  # pris pour référence
+    assert deltas(old) == [(0.0, 0.0)] * 3
     reopened.recompute()
     assert touched_names(reopened) == []
-    old.touch()
+    assert reference.accept_reference(old) is False  # rien à réécrire
+
+
+def test_ancien_fichier_esquisse_modifiee_apres_l_ouverture(document: Any, rouvrir: Reopen) -> None:
+    """Fichier d'avant l'ADR 0074 : l'esquisse allongée après l'ouverture est vue comme modifiée
+    (la référence est le dessin enregistré, pas celui du premier contrôle de l'atelier)."""
+    sketch, part = sketched(document)
+    names = part.Name, sketch.Name
+    for prop in NAMES:
+        part.removeProperty(prop)
+    reopened = rouvrir(document)
+    old, again = (reopened.getObject(name) for name in names)
+    stretch_left(again)
     reopened.recompute()
-    assert_corners(old, (0, 0, 0), SIZE, "DrawnBounds")
-    assert deltas(old) == []  # la référence reste à initialiser (RA-c)
-    assert reference.accept_reference(old) is True
-    assert deltas(old) == [(0.0, 0.0)] * 3
+    assert reference.is_modified(old) is True
+    assert deltas(old)[0] == pytest.approx((-100.0, 0.0), abs=1e-3)
+
+
+def test_ancien_fichier_source_illisible_sans_reference(document: Any, rouvrir: Reopen) -> None:
+    sketch, part = sketched(document)
+    name = part.Name
+    for prop in NAMES:
+        part.removeProperty(prop)
+    sketch.addGeometry(Part.Circle(App.Vector(800, 60, 0), App.Vector(0, 0, 1), 20), False)
+    document.recompute()  # deux profils : la pièce est en erreur
+    reopened = rouvrir(document)
+    assert corners(reopened.getObject(name), "SourceBounds") == []  # le contrôle l'initialisera
 
 
 def test_valeurs_invalides_vues_comme_absentes(document: Any) -> None:
