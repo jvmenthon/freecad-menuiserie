@@ -33,11 +33,16 @@ def _arbres_natifs(panneau: Any) -> list[Any]:
     ]
 
 
-def _lignes_choisies(arbres: list[Any]) -> list[Any]:
-    """Lignes sélectionnées des arbres natifs, après la mise à jour différée de FreeCAD."""
+def _lignes_choisies(arbres: list[Any]) -> list[tuple[str, bool]]:
+    """Texte des lignes sélectionnées des arbres natifs et parent déplié (vrai à la racine), lus
+    aussitôt : FreeCAD reconstruit ses lignes en différé, une ligne gardée peut être détruite."""
     for _ in range(20):
         traiter()
-        lignes = [ligne for arbre in arbres for ligne in arbre.selectedItems()]
+        lignes = [
+            (ligne.text(0), ligne.parent() is None or ligne.parent().isExpanded())
+            for arbre in arbres
+            for ligne in arbre.selectedItems()
+        ]
         if lignes:
             return lignes
         time.sleep(0.05)
@@ -73,10 +78,9 @@ def _ligne_montree_dans_l_arbre_natif(
         return [*problemes, "arbre natif introuvable"]
     choisies = _lignes_choisies(natifs)
     problemes += ecarts(
-        "arbre natif : ligne de la pièce sélectionnée", [c.text(0) for c in choisies], [piece.Label]
+        "arbre natif : ligne de la pièce sélectionnée", [t for t, _ in choisies], [piece.Label]
     )
-    parents = [c.parent() for c in choisies if c.parent() is not None]
-    problemes += ecarts("arbre natif : parents dépliés", all(p.isExpanded() for p in parents), True)
+    problemes += ecarts("arbre natif : parents dépliés", all(d for _, d in choisies), True)
     Gui.Selection.clearSelection()
     traiter()
     return problemes
