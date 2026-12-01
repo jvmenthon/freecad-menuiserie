@@ -35,13 +35,15 @@ def _arbres_natifs(panneau: Any) -> list[Any]:
 
 def _lignes_choisies(arbres: list[Any]) -> list[tuple[str, bool]]:
     """Texte des lignes sélectionnées des arbres natifs et parent déplié (vrai à la racine), lus
-    aussitôt : FreeCAD reconstruit ses lignes en différé, une ligne gardée peut être détruite."""
+    par les index du modèle : FreeCAD reconstruit ses lignes en différé, et l'enveloppe Python
+    d'une ligne (``QTreeWidgetItem``) peut désigner une ligne déjà détruite."""
     for _ in range(20):
         traiter()
         lignes = [
-            (ligne.text(0), ligne.parent() is None or ligne.parent().isExpanded())
+            (str(index.data()), not index.parent().isValid() or arbre.isExpanded(index.parent()))
             for arbre in arbres
-            for ligne in arbre.selectedItems()
+            for index in arbre.selectionModel().selectedIndexes()
+            if index.column() == 0
         ]
         if lignes:
             return lignes
