@@ -58,17 +58,36 @@ def writable(
     parts = {part.Name: part for part in group.parts}
     moves_only: set[str] = set()
     everything: set[str] = set(group.family.silent)
+    followed: dict[str, set[int]] = {}  # axes bloqués par « Suivre le redimensionnement »
     for conflict in conflicts:
-        if conflict.reason_code == BLOCKED and conflict.subject not in group.family.followed:
-            piece = _piece_of(conflict)
-            cause = block_cause(parts[piece], group.free)
-            (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
-    return tuple(
-        step
-        for step in steps
-        if step.piece not in everything
-        and not (isinstance(step, Move) and step.piece in moves_only)
-    )
+        if conflict.reason_code != BLOCKED:
+            continue
+        piece = _piece_of(conflict)
+        if conflict.subject in group.family.followed:
+            followed.setdefault(piece, set()).add(conflict.axis or 0)
+            continue
+        cause = block_cause(parts[piece], group.free)
+        (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
+    kept: list[Move | Resize] = []
+    for step in steps:
+        if step.piece in everything or (isinstance(step, Move) and step.piece in moves_only):
+            continue
+        allowed = _without_axes(step, followed.get(step.piece, set()))
+        if allowed is not None:
+            kept.append(allowed)
+    return tuple(kept)
+
+
+def _without_axes(step: Move | Resize, axes: set[int]) -> Move | Resize | None:
+    """``step`` sans ses composantes sur ``axes`` (axes bloqués d'une famille qui suit le
+    redimensionnement, jusqu'au choix « Décocher » et à une nouvelle résolution) ; ``None`` s'il
+    ne reste rien."""
+    if not axes:
+        return step
+    if isinstance(step, Resize):
+        return None if step.axis in axes else step
+    vector = tuple(0.0 if axis in axes else value for axis, value in enumerate(step.vector))
+    return Move(step.piece, (vector[0], vector[1], vector[2])) if any(vector) else None
 
 
 def _piece_of(conflict: Conflict) -> str:

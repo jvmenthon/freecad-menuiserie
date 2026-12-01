@@ -114,6 +114,18 @@ def test_compensation_appliquee_ne_repropose_rien(document: Any) -> None:
     assert check.modified_parts(document.Objects) == []
 
 
+def test_pieces_de_plusieurs_documents_refusees(document: Any) -> None:
+    """La réparation tient en une transaction d'un seul document : refus avant tout plan."""
+    caisson = build_caisson(document, shaped="T")
+    other = App.newDocument("AutreReparation")
+    try:
+        autre = build_caisson(other, shaped="T")
+        with pytest.raises(ValueError, match="un seul document"):
+            repair.plan_repair([caisson.parts["T"], autre.parts["T"]])
+    finally:
+        App.closeDocument(other.Name)
+
+
 def test_pas_de_compensation_seule_si_une_voisine_bouge() -> None:
     """Groupe sans assemblage dont une voisine bouge (Distance gardée) : panneau, jamais
     appliqué sans le montrer."""

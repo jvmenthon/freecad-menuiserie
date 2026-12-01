@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -123,7 +124,9 @@ def test_u6_la_source_est_raccourcie_et_les_copies_suivent(document: Any) -> Non
 
 
 def test_u6_une_copie_assemblee_impose_l_ecart_a_sa_source(document: Any) -> None:
-    """La copie seule est assemblée à la pièce modifiée : sa source est raccourcie aussi."""
+    """La copie seule est assemblée à la pièce modifiée, rien ne la tient à droite : bout libre
+    (les liens de la copie à sa source ne sont pas des appuis), la source et la copie suivent la
+    joue sans être raccourcies."""
     caisson = build_caisson(document, shaped="G", joints=False)
     shelf, side = caisson.parts["T"], caisson.parts["G"]
     repetition = api.make_repeat(
@@ -136,9 +139,10 @@ def test_u6_une_copie_assemblee_impose_l_ecart_a_sa_source(document: Any) -> Non
     thicken_side(caisson)
     outcome = api.repair_joints([side], policy=api.LoopPolicy.KEEP_OUTSIDE, apply=True)
     assert outcome.applied and not outcome.conflicts
-    assert shelf.Length.Value == pytest.approx(SPAN - 8.0)
-    assert copy.Length.Value == pytest.approx(SPAN - 8.0)
+    assert shelf.Length.Value == pytest.approx(SPAN)
+    assert copy.Length.Value == pytest.approx(SPAN)
     assert shelf.Placement.Base.x == pytest.approx(28.0)
+    assert copy.Placement.Base.x == pytest.approx(28.0)
     assert not invalid(document)
 
 
@@ -165,6 +169,23 @@ def test_suivre_le_redimensionnement_est_un_conflit_avec_la_solution_decocher(
     outcome = repair.apply_repair(plan)  # « laisser défait » : rien n'est écrit pour la famille
     assert [c.cause for c in outcome.conflicts if c.cause is model.Cause.FOLLOW]
     assert repetition.FollowResize
+
+
+def test_axe_suivi_jamais_ecrit_avant_decocher() -> None:
+    """Axe bloqué par « Suivre le redimensionnement » : ni déplacement ni allongement de la pièce
+    sur cet axe (« Laisser défait »), ses autres axes restent écrits."""
+    conflicts = pytest.importorskip("freecad.menuiserie.features.joint_repair_conflicts")
+    kit = pytest.importorskip("freecad.menuiserie.kit.resolve")
+    family = SimpleNamespace(silent=set(), followed={"S@X": "Repetition"})
+    group = SimpleNamespace(parts=(), family=family, free=frozenset())
+    steps = (kit.Move("S", (8.0, 0.0, 3.0)), kit.Resize("S", 0, -8.0), kit.Resize("S", 2, 4.0))
+    blocked = kit.Conflict("S@X", kit.BLOCKED, "S", 0)
+    assert conflicts.writable(group, steps, [blocked]) == (
+        kit.Move("S", (0.0, 0.0, 3.0)),
+        kit.Resize("S", 2, 4.0),
+    )
+    only_x = (kit.Move("S", (8.0, 0.0, 0.0)),)
+    assert conflicts.writable(group, only_x, [blocked]) == ()
 
 
 def test_decocher_retire_le_suivi_et_relance_la_resolution(document: Any) -> None:

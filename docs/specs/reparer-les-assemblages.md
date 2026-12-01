@@ -230,7 +230,10 @@ axe :
    l'ordre fixé) qui réunit deux valeurs différentes.
 6. **Bout libre** : une classe sans valeur qui ne contient qu'une face (rien ne la retient sur cet
    axe) prend la valeur de l'autre face de sa pièce, si celle-ci en a une : la pièce **suit**, elle
-   ne s'étire pas (U3, tablette tenue d'un seul côté). Répété jusqu'à stabilité.
+   ne s'étire pas (U3, tablette tenue d'un seul côté). Répété jusqu'à stabilité. Les liens d'une
+   copie liée à sa source (`family_links`, liens homologues) ne sont pas des appuis : une classe
+   qui ne réunit que la même face de la source et de ses copies est un bout libre (revue
+   Copilot, 2026-12-01).
 7. **Règle de boucle** (patron Stratégie, `LoopPolicy`) pour les classes encore sans valeur.
    **Aucune règle par défaut** (jv, 2026-11-29 : « demander à l'utilisateur ») : s'il reste une
    boucle, le panneau demande la règle et « OK » reste inactif tant qu'elle n'est pas choisie ;

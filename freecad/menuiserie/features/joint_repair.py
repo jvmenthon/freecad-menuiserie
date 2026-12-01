@@ -34,6 +34,7 @@ from freecad.menuiserie.features.drawn_reference import (
     reference_state,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joint_repair_conflicts import actions_of, classified, writable
 from freecad.menuiserie.features.joint_repair_graph import Group, build_groups, pending_parts
 from freecad.menuiserie.features.joint_repair_model import (
@@ -50,6 +51,7 @@ from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     INITIALIZE_TRANSACTION,
     REPAIR_TRANSACTION,
+    SEVERAL_DOCUMENTS,
     choice_text,
     joint_text,
     stale_text,
@@ -115,10 +117,14 @@ def plan_repair(
     """Réparation des assemblages des pièces en bois modifiées parmi ``parts`` (ou dont une copie
     l'est), sans rien écrire : actions, conflits avec leur raison traduite et leurs solutions
     proposées, et besoin de choisir la règle de boucle (``policy`` : ``None`` tant qu'elle n'est
-    pas choisie). Une pièce modifiée sans assemblage ne reçoit que sa compensation. ``released`` :
+    pas choisie). Une pièce modifiée sans assemblage ne reçoit que sa compensation. Les pièces
+    doivent être d'un seul document (``ValueError`` traduite sinon : la réparation tient en une
+    transaction et un recalcul de ce document). ``released`` :
     ``Name`` des ensembles que l'utilisateur a choisi de libérer (copie, ou piloté par une
     formule : sinon leurs membres restent bloqués)."""
     items = list(parts)
+    if len({part.Document.Name for part in items}) > 1:
+        raise ValueError(translated(SEVERAL_DOCUMENTS))
     groups = tuple(_plan_group(group, policy) for group in build_groups(items, released))
     return RepairPlan(groups, policy, tuple(pending_parts(items)), frozenset(released))
 

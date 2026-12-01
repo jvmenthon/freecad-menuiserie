@@ -74,12 +74,15 @@ class FaceLink:
     contact), purement informatif : le résolveur travaille en déplacements et ne le lit pas.
 
     Un lien facultatif (par exemple « à fleur ») n'est appliqué que s'il ne crée pas de conflit.
+    Un lien ``homologous`` relie une face d'une copie liée à la même face de sa source
+    (:func:`family_links`) : il ne compte pas comme un appui pour reconnaître un bout libre.
     """
 
     first: Face
     second: Face
     gap: float = 0.0
     optional: bool = False
+    homologous: bool = False
 
     def __post_init__(self) -> None:
         if self.first.axis != self.second.axis:
@@ -245,7 +248,7 @@ class Solution:
 def family_links(source: str, copy: str) -> tuple[FaceLink, ...]:
     """Liens d'une copie liée à sa source : mêmes écarts sur les six faces (pas fixe)."""
     return tuple(
-        FaceLink(Face(source, axis, side), Face(copy, axis, side))
+        FaceLink(Face(source, axis, side), Face(copy, axis, side), homologous=True)
         for axis in range(AXIS_COUNT)
         for side in Side
     )

@@ -9,6 +9,7 @@ par identifiant : le résultat ne dépend pas de l'ordre des données.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from .model import (
@@ -60,6 +61,7 @@ class AxisSolver:
         self._part = Partition(tolerance)
         self._conflicts: list[Conflict] = []
         self._pieces = sorted(piece.id for piece in problem.pieces)
+        self._families = _families(problem.links)
         for name in self._pieces:
             self._part.add(self._face(name, Side.LOW))
             self._part.add(self._face(name, Side.HIGH))
@@ -152,26 +154,34 @@ class AxisSolver:
 
     # 5. Bouts libres
     def _follow_free_ends(self) -> None:
+        # Les classes ne changent plus ici (seules des valeurs sont données) : lues une fois.
+        members = {face: group for group in self._part.classes().values() for face in group}
         # Chaque tour donne une valeur à au moins une classe : 2 par pièce au plus.
         for _ in range(2 * len(self._pieces) + 1):
             changed = False
             for name in self._pieces:
-                changed = self._follow_piece(name) or changed
+                changed = self._follow_piece(name, members) or changed
             if not changed:
                 return
         raise RuntimeError("bouts libres : la propagation ne converge pas")
 
-    def _follow_piece(self, name: str) -> bool:
+    def _follow_piece(self, name: str, members: Mapping[Face, list[Face]]) -> bool:
         low, high = self._ends(name)
         if self._part.same(low, high):
             return False
         changed = False
         for end, other in ((low, high), (high, low)):
             value = self._part.value(other)
-            if value is None or self._part.value(end) is not None or self._part.size(end) != 1:
+            if value is None or self._part.value(end) is not None or not self._free(end, members):
                 continue
             changed = self._part.set_value(end, value) or changed
         return changed
+
+    def _free(self, end: Face, members: Mapping[Face, list[Face]]) -> bool:
+        """Bout libre : sa classe ne contient que lui et, pour une famille de répétition, la même
+        face de ses copies (liens homologues), qui sont donc libres elles aussi."""
+        family = self._families.get(end.piece, frozenset((end.piece,)))
+        return all(face.side == end.side and face.piece in family for face in members[end])
 
     # 6. Boucle : y a-t-il un choix à faire ?
     def _needs_choice(self) -> bool:
@@ -229,3 +239,16 @@ class AxisSolver:
             for face in self._ends(name):
                 if self._part.value(face) is None:
                     self._part.set_value(face, 0.0)
+
+
+def _families(links: Iterable[FaceLink]) -> dict[str, frozenset[str]]:
+    """Pièces reliées par des liens homologues (source et copies liées), par pièce."""
+    groups: dict[str, set[str]] = {}
+    for link in links:
+        if not link.homologous:
+            continue
+        first, second = link.first.piece, link.second.piece
+        merged = groups.get(first, {first}) | groups.get(second, {second})
+        for name in merged:
+            groups[name] = merged
+    return {name: frozenset(group) for name, group in groups.items()}

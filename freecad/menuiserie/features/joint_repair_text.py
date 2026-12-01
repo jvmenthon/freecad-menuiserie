@@ -18,6 +18,7 @@ __all__ = [
     "ACCEPT_TRANSACTION",
     "INITIALIZE_TRANSACTION",
     "REPAIR_TRANSACTION",
+    "SEVERAL_DOCUMENTS",
     "action_text",
     "cause_text",
     "choice_text",
@@ -33,6 +34,9 @@ __all__ = [
 
 REPAIR_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réparer les assemblages")
 ACCEPT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Accepter le dessin")
+SEVERAL_DOCUMENTS: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Réparer les assemblages : choisissez des pièces d'un seul document."
+)
 INITIALIZE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Initialiser les références")
 
 _STALE: Final = QT_TRANSLATE_NOOP(
