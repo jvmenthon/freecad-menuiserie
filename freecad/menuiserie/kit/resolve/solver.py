@@ -46,9 +46,10 @@ def solve(
     if any(result.choice_required for result in results):
         return Solution((), tuple(conflicts), True)
     limits = (tolerance, min_size, max_size)
+    rigid = {(r.piece, r.axis) for r in problem.rigidities if not r.optional}
     actions: list[Move | Resize] = []
     for piece in sorted(problem.pieces, key=lambda p: p.id):
-        actions.extend(_piece_actions(piece, results, limits, conflicts))
+        actions.extend(_piece_actions(piece, results, limits, conflicts, rigid))
     return Solution(tuple(actions), tuple(conflicts), False)
 
 
@@ -57,7 +58,11 @@ def _piece_actions(
     results: list[AxisResult],
     limits: tuple[float, float, float],
     conflicts: list[Conflict],
+    rigid: set[tuple[str, int]],
 ) -> list[Move | Resize]:
+    """Déplacement puis allongements de ``piece``. Jamais d'allongement sur un axe où elle est
+    obligatoirement rigide : ses deux faces y ont reçu des écarts différents, le conflit est déjà
+    dans ``conflicts`` et la cote reste telle quelle."""
     tolerance = limits[0]
     lows: list[float] = []
     resizes: list[Resize] = []
@@ -65,7 +70,7 @@ def _piece_actions(
         low = result.values[Face(piece.id, axis, Side.LOW)]
         delta = result.values[Face(piece.id, axis, Side.HIGH)] - low
         lows.append(0.0 if abs(low) <= tolerance else low)
-        if abs(delta) > tolerance:
+        if abs(delta) > tolerance and (piece.id, axis) not in rigid:
             reason = _bounds_reason(piece.size[axis] + delta, limits)
             if reason is None:
                 resizes.append(Resize(piece.id, axis, delta))
@@ -79,11 +84,14 @@ def _piece_actions(
 
 
 def _bounds_reason(size: float, limits: tuple[float, float, float]) -> str | None:
+    """Raison du refus de la cote ``size``, ``None`` si elle est acceptée. Bornes strictes, sans
+    tolérance : celles que la pièce applique à son recalcul (une cote écrite puis refusée
+    laisserait la pièce en erreur)."""
     tolerance, min_size, max_size = limits
     if size <= tolerance:
         return NOT_POSITIVE
-    if size < min_size - tolerance:
+    if size < min_size:
         return BELOW_MIN
-    if size > max_size + tolerance:
+    if size > max_size:
         return ABOVE_MAX
     return None

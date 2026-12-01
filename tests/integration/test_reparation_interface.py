@@ -6,10 +6,12 @@ est vérifié par ``tests/gui`` et ``tests/qtest``."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from freecad.menuiserie.kit.resolve import Move
 from tests.integration.aides_reparation import SPAN, Caisson, build_caisson
 from tests.integration.test_reference_encombrement import redraw
 from tests.integration.test_reparation_repetitions import build_rail
@@ -110,6 +112,17 @@ def test_compensation_appliquee_ne_repropose_rien(document: Any) -> None:
     repair.apply_repair(plan)
     document.recompute()
     assert check.modified_parts(document.Objects) == []
+
+
+def test_pas_de_compensation_seule_si_une_voisine_bouge() -> None:
+    """Groupe sans assemblage dont une voisine bouge (Distance gardée) : panneau, jamais
+    appliqué sans le montrer."""
+    seule = SimpleNamespace(joints=(), steps=(), conflicts=(), choice_required=False)
+    voisine = SimpleNamespace(
+        joints=(), steps=(Move("Q", (5.0, 0.0, 0.0)),), conflicts=(), choice_required=False
+    )
+    assert check.compensation_only(SimpleNamespace(groups=(seule,)))
+    assert not check.compensation_only(SimpleNamespace(groups=(seule, voisine)))
 
 
 def test_pas_de_compensation_seule_avec_assemblages_ou_vide(document: Any) -> None:

@@ -34,6 +34,7 @@ from tests.unit.aides_resolve import (
     moves,
     piece,
     resizes,
+    rigid,
     run,
 )
 
@@ -179,6 +180,8 @@ def _borne(delta: float) -> Problem:
         (-20.0, NOT_POSITIVE),
         (-25.0, NOT_POSITIVE),
         (-19.95, BELOW_MIN),
+        (-19.905, BELOW_MIN),  # 0,095 mm : sous le minimum même dans la tolérance de contact
+        (4980.005, ABOVE_MAX),  # juste au-dessus du maximum
         (5000.0, ABOVE_MAX),
     ],
 )
@@ -195,6 +198,20 @@ def test_bornes_au_minimum_et_au_maximum(delta: float) -> None:
     solution = run(_borne(delta))
     assert not solution.conflicts
     assert resizes(solution) == {("A", 0): delta}
+
+
+def test_piece_rigide_jamais_redimensionnee() -> None:
+    """Deux écarts différents sur les faces d'une pièce obligatoirement rigide : conflit, et sa
+    cote reste telle quelle (pas de ``Resize``), les autres actions sont gardées."""
+    problem = Problem(
+        pieces=(Piece("A", (20.0, 20.0, 20.0)), Piece("B", (20.0, 20.0, 20.0))),
+        rigidities=(rigid("A"),),
+        imposed=(impose("A", LOW, 0.0), impose("A", HIGH, 5.0), impose("B", LOW, 3.0)),
+    )
+    solution = run(problem)
+    assert any(conflict.reason_code == TWO_VALUES for conflict in solution.conflicts)
+    assert ("A", 0) not in resizes(solution)
+    assert "B" in moves(solution)
 
 
 def test_parametres_refuses() -> None:

@@ -88,6 +88,7 @@ from tests.gui.verifications_souris_ensemble import VERIFICATIONS_SOURIS_ENSEMBL
 from tests.gui.verifications_souris_piece_en_bois import VERIFICATIONS_SOURIS_PIECE_EN_BOIS
 from tests.gui.verifications_souris_rotation import VERIFICATIONS_SOURIS_ROTATION
 from tests.gui.verifications_structure import VERIFICATIONS_STRUCTURE
+from tests.gui.verifications_structure_alertes import VERIFICATIONS_STRUCTURE_ALERTES
 from tests.gui.verifications_structure_deux_calques import VERIFICATIONS_STRUCTURE_DEUX_CALQUES
 from tests.gui.verifications_structure_lot3 import VERIFICATIONS_STRUCTURE_LOT3
 from tests.gui.verifications_structure_lot4 import VERIFICATIONS_STRUCTURE_LOT4
@@ -1306,6 +1307,7 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_STRUCTURE,
     *VERIFICATIONS_STRUCTURE_LOT3,
     *VERIFICATIONS_STRUCTURE_SUPPRESSION,
+    *VERIFICATIONS_STRUCTURE_ALERTES,
     *VERIFICATIONS_STRUCTURE_LOT4,
     *VERIFICATIONS_STRUCTURE_REPETITION,
     *VERIFICATIONS_DISSOCIER_CONFIRMATION,
