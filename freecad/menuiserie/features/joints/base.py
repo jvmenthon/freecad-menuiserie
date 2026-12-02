@@ -341,7 +341,9 @@ def _inputs(joint: DocumentObject) -> tuple[Any, PlacedBlock, PlacedBlock, Any]:
     """Stratégie, brutes (hôte, invitée) et paramètres de l'assemblage ``joint``."""
     proxy: JointFeature = joint.Proxy
     host = placed_blank(joint.HostPart, proxy.KIND is JointKind.FOOT)
-    guest = placed_blank(joint.GuestPart, frame_of=joint.HostPart)
+    # Contour réel de l'invitée : la feuillure suit une pièce logée non rectangulaire (ADR 0077).
+    with_outline = proxy.KIND is JointKind.RABBET
+    guest = placed_blank(joint.GuestPart, with_outline, frame_of=joint.HostPart)
     return strategy_for(proxy.KIND), host, guest, proxy.params(joint)
 
 

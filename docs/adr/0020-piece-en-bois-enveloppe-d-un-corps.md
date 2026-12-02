@@ -3,6 +3,8 @@
 - Statut : **accepté** (issue #73 ; réponses de jv du 2026-10-25 intégrées : nom « Pièce en
   bois », assemblages, ensembles et cotes visibles inclus)
 - Date : 2026-10-25
+- Modifié par : [0077 — Feuillure sur le contour réel](0077-feuillure-sur-le-contour-reel.md)
+  (point 7, pour la feuillure)
 - Spécification : [docs/specs/piece-en-bois.md](../specs/piece-en-bois.md), § 4.1
 - ADR liés : [0003 — Modèle de la pièce de bois](0003-modele-de-la-piece-de-bois.md),
   [0006 — Pièce brute et pièce usinée](0006-piece-brute-et-piece-usinee.md) (complété),
