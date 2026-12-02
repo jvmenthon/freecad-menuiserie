@@ -21,6 +21,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Corrigé
 
+- Feuillure d'une pièce convertie non rectangulaire (écharpe en diagonale, ADR 0077) : la pièce qui reçoit la feuillure perd la trace réelle de la pièce logée, et non plus sa boîte d'encombrement (bande de bois en trop le long de l'écharpe). Vaut pour les pièces d'équerre, posées à plat au contact, et en biais ; sur une pièce non rectangulaire la feuillure n'est jamais filante.
 - Configuration de l'atelier, revues testeur et sécurité de la PR #281 (ADR 0069) : pas minimal des taquets porté à 7 mm (diamètre automatique + paroi) ; relation pas/diamètre vérifiée à l'import (fichier refusé) et à l'enregistrement de la page (paire non écrite, message) par un contrôle croisé générique du catalogue ; préfixe des repères limité à 8 caractères ; textes venus d'un fichier affichés en texte brut, raccourcis et sans caractères de contrôle ; droits du fichier conservés à l'écriture atomique ; export non sérialisable signalé par `ExchangeError` ; `apply_workshop` supprimé (non utilisé par l'interface).
 
 ### Modifié
