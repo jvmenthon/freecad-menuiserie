@@ -2,11 +2,11 @@
 """Cache borné des plans d'usinage (répétition : les copies d'un assemblage ont les mêmes
 cotes, le même placement relatif et les mêmes paramètres que leur source).
 
-Un plan est exprimé dans le repère de chaque pièce ; il ne dépend donc que des cotes des deux
-pièces, de leur placement relatif, de la rotation de l'hôte (le bas, pour les pieds et les
-étagères) et des paramètres. La clé est exacte (aucun arrondi) ; sans clé hachable, ou en cas
-d'échec (``JointError``, jamais mémorisé), le plan est recalculé. Un :class:`JointPlan` est
-immuable : il peut être partagé. Cache explicite, borné et réinitialisable.
+Un plan est exprimé dans le repère de chaque pièce ; il ne dépend donc que des cotes et du
+contour réel des deux pièces, de leur placement relatif, de la rotation de l'hôte (le bas, pour
+les pieds et les étagères) et des paramètres. La clé est exacte (aucun arrondi) ; sans clé
+hachable, ou en cas d'échec (``JointError``, jamais mémorisé), le plan est recalculé. Un
+:class:`JointPlan` est immuable : il peut être partagé. Cache explicite, borné et réinitialisable.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ def _key_of(strategy: Any, host: PlacedBlock, guest: PlacedBlock, params: Any) -
         host.dimensions,
         host.footprint,
         guest.dimensions,
+        guest.footprint,
         host.placement.rotation,
         relative,
         params,

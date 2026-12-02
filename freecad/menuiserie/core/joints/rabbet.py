@@ -3,21 +3,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar, Final
 
 from freecad.menuiserie.core._polyhedron import Polyhedron
-from freecad.menuiserie.core.contact import Contact
+from freecad.menuiserie.core.contact import Contact, Overlap
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
     CUT_OVERRUN_MM,
     Box,
     JointError,
     PlacedBlock,
+    RigidTransform,
     is_square,
+    relative_transform,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints._base import (
+    SEPARATED,
     JointKind,
     JointPlan,
     flag_param,
@@ -25,9 +28,17 @@ from freecad.menuiserie.core.joints._base import (
     mm_round,
     mm_text,
     require_overlap,
+    square_relation,
     validate_params,
 )
 from freecad.menuiserie.core.joints._bridge import Bridge, bridged
+from freecad.menuiserie.core.joints._outline import (
+    Piece,
+    clipped_to_outline,
+    convex_pieces,
+    outline_solids,
+    widened,
+)
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 
 __all__ = ["RabbetParams", "RabbetStrategy", "RabbetValues"]
@@ -82,29 +93,97 @@ class RabbetStrategy:
     kind: ClassVar[JointKind] = JointKind.RABBET
 
     def resolve(self, host: PlacedBlock, guest: PlacedBlock, params: RabbetParams) -> RabbetValues:
-        """Enlèvement effectif dans l'hôte."""
+        """Enlèvement effectif dans l'hôte (encombrement de la feuillure pour une pièce logée
+        non rectangulaire)."""
         if not is_square(host, guest):
             return _oblique_values(host, guest)
+        if _outline(host, guest) is not None:
+            params = replace(params, through=False)
         return self._resolve(host, _bridge(host, guest, params), params)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: RabbetParams) -> JointPlan:
         """Feuillure enlevée à l'hôte ; invitée inchangée, ou prolongée dans la feuillure si
-        elle est posée au contact."""
+        elle est posée au contact. Pièce logée non rectangulaire : feuillure et prolongement
+        suivent son contour réel, jamais filants (ADR 0077)."""
         if not is_square(host, guest):
-            return JointPlan(host_cuts=(_oblique_values(host, guest).cut,))
+            return JointPlan(host_cuts=_oblique_cuts(host, guest))
+        pieces = _outline(host, guest)
+        if pieces is not None:
+            return self._outline_plan(host, guest, replace(params, through=False), pieces)
         bridge = _bridge(host, guest, params)
         cut = self._resolve(host, bridge, params).cut
         return bridge.plan(JointPlan(host_cuts=(cut,)))
 
+    def _outline_plan(
+        self,
+        host: PlacedBlock,
+        guest: PlacedBlock,
+        params: RabbetParams,
+        pieces: tuple[Piece, ...],
+    ) -> JointPlan:
+        """Feuillure et prolongement limités au contour réel de la pièce logée."""
+        bridge = _bridge(host, guest, params)
+        cut = _square_cut(host, bridge, params)
+        host_cuts = clipped_to_outline(cut, pieces, relative_transform(host, guest))
+        if not host_cuts:
+            raise JointError(SEPARATED, {})
+        identity = RigidTransform.identity()
+        additions = tuple(
+            solid
+            for addition in bridge.additions
+            for solid in clipped_to_outline(addition, pieces, identity)
+        )
+        return JointPlan(host_cuts=host_cuts, guest_additions=additions)
+
     @staticmethod
     def _resolve(host: PlacedBlock, bridge: Bridge, params: RabbetParams) -> RabbetValues:
-        cut = require_overlap(host, bridge.guest).common
-        if params.through:
-            axis = _run_axis(cut)
-            cut = cut.with_range(axis, host.local_box().lo(axis), host.local_box().hi(axis))
-        if _splits(cut, host.local_box()):
-            raise JointError(NO_MATERIAL_LEFT, {})
-        return RabbetValues(cut, bridge.extension)
+        return RabbetValues(_square_cut(host, bridge, params), bridge.extension)
+
+
+def _square_cut(host: PlacedBlock, bridge: Bridge, params: RabbetParams) -> Box:
+    """Enlèvement entre pièces d'équerre : partie commune, prolongée d'un bout à l'autre de
+    l'hôte si la feuillure est filante ; ``JointError`` si elle couperait l'hôte."""
+    cut = require_overlap(host, bridge.guest).common
+    if params.through:
+        axis = _run_axis(cut)
+        cut = cut.with_range(axis, host.local_box().lo(axis), host.local_box().hi(axis))
+    if _splits(cut, host.local_box()):
+        raise JointError(NO_MATERIAL_LEFT, {})
+    return cut
+
+
+def _outline(host: PlacedBlock, guest: PlacedBlock) -> tuple[Piece, ...] | None:
+    """Morceaux convexes du contour réel de la pièce logée quand il faut le suivre (ADR 0077) :
+    pièce non rectangulaire qui chevauche l'hôte, ou posée à plat contre lui (prolongée selon
+    son épaisseur). ``None`` : la pièce logée est vue comme son encombrement (pièce
+    rectangulaire, posée par un chant, contour inexploitable)."""
+    if guest.footprint is None:
+        return None
+    relation = square_relation(host, guest)
+    if not isinstance(relation, Overlap | Contact):
+        return None
+    if isinstance(relation, Contact) and relation.guest_face.index != 2:
+        return None
+    return convex_pieces(guest.footprint[0])
+
+
+def _oblique_cuts(host: PlacedBlock, guest: PlacedBlock) -> tuple[Box | Polyhedron, ...]:
+    """Feuillure entre pièces en biais : :func:`_oblique_values`, limitée au contour réel d'une
+    pièce logée non rectangulaire (ADR 0077) ; ses bouts dépassent comme la boîte prolongée."""
+    cut = _oblique_values(host, guest).cut
+    pieces = None if guest.footprint is None else convex_pieces(guest.footprint[0])
+    if pieces is None:
+        return (cut,)
+    overlap = oblique_overlap(host, guest)
+    box = overlap.guest_box
+    axis = max(range(3), key=box.size)
+    if axis == 2:  # pièce plus épaisse que large : contour inexploitable
+        return (cut,)
+    extended = box.with_range(axis, box.lo(axis) - CUT_OVERRUN_MM, box.hi(axis) + CUT_OVERRUN_MM)
+    solids = outline_solids(extended, overlap.to_host, widened(pieces, box, axis, CUT_OVERRUN_MM))
+    if not solids:
+        raise JointError(SEPARATED, {})
+    return solids
 
 
 def _oblique_values(host: PlacedBlock, guest: PlacedBlock) -> RabbetValues:
