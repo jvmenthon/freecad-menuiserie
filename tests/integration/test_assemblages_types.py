@@ -276,9 +276,11 @@ def test_tourillons_impossibles_en_erreur(document: Any) -> None:
     document.recompute()
     assert not montage.joint.isValid()
     assert "ne tiennent pas" in montage.joint.getStatusString()
+    assert montage.joint.Shape.isNull()  # aucun tourillon laissé à son ancienne place
     montage.joint.EdgeDistance = 0
     document.recompute()
     montage.assert_expected()
+    assert len(montage.joint.Shape.Solids) == 2  # rendus une fois l'assemblage possible
 
 
 def test_reference_du_catalogue_fixe_la_taille(document: Any) -> None:

@@ -216,9 +216,17 @@ class JointFeature(StatelessProxy):
         """Forme = pièces rapportées du plan (vide sinon), au ``Placement`` de l'hôte ;
         avertit si une pièce en bois n'a pas la matière à usiner (E3) ;
         ``ValueError`` traduite si l'assemblage est impossible ou si ses pièces ne sont plus
-        celles de ses pièces usinées (``HostPart`` ou ``GuestPart`` modifiée par un script)."""
-        plan = plan_for(obj)
-        _check_machined_parts(obj)
+        celles de ses pièces usinées (``HostPart`` ou ``GuestPart`` modifiée par un script) :
+        ses pièces rapportées sont alors retirées (un tourillon d'un assemblage défait ne reste
+        pas affiché à son ancienne place)."""
+        try:
+            plan = plan_for(obj)
+            _check_machined_parts(obj)
+        except (ValueError, TypeError):
+            self.__dict__.pop("_assigned", None)
+            if not obj.Shape.isNull():
+                obj.Shape = inserts_shape(())
+            raise
         check_joint_material(obj, plan)
         _warn_cross_grain(obj)
         assigned: AssignedShape = self.__dict__.setdefault("_assigned", AssignedShape())
