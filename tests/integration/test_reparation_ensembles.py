@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides_reparation_ensembles import SPAN, build_desk
 from tests.integration.test_reference_encombrement import redraw
 
@@ -22,7 +23,7 @@ bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
 
 
 def invalid(doc: Any) -> list[str]:
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 def global_x(part: Any) -> float:

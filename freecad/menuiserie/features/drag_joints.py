@@ -34,7 +34,7 @@ from freecad.menuiserie.features.furniture import has_member_properties
 from freecad.menuiserie.features.furniture_members import remove_members
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.joints.base import is_joint, plan_for
-from freecad.menuiserie.features.joints.feasible import joints_in_error
+from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error
 from freecad.menuiserie.features.machined_part import (
     machined_part_of,
     remove_machined_part,
@@ -248,7 +248,7 @@ def new_joint_warnings(raw: DocumentObject, already_invalid: Collection[str]) ->
     warnings = []
     for name, joint in joints_in_error(raw).items():
         if name not in already_invalid:
-            detail = bounded_text(str(joint.getStatusString()))
+            detail = bounded_text(joint_problem(joint))
             params = {"label": quoted_value(joint.Label), "detail": detail}
             warnings.append(translated(_NO_LONGER_TOUCHING, params))
     return warnings

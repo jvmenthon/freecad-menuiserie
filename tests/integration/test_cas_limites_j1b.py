@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.aides import Board, touched_names
 
 pytestmark = pytest.mark.integration
@@ -75,8 +76,8 @@ def test_cote_hors_bornes_en_erreur_puis_reparee(
     document.recompute()
     setattr(obj, name, value)
     document.recompute()
-    assert not obj.isValid()
-    assert "cote invalide" in obj.getStatusString().lower()
+    assert objet_invalide(obj) or objet_casse(obj)
+    assert "cote invalide" in raison_casse(obj).lower()
     setattr(obj, name, 100)
     document.recompute()
     assert obj.isValid()
@@ -87,8 +88,8 @@ def test_cote_negative_par_expression_met_en_erreur(document: Any, board: Board)
     obj = board(document)
     obj.setExpression("Length", "Width - 1000 mm")
     document.recompute()
-    assert not obj.isValid()
-    assert "cote invalide" in obj.getStatusString().lower()
+    assert objet_invalide(obj) or objet_casse(obj)
+    assert "cote invalide" in raison_casse(obj).lower()
     obj.setExpression("Length", None)
     obj.Length = 800
     document.recompute()
@@ -107,8 +108,8 @@ def test_cote_par_expression_nulle_ou_negative_en_erreur(
     obj = board(document)
     obj.setExpression("Length", expression)
     document.recompute()
-    assert not obj.isValid()
-    assert "cote invalide" in obj.getStatusString().lower()
+    assert objet_invalide(obj) or objet_casse(obj)
+    assert "cote invalide" in raison_casse(obj).lower()
     obj.setExpression("Length", None)
     obj.Length = -5
     assert obj.Length.Value >= 0
@@ -276,7 +277,7 @@ def test_annuler_une_cote_invalide_rend_la_piece_valide(document: Any, board: Bo
     obj.Length = 0
     document.commitTransaction()
     document.recompute()
-    assert not obj.isValid()
+    assert objet_invalide(obj) or objet_casse(obj)
     document.undo()
     document.recompute()
     assert obj.isValid()

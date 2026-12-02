@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement, stale_or_invalid
 
@@ -200,5 +201,5 @@ def test_dissocier_ensemble_puis_supprimer_la_source_puis_rouvrir(
     document.recompute()
     names = (first.Name, second.Name, rep.Name)
     doc = rouvrir(document)
-    assert stale_or_invalid(doc) == [], [o.Name for o in doc.Objects if "Invalid" in o.State]
+    assert stale_or_invalid(doc) == [], [o.Name for o in doc.Objects if objet_casse(o)]
     assert all(doc.getObject(n) is not None for n in names[:2])

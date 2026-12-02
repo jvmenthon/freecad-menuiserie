@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.aides_reparation import SPAN, Caisson, build_caisson, sketch_piece
 from tests.integration.aides_reparation_cas import WIDTH, invalid
 from tests.integration.test_reference_encombrement import redraw
@@ -121,7 +122,7 @@ def build_miter(doc: Any) -> tuple[Any, Any, Any, Any]:
     doc.recompute()
     joint = api.make_miter(host, guest)
     doc.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     return sketch, host, guest, joint
 
 
@@ -136,7 +137,7 @@ def test_onglet_bout_exterieur_prolonge_la_piece_voisine_suit(document: Any) -> 
     assert guest.Shape.BoundBox.XMin == pytest.approx(-20.0)  # coin extérieur à fleur
     assert guest.Shape.BoundBox.XMax == pytest.approx(40.0)
     assert guest.Length.Value == pytest.approx(500.0)
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert not invalid(document)
 
 

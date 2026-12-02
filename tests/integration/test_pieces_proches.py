@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
@@ -161,7 +162,7 @@ def test_agrandir_garde_l_assemblage_de_l_autre_bout(document: Any) -> None:
     api.close_gap(near, rail, "grow", lambda labels: pytest.fail("rien n'est défait"))
     assert rail.Length.Value == pytest.approx(280.0 + GAP)
     assert document.getObject(joint.Name) is not None
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_option_deplacer_signale_les_assemblages_portes(document: Any) -> None:

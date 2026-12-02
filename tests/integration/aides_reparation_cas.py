@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides_reparation import SPAN, Caisson
 from tests.integration.test_reference_encombrement import redraw
 
@@ -17,7 +18,7 @@ MIN_DIMENSION_MM = 0.1  # core/_validation.py
 
 def invalid(doc: Any) -> list[str]:
     """``Name`` des objets de ``doc`` invalides ou à recalculer."""
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 def stretch(caisson: Caisson, by: float) -> None:

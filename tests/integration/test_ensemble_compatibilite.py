@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import LAYOUT, Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_assemblages_compatibilite import (
@@ -118,7 +119,7 @@ def test_vue_techdraw_du_std_part(meuble: tuple[Any, Bureau]) -> None:
     bureau.furniture.Depth = 800
     doc.recompute()
     assert view.isValid()
-    assert "Invalid" not in view.State
+    assert not objet_casse(view)
 
 
 def leaves(container: Any) -> list[Any]:

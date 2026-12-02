@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides_reparation import SPAN, build_caisson, sketch_piece
 from tests.integration.test_reference_encombrement import redraw
 
@@ -27,7 +28,7 @@ STEP = 60.0
 
 
 def invalid(doc: Any) -> list[str]:
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 def build_rail(doc: Any, count: int = 6, *, follow: bool = False) -> tuple[Any, Any, Any, Any]:

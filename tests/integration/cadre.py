@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
+
 App = pytest.importorskip("FreeCAD")
 api = pytest.importorskip("freecad.menuiserie.api")
 
@@ -80,8 +82,4 @@ def assert_follow_blanks(cadre: Cadre) -> None:
 
 def stale_or_invalid(doc: Any) -> list[str]:
     """Noms des objets marqués « Touched » ou invalides."""
-    return [
-        obj.Name
-        for obj in doc.Objects
-        if "Touched" in obj.State or "Invalid" in obj.State or not obj.isValid()
-    ]
+    return [obj.Name for obj in doc.Objects if "Touched" in obj.State or objet_invalide(obj)]

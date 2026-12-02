@@ -15,6 +15,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_panneau import formulaire_nomme
 from tests.integration.aides_reparation import SPAN, Caisson, build_caisson
 from tests.integration.test_reference_encombrement import redraw
@@ -161,7 +162,7 @@ def longueur_de(caisson: Caisson, repere: str) -> float:
 
 def invalides(doc: Any) -> list[str]:
     """Objets du document invalides ou encore à recalculer."""
-    return [o.Name for o in doc.Objects if "Invalid" in o.State or "Touched" in o.State]
+    return [o.Name for o in doc.Objects if objet_casse(o) or "Touched" in o.State]
 
 
 def documents_ouverts() -> list[str]:

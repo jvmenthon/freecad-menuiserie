@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import (
     BISCUIT,
@@ -161,8 +162,8 @@ def test_feuillure_refusee_sans_chevauchement(document: Any) -> None:
     guest = wood(document, "F", (200, 400, 6), (100, 310, 0))  # écartée de 10 mm
     document.recompute()
     joint = api.make_rabbet(host, guest)
-    assert not joint.isValid()
-    assert "ne se chevauchent pas" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "ne se chevauchent pas" in raison_casse(joint)
 
 
 def test_feuillure_au_contact(document: Any) -> None:
@@ -274,8 +275,8 @@ def test_tourillons_impossibles_en_erreur(document: Any) -> None:
     montage = build(document, DOWELS)
     montage.joint.EdgeDistance = 3  # trop près du bord : plus de place pour le tourillon
     document.recompute()
-    assert not montage.joint.isValid()
-    assert "ne tiennent pas" in montage.joint.getStatusString()
+    assert objet_invalide(montage.joint)
+    assert "ne tiennent pas" in raison_casse(montage.joint)
     assert montage.joint.Shape.isNull()  # aucun tourillon laissé à son ancienne place
     montage.joint.EdgeDistance = 0
     document.recompute()
@@ -308,7 +309,7 @@ def test_planches_face_contre_face(document: Any, factory: str) -> None:
     document.recompute()
     joint = getattr(api, factory)(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert joint.Shape.Volume > 0
     assert api.machined_part_of(host).Shape.Volume < 600 * 100 * 22
     assert api.machined_part_of(guest).Shape.Volume < 600 * 100 * 22

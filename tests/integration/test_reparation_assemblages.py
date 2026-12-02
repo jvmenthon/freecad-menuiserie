@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides_reparation import Caisson, build_caisson
 from tests.integration.test_reference_encombrement import redraw
 
@@ -32,7 +33,7 @@ def stretch_right(caisson: Caisson, mark: str = "T", by: float = 10.0) -> None:
 
 
 def invalid(doc: Any) -> list[str]:
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 # --- U1 : tablette convertie allongée à droite ------------------------------------------------

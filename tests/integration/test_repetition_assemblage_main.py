@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement
 from tests.integration.conftest import VueRapport
@@ -24,7 +25,7 @@ SIGNAL = "posé à la main sur une copie ne tient plus"
 
 
 def invalid(doc: Any) -> list[Any]:
-    return [obj for obj in doc.Objects if "Invalid" in obj.State]
+    return [obj for obj in doc.Objects if objet_casse(obj)]
 
 
 def test_assemblage_a_la_main_sur_une_copie_devenu_impossible_est_signale(

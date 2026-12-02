@@ -184,6 +184,7 @@ from freecad.menuiserie.features.closing import closing_params
 from freecad.menuiserie.features.furniture_bindings import LockedPiecesError
 from freecad.menuiserie.features.joint_repair_model import RepairOutcome, SolutionKind
 from freecad.menuiserie.features.joint_repair_skip import action_key
+from freecad.menuiserie.features.joints.feasible import joint_problem
 from freecad.menuiserie.features.machined_part import (
     blank_of,
     is_machined_part,
@@ -239,6 +240,7 @@ __all__ = [
     "is_machined_part",
     "is_shaped_part",
     "is_timber",
+    "joint_problem",
     "machined_part_of",
     "make_biscuits",
     "make_carcass",

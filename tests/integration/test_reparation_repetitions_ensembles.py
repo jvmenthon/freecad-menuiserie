@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides_reparation import SPAN, Caisson, build_caisson
 from tests.integration.test_reference_encombrement import redraw
 
@@ -24,7 +25,7 @@ is_furniture = pytest.importorskip("freecad.menuiserie.features.furniture").is_f
 
 
 def invalid(doc: Any) -> list[str]:
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 def build_pair(doc: Any) -> tuple[Caisson, Any, Any]:

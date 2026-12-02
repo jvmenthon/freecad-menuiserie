@@ -37,7 +37,7 @@ from freecad.menuiserie.features.furniture_bindings import (
 )
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint
-from freecad.menuiserie.features.joints.feasible import joints_in_error
+from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error
 from freecad.menuiserie.features.machined_part import machined_part_of
 
 __all__ = [
@@ -151,7 +151,7 @@ def undone_joints(
             _UNDONE,
             {
                 "label": quoted_value(joint.Label),
-                "detail": bounded_text(str(joint.getStatusString())),
+                "detail": bounded_text(joint_problem(joint)),
             },
         )
         for name, joint in sorted(invalid_joints_below(furniture).items())

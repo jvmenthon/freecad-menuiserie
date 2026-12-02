@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     OUI,
@@ -122,7 +123,7 @@ class Suppression(unittest.TestCase):
         avant = self.noms()
         self.assertEqual(len(supprimer(self.hote, OUI)), 1)
         self.doc.recompute()
-        self.assertIn("Invalid", self.assemblage.State)
+        self.assertTrue(objet_casse(self.assemblage))
         rapport = vue_rapport()
         self.assertIn(INCOMPLET, rapport)
         # Le panneau « Structure » se rafraîchit sans erreur : seule la trace de l'assemblage

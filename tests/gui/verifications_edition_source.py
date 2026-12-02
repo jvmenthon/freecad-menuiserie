@@ -16,6 +16,7 @@ import Part
 from freecad.menuiserie import api
 from freecad.menuiserie.features import repeat
 from freecad.menuiserie.gui.source_edit import waiting_documents
+from tests.etat_objets import objet_casse
 from tests.gui.aides_reparation import attendre, laisser_passer
 from tests.gui.verifications_panneau import avec_document, ecarts, nouveau_document
 from tests.integration.test_reference_encombrement import redraw, sketched
@@ -29,7 +30,7 @@ def _longueur(part: Any) -> float:
 
 
 def _invalide(obj: Any) -> bool:
-    return "Invalid" in obj.State or "Touched" in obj.State
+    return objet_casse(obj) or "Touched" in obj.State
 
 
 def _ouvrir(doc: Any, sketch: Any) -> bool:
@@ -61,7 +62,7 @@ def _edition(doc: Any) -> list[str]:
     problemes = [
         *ecarts("forme gardée pendant l'édition", _longueur(part), AVANT),
         *ecarts("copie gardée pendant l'édition", _longueur(copie), AVANT),
-        *ecarts("pas d'erreur pendant l'édition", "Invalid" in part.State, False),
+        *ecarts("pas d'erreur pendant l'édition", objet_casse(part), False),
         *ecarts("une seule attente pour la pièce et sa copie", waiting_documents(), (doc.Name,)),
     ]
     sketch.delGeometry(sketch.GeometryCount - 1)

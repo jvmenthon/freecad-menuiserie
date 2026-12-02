@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import (
     NOT_TOUCHING,
     PAIRS,
@@ -245,10 +246,10 @@ def test_pieces_ecartees_puis_remises(cadre_assemble: Cadre) -> None:
     rail.Placement = rail.Placement
     doc.recompute()
     joint = cadre_assemble.joints["M1", "T1"]
-    assert "Invalid" in joint.State
-    assert NOT_TOUCHING in joint.getStatusString()
+    assert objet_casse(joint)
+    assert NOT_TOUCHING in raison_casse(joint)
     machined = cadre_assemble.machined("T1")
-    assert "Invalid" in machined.State or "Touched" in machined.State
+    assert not objet_casse(machined)  # ADR 0077 : recalculée, forme d'avant gardée
     assert machined.Shape.Volume == pytest.approx(RAIL_VOLUME)  # jamais de forme partielle
     rail.Placement.Base.z = 0
     rail.Placement = rail.Placement

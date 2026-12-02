@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from freecad.menuiserie.core.geometry import Vec3
+from tests.etat_objets import objet_casse
 
 pytestmark = pytest.mark.integration
 
@@ -401,7 +402,7 @@ def test_piece_en_bois_assemblee_suit_avec_sa_piece_usinee(document: Any) -> Non
     assert machined.isValid()
     assert traverse.Shape.BoundBox.YMin == pytest.approx(422.5, abs=1e-3)
     assert traverse.Width.Value == 60.0
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     expressions = {path.lstrip(".") for path, _text in pied.ExpressionEngine}
     assert expressions <= POSITION
     assert source.ExpressionEngine == []

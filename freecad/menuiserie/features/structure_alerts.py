@@ -17,12 +17,12 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drawn_reference import is_modified, is_settled
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.joints.feasible import IN_ERROR, object_problem
 from freecad.menuiserie.features.machined_part import blank_or_self
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
-__all__ = ["row_alerts"]
+__all__ = ["IN_ERROR", "row_alerts"]
 
-IN_ERROR: Final = QT_TRANSLATE_NOOP("Menuiserie", "« {label} » est en erreur.")
 TO_REPAIR: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le dessin de « {label} » a changé : ses assemblages sont à réparer."
 )
@@ -44,11 +44,11 @@ def row_alerts(doc: Document, keys: Iterable[str]) -> dict[str, str]:
 
 
 def _error_of(obj: DocumentObject) -> str:
-    """Message d'erreur de la ligne de ``obj`` (ou de sa brute), vide si rien n'est en erreur."""
+    """Message de la ligne de ``obj`` (ou de sa brute) : assemblage défait (ADR 0077) ou objet
+    en erreur ; vide si rien n'est cassé."""
     for candidate in dict.fromkeys((obj, blank_or_self(obj))):
-        if "Invalid" in candidate.State:
-            status = str(candidate.getStatusString() or "").strip()
-            return status or translated(IN_ERROR, {"label": quoted_value(candidate.Label)})
+        if problem := object_problem(candidate):
+            return problem
     return ""
 
 

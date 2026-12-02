@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
@@ -44,7 +45,7 @@ def holds(doc: Any, joint: Any) -> bool:
         base.plan_for(joint)
     except ValueError:
         return False
-    return "Invalid" not in joint.State and stale_or_invalid(doc) == []
+    return not objet_casse(joint) and stale_or_invalid(doc) == []
 
 
 def test_epaisseur_qui_ne_defait_rien_propose_laisser_en_l_etat(document: Any) -> None:

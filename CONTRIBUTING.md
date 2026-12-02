@@ -97,9 +97,10 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    Un test vérifie automatiquement les imports de `core/` et `features/`.
 2. **FeaturePython** : propriétés groupées avec infobulles, `execute()` déterministe qui ne
    fait que reconstruire `obj.Shape`, sérialisation du proxy par `dumps`/`loads`, propriété
-   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020, étendue par l'ADR 0074) :
-   `execute()` peut écrire les valeurs de sortie de son propre objet (`Length`, `Width`,
-   `Thickness` et `DrawnBounds`, l'encombrement du dessin, de la pièce en bois à forme libre),
+   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020, étendue par les ADR 0074
+   et 0077) : `execute()` peut écrire les valeurs de sortie de son propre objet (`Length`, `Width`,
+   `Thickness` et `DrawnBounds`, l'encombrement du dessin, de la pièce en bois à forme libre ;
+   `Undone`, la raison d'un assemblage défait),
    déclarées `Output` et en lecture seule, seulement si leur valeur a changé et jamais dans un
    autre objet. Les références `SourceBounds` et `SourceBoundsAxes` ne sont jamais écrites
    pendant un recalcul.

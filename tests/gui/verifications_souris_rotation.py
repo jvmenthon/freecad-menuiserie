@@ -26,6 +26,7 @@ from freecad.menuiserie.core.rotation import plane_point
 from freecad.menuiserie.gui import joint_choice
 from freecad.menuiserie.gui.drag import events
 from freecad.menuiserie.gui.drag.rings import angle_label, ring_basis, ring_ray
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_aronde_relachement import Choix
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.gui.verifications_ensemble import pieces_du_bureau
@@ -432,7 +433,7 @@ def _assemblage_defait(nom: str, supprimer: bool) -> list[str]:
             "assemblage supprimé ou gardé", doc.getObject(identifiant) is None, supprimer
         )
         problemes += ecarts(
-            "aucun objet en erreur", [o.Name for o in doc.Objects if "Invalid" in o.State], []
+            "aucun objet en erreur", [o.Name for o in doc.Objects if objet_casse(o)], []
         )
         if supprimer:
             problemes += [

@@ -47,7 +47,7 @@ def alert_icon(name: str) -> QtGui.QIcon:
         painter = QtGui.QPainter(pixmap)
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing)
-            base = load_icons().get(name)
+            base = load_icons().get(name) or _file_icon(name)
             if base is not None and not base.isNull():
                 painter.drawPixmap(0, 0, base.pixmap(_SIZE, _SIZE))
             _draw_warning(
@@ -57,6 +57,13 @@ def alert_icon(name: str) -> QtGui.QIcon:
             painter.end()
         _ALERTS[name] = QtGui.QIcon(pixmap)
     return _ALERTS[name]
+
+
+def _file_icon(name: str) -> QtGui.QIcon | None:
+    """Icône du fichier ``name`` hors des genres de ligne (type d'assemblage…), ``None`` s'il
+    n'existe pas."""
+    path = Path(icon_path(name)) if name else None
+    return QtGui.QIcon(str(path)) if path is not None and path.is_file() else None
 
 
 def _draw_warning(painter: QtGui.QPainter, box: QtCore.QRectF) -> None:

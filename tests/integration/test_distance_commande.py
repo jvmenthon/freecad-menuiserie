@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from tests.elements_choisis import element_name
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import build_desk, build_parts
 
 pytestmark = pytest.mark.integration
@@ -65,7 +66,7 @@ def shelf_and_top(doc: Any) -> tuple[Any, Any]:
 
 
 def invalid_objects(doc: Any) -> list[str]:
-    return [o.Name for o in doc.Objects if "Invalid" in o.State]
+    return [o.Name for o in doc.Objects if objet_casse(o)]
 
 
 # --- E6 : trois scénarios de la recette -------------------------------------------------------

@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 import FreeCAD as App
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
@@ -131,7 +132,7 @@ class DeuxDocuments(Etapes):
         for doc in self.docs:
             with self.subTest(document=doc.Name):
                 (assemblage,) = assemblages(doc)
-                self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+                self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
                 self.assertIs(assemblage.HostPart.Document, doc)
                 griffes, queues = volumes_usines(self.hotes[doc.Name], self.invitees[doc.Name])
                 self.assertAlmostEqual(griffes, VOLUME_BRUT - VOLUME_QUEUES, delta=TOLERANCE_MM3)

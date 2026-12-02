@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_desk, build_parts
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import DOVETAIL, HALF_LAP, MITER, blanks
@@ -310,7 +311,7 @@ def test_cote_qui_casse_une_piece_appliquee(bureau: Bureau, vue_rapport: Any) ->
     assert stale_or_invalid(doc) != []
     for mark in ("JG", "JD"):
         shown = bureau.shown(mark)
-        assert not shown.isValid() or shown.Shape.Volume == pytest.approx(720 * 560 * 22, rel=0.1)
+        assert objet_invalide(shown) or shown.Shape.Volume == pytest.approx(720 * 560 * 22, rel=0.1)
     doc.undo()
     doc.recompute()
     assert bureau.furniture.Depth.Value == 600
