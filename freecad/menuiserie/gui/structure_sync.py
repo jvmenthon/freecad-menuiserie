@@ -8,8 +8,9 @@ vue d'édition (double-clic). Observateurs posés tant que le panneau est visibl
 
 - document : les notifications sont fondues par un :class:`Coalescer` (un seul recalcul par
   rafale) ; un arbre inchangé ne reconstruit rien, un arbre modifié garde son état déplié ;
-- sélection : ligne → FreeCAD par ``itemSelectionChanged``, FreeCAD → ligne par un observateur
-  de sélection ; la garde et la comparaison des deux ensembles coupent la rétroaction.
+- sélection : ligne → FreeCAD par ``itemSelectionChanged`` (chemin depuis le conteneur
+  extérieur, pour que l'arbre natif montre la ligne), FreeCAD → ligne par un observateur de
+  sélection ; la garde et la comparaison des deux ensembles coupent la rétroaction.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.selection_path import container_chain, selection_target
 from freecad.menuiserie.core.structure_sync import (
     Coalescer,
     ReentrancyGuard,
@@ -306,6 +308,8 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         report_errors(self._push_now)
 
     def _push_now(self) -> None:
+        """Chaque objet est sélectionné par son chemin depuis son conteneur extérieur : l'arbre
+        natif (onglet « Modèle ») sélectionne alors sa ligne et déplie ses parents."""
         if not self._tree_alive():
             return
         doc = App.ActiveDocument
@@ -317,7 +321,9 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         with self._guard.applying():
             Gui.Selection.clearSelection()
             for key in keys:
-                Gui.Selection.addSelection(doc.Name, key)
+                obj = doc.getObject(key)
+                if obj is not None:
+                    Gui.Selection.addSelection(doc.Name, *selection_target(container_chain(obj)))
 
     def _freecad_row_keys(self) -> list[str]:
         """Clés de ligne des objets sélectionnés du document actif (la brute compte pour sa

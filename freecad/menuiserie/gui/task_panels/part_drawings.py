@@ -21,6 +21,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.selection_path import selected_name
 from freecad.menuiserie.features.drawing import is_page
 from freecad.menuiserie.features.drawing_choice import Choice, part_choices, part_label
 from freecad.menuiserie.features.drawing_parts import distinct_parts
@@ -109,15 +110,15 @@ class _SelectionWatcher:
             with contextlib.suppress(RuntimeError, ReferenceError):
                 Gui.Selection.removeObserver(self)
 
-    def addSelection(self, doc: str, obj: str, _sub: str, _pos: object) -> None:
+    def addSelection(self, doc: str, obj: str, sub: str, _pos: object) -> None:
         """Rappel de FreeCAD : ``obj`` du document ``doc`` a été sélectionné."""
         try:
             mine = doc == self._panel.doc.Name
         except (ReferenceError, RuntimeError, AttributeError):  # document fermé
             self.detach()
             return
-        if mine:
-            self._panel.selected(obj)
+        if mine:  # sélection par chemin (vue 3D, panneau Structure) : l'objet au bout
+            self._panel.selected(selected_name(self._panel.doc, obj, sub))
 
 
 class PartDrawingsTaskPanel:
