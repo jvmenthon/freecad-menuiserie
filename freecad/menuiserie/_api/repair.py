@@ -6,12 +6,13 @@ Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from freecad.menuiserie._api.joints import show_joint
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.joint_repair import repair_parts
 from freecad.menuiserie.features.joint_repair_model import RepairOutcome
+from freecad.menuiserie.features.joint_repair_skip import ActionKey
 from freecad.menuiserie.kit.resolve import LoopPolicy
 
 
@@ -20,6 +21,7 @@ def repair_joints(
     *,
     policy: LoopPolicy | None = None,
     apply: bool = False,
+    skipped: Collection[ActionKey] = (),
 ) -> RepairOutcome:
     """Propose (et avec ``apply=True`` écrit) la réparation des assemblages défaits par la
     modification du dessin d'une pièce en bois.
@@ -43,8 +45,11 @@ def repair_joints(
     ``ValueError`` traduite et rien n'est écrit. Répétitions à pas fixe : seule la source est
     écrite, les copies suivent, et les assemblages recopiés sont remis à jour (``created``
     donne ceux qui ont été créés) ; un pas qui ferait chevaucher les copies, ou une répétition
-    sous « Suivre le redimensionnement », est un conflit."""
-    outcome = repair_parts(parts, policy, apply=apply)
+    sous « Suivre le redimensionnement », est un conflit.
+
+    ``skipped`` : actions à ne pas écrire, par leur clé (:func:`action_key` d'une action de
+    ``actions``) ; ce qu'elles devaient réparer reste défait et apparaît dans ``conflicts``."""
+    outcome = repair_parts(parts, policy, apply=apply, skipped=skipped)
     for joint in outcome.created:
         show_joint(joint)
     return outcome

@@ -79,7 +79,8 @@ et parfois sur plusieurs pièces à la fois.
    ou un recalcul ; jamais après annuler / rétablir ; refus mémorisés jusqu'à la fermeture du document, à travers
    les activations de l'atelier (ensemble porté par l'atelier, passé à l'observateur et à la
    commande). La référence absente ou recalée est écrite au contrôle, sans panneau. Commande « Réparer les assemblages » et `api.repair_joints`. Rien n'est écrit sans
-   que les actions aient été montrées. Interface : panneau de tâche (maquette A, choisie par jv).
+   que les actions aient été montrées. Interface : panneau de tâche (maquette A, choisie par jv),
+   une case par action pour choisir les corrections écrites (maquette B, jv 2026-12-02).
 7. **Modules** : `kit/resolve/` (Python pur, sans FreeCAD, Qt ni `freecad.menuiserie`, testé),
    `face_links` dans `core/joints`, `features/joint_repair_graph.py`, `features/joint_repair.py`,
    `gui/joint_repair_watch.py`, `gui/commands/joint_repair.py`, `gui/task_panels/joint_repair.py`.

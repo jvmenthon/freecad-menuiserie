@@ -161,7 +161,8 @@ def test_aucun_bouton_radio_coche_par_defaut() -> None:
 
 def test_panneau_dans_la_transaction_de_l_api() -> None:
     """Le panneau n'écrit rien lui-même : ``apply_repair`` dans sa transaction ouverte
-    (``transaction_open=True``), ``accept_drawing`` de même."""
+    (``transaction_open=True``) sans les actions décochées (``skipped``), ``accept_drawing`` de
+    même."""
     calls = {
         node.func.id: [kw.arg for kw in node.keywords]
         for node in ast.walk(tree(PANEL))
@@ -169,7 +170,10 @@ def test_panneau_dans_la_transaction_de_l_api() -> None:
         and isinstance(node.func, ast.Name)
         and node.func.id in {"apply_repair", "accept_drawing"}
     }
-    assert calls == {"apply_repair": ["transaction_open"], "accept_drawing": ["transaction_open"]}
+    assert calls == {
+        "apply_repair": ["transaction_open", "skipped"],
+        "accept_drawing": ["transaction_open"],
+    }
 
 
 def test_constantes_de_la_commande() -> None:

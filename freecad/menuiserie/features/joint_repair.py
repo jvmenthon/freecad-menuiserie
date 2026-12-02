@@ -47,6 +47,7 @@ from freecad.menuiserie.features.joint_repair_model import (
     conflict_of,
 )
 from freecad.menuiserie.features.joint_repair_repeat import overlaps
+from freecad.menuiserie.features.joint_repair_skip import ActionKey, without_actions
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     INITIALIZE_TRANSACTION,
@@ -166,11 +167,15 @@ def apply_repair(
     choices: Mapping[str, SolutionKind] | None = None,
     *,
     transaction_open: bool = False,
+    skipped: Collection[ActionKey] = (),
 ) -> RepairOutcome:
     """Écrit ``plan`` dans le document, en une seule transaction « Réparer les assemblages »
     (``transaction_open`` : c'est celle de l'appelant, qui la valide ou l'abandonne). ``choices``
     donne la solution choisie par conflit (clé : ``RepairConflict.subject``, défaut « laisser
     défait » ; « Modifier son dessin » n'écrit rien, l'interface ferme alors le panneau).
+    ``skipped`` : clés des actions que l'utilisateur a décochées (:func:`.action_key`), non
+    écrites ; ce qu'elles devaient réparer reste défait (conflit du contrôle). Le résultat donne
+    toutes les actions proposées, écrites ou non.
 
     Ordre : solutions choisies (le plan est alors refait), liaisons des ensembles libérés mises de
     côté, compensation des pièces modifiées, déplacements et allongements sans réaction
@@ -196,7 +201,7 @@ def apply_repair(
                 [*plan.modified, *plan.pending], plan.policy, plan.released | released
             )
             _check(plan)
-        done = write_plan(doc, plan)
+        done = write_plan(doc, without_actions(plan, skipped))
         failed = [item for group in plan.groups for item in _control(group)]
         failed += overlaps(spacing for group in plan.groups for spacing in group.spacing)
         for part in sorted({*plan.modified, *plan.pending}, key=lambda item: item.Name):
@@ -280,14 +285,16 @@ def repair_parts(
     policy: LoopPolicy | None = None,
     *,
     apply: bool = False,
+    skipped: Collection[ActionKey] = (),
 ) -> RepairOutcome:
     """Planifie (et si ``apply``, écrit) la réparation de ``parts`` ; toutes les pièces en bois
     du document actif si ``parts`` est ``None``. Si une règle de boucle est à choisir (``policy``
-    absente), rien n'est écrit et ``choice_required`` est vrai."""
+    absente), rien n'est écrit et ``choice_required`` est vrai. ``skipped`` : actions non écrites
+    (:func:`apply_repair`)."""
     if parts is None:
         doc = App.ActiveDocument
         parts = [] if doc is None else shaped_parts_of(doc)
     plan = plan_repair(parts, policy)
     if apply and not plan.choice_required:
-        return apply_repair(plan)
+        return apply_repair(plan, skipped=skipped)
     return RepairOutcome(plan.actions, plan.conflicts, plan.notes, plan.choice_required, False)

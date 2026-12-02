@@ -379,6 +379,14 @@ Nouvelle interface : **3 maquettes à choisir** avant tout code (règle du proje
   « OK » écrit ; « Laisser en l'état » accepte le dessin sans rien déplacer (transaction
   « Accepter le dessin », les assemblages défaits restent en erreur) ; « Annuler » ferme sans rien
   écrire (la proposition ne revient pas pour ce même dessin).
+  **Choix des corrections** (jv, 2026-12-02, maquette B de
+  `choix-corrections/maquettes-choix-corrections.png`) : une case par action, toutes cochées à
+  l'ouverture. Une action décochée est grisée, reste listée et n'est pas écrite ; rien n'est
+  résolu de nouveau, ce qu'elle devait réparer reste défait et s'affiche parmi les conflits
+  (contrôle de l'aperçu). L'aperçu est refait à chaque case. Clé d'une action : nature, pièce,
+  axe du repère de résolution (`action_key`, `features/joint_repair_skip.py`) ;
+  `api.repair_joints(..., skipped=...)`. « OK » avec toutes les cases décochées accepte le dessin
+  comme « Laisser en l'état ».
 - **B Bandeau dans la vue 3D** : une ligne non bloquante ; « Réparer » applique la règle par défaut
   après avoir montré les actions en surbrillance ; Ctrl+Z annule ; détails dans la vue rapport.
 - **C Fenêtre à la fin de l'édition** (comme ADR 0026) : fenêtre modale avec les actions et trois

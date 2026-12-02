@@ -66,10 +66,12 @@ faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
 
 Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
 
-    from freecad.menuiserie.api import LoopPolicy, repair_joints
+    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
 
     bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
     bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
+    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
+    repair_joints(apply=True, skipped=laissees)
 
 Liste de débit (J2) ::
 
@@ -181,6 +183,7 @@ from freecad.menuiserie.core.templates.closing_params import Element as ClosingE
 from freecad.menuiserie.features.closing import closing_params
 from freecad.menuiserie.features.furniture_bindings import LockedPiecesError
 from freecad.menuiserie.features.joint_repair_model import RepairOutcome, SolutionKind
+from freecad.menuiserie.features.joint_repair_skip import action_key
 from freecad.menuiserie.features.machined_part import (
     blank_of,
     is_machined_part,
@@ -215,6 +218,7 @@ __all__ = [
     "SolutionKind",
     "SpacingMode",
     "Stop",
+    "action_key",
     "add_edge_profile",
     "add_to_furniture",
     "align_faces",

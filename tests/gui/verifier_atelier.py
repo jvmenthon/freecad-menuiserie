@@ -74,6 +74,7 @@ from tests.gui.verifications_pieces_proches import VERIFICATIONS_PIECES_PROCHES
 from tests.gui.verifications_plan import VERIFICATIONS_PLAN
 from tests.gui.verifications_queue_aronde import VERIFICATIONS_QUEUE_ARONDE
 from tests.gui.verifications_reparation import VERIFICATIONS_REPARATION
+from tests.gui.verifications_reparation_choix import VERIFICATIONS_REPARATION_CHOIX
 from tests.gui.verifications_reparation_observateur import VERIFICATIONS_REPARATION_OBSERVATEUR
 from tests.gui.verifications_repetition import VERIFICATIONS_REPETITION
 from tests.gui.verifications_repetition_butee import VERIFICATIONS_REPETITION_BUTEE
@@ -1348,6 +1349,7 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_COPLANARITE,
     # Réparer les assemblages : commande, panneau et observateur (ADR 0074, RA-e)
     *VERIFICATIONS_REPARATION,
+    *VERIFICATIONS_REPARATION_CHOIX,
     *VERIFICATIONS_REPARATION_OBSERVATEUR,
     # Pièce en bois : recalcul à la fermeture de son esquisse
     *VERIFICATIONS_EDITION_SOURCE,

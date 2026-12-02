@@ -76,6 +76,21 @@ def actions(form: Widget) -> list[str]:
     return [liste.item(rang).text() for rang in range(liste.count())]
 
 
+def cases(form: Widget) -> list[bool]:
+    """Case de chaque action : cochée (action appliquée) ou non."""
+    liste = enfant(form, "actionsList")
+    return [liste.item(rang).checkState() == QtCore.Qt.Checked for rang in range(liste.count())]
+
+
+def cocher(form: Widget, rang: int, cochee: bool) -> None:
+    """Coche ou décoche l'action ``rang`` comme un clic, puis laisse l'aperçu se refaire (différé
+    hors du signal de la liste)."""
+    item = enfant(form, "actionsList").item(rang)
+    item.setCheckState(QtCore.Qt.Checked if cochee else QtCore.Qt.Unchecked)
+    del item  # la liste est vidée par l'aperçu : aucune enveloppe gardée
+    laisser_passer(200)
+
+
 def conflits(form: Widget) -> list[tuple[str, list[str], str]]:
     """Conflits affichés : (raison, solutions proposées, solution choisie)."""
     trouves = []

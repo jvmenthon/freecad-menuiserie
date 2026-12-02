@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Widgets du panneau « Réparer les assemblages » (ADR 0074, maquette A) : règle de boucle, liste
-des actions et lignes de conflit (raison en rouge et liste déroulante de solutions).
+des actions à cocher et lignes de conflit (raison en rouge et liste déroulante de solutions).
 
 Les widgets ne touchent jamais le document : chaque choix est remis au panneau
 (:mod:`freecad.menuiserie.gui.task_panels.joint_repair`). Ils sont créés une fois et réutilisés,
@@ -58,6 +58,10 @@ _POLICY_NAMES: Final = {
     LoopPolicy.KEEP_INSIDE: "keepInside",
 }
 _SOLUTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Solution :")
+_ACTION_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Décochez pour ne pas appliquer cette action : l'assemblage concerné reste défait.",
+)
 _TITLE_STYLE: Final = "font-weight: bold;"
 _CONFLICT_TITLE_STYLE: Final = "font-weight: bold; color: #c0392b;"
 
@@ -130,21 +134,34 @@ def _weak_policy_callback(callback: Callable[[LoopPolicy], None]) -> Callable[[L
     return call
 
 
-def fill_actions(box: Widget, texts: Iterable[str]) -> None:
-    """Liste des actions : une ligne par texte, remplacée à chaque aperçu."""
-    box.clear()
-    for text in texts:
-        item = QtGui.QListWidgetItem(text)
-        item.setToolTip(text)
-        box.addItem(item)
+def fill_actions(box: Widget, rows: Iterable[tuple[str, bool]]) -> None:
+    """Liste des actions, remplacée à chaque aperçu : une case par action (jv, 2026-12-02,
+    maquette B), cochée si l'action est appliquée ; une action décochée est grisée. Sans signal
+    ``itemChanged`` pendant le remplissage."""
+    blocked = box.blockSignals(True)
+    try:
+        box.clear()
+        off = QtGui.QBrush(box.palette().color(QtGui.QPalette.Disabled, QtGui.QPalette.Text))
+        for text, applied in rows:
+            item = QtGui.QListWidgetItem(text)
+            item.setToolTip(translated(_ACTION_TIP))
+            item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
+            item.setCheckState(QtCore.Qt.Checked if applied else QtCore.Qt.Unchecked)
+            if not applied:
+                item.setForeground(off)
+            box.addItem(item)
+    finally:
+        box.blockSignals(blocked)
 
 
-def actions_list() -> Widget:
-    """Liste des actions, lecture seule et sans sélection, aux lignes à la ligne."""
+def actions_list(on_toggled: Callable[[], None]) -> Widget:
+    """Liste des actions à cocher, sans sélection, aux lignes à la ligne ; ``on_toggled`` (méthode
+    du panneau, référence faible) est appelée quand une case change (toutes sont alors relues)."""
     box = QtGui.QListWidget()
     box.setObjectName("actionsList")
+    toggled = weak_callback(on_toggled)
+    connect(box, "itemChanged(QListWidgetItem*)", lambda _item: toggled())
     box.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-    box.setFocusPolicy(QtCore.Qt.NoFocus)
     box.setWordWrap(True)
     box.setMinimumHeight(90)
     return box

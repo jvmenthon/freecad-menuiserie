@@ -6,10 +6,12 @@ pièces sont retenues de part et d'autre (deux boutons radio, **aucun coché** :
 tant que le choix n'est pas fait), les actions proposées, et les conflits en rouge avec une liste
 de solutions (« Laisser défait » par défaut). L'aperçu est écrit en direct dans la transaction du
 panneau (pièces touchées teintes et transparentes, comme ADR 0060) ; il est refait de zéro, la
-transaction abandonnée puis rouverte, quand la règle ou une solution change. « OK » valide l'aperçu
-en une seule entrée d'annulation ; « Laisser en l'état » accepte le dessin sans rien déplacer
-(transaction « Accepter le dessin ») ; « Annuler » n'écrit rien et le dessin refusé est transmis à
-``on_refused`` pour ne pas être reproposé. La solution « Modifier son dessin » ferme le panneau.
+transaction abandonnée puis rouverte, quand la règle, une solution ou une case d'action change :
+chaque action a sa case (maquette B, jv 2026-12-02), une action décochée n'est pas écrite et ce
+qu'elle devait réparer apparaît parmi les conflits. « OK » valide l'aperçu en une seule entrée
+d'annulation ; « Laisser en l'état » accepte le dessin sans rien déplacer (transaction « Accepter
+le dessin ») ; « Annuler » n'écrit rien et le dessin refusé est transmis à ``on_refused`` pour ne
+pas être reproposé. La solution « Modifier son dessin » ferme le panneau.
 
 Un refus d'écriture (ensemble qui ne peut pas être relié) ou une erreur imprévue s'affiche dans le
 panneau, sans exception dans la boucle d'évènements ; « OK » est alors inactif. Noms d'objets Qt
@@ -41,6 +43,7 @@ from freecad.menuiserie.features.joint_repair_model import (
     RepairPlan,
     SolutionKind,
 )
+from freecad.menuiserie.features.joint_repair_skip import ActionKey, action_key
 from freecad.menuiserie.features.joint_repair_summary import modified_lines
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
@@ -114,6 +117,8 @@ class RepairTaskPanel(TransactionTaskPanel):
         self._touched: list[str] = []
         self._chosen: dict[str, SolutionKind] = {}
         self._rows: list[ConflictRow] = []
+        self._skipped: set[ActionKey] = set()  # actions décochées
+        self._keys: list[ActionKey] = []  # clé de chaque ligne de la liste des actions
         self._needs_policy = plan.choice_required
         self._build_form(plan)
         self._preview()
@@ -137,7 +142,7 @@ class RepairTaskPanel(TransactionTaskPanel):
         self._radios = PolicyRadios(column, self._policy_chosen)
         self._radios.set_visible(self._needs_policy)
         self._actions_title = section_title("actionsTitle", _ACTIONS)
-        self._actions = actions_list()
+        self._actions = actions_list(self.actions_toggled)
         column.addWidget(self._actions_title)
         column.addWidget(self._actions)
         self._conflicts_title = bold_label("conflictsTitle", "", conflict=True)
@@ -186,7 +191,9 @@ class RepairTaskPanel(TransactionTaskPanel):
         if not plan.choice_required:
             try:
                 self._dirty = True
-                self._outcome = apply_repair(plan, self._choices(), transaction_open=True)
+                self._outcome = apply_repair(
+                    plan, self._choices(), transaction_open=True, skipped=self._skipped
+                )
             except ValueError as refusal:  # ensemble non relié, règle encore à choisir
                 error = str(refusal)
                 self._restart()
@@ -213,7 +220,9 @@ class RepairTaskPanel(TransactionTaskPanel):
         outcome = self._outcome
         actions = plan.actions if outcome is None else outcome.actions
         notes = plan.notes if outcome is None else outcome.notes
-        fill_actions(self._actions, [action.text for action in actions])
+        self._keys = [action_key(action) for action in actions]
+        applied = [key not in self._skipped for key in self._keys]
+        fill_actions(self._actions, zip((action.text for action in actions), applied, strict=True))
         self._actions_title.setVisible(bool(actions))
         self._actions.setVisible(bool(actions))
         self._show_conflicts(plan.conflicts if outcome is None else outcome.conflicts)
@@ -221,7 +230,8 @@ class RepairTaskPanel(TransactionTaskPanel):
         show_message(self._error, error)
         waiting = self._needs_policy and self._policy is None
         show_message(self._hint, translated(_CHOICE_HINT) if waiting else "")
-        self._touched = [action.part for action in actions] + [p.Name for p in plan.modified]
+        kept = [action.part for action, on in zip(actions, applied, strict=True) if on]
+        self._touched = kept + [p.Name for p in plan.modified]
         self._blocked = outcome is None
         self._sync_display()
 
@@ -254,6 +264,22 @@ class RepairTaskPanel(TransactionTaskPanel):
         return shown_parts([obj for obj in found if obj is not None])
 
     # --- Choix de l'utilisateur -----------------------------------------------------------
+
+    def actions_toggled(self) -> None:
+        """Une case de la liste des actions a changé : actions décochées relues, puis aperçu refait
+        hors du signal (la liste est vidée et remplie de nouveau)."""
+        if self.closed:
+            return
+        for row, key in enumerate(self._keys):
+            item = self._actions.item(row)
+            if item is None:
+                continue
+            if item.checkState() == QtCore.Qt.Checked:
+                self._skipped.discard(key)
+            else:
+                self._skipped.add(key)
+            del item
+        QtCore.QTimer.singleShot(0, weak_callback(self._preview))
 
     def _policy_chosen(self, policy: LoopPolicy) -> None:
         self._policy = policy
