@@ -197,13 +197,14 @@ class Quincaillerie(Etapes):
 
     def test_5_cote_trop_petit_pour_le_percage(self) -> None:
         """Le perçage devenu impossible est refusé dans le panneau, « OK » grisé, avec son
-        explication (aussi sur l'objet et dans la vue rapport) ; une hauteur qui convient lève
-        le refus ; « Annuler » rend le caisson d'avant, perçage valide."""
+        explication (aussi sur l'objet, sans erreur FreeCAD dans la vue rapport : ADR 0077) ; une
+        hauteur qui convient lève le refus ; « Annuler » rend le caisson d'avant, perçage
+        valide."""
         form = self.changer_la_hauteur(TROP_BAS)
         (percage,) = du_type(self.doc, TYPE_PAS_DE_32)
         self.assertTrue(objet_casse(percage))
         self.assertIn("trop petit pour un rang", raison_casse(percage))
-        self.assertIn("trop petit", vue_rapport())
+        self.assertNotIn("trop petit", vue_rapport())
         refus = enfant(form, "refusalLabel").text()
         self.assertIn("Perçage LR32", refus)
         self.assertIn("trop petit pour un rang", refus)
