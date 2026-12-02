@@ -33,7 +33,10 @@ bande de joue de trop part le long de l'écharpe ; repère d'équerre, c'est tou
    triangles voisins réunis en morceaux convexes d'au plus 6 côtés ; chaque morceau coupe la
    boîte par les plans de ses côtés (`Polyhedron`). Les trous du contour ne sont pas suivis ;
    contour dégénéré, croisé ou de plus de 400 points : encombrement, comme avant.
-5. **Cache des plans** : la clé comprend le contour de la pièce logée.
+5. **Cache** : la clé du cache des plans comprend le contour de la pièce logée ; le découpage
+   d'un contour est mémorisé (cache borné de 64 contours).
+6. **Valeurs affichées** : `resolve` dérive du même calcul que `plan` ; le panneau montre
+   l'encombrement de la feuillure réellement taillée, et refuse les mêmes cas.
 
 ## Conséquences
 
@@ -42,5 +45,11 @@ bande de joue de trop part le long de l'écharpe ; repère d'équerre, c'est tou
   recalculé avec la trace réelle (correction voulue).
 - D'équerre, la boîte de la pièce logée peut toucher l'hôte sans que sa trace le touche : refus
   « Les pièces ne se touchent pas. ». En biais, ce cas n'est pas détecté (rien n'est enlevé).
+- En biais, les refus « couperait en deux » portent sur la boîte de la pièce logée (refus
+  prudent, inchangé) : une boîte qui couvre tout l'hôte est refusée même si sa trace laisserait
+  de la matière. À l'inverse, une trace en biais qui traverse un coin de l'hôte sur toute son
+  épaisseur le sépare en deux : la pièce usinée est alors refusée (« forme invalide »).
+- Un morceau de contour plus mince que `CONTACT_TOLERANCE_MM` (pointe très effilée) n'est pas
+  enlevé.
 - Les autres assemblages gardent l'encombrement (ADR 0020 § 7) ; les étendre se fera au cas
   par cas.

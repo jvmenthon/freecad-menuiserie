@@ -12,6 +12,7 @@ Python pur.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import lru_cache
 from typing import Final
 
 from freecad.menuiserie.core._polyhedron import MAX_PLANES, Plane, Polyhedron, clipped_box
@@ -19,9 +20,9 @@ from freecad.menuiserie.core.geometry import Box, RigidTransform, Vec3
 
 __all__ = [
     "MAX_OUTLINE_POINTS",
+    "PIECES_CACHE_SIZE",
     "clipped_to_outline",
     "convex_pieces",
-    "outline_solids",
     "widened",
 ]
 
@@ -29,6 +30,7 @@ Point = tuple[float, float]
 Piece = tuple[Point, ...]
 
 MAX_OUTLINE_POINTS: Final = 400  # au-delà, pas de découpage (§ 4.9 : temps borné)
+PIECES_CACHE_SIZE: Final = 64  # contours découpés gardés (aperçu, panneau et recalcul)
 _EPS: Final = 1e-6  # mm : points confondus, côtés alignés
 
 
@@ -122,10 +124,12 @@ def _convex(polygon: list[int], points: list[Point]) -> bool:
     )
 
 
-def convex_pieces(loop: Sequence[Point]) -> tuple[Piece, ...] | None:
+@lru_cache(maxsize=PIECES_CACHE_SIZE)
+def convex_pieces(loop: Piece) -> tuple[Piece, ...] | None:
     """Contour ``loop`` découpé en morceaux convexes (sens direct) d'au plus ``MAX_PLANES``
     sommets : triangulation par oreilles, puis triangles voisins réunis tant que le morceau reste
-    convexe. ``None`` si le contour est dégénéré, non simple ou trop détaillé."""
+    convexe. ``None`` si le contour est dégénéré, non simple ou trop détaillé. Résultat mémorisé
+    par contour (cache borné, ``convex_pieces.cache_clear()`` le vide)."""
     if len(loop) > MAX_OUTLINE_POINTS:
         return None
     points = _cleaned(loop)
@@ -167,12 +171,17 @@ def _planes(piece: Piece, to_frame: RigidTransform) -> tuple[Plane, ...]:
 
 
 def clipped_to_outline(
-    box: Box, pieces: Sequence[Piece], to_frame: RigidTransform
+    box: Box,
+    pieces: Sequence[Piece],
+    outline_frame: RigidTransform,
+    box_frame: RigidTransform | None = None,
 ) -> tuple[Polyhedron, ...]:
-    """``box`` (repère courant) limitée au contour : un polyèdre par morceau qui garde de la
-    matière. ``to_frame`` place le repère de la pièce au contour dans le repère courant."""
-    identity = RigidTransform.identity()
-    clipped = (clipped_box(box, identity, _planes(piece, to_frame)) for piece in pieces)
+    """``box``, posée dans le repère courant par ``box_frame`` (défaut : identité), limitée au
+    contour : un polyèdre par morceau qui garde de la matière. ``outline_frame`` place le repère
+    de la pièce au contour dans le repère courant. Un morceau plus mince que
+    ``CONTACT_TOLERANCE_MM`` (pointe très effilée) est laissé de côté par :func:`clipped_box`."""
+    frame = box_frame or RigidTransform.identity()
+    clipped = (clipped_box(box, frame, _planes(piece, outline_frame)) for piece in pieces)
     return tuple(solid for solid in clipped if solid is not None)
 
 
@@ -190,12 +199,3 @@ def widened(pieces: Sequence[Piece], box: Box, axis: int, overrun: float) -> tup
         return (values[0], values[1])
 
     return tuple(tuple(moved(point) for point in piece) for piece in pieces)
-
-
-def outline_solids(
-    box: Box, frame: RigidTransform, pieces: Sequence[Piece]
-) -> tuple[Polyhedron, ...]:
-    """Boîte ``box`` de la pièce au contour, posée dans le repère courant par ``frame`` (pièce
-    en biais), limitée au contour : un polyèdre par morceau qui garde de la matière."""
-    clipped = (clipped_box(box, frame, _planes(piece, frame)) for piece in pieces)
-    return tuple(solid for solid in clipped if solid is not None)
