@@ -29,6 +29,11 @@ A_REPARER = "Le dessin de « T » a changé : ses assemblages sont à réparer."
 REMEDE = "« Réparer les assemblages » replace les pièces voisines."
 
 
+def _texte(bulle: str) -> str:
+    """Texte affiché d'une infobulle (riche : balises retirées, entités décodées)."""
+    return str(QtGui.QTextDocumentFragment.fromHtml(bulle).toPlainText()) if bulle else ""
+
+
 def _lignes(arbre: Any) -> list[tuple[str, str, str, str]]:
     """(libellé, clé, genre, infobulle) de chaque ligne. Les enveloppes PySide des lignes sont
     libérées ici, arbre stable : jamais pendant le ``clear()`` d'un rafraîchissement suivant
@@ -42,7 +47,7 @@ def _lignes(arbre: Any) -> list[tuple[str, str, str, str]]:
                 item.text(0),
                 str(item.data(0, KEY_ROLE) or ""),
                 str(item.data(0, KIND_ROLE) or ""),
-                item.toolTip(0),
+                _texte(item.toolTip(0)),
             )
         )
         iterator += 1
