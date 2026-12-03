@@ -57,7 +57,11 @@ class ViewProviderJoint(PanelEditing):
         proxy = getattr(obj, "Proxy", None)
         if not isinstance(proxy, JointFeature):
             return icon_path(FALLBACK_ICON)
-        if undone_reason(obj):
+        try:
+            undone = bool(undone_reason(obj))
+        except (ReferenceError, AttributeError):  # objet en cours de suppression
+            undone = False
+        if undone:
             from freecad.menuiserie.gui.structure_icons import alert_icon
 
             return alert_icon(joint_icon(proxy))

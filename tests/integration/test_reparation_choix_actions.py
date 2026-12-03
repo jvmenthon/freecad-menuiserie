@@ -87,3 +87,32 @@ def test_compensation_laissee_de_cote(document: Any) -> None:
     api.repair_joints([caisson.parts["T"]], apply=True, skipped={compensate})
     assert caisson.parts["T"].Placement.Base.x == pytest.approx(20.0)  # non compensée
     assert caisson.parts["G"].Placement.Base.x == pytest.approx(-10.0)  # la joue gauche suit
+
+
+MOVE = ("move", "D", 0)
+RESIZE = ("resize", "S", 0)
+
+
+@pytest.mark.parametrize(
+    "skipped",
+    ["move", [("move", "D")], [("move", "D", "0")], [("move", 1, 0)], [("move", "D", True)]],
+)
+def test_cles_mal_formees_refusees_avant_ecriture(document: Any, skipped: Any) -> None:
+    caisson = stretched(document)
+    with pytest.raises(TypeError):
+        api.repair_joints([caisson.parts["T"]], apply=True, skipped=skipped)
+    assert caisson.parts["D"].Placement.Base.x == pytest.approx(340.0)  # rien d'écrit
+    assert skip.checked_keys([MOVE, RESIZE]) == {MOVE, RESIZE}
+
+
+def test_case_decochee_puis_recochee() -> None:
+    assert skip.toggled_skips(set(), [(MOVE, False), (RESIZE, True)]) == {MOVE}
+    assert skip.toggled_skips({MOVE}, [(MOVE, True), (RESIZE, True)]) == set()
+
+
+def test_cle_partagee_suit_la_ligne_cliquee() -> None:
+    # deux lignes de même clé : celle qui a changé d'état l'emporte, dans les deux sens
+    assert skip.toggled_skips(set(), [(MOVE, True), (MOVE, False)]) == {MOVE}
+    assert skip.toggled_skips(set(), [(MOVE, False), (MOVE, True)]) == {MOVE}
+    assert skip.toggled_skips({MOVE}, [(MOVE, False), (MOVE, True)]) == set()
+    assert skip.toggled_skips({MOVE}, [(MOVE, True), (MOVE, False)]) == set()

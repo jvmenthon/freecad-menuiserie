@@ -28,7 +28,7 @@ import FreeCAD as App
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.snap import Turn
-from freecad.menuiserie.core.text import bounded_text, quoted_value
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import has_member_properties
 from freecad.menuiserie.features.furniture_members import remove_members
@@ -248,7 +248,7 @@ def new_joint_warnings(raw: DocumentObject, already_invalid: Collection[str]) ->
     warnings = []
     for name, joint in joints_in_error(raw).items():
         if name not in already_invalid:
-            detail = bounded_text(joint_problem(joint))
+            detail = joint_problem(joint)  # déjà borné
             params = {"label": quoted_value(joint.Label), "detail": detail}
             warnings.append(translated(_NO_LONGER_TOUCHING, params))
     return warnings

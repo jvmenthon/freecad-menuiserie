@@ -64,7 +64,7 @@ def writable(
             continue
         piece = _piece_of(conflict)
         if conflict.subject in group.family.followed:
-            followed.setdefault(piece, set()).add(conflict.axis or 0)
+            followed.setdefault(piece, set()).add(_axis_of(conflict))
             continue
         cause = block_cause(parts[piece], group.free)
         (moves_only if cause is Cause.EXPRESSION else everything).add(piece)
@@ -97,12 +97,20 @@ def _piece_of(conflict: Conflict) -> str:
     return conflict.piece
 
 
+def _axis_of(conflict: Conflict) -> int:
+    """Axe d'un conflit du résolveur (toujours renseigné par lui : un conflit sans axe n'est
+    jamais pris pour un conflit sur X)."""
+    if conflict.axis is None:
+        raise ValueError(f"Conflit sans axe : {conflict.subject}")
+    return conflict.axis
+
+
 def _classify(group: Group, conflict: Conflict) -> RepairConflict:
     subject, reason = conflict.subject, conflict.reason_code
     parts = {part.Name: part for part in group.parts}
     if reason in _BOUNDS_REASONS:
         piece = _piece_of(conflict)
-        text = cause_text(Cause.BOUNDS, parts[piece], conflict.axis or 0)
+        text = cause_text(Cause.BOUNDS, parts[piece], _axis_of(conflict))
         return conflict_of(Cause.BOUNDS, subject, text, (piece,), _joints_of(group, {piece}))
     family = _family_conflict(group, parts, conflict)
     if family is not None:

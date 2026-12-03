@@ -47,7 +47,11 @@ from freecad.menuiserie.features.joint_repair_model import (
     conflict_of,
 )
 from freecad.menuiserie.features.joint_repair_repeat import overlaps
-from freecad.menuiserie.features.joint_repair_skip import ActionKey, without_actions
+from freecad.menuiserie.features.joint_repair_skip import (
+    ActionKey,
+    checked_keys,
+    without_actions,
+)
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     INITIALIZE_TRANSACTION,
@@ -185,8 +189,10 @@ def apply_repair(
     (copies qui se chevauchent), référence des pièces modifiées mise à l'état courant.
     ``ValueError`` traduite, avant toute écriture, si une règle de boucle est à choisir ; pendant
     l'écriture, si un ensemble ne peut pas être relié : la transaction est alors abandonnée (celle
-    de l'appelant : il doit l'abandonner) et la raison est dans le message."""
+    de l'appelant : il doit l'abandonner) et la raison est dans le message. ``TypeError``, avant
+    toute écriture, si ``skipped`` n'est pas une collection de clés."""
     wanted = dict(choices or {})
+    skipped = checked_keys(skipped)  # TypeError avant toute écriture
     _check(plan)
     current = _current(plan)
     doc = None if current is None else _document_of(current)

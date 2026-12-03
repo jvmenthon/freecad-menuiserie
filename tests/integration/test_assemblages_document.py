@@ -259,6 +259,34 @@ def test_pieces_ecartees_puis_remises(cadre_assemble: Cadre) -> None:
     assert_follow_blanks(cadre_assemble)
 
 
+def test_raison_forgee_bornee_et_echappee(cadre_assemble: Cadre) -> None:
+    """``Undone`` lue dans un fichier retouché : raison bornée, caractères non imprimables
+    échappés (ADR 0077)."""
+    joint = cadre_assemble.joints["M1", "T1"]
+    joint.Undone = "<b>x</b>\n" * 1000
+    reason = api.joint_problem(joint)
+    assert len(reason) <= 300
+    assert "\n" not in reason
+    assert reason.endswith("…")
+
+
+def test_undone_d_un_autre_type_ignoree(cadre_assemble: Cadre) -> None:
+    """Une propriété ``Undone`` d'un autre type (script, fichier retouché) n'est ni lue ni écrite :
+    pas d'exception au recalcul."""
+    doc, joint = cadre_assemble.doc, cadre_assemble.joints["M1", "T1"]
+    joint.setPropertyStatus("Undone", ["-ReadOnly", "-Output"])
+    joint.removeProperty("Undone")
+    joint.addProperty("App::PropertyInteger", "Undone")
+    joint.Proxy.onDocumentRestored(joint)
+    rail = cadre_assemble.parts["T1"]
+    rail.Placement.Base.z = 27
+    rail.Placement = rail.Placement
+    doc.recompute()
+    assert joint.Undone == 0
+    assert api.joint_problem(joint) == ""
+    assert "Invalid" not in joint.State
+
+
 def count_and_raise(doc: Any, error: type[Exception], host: Any, guest: Any) -> None:
     before = len(doc.Objects)
     with pytest.raises(error) as raised:

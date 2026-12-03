@@ -15,7 +15,7 @@ from typing import Final
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import DRAGGABLE_KINDS
+from freecad.menuiserie.core.structure_actions import DRAGGABLE_KINDS, plain_tooltip
 from freecad.menuiserie.core.structure_alerts import hidden_alerts
 from freecad.menuiserie.core.structure_icons import icon_name
 from freecad.menuiserie.core.structure_sync import expanded_after_refresh, node_id
@@ -61,7 +61,7 @@ def _add_node(
     alert = _alert_text(node, alerts)
     if alert:
         item.setIcon(0, alert_icon(name if name in icons else ""))
-        item.setToolTip(0, alert)
+        item.setToolTip(0, plain_tooltip(alert))
     elif name in icons:
         item.setIcon(0, icons[name])
     item.setData(0, KEY_ROLE, node.key)

@@ -25,7 +25,7 @@ from freecad.menuiserie.core.furniture import (
     follow_summary,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.text import bounded_text, quoted_value
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.distance import distances_of, is_distance
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
@@ -151,7 +151,7 @@ def undone_joints(
             _UNDONE,
             {
                 "label": quoted_value(joint.Label),
-                "detail": bounded_text(joint_problem(joint)),
+                "detail": joint_problem(joint),  # déjà borné
             },
         )
         for name, joint in sorted(invalid_joints_below(furniture).items())

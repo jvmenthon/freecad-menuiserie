@@ -43,7 +43,7 @@ from freecad.menuiserie.features.joint_repair_model import (
     RepairPlan,
     SolutionKind,
 )
-from freecad.menuiserie.features.joint_repair_skip import ActionKey, action_key
+from freecad.menuiserie.features.joint_repair_skip import ActionKey, action_key, toggled_skips
 from freecad.menuiserie.features.joint_repair_summary import modified_lines
 from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
@@ -270,16 +270,17 @@ class RepairTaskPanel(TransactionTaskPanel):
         hors du signal (la liste est vidée et remplie de nouveau)."""
         if self.closed:
             return
-        for row, key in enumerate(self._keys):
-            item = self._actions.item(row)
-            if item is None:
-                continue
-            if item.checkState() == QtCore.Qt.Checked:
-                self._skipped.discard(key)
-            else:
-                self._skipped.add(key)
-            del item
+        try:
+            rows = [(key, self._checked(row, key)) for row, key in enumerate(self._keys)]
+            self._skipped = toggled_skips(self._skipped, rows)
+        except Exception:  # pylint: disable=broad-exception-caught
+            App.Console.PrintLog(traceback.format_exc())  # aperçu refait tel quel
         QtCore.QTimer.singleShot(0, weak_callback(self._preview))
+
+    def _checked(self, row: int, key: ActionKey) -> bool:
+        """État coché de la ligne ``row`` (son état d'avant si elle n'existe plus)."""
+        item = self._actions.item(row)
+        return key not in self._skipped if item is None else item.checkState() == QtCore.Qt.Checked
 
     def _policy_chosen(self, policy: LoopPolicy) -> None:
         self._policy = policy

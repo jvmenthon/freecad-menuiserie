@@ -11,7 +11,7 @@ contrôle qui suit l'écriture le liste parmi les conflits.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import replace
 
 from freecad.menuiserie.core.repair_model import ActionKind
@@ -23,7 +23,7 @@ from freecad.menuiserie.features.joint_repair_model import (
 )
 from freecad.menuiserie.kit.resolve import Move, Resize
 
-__all__ = ["ActionKey", "action_key", "without_actions"]
+__all__ = ["ActionKey", "action_key", "checked_keys", "toggled_skips", "without_actions"]
 
 ActionKey = tuple[str, str, int]  # (nature, ``Name`` de la pièce, axe du repère de résolution)
 
@@ -33,11 +33,49 @@ def action_key(action: RepairAction) -> ActionKey:
     return (action.kind.value, action.part, action.axis)
 
 
+def _is_key(key: object) -> bool:
+    return (
+        isinstance(key, tuple)
+        and len(key) == 3
+        and isinstance(key[0], str)
+        and isinstance(key[1], str)
+        and isinstance(key[2], int)
+        and not isinstance(key[2], bool)
+    )
+
+
+def checked_keys(skipped: Collection[ActionKey]) -> frozenset[ActionKey]:
+    """``skipped`` en ensemble, ``TypeError`` si ce n'est pas une collection de clés
+    :func:`action_key` (un texte seul, une clé mal formée…) : à vérifier avant toute écriture."""
+    if isinstance(skipped, (str, bytes)) or not all(_is_key(key) for key in skipped):
+        raise TypeError("skipped : collection de clés (nature, pièce, axe) attendue")
+    return frozenset(skipped)
+
+
+def toggled_skips(
+    previous: Collection[ActionKey], rows: Iterable[tuple[ActionKey, bool]]
+) -> set[ActionKey]:
+    """Clés laissées de côté après un clic dans la liste des actions : ``rows`` donne la clé et
+    l'état coché de chaque ligne. Une clé dont une ligne a changé d'état (par rapport à
+    ``previous``) prend ce nouvel état, même si une autre ligne de même clé ne l'a pas suivi."""
+    states: dict[ActionKey, set[bool]] = {}
+    for key, checked in rows:
+        states.setdefault(key, set()).add(checked)
+    skipped = set(previous)
+    for key, seen in states.items():
+        was_checked = key not in previous
+        if was_checked and False in seen:  # une ligne a été décochée
+            skipped.add(key)
+        elif not was_checked and True in seen:  # une ligne a été cochée
+            skipped.discard(key)
+    return skipped
+
+
 def without_actions(plan: RepairPlan, skipped: Collection[ActionKey]) -> RepairPlan:
     """``plan`` sans les actions de ``skipped`` (``plan`` lui-même si rien n'est laissé)."""
-    if not skipped:
+    keys = checked_keys(skipped)
+    if not keys:
         return plan
-    keys = frozenset(skipped)
     return replace(plan, groups=tuple(_group_without(group, keys) for group in plan.groups))
 
 

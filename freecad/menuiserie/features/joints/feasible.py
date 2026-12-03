@@ -20,7 +20,7 @@ from typing import Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointKind, strategy_for
-from freecad.menuiserie.core.text import quoted_value
+from freecad.menuiserie.core.text import bounded_text, quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joint_names import joint_label
@@ -76,12 +76,13 @@ def feasible_joint(joint: DocumentObject) -> DocumentObject:
 def object_problem(obj: DocumentObject) -> str:
     """Raison traduite pour laquelle ``obj`` est cassé, vide sinon : assemblage défait
     (``Undone``, ADR 0077), ou objet en erreur de recalcul (son message FreeCAD, à défaut « est
-    en erreur »)."""
+    en erreur »). Texte lu dans le document : borné et échappé (:func:`.bounded_text`)."""
     reason = undone_reason(obj) if is_joint(obj) else ""
-    if reason or _INVALID not in obj.State:
-        return reason
-    status = str(obj.getStatusString() or "").strip()
-    return status or translated(IN_ERROR, {"label": quoted_value(obj.Label)})
+    if not reason and _INVALID in obj.State:
+        reason = str(obj.getStatusString() or "").strip()
+        if not reason:
+            return translated(IN_ERROR, {"label": quoted_value(obj.Label)})
+    return bounded_text(reason) if reason else ""
 
 
 def joint_problem(joint: DocumentObject) -> str:
