@@ -48,7 +48,6 @@ L'alerte de FreeCAD fait double emploi et interrompt l'utilisateur à chaque foi
 - La raison est enregistrée dans la langue de la session qui a recalculé ; elle est relue bornée
   et échappée (texte d'un fichier, retouchable à la main), et notée dans le journal de FreeCAD
   (`PrintLog`) quand elle change.
-
 - Plus de fenêtre ni de trace FreeCAD pour un assemblage défait ; `isValid()` est vrai pour un
   assemblage défait : le code et les tests lisent `joint_problem` (ou `api.joint_problem`).
 - Le panneau de l'assemblage montre toujours la raison (calcul direct de `plan_for`).

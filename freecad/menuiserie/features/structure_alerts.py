@@ -17,11 +17,11 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drawn_reference import is_modified, is_settled
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.joints.feasible import IN_ERROR, object_problem
+from freecad.menuiserie.features.joints.feasible import object_problem
 from freecad.menuiserie.features.machined_part import blank_or_self
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
-__all__ = ["IN_ERROR", "row_alerts"]
+__all__ = ["row_alerts"]
 
 TO_REPAIR: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le dessin de « {label} » a changé : ses assemblages sont à réparer."

@@ -79,9 +79,7 @@ def build_preview(
         with translated_errors():
             furniture, notices = build()
         failed = [  # objet en erreur ou assemblage défait (ADR 0077)
-            str(obj.Label)
-            for obj in doc.Objects
-            if obj.Name not in before and (not obj.isValid() or object_problem(obj))
+            str(obj.Label) for obj in doc.Objects if obj.Name not in before and object_problem(obj)
         ]
         if failed:
             raise RuntimeError(", ".join(failed))

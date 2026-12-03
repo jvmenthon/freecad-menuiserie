@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Panneau de tâche « Réparer les assemblages » (ADR 0074, maquette A choisie par jv).
+"""Panneau de tâche « Réparer les assemblages » (ADR 0074, maquette A choisie par jv,
+liste des actions à cocher de la maquette B).
 
 Le panneau montre la pièce modifiée (écart et côté, ses copies), la règle à choisir quand des
 pièces sont retenues de part et d'autre (deux boutons radio, **aucun coché** : « OK » reste inactif

@@ -18,6 +18,7 @@ from freecad.menuiserie.features.joints.base import JointFeature
 from freecad.menuiserie.features.joints.undone import UNDONE, undone_reason
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.gui.part_appearance import Rgb, show_diffuse
+from freecad.menuiserie.gui.structure_icons import alert_icon
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
 ViewObject = Any
@@ -62,8 +63,6 @@ class ViewProviderJoint(PanelEditing):
         except (ReferenceError, AttributeError):  # objet en cours de suppression
             undone = False
         if undone:
-            from freecad.menuiserie.gui.structure_icons import alert_icon
-
             return alert_icon(joint_icon(proxy))
         return icon_path(joint_icon(proxy))
 

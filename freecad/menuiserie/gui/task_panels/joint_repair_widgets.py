@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Widgets du panneau « Réparer les assemblages » (ADR 0074, maquette A) : règle de boucle, liste
-des actions à cocher et lignes de conflit (raison en rouge et liste déroulante de solutions).
+"""Widgets du panneau « Réparer les assemblages » (ADR 0074, maquettes A et B) : règle de
+boucle, liste des actions à cocher et lignes de conflit (raison en rouge et liste déroulante de
+solutions).
 
 Les widgets ne touchent jamais le document : chaque choix est remis au panneau
 (:mod:`freecad.menuiserie.gui.task_panels.joint_repair`). Ils sont créés une fois et réutilisés,

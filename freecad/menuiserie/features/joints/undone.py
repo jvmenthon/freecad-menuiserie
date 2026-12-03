@@ -12,10 +12,13 @@ from __future__ import annotations
 
 from typing import Final
 
+import FreeCAD as App
+
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import HIDDEN_READ_ONLY, DocumentObject
+from freecad.menuiserie.features.i18n import console_text, translated
 from freecad.menuiserie.features.schema import PropertySpec
 
 __all__ = ["UNDONE", "UNDONE_SPEC", "prepare_undone", "record_undone", "undone_reason"]
@@ -23,6 +26,7 @@ __all__ = ["UNDONE", "UNDONE_SPEC", "prepare_undone", "record_undone", "undone_r
 UNDONE: Final = "Undone"
 UNDONE_TYPE: Final = "App::PropertyString"
 OUTPUT_STATUS: Final = "Output"
+_HOLDS: Final = QT_TRANSLATE_NOOP("Menuiserie", "l'assemblage tient de nouveau.")
 UNDONE_SPEC: Final = PropertySpec(
     UNDONE,
     UNDONE_TYPE,
@@ -60,10 +64,8 @@ def record_undone(obj: DocumentObject, reason: str) -> None:
     if not _has_undone(obj) or str(obj.Undone) == reason:
         return
     obj.Undone = reason
-    import FreeCAD as App  # pylint: disable=import-outside-toplevel  # module lisible sans FreeCAD
-
-    state = reason or "tient de nouveau"
-    App.Console.PrintLog(f"Menuiserie : assemblage {quoted_value(obj.Label)} : {state}\n")
+    state = reason or translated(_HOLDS)
+    App.Console.PrintLog(console_text(f"{quoted_value(obj.Label)} : {state}"))
 
 
 def undone_reason(obj: DocumentObject) -> str:
