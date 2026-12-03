@@ -163,6 +163,5 @@ reviewer (la revue GitHub Copilot, utilisée du 2026-11-23 au 2026-12-03, est re
 critères communs sont dans [docs/revue/criteres-de-revue.md](docs/revue/criteres-de-revue.md)
 et [docs/revue/revue-python-freecad.md](docs/revue/revue-python-freecad.md). Chaque point est
 classé bloquant, majeur ou mineur et corrigé ; quand il ne reste que des mineurs, ils peuvent
-être reportés dans
-[docs/corrections-mineures.md](docs/corrections-mineures.md). Une PR n'est prête qu'une fois
+être reportés dans [docs/corrections-mineures.md](docs/corrections-mineures.md). Une PR n'est prête qu'une fois
 la revue corrigée et la CI verte.

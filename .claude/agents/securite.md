@@ -27,4 +27,4 @@ Classer chaque point **Bloquant / Majeur / Mineur** selon `docs/revue/criteres-d
 
 ## Sortie
 Un rapport à poster dans la PR : liste des constats classés **Bloquant / Majeur / Mineur**, avec
-fichier:ligne et correction proposée. Verdict final : « Aucun point bloquant » ou la liste des bloquants.
+fichier:ligne et correction proposée. Verdict final : « Aucun point bloquant ni majeur » ou la liste des bloquants et majeurs.

@@ -29,4 +29,4 @@ Classer chaque point **Bloquant / Majeur / Mineur** selon `docs/revue/criteres-d
 
 ## Sortie
 Commentaires de revue précis (fichier:ligne, problème, suggestion), classés **Bloquant / Majeur / Mineur**.
-Verdict : « OK pour merge » ou « À reprendre » avec la liste des bloquants. Seul un humain fusionne.
+Verdict : « OK pour merge » ou « À reprendre » avec la liste des bloquants et majeurs. Seul un humain fusionne.
