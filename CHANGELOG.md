@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Modifié
 
+- Revue des PR : la revue GitHub Copilot est retirée, la revue est faite par les agents Claude (testeur et sécurité, puis reviewer). Les consignes de Copilot deviennent les critères de revue communs `docs/revue/criteres-de-revue.md` et `docs/revue/revue-python-freecad.md`, cités par les agents, le modèle de PR, `CONTRIBUTING.md` et `CLAUDE.md`.
 - Panneau « Structure » : une ligne choisie sélectionne aussi son objet dans l'arbre natif (onglet « Modèle »), qui déplie ses parents pour la montrer. L'objet est sélectionné par son chemin depuis le conteneur extérieur (Std Part), comme un clic dans la vue 3D ; le panneau « Plans des pièces » coche toujours la pièce choisie.
 - Panneau « Structure » (ADR 0075) : « Supprimer » (menu ou touche Suppr) sur un ensemble le supprime avec toutes ses pièces, ses sous-ensembles, leurs pièces usinées, profils, assemblages, Distances et Std Parts, sans fenêtre et d'un seul Ctrl+Z. Une pièce du dehors assemblée à l'ensemble reste à sa place (l'assemblage part) ; un sous-ensemble supprimé seul laisse son parent relié et recalé ; les copies d'un ensemble source restent, dissociées. Ailleurs (pièces, arbre natif) rien ne change. API `delete_furniture`.
 

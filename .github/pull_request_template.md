@@ -18,6 +18,6 @@ Closes #
 
 ## Revue
 
-- [ ] Revue GitHub Copilot faite (consignes : `.github/copilot-instructions.md`)
+- [ ] Revue faite : testeur et sécurité, puis reviewer (critères : `docs/revue/`)
 - [ ] Chaque point corrigé selon sa sévérité (mineurs restants seuls : `docs/corrections-mineures.md`)
 - [ ] CI relancée et verte après les corrections
