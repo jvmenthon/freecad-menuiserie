@@ -461,9 +461,9 @@ def offsets_y_of(parts: list[Any]) -> list[float]:
 def test_supprimer_la_source_dissocie_les_copies(undoable: Any) -> None:
     barreau = source(undoable)
     rep = api.make_repeat([barreau], params(count=3))
-    kept = copies(rep)
+    kept, rep_name = copies(rep), rep.Name
     undoable.removeObject(barreau.Name)
-    assert rep.Source == []
+    assert undoable.getObject(rep_name) is None  # plus aucune copie (jv, 2026-12-04)
     for c in kept:
         assert not repeat.is_copy(c) and c.ExpressionEngine == []
     undoable.recompute()
@@ -501,6 +501,121 @@ def test_supprimer_une_copie_laisse_les_autres(document: Any) -> None:
     document.recompute()
     assert [c.RepeatIndex for c in copies(rep)] == [1, 3]
     assert rep.Count == 3
+    assert stale_or_invalid(document) == []
+
+
+def test_supprimer_la_derniere_copie_supprime_la_repetition(undoable: Any) -> None:
+    """Demande de jv (2026-12-04) : une répétition qui n'a plus de copie est supprimée, dans la
+    même transaction ; une annulation rend la copie et la répétition."""
+    barreau = source(undoable)
+    rep = api.make_repeat([barreau], params(count=2))
+    first, last = (c.Name for c in copies(rep))
+    undoable.openTransaction("sup 1")
+    undoable.removeObject(first)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is rep and len(copies(rep)) == 1
+    undoable.openTransaction("sup 2")
+    undoable.removeObject(last)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is None
+    assert barreau.isValid()
+    undoable.recompute()
+    assert stale_or_invalid(undoable) == []
+    undoable.undo()
+    undoable.recompute()
+    rep = undoable.getObject("Repeat")
+    assert rep is not None and [c.Name for c in copies(rep)] == [last]
+    assert stale_or_invalid(undoable) == []
+
+
+@pytest.fixture
+def differee() -> Any:
+    """Suppression différée comme dans l'interface : l'ordonnanceur garde le travail, que le
+    test lance ensuite (``QTimer`` dans FreeCAD)."""
+    from freecad.menuiserie.core import deferred  # FreeCAD n'est chargé qu'ici
+    from freecad.menuiserie.features import repeat_empty
+
+    runs: list[Any] = []
+    deferred.defer_with(runs.append)
+    yield runs
+    deferred.defer_with(None)
+    repeat_empty.reset()
+
+
+def test_interface_supprime_la_repetition_vide_apres_la_suppression(
+    undoable: Any, differee: list[Any]
+) -> None:
+    """Dans l'interface, la répétition vidée part après la suppression de FreeCAD (sa liste
+    d'objets est lue d'avance), dans sa propre transaction ; plusieurs copies et la répétition
+    supprimées d'un coup ne laissent rien à faire."""
+    rep = api.make_repeat([source(undoable)], params(count=2))
+    names = [c.Name for c in copies(rep)]
+    undoable.openTransaction("Supprimer")
+    for name in names:
+        undoable.removeObject(name)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is rep and len(differee) == 1
+    differee.pop()()
+    assert undoable.getObject("Repeat") is None
+    assert undoable.UndoNames[0] == "Supprimer la répétition vide"
+    undoable.undo()
+    undoable.undo()
+    undoable.recompute()
+    rep = undoable.getObject("Repeat")
+    assert rep is not None and [c.Name for c in copies(rep)] == names
+    undoable.openTransaction("Tout supprimer")
+    for name in [*names, rep.Name]:
+        if undoable.getObject(name) is not None:
+            undoable.removeObject(name)
+    undoable.commitTransaction()
+    for run in differee:
+        run()  # plus rien à supprimer : aucune erreur, aucune transaction
+    assert undoable.UndoNames[0] == "Tout supprimer"
+    undoable.recompute()
+    assert stale_or_invalid(undoable) == []
+
+
+def _warnings(run: Callable[[], None]) -> list[str]:
+    messages: list[str] = []
+    original = App.Console.PrintWarning
+    App.Console.PrintWarning = messages.append
+    try:
+        run()
+    finally:
+        App.Console.PrintWarning = original
+    return messages
+
+
+@pytest.mark.parametrize("reporte", [False, True])
+def test_repetition_vide_citee_est_signalee(document: Any, reporte: bool) -> None:
+    """Une formule de l'utilisateur sur la répétition vidée est signalée, jamais modifiée."""
+    from freecad.menuiserie.core import deferred
+    from freecad.menuiserie.features import repeat_empty
+
+    rep = api.make_repeat([source(document)], params(count=1))
+    sheet = document.addObject("Spreadsheet::Sheet", "Tableur")
+    sheet.set("A1", f"={rep.Name}.Count")
+    document.recompute()
+    runs: list[Any] = []
+    deferred.defer_with(runs.append if reporte else None)
+    try:
+        messages = _warnings(lambda: document.removeObject(copies(rep)[0].Name))
+        for run in runs:
+            messages += _warnings(run)
+    finally:
+        deferred.defer_with(None)
+        repeat_empty.reset()
+    assert document.getObject("Repeat") is None
+    assert [m for m in messages if "Tableur" in m and "citaient" in m]
+    assert document.getObject("Tableur") is not None
+
+
+def test_nombre_reduit_garde_la_repetition(document: Any) -> None:
+    """Les copies supprimées par la répétition elle-même (grille changée) ne la suppriment pas,
+    même si toutes les anciennes partent avant que les nouvelles soient créées."""
+    rep = api.make_repeat([source(document)], params(count=3))
+    api.edit_repeat(rep, params(count=1, axis="Z"))
+    assert document.getObject("Repeat") is rep and len(copies(rep)) == 1
     assert stale_or_invalid(document) == []
 
 

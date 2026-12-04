@@ -193,8 +193,52 @@ def verifier_butee_a_l_ouverture_axe_deduit() -> list[str]:
     return avec_document("VerifButeeAxe", _axe_deduit)
 
 
+def _copie_proposee_remplacee(doc: Any) -> list[str]:
+    barreau = source(doc)  # 22 mm sur Z : copie proposée à Z = 800
+    piece, face = mur(doc)
+    lancer(REPETER, barreau)
+    form = panneau()
+    if form is None:
+        return ["panneau « Répéter » non ouvert"]
+    proposee = copies_de(doc.getObject("Repeat"))
+    if not proposee:
+        return ["aucune copie proposée à l'ouverture"]
+    cliquer_dans_la_vue(doc, proposee[0], "Face1")  # la copie de l'aperçu n'est pas une butée
+    problemes = [
+        *ecarts("copie cliquée : aucun refus", widget(form, "errorLabel").text(), ""),
+        *ecarts("copie cliquée : choix encore en cours", widget(form, "stopZ").isDown(), True),
+        *ecarts("copie cliquée : « OK » actif", bouton_ok().isEnabled(), True),
+    ]
+    cliquer_dans_la_vue(doc, piece, face)  # butée sur X : remplace la copie proposée sur Z
+    rep = doc.getObject("Repeat")
+    problemes += [
+        *ecarts(
+            "axe X seul actif",
+            [widget(form, f"axis{a}").isChecked() for a in "XYZ"],
+            [True, False, False],
+        ),
+        *ecarts("butée sur X", "Mur" in widget(form, "stopNameX").text(), True),
+        *ecarts("longueur jusqu'au mur", round(rep.Span.Value, 3), MUR_X),
+        *ecarts(
+            "plus de copie en hauteur",
+            [round(c.Placement.Base.z, 3) for c in copies_de(rep)],
+            [0.0],
+        ),
+        *ecarts("copie à fleur du mur", round(copies_de(rep)[0].Shape.BoundBox.XMax, 3), MUR_X),
+    ]
+    valider()
+    return problemes
+
+
+def verifier_copie_proposee_remplacee_par_la_butee() -> list[str]:
+    """Ouverture : cliquer la copie proposée ne fait rien ; une butée sur un autre axe la
+    remplace (jv, 2026-12-04)."""
+    return avec_document("VerifButeeCopieProposee", _copie_proposee_remplacee)
+
+
 VERIFICATIONS_REPETITION_BUTEE: tuple[Callable[[], list[str]], ...] = (
     verifier_butee_dans_le_panneau,
     verifier_modifier_une_repetition_a_butee,
     verifier_butee_a_l_ouverture_axe_deduit,
+    verifier_copie_proposee_remplacee_par_la_butee,
 )

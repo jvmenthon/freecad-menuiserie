@@ -248,5 +248,12 @@ de répétitions m5) sont corrigés.
 | ca8 | mineur | `gui/task_panels/base.py` | 461 lignes (> 400, déjà 460 avant le lot). | Découper dans un lot de refactoring. |
 | ca9 | mineur | `_api/wood.py` | La pièce est recalculée deux fois à la création quand l'arête cassée est posée. | Poser l'arête avant le recalcul de création. |
 | ca10 | mineur | `kit/config/page.py`, maquette B | Cotes et surcotes sur une ligne à trois champs non faites (une ligne par réglage). | Une ligne composite dans le kit. |
-| ca11 | mineur | `features/settings.py` | 296 lignes, tout près de la limite de 300. | Scinder au prochain réglage ajouté. |
 | ca12 | mineur | `kit/config/page_rows.py` | 322 lignes (déjà sur main avant CA-c). | Sortir les boutons « Rétablir » et les aides dans un module à part. |
+
+## Copie proposée par « Répéter » (PR #291), 2026-12-04
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| co1 | mineur | `gui/task_panels/base.py` (`show_panel`), `repeat.py` | Si `Gui.Control.showDialog` échoue, la transaction est abandonnée mais l'observateur de sélection posé par `pick_auto` n'est pas retiré (préexistant ; l'aperçu à l'ouverture rend ce chemin un peu plus probable). Non testé. | Appeler la fermeture du panneau (`_release_display`) dans `show_panel` en cas d'échec ; test avec `showDialog` qui lève. |
+| co2 | mineur | `tests/gui/verifications_repetition.py` | La distance réglée (`RepeatCopyDistance`) n'est vérifiée hors écran qu'à sa valeur par défaut (800 mm) ; une autre valeur n'est testée qu'en unitaire. | Vérification hors écran avec 450 mm, valeur rétablie ensuite. |
+| co3 | mineur | `gui/task_panels/repeat.py` | 480 lignes (469 avant la PR, au-delà de 400 comme ca8). | Sortir l'ouverture (`_defaults`, aperçu proposé) et les aimants dans des modules à part, avec ca8. |

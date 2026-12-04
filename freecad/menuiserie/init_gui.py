@@ -6,13 +6,16 @@ objets sont importés dans ``Initialize`` uniquement, pour ne pas ralentir
 le lancement de FreeCAD tant que l'atelier n'est pas activé.
 """
 
+import traceback
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.menuiserie import ICONS_DIR, TRANSLATIONS_DIR, icon_path
+from freecad.menuiserie.core import deferred
 from freecad.menuiserie.features.i18n import format_text
 
 if TYPE_CHECKING:
@@ -292,5 +295,23 @@ def register_preferences() -> None:
         )
 
 
+def _run_guarded(run: Callable[[], None]) -> None:
+    """Travail reporté : une erreur va dans la vue rapport, jamais dans la boucle de Qt."""
+    try:
+        run()
+    except Exception:  # pylint: disable=broad-exception-caught
+        App.Console.PrintError(traceback.format_exc())
+
+
+def install_deferral() -> None:
+    """Travaux reportés après l'opération en cours de FreeCAD (:mod:`.core.deferred`), par
+    exemple une répétition vidée supprimée après la suppression de FreeCAD, jamais pendant (sa
+    liste d'objets est lue d'avance)."""
+    from PySide import QtCore
+
+    deferred.defer_with(lambda run: QtCore.QTimer.singleShot(0, partial(_run_guarded, run)))
+
+
 Gui.addWorkbench(MenuiserieWorkbench())
 register_preferences()
+install_deferral()

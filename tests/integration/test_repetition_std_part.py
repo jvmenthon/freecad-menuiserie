@@ -312,12 +312,13 @@ def test_supprimer_la_source_dissocie_les_copies(document: Any) -> None:
     source = caisson(document, shelf_count=0)
     rep = api.make_repeat([source], row())
     first, second = copies(rep, source)
+    rep_name = rep.Name
     delete_like_the_interface(source)
     document.recompute()
     assert stale_or_invalid(document) == []
     assert not repeat.is_copy(first) and engine(std_of(first)) == {} and engine(first) == {}
     assert corner(second) == (1400.0, 0.0, 0.0)
-    assert rep.Source == [] or source.Name not in [o.Name for o in rep.Source]
+    assert document.getObject(rep_name) is None  # plus aucune copie (jv, 2026-12-04)
     api.move_furniture(first, (0, 10, 0))
     assert corner(first) == (700.0, 10.0, 0.0) and orphans(document) == []
 

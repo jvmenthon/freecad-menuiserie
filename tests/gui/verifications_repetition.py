@@ -75,10 +75,21 @@ def source(doc: Any, mark: str = "Barreau") -> Any:
     return part
 
 
+def sur_x(form: Any) -> None:
+    """Choix de butée d'ouverture annulé (second clic sur le « Butée… » enfoncé), puis X seul
+    actif à la place de l'axe de la copie proposée."""
+    for axe in "XYZ":
+        if widget(form, f"stop{axe}").isDown():
+            widget(form, f"stop{axe}").click()
+    widget(form, "axisX").setChecked(True)
+    for axe in "YZ":
+        widget(form, f"axis{axe}").setChecked(False)
+
+
 def retablir(form: Any) -> None:
     """Réglages sur lesquels portent ces vérifications : choix de butée d'ouverture annulé,
     « nombre et pas », ``PAR_DEFAUT`` copies sur X."""
-    widget(form, "stopX").click()  # second clic sur « Butée… » : choix annulé
+    sur_x(form)
     choisir(widget(form, "spacing"), "CountAndStep")
     widget(form, "countX").setValue(PAR_DEFAUT + 1)
 
@@ -182,18 +193,28 @@ def _apercu_puis_ok(doc: Any) -> list[str]:
     form = panneau()
     if form is None:
         return ["panneau « Répéter » non ouvert"]
+    ouverte = doc.getObject("Repeat")  # copie parallèle proposée (jv, 2026-12-04)
     problemes = [
         *ecarts("ouverture : mode", widget(form, "spacing").currentData(), "CountOnSpan"),
-        *ecarts("ouverture : 2 éléments", widget(form, "countX").value(), 2),
-        *ecarts("ouverture : choix de butée en cours", widget(form, "stopX").isDown(), True),
-        *ecarts("ouverture : aucune butée", widget(form, "stopClearX").isHidden(), True),
-        *ecarts("ouverture : aucune copie", doc.getObject("Repeat"), None),
-        *ecarts("ouverture : « OK » grisé", bouton_ok().isEnabled(), False),
+        *ecarts(
+            "ouverture : axe de l'épaisseur (Z) seul actif",
+            [widget(form, f"axis{a}").isChecked() for a in "XYZ"],
+            [False, False, True],
+        ),
+        *ecarts("ouverture : 2 éléments", widget(form, "countZ").value(), 2),
+        *ecarts("ouverture : choix de butée en cours", widget(form, "stopZ").isDown(), True),
+        *ecarts("ouverture : aucune butée", widget(form, "stopClearZ").isHidden(), True),
+        *ecarts(
+            "ouverture : une copie à 800 mm",
+            [round(c.Placement.Base.z, 3) for c in copies_de(ouverte)] if ouverte else None,
+            [800.0],
+        ),
+        *ecarts("ouverture : « OK » actif", bouton_ok().isEnabled(), True),
     ]
     retablir(form)
     rep = doc.getObject("Repeat")
     if rep is None:
-        return [*problemes, "aperçu absent après la première saisie"]
+        return [*problemes, "aperçu absent après le réglage"]
     problemes += [
         *ecarts("titre", form.windowTitle(), "Répéter « Barreau »"),
         *ecarts("aperçu rétabli", positions_x(rep), [300.0 * k for k in (1, 2, 3)]),
@@ -262,9 +283,25 @@ def _annule(doc: Any) -> list[str]:
     ]
 
 
+def _annule_a_l_ouverture(doc: Any) -> list[str]:
+    barreau = source(doc)
+    lancer(REPETER, barreau)  # copie proposée, sans autre réglage
+    if panneau() is None:
+        return ["panneau « Répéter » non ouvert"]
+    annuler()
+    return [
+        *ecarts("aucune copie", [o.Name for o in doc.Objects], [barreau.Name]),
+        *ecarts("aucune entrée", doc.UndoNames, []),
+        *ecarts("panneau fermé", panneau() is None, True),
+    ]
+
+
 def verifier_annulation() -> list[str]:
-    """« Annuler » : aucune copie, aucune répétition, aucune entrée d'annulation."""
-    return avec_document("VerifRepetitionAnnule", _annule)
+    """« Annuler » : aucune copie, aucune répétition, aucune entrée d'annulation (après un réglage
+    et juste après l'ouverture, copie proposée comprise)."""
+    return avec_document("VerifRepetitionAnnule", _annule) + avec_document(
+        "VerifRepetitionAnnuleOuverture", _annule_a_l_ouverture
+    )
 
 
 # --- R15 : refus et avertissement -----------------------------------------------------------

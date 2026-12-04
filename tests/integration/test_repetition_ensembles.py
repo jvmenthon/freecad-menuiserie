@@ -623,8 +623,9 @@ def test_supprimer_la_source_ou_la_repetition(undoable: Any) -> None:
     other = caisson(undoable, origin=Vec3(0, 2000, 0))
     rep2 = api.make_repeat([other], row(count=1))
     (copy2,) = copies(rep2, other)
+    rep2_name = rep2.Name
     undoable.removeObject(other.Name)
-    assert rep2.Source == [] and not repeat.is_copy(copy2)
+    assert undoable.getObject(rep2_name) is None and not repeat.is_copy(copy2)
     assert engine(copy2) == {}
     undoable.recompute()
     assert stale_or_invalid(undoable) == []
