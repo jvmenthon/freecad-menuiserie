@@ -13,6 +13,7 @@ from typing import Any
 import FreeCAD as App
 
 from freecad.menuiserie import api
+from freecad.menuiserie.features import repeat
 from tests.gui.verifications_ensemble import lancer
 from tests.gui.verifications_panneau import avec_document, ecarts, valider
 from tests.gui.verifications_panneau_assemblage import widget
@@ -57,7 +58,11 @@ def _depart(doc: Any) -> list[str]:
     rep = doc.getObject("Repeat")
     problemes += [
         *ecarts("butée sur Y", widget(form, "stopNameY").text().startswith("MurY"), True),
-        *ecarts("longueur jusqu'au mur", round(rep.Span2.Value or rep.Span.Value, 3), 500.0),
+        *ecarts(
+            "longueur jusqu'au mur",
+            [round(line.span, 3) for line in repeat.stored_lines(rep) if line.axis.value == "Y"],
+            [500.0],
+        ),
     ]
     widget(form, "endGap").setChecked(True)  # 2 éléments : 2 intervalles de 250
     problemes += [
