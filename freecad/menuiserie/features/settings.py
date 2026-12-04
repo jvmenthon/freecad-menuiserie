@@ -109,6 +109,10 @@ STORAGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Stockage")
 _MAX_ALLOWANCE_MM: Final = 1000.0
 
 
+_COPY_DISTANCE_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "« Répéter » propose une copie parallèle à cette distance, tant qu'aucune butée n'est choisie.",
+)
 _ALLOWANCE_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Ajoutée à la cote finie dans la liste de débit d'une pièce neuve."
 )
@@ -177,11 +181,7 @@ def _new_parts() -> list[Setting]:
             COPY_DISTANCE,
             DEFAULT_COPY_DISTANCE_MM,
             QT_TRANSLATE_NOOP("Menuiserie", "Distance d'une copie"),
-            QT_TRANSLATE_NOOP(
-                "Menuiserie",
-                "« Répéter » propose une copie parallèle à cette distance, tant qu'aucune butée "
-                "n'est choisie.",
-            ),
+            _COPY_DISTANCE_TIP,
             NEW_PARTS,
         ),
         *_allowances(
