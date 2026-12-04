@@ -34,6 +34,7 @@ from tests.gui.verifications_alignement import VERIFICATIONS_ALIGNEMENT
 from tests.gui.verifications_apercu import VERIFICATIONS_APERCU
 from tests.gui.verifications_aronde_relachement import VERIFICATIONS_ARONDE_RELACHEMENT
 from tests.gui.verifications_assemblage_conteneurs import VERIFICATIONS_ASSEMBLAGE_CONTENEURS
+from tests.gui.verifications_assemblage_defait import VERIFICATIONS_ASSEMBLAGE_DEFAIT
 from tests.gui.verifications_assemblages import VERIFICATIONS_ASSEMBLAGES
 from tests.gui.verifications_caisson import VERIFICATIONS_CAISSON
 from tests.gui.verifications_chants import VERIFICATIONS_CHANTS
@@ -45,6 +46,7 @@ from tests.gui.verifications_dissocier_confirmation import VERIFICATIONS_DISSOCI
 from tests.gui.verifications_distance import VERIFICATIONS_DISTANCE
 from tests.gui.verifications_distance_gardee import VERIFICATIONS_DISTANCE_GARDEE
 from tests.gui.verifications_double_clic import VERIFICATIONS_DOUBLE_CLIC
+from tests.gui.verifications_edition_source import VERIFICATIONS_EDITION_SOURCE
 from tests.gui.verifications_ensemble import VERIFICATIONS_ENSEMBLE
 from tests.gui.verifications_ensemble_revue import VERIFICATIONS_ENSEMBLE_REVUE
 from tests.gui.verifications_epaisseur_cote import VERIFICATIONS_EPAISSEUR_COTE
@@ -72,6 +74,9 @@ from tests.gui.verifications_piece_en_bois_limites import VERIFICATIONS_PIECE_EN
 from tests.gui.verifications_pieces_proches import VERIFICATIONS_PIECES_PROCHES
 from tests.gui.verifications_plan import VERIFICATIONS_PLAN
 from tests.gui.verifications_queue_aronde import VERIFICATIONS_QUEUE_ARONDE
+from tests.gui.verifications_reparation import VERIFICATIONS_REPARATION
+from tests.gui.verifications_reparation_choix import VERIFICATIONS_REPARATION_CHOIX
+from tests.gui.verifications_reparation_observateur import VERIFICATIONS_REPARATION_OBSERVATEUR
 from tests.gui.verifications_repetition import VERIFICATIONS_REPETITION
 from tests.gui.verifications_repetition_butee import VERIFICATIONS_REPETITION_BUTEE
 from tests.gui.verifications_repetition_depart import VERIFICATIONS_REPETITION_DEPART
@@ -85,6 +90,7 @@ from tests.gui.verifications_souris_ensemble import VERIFICATIONS_SOURIS_ENSEMBL
 from tests.gui.verifications_souris_piece_en_bois import VERIFICATIONS_SOURIS_PIECE_EN_BOIS
 from tests.gui.verifications_souris_rotation import VERIFICATIONS_SOURIS_ROTATION
 from tests.gui.verifications_structure import VERIFICATIONS_STRUCTURE
+from tests.gui.verifications_structure_alertes import VERIFICATIONS_STRUCTURE_ALERTES
 from tests.gui.verifications_structure_arbre_natif import VERIFICATIONS_STRUCTURE_ARBRE_NATIF
 from tests.gui.verifications_structure_deux_calques import VERIFICATIONS_STRUCTURE_DEUX_CALQUES
 from tests.gui.verifications_structure_lot3 import VERIFICATIONS_STRUCTURE_LOT3
@@ -1304,6 +1310,7 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_STRUCTURE,
     *VERIFICATIONS_STRUCTURE_LOT3,
     *VERIFICATIONS_STRUCTURE_SUPPRESSION,
+    *VERIFICATIONS_STRUCTURE_ALERTES,
     *VERIFICATIONS_STRUCTURE_LOT4,
     *VERIFICATIONS_STRUCTURE_REPETITION,
     *VERIFICATIONS_DISSOCIER_CONFIRMATION,
@@ -1343,6 +1350,13 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_SOURIS_COPIE,
     # Coplanarité pendant un glissement et dans le panneau « Répéter » (ADR 0058)
     *VERIFICATIONS_COPLANARITE,
+    # Réparer les assemblages : commande, panneau et observateur (ADR 0074, RA-e)
+    *VERIFICATIONS_REPARATION,
+    *VERIFICATIONS_ASSEMBLAGE_DEFAIT,
+    *VERIFICATIONS_REPARATION_CHOIX,
+    *VERIFICATIONS_REPARATION_OBSERVATEUR,
+    # Pièce en bois : recalcul à la fermeture de son esquisse
+    *VERIFICATIONS_EDITION_SOURCE,
 )
 
 

@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from freecad.menuiserie.features.joints.frames import touch_framed_joints
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, Cadre, api
 
 App = pytest.importorskip("FreeCAD")
@@ -51,7 +52,7 @@ def test_assemblage_suit_le_std_part_deplace(cadre: Cadre) -> None:
     child.Placement = App.Placement(App.Vector(SHIFT, 0, 500), App.Rotation())
     touch_framed_joints(child)  # fait par l'observateur de gui/drag quand l'atelier est actif
     cadre.doc.recompute()
-    assert "Invalid" in joint.State  # les pièces ne se touchent plus : l'assemblage a été recalculé
+    assert objet_casse(joint)  # les pièces ne se touchent plus : l'assemblage a été recalculé
 
 
 def test_piece_libre_et_piece_de_std_part(cadre: Cadre) -> None:
@@ -113,7 +114,7 @@ def _tilted_pair(document: Any) -> tuple[Any, Any, Any]:
     document.recompute()
     joint = api.make_mortise_tenon(host, guest)
     document.recompute()
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     return host, guest, joint
 
 
@@ -123,7 +124,7 @@ def test_epaisseur_suivie_dans_un_std_part_tourne(document: Any) -> None:
     document.recompute()
     base = guest.getGlobalPlacement().Base
     assert (base.x, base.y, base.z) == pytest.approx((300, 0, 22))
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_glisser_sans_bouger_ne_defait_rien(document: Any) -> None:
@@ -134,7 +135,7 @@ def test_glisser_sans_bouger_ne_defait_rien(document: Any) -> None:
     drag.move_part(memento, geometry.Vec3(0, 0, 0))
     drag.end_drag(memento, choose)
     assert choose.asked == []
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_glisser_loin_propose_puis_annule(document: Any) -> None:
@@ -157,4 +158,4 @@ def test_rotation_qui_defait_est_annulee(document: Any) -> None:
     assert choose.asked == [["« " + joint.Label + " »"]]
     assert guest.Placement == start
     document.recompute()
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)

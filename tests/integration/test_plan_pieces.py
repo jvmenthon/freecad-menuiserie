@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 
@@ -59,7 +60,7 @@ def test_une_page_par_piece_distincte(bureau: Bureau) -> None:
     assert all(page.TypeId == "TechDraw::DrawPage" for page in pages)
     assert all(getattr(page, drawing.KIND) == drawing.PART_KIND for page in pages)
     for page in pages:
-        assert all(view.isValid() and "Invalid" not in view.State for view in page.Views)
+        assert all(view.isValid() and not objet_casse(view) for view in page.Views)
     assert stale_or_invalid(bureau.doc) == []
 
 

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.aides import touched_names
 from tests.integration.debit import column, link, part, quantities, row_of, sheets, text
 
@@ -44,7 +45,7 @@ def test_document_vide_liste_vide_sans_erreur(document: Any, tmp_path: Path) -> 
     api.export_cut_list_csv(document, path)
     assert path.read_bytes().startswith(b"\xef\xbb\xbf")
     document.recompute()  # la liste vivante d'un document vide recalcule sans erreur
-    assert not [o.Name for o in document.Objects if "Invalid" in o.State]
+    assert not [o.Name for o in document.Objects if objet_casse(o)]
 
 
 def test_document_vide_numerotation_ne_fait_rien(document: Any) -> None:
@@ -119,7 +120,7 @@ def test_supprimer_une_piece_de_la_portee_choisie(document: Any) -> None:
     assert "M2" not in column(sheet, "A")
     assert "M1" in column(sheet, "A")
     assert touched_names(document) == []
-    assert not [o.Name for o in document.Objects if "Invalid" in o.State]
+    assert not [o.Name for o in document.Objects if objet_casse(o)]
 
 
 def test_supprimer_toutes_les_pieces_laisse_une_feuille_vide(document: Any) -> None:

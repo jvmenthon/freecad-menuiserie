@@ -25,6 +25,7 @@ from freecad.menuiserie.core.joints.shelf_pins import (
     AUTO_DIAMETER_MM,
     ShelfPinsParams,
 )
+from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
 from freecad.menuiserie.core.rotation import DEFAULT_STEP_DEGREES, snapped_turn
 from freecad.menuiserie.core.structure_autostart import should_open_by_default
 from freecad.menuiserie.core.templates.carcass import CarcassParams
@@ -81,6 +82,7 @@ def test_valeurs_par_defaut_celles_du_code(modules: Modules) -> None:
         config.ROTATION_STEP: DEFAULT_STEP_DEGREES,
         config.HANDLE_STEP: 1.0,  # pas des poignées (jv, 2026-11-29)
         config.STRUCTURE_AUTO_OPEN: True,
+        config.COPY_DISTANCE: 800.0,  # copie proposée par « Répéter » (jv, 2026-12-04)
         **{key: getattr(carcass, name) for name, key in config.CARCASS_FIELDS.items()},
     }
     assert {key: values.value(key) for key in expected} == expected
@@ -92,6 +94,7 @@ def test_groupes_et_choix_du_lot(modules: Modules) -> None:
     config = modules.config
     groups = {
         config.GRAIN: config.NEW_PARTS,
+        config.COPY_DISTANCE: config.NEW_PARTS,
         config.SHELF_PIN_PITCH: config.SHELF_PINS,
         config.CARCASS_FIELDS["width"]: config.TEMPLATES,
         config.MARK_PREFIX: config.CUTLIST,
@@ -126,6 +129,7 @@ def test_dernier_utilise_seulement_pour_les_valeurs_proposees(modules: Modules) 
         config.ROTATION_STEP,
         config.HANDLE_STEP,
         config.STRUCTURE_AUTO_OPEN,
+        config.COPY_DISTANCE,
     ):
         assert not config.CATALOG.get(key).remember_last, key
 
@@ -135,6 +139,7 @@ def test_bornes_des_nouveaux_reglages(modules: Modules) -> None:
     bounds = {
         config.ROTATION_STEP: (1.0, 90.0),
         config.HANDLE_STEP: (0.1, 100.0),
+        config.COPY_DISTANCE: (MIN_DIMENSION_MM, MAX_DIMENSION_MM),
         config.SHELF_PIN_DIAMETER: (1.0, 30.0),
         config.SHELF_PIN_DEPTH: (1.0, 100.0),
         config.SHELF_PIN_PITCH: (AUTO_DIAMETER_MM + MIN_WALL_MM, 200.0),
@@ -324,6 +329,16 @@ def test_formulaire_du_caisson_utilise_les_propositions() -> None:
 
 
 # --- pas de rotation --------------------------------------------------------------------------
+
+
+def test_distance_de_copie_lue_a_l_usage(modules: Modules) -> None:
+    """Distance de la copie proposée par « Répéter » : relue à chaque ouverture du panneau."""
+    assert modules.interface.copy_distance() == 800.0
+    modules.values.set(modules.config.COPY_DISTANCE, 450.0)
+    assert modules.interface.copy_distance() == 450.0
+    for bad in (-5.0, 1e12, float("nan")):
+        modules.config.group.SetFloat(modules.config.COPY_DISTANCE, bad)
+        assert modules.interface.copy_distance() == 800.0, bad
 
 
 def test_pas_de_rotation_lu_a_l_usage(modules: Modules) -> None:

@@ -15,6 +15,7 @@ from typing import Any
 
 import FreeCADGui as Gui
 
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_panneau import (
     annuler,
     avec_document,
@@ -151,7 +152,11 @@ def _creer(doc: Any) -> list[str]:
         *ecarts("panneau fermé", formulaire() is None, True),
         *ecarts("entrée d'annulation", doc.UndoNames, ["Finition des chants"]),
         *ecarts("profil", [p.Edges for p in machined.Finishes], [["Z+Y-"]]),
-        *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+        *ecarts(
+            "objets invalides",
+            [o.Name for o in doc.Objects if objet_invalide(o)],
+            [],
+        ),
     ]
 
 

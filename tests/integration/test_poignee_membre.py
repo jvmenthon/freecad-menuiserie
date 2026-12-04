@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 App = pytest.importorskip("FreeCAD")
@@ -70,7 +71,7 @@ def test_vers_l_exterieur_la_face_tiree_decide(document: Any) -> None:
     assert parts["CB"].Length.Value == pytest.approx(longueur)
     assert envelope.frame_of(sub) == envelope.member_envelope(sub)
     assert bindings.workshop_expressions(parts["CB"])  # liaisons reposées
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert not stale_or_invalid(document)
 
 

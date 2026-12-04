@@ -183,10 +183,10 @@ def test_supprimer_la_repetition_emporte_les_copies(undoable: Any) -> None:
 def test_supprimer_la_source_dissocie_les_copies(undoable: Any) -> None:
     pied = shaped_source(undoable)
     rep = api.make_repeat([pied], params())
-    kept = copies(rep)
+    kept, rep_name = copies(rep), rep.Name
     body = pied.Source
     undoable.removeObject(pied.Name)
-    assert rep.Source == [] and undoable.getObject(body.Name) is body
+    assert undoable.getObject(rep_name) is None and undoable.getObject(body.Name) is body
     for copy in kept:
         assert not repeat.is_copy(copy) and copy.ExpressionEngine == []
     undoable.recompute()
@@ -250,3 +250,61 @@ def test_annulation_et_retablissement_en_un_bloc(undoable: Any) -> None:
     rep = undoable.getObject("Repeat")
     assert len(copies(rep)) == 3 and all(api.is_shaped_part(c) for c in copies(rep))
     assert stale_or_invalid(undoable) == []
+
+
+# --- Ensemble répété : la source reste avec l'original (ADR 0076) ---------------------------
+
+
+def test_ensemble_repete_la_source_reste_dans_son_std_part(document: Any) -> None:
+    """Le lien ``Source`` est global : ranger une copie dans le Std Part de son ensemble copie
+    n'y entraîne plus l'original ni son corps."""
+    container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+    pied = shaped_source(document, "Pied")
+    planche = api.make_wood_part(600, 400, 18, "chene", mark="Plateau", doc=document)
+    document.recompute()
+    furniture, _ = api.make_furniture([planche, pied], "Table")
+    document.recompute()
+    std = container.std_part_of(furniture)
+    assert pied.Source.getParentGeoFeatureGroup() == std  # la source suit l'original
+    where = pied.getGlobalPlacement()
+    rep = api.make_repeat([furniture], params(count=2, axis="X", step=900.0))
+    document.recompute()
+    assert pied.getParentGeoFeatureGroup() == std
+    assert pied.Source.getParentGeoFeatureGroup() == std
+    assert pied.getGlobalPlacement().isSame(where, 1e-9)
+    for copy in copies(rep):
+        if api.is_shaped_part(copy):
+            holder = copy.getParentGeoFeatureGroup()
+            assert holder not in (None, std)
+            assert [m for m in holder.Group if api.is_shaped_part(m)] == [copy]
+    assert stale_or_invalid(document) == []
+
+
+def test_copie_rangee_dans_un_ensemble_laisse_la_source(document: Any) -> None:
+    """Une copie de répétition rangée dans un ensemble n'y emmène pas la source de l'original."""
+    pied = shaped_source(document)
+    rep = api.make_repeat([pied], params(count=1, axis="X", step=400.0))
+    (copy,) = copies(rep)
+    api.make_furniture([copy], "Seul")
+    document.recompute()
+    assert pied.Source.getParentGeoFeatureGroup() is None
+    assert pied.getParentGeoFeatureGroup() is None
+    assert stale_or_invalid(document) == []
+
+
+def test_source_locale_d_un_ancien_document_migree(document: Any, rouvrir: Reopen) -> None:
+    """Document d'avant l'ADR 0076 : ``Source`` enregistrée en lien local est recréée en lien
+    global à la réouverture, sans perdre la source."""
+    pied = shaped_source(document)
+    source = pied.Source
+    pied.setPropertyStatus("Source", "-ReadOnly")
+    pied.removeProperty("Source")
+    pied.addProperty("App::PropertyLink", "Source", "Forme")
+    pied.Source = source
+    names = (pied.Name, source.Name)
+    doc = rouvrir(document)
+    pied, source = (doc.getObject(n) for n in names)
+    assert pied.getTypeIdOfProperty("Source") == "App::PropertyLinkGlobal"
+    assert pied.Source == source
+    doc.recompute()
+    assert stale_or_invalid(doc) == []

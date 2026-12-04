@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.test_assemblages_compatibilite import FREECAD_LIB, run_python
 from tests.integration.test_piece_en_bois import (
     TOLERANCE,
@@ -122,7 +123,7 @@ def test_migration_d_un_ancien_fichier(document: Any, rouvrir: Reopen) -> None:
     assert restored.getEditorMode("Version") == ["Hidden"]
     assert restored.getGroupOfProperty("ThicknessAllowance") == "Débit"
     restored.Document.recompute()
-    assert "Invalid" not in restored.State
+    assert not objet_casse(restored)
     assert dimensions(restored) == pytest.approx(expected, abs=TOLERANCE)
     assert "Output" in restored.getPropertyStatus("Length")
 
@@ -143,7 +144,7 @@ def test_version_plus_recente_signalee(
     assert f"modèle {version}, {VERSION} au plus" in warnings[0]
     assert "ReadOnly" in restored.getEditorMode("Material")
     restored.Document.recompute()
-    assert "Invalid" not in restored.State
+    assert not objet_casse(restored)
     assert dimensions(restored) == pytest.approx(expected, abs=TOLERANCE)
 
 
@@ -180,7 +181,7 @@ def test_textes_hostiles_cites_tronques_et_echappes(
         assert_safe(warning)
     assert any("« inconnu\\n\\u202exxx" in warning for warning in warnings)
     restored.Document.recompute()
-    assert "Invalid" not in restored.State
+    assert not objet_casse(restored)
 
 
 def test_reouverture_avec_la_source_supprimee(document: Any, rouvrir: Reopen) -> None:
@@ -195,8 +196,8 @@ def test_reouverture_avec_la_source_supprimee(document: Any, rouvrir: Reopen) ->
     assert restored.Shape.Volume == pytest.approx(volume)  # la forme enregistrée est là
     restored.touch()
     restored_document.recompute()  # aucune exception Python
-    assert "Invalid" in restored.State
-    assert "sans forme" in restored.getStatusString()
+    assert objet_casse(restored)
+    assert "sans forme" in raison_casse(restored)
 
 
 # --- B11 : formes importées à plusieurs solides ----------------------------------------------
@@ -217,5 +218,5 @@ def test_pieces_d_une_forme_importee_apres_reouverture(document: Any, rouvrir: R
     assert [part.SolidIndex for part in restored] == [0, 1]
     assert [part.SolidSignature for part in restored] == signatures
     for part, size in zip(restored, expected, strict=True):
-        assert "Invalid" not in part.State
+        assert not objet_casse(part)
         assert dimensions(part) == pytest.approx(size, abs=TOLERANCE)

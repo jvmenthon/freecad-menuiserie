@@ -37,6 +37,7 @@ from freecad.menuiserie.features.drawing import is_page
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.features.structure_alerts import row_alerts
 from freecad.menuiserie.features.structure_source import row_key_of, structure_of
 from freecad.menuiserie.gui.drawing_pdf import show_page
 from freecad.menuiserie.gui.structure_highlight import RowHighlight
@@ -125,6 +126,11 @@ class _DocumentWatcher:
     def slotDeletedDocument(self, _doc: Any) -> None:
         self._request()
 
+    def slotRecomputedDocument(self, doc: Any) -> None:
+        """Recalcul fini : une erreur a pu apparaître ou disparaître (alertes des lignes)."""
+        if App.ActiveDocument is not None and doc.Name == App.ActiveDocument.Name:
+            self._request()
+
 
 class _ActivationWatcher:
     """Observateur de l'interface : le document actif change."""
@@ -207,7 +213,7 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         self._observers = _Observers(
             self._refresh.request, self._select.request, self._highlight.clear
         )
-        self._shown: tuple[str, tuple[StructureNode, ...]] | None = None
+        self._shown: tuple[str, tuple[StructureNode, ...], dict[str, str]] | None = None
         tree.itemSelectionChanged.connect(self._push_selection)
         tree.itemSelectionChanged.connect(self._choose_rows)
         tree.itemDoubleClicked.connect(self._open_panel)
@@ -253,11 +259,12 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         doc = App.ActiveDocument
         name = doc.Name if doc is not None else ""
         nodes = structure_of(doc) if doc is not None else ()
-        if force or self._shown != (name, nodes):
+        alerts = row_alerts(doc, _keys_of(nodes)) if doc is not None else {}
+        if force or self._shown != (name, nodes, alerts):
             message = translated(EMPTY if doc is not None else NO_DOCUMENT)
             with self._guard.applying():
-                fill_tree(self._tree, nodes, message, expansion_of(self._tree))
-            self._shown = (name, nodes)
+                fill_tree(self._tree, nodes, message, expansion_of(self._tree), alerts)
+            self._shown = (name, nodes, alerts)
         self.pull_selection()
         self._follow_highlight()
 
@@ -348,6 +355,11 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
             return
         if obj is not None:
             report_errors(switch_to, obj, open_object_panel, self.choose)
+
+
+def _keys_of(nodes: tuple[StructureNode, ...]) -> list[str]:
+    """Clés des lignes de ``nodes`` (objets du document), dans l'ordre de l'arbre."""
+    return [node.key for root in nodes for node in root.walk() if node.key]
 
 
 def report_errors(action: Callable[..., object], *args: object) -> None:

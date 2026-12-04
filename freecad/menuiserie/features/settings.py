@@ -13,7 +13,6 @@ from typing import Final
 
 import FreeCAD as App
 
-from freecad.menuiserie.core.edges import BROKEN_EDGE_MM, EdgeFamily
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.part_model import (
     DEFAULT_DIMENSIONS,
@@ -22,12 +21,14 @@ from freecad.menuiserie.core.part_model import (
     Allowances,
     GrainDirection,
 )
+from freecad.menuiserie.core.repeat import DEFAULT_COPY_DISTANCE_MM
+from freecad.menuiserie.features import settings_edges as edges
 from freecad.menuiserie.features import settings_hardware as hardware
 from freecad.menuiserie.features import settings_interface as interface
 from freecad.menuiserie.features import settings_joints as joints
 from freecad.menuiserie.features import settings_output as output
 from freecad.menuiserie.features import settings_templates as templates
-from freecad.menuiserie.features.settings_build import flag_setting, length_setting
+from freecad.menuiserie.features.settings_build import length_setting
 from freecad.menuiserie.kit.config.catalog import Catalog, Kind, Setting
 from freecad.menuiserie.kit.config.folder import absolute_path
 from freecad.menuiserie.kit.config.folder import workshop_folder as resolve_workshop_folder
@@ -35,6 +36,7 @@ from freecad.menuiserie.kit.config.store import FreeCADStore, Settings
 
 __all__ = [
     "CATALOG",
+    "COPY_DISTANCE",
     "PARAM_PATH",
     "USER_LIBRARY_FOLDER",
     "USER_LIBRARY_PARAM",
@@ -47,6 +49,13 @@ __all__ = [
 PARAM_PATH: Final = "User parameter:BaseApp/Preferences/Mod/Menuiserie"
 USER_LIBRARY_PARAM: Final = "UserLibraryPath"  # ancien réglage, lu pour materiaux.json seul
 USER_LIBRARY_FOLDER: Final = "Menuiserie"  # sous-dossier des données utilisateur de FreeCAD
+
+# Clés et groupe des chants (:mod:`.settings_edges`).
+BROKEN_EDGE: Final = edges.BROKEN_EDGE
+BROKEN_EDGE_SIZE: Final = edges.BROKEN_EDGE_SIZE
+EDGE_PROFILE: Final = edges.EDGE_PROFILE
+EDGE_PROFILE_SIZE: Final = edges.EDGE_PROFILE_SIZE
+EDGES: Final = edges.EDGES
 
 # Clés et groupe des assemblages (:mod:`.settings_joints`), accessibles ici comme les autres.
 DOVETAIL_ANGLE: Final = joints.DOVETAIL_ANGLE
@@ -80,10 +89,6 @@ HANDLE_STEP: Final = interface.HANDLE_STEP
 STRUCTURE_AUTO_OPEN: Final = interface.STRUCTURE_AUTO_OPEN
 
 # Clés (noms des paramètres FreeCAD, figés : une clé renommée perd la valeur de l'utilisateur).
-BROKEN_EDGE: Final = "NewPartBrokenEdge"
-BROKEN_EDGE_SIZE: Final = "NewPartBrokenEdgeSize"
-EDGE_PROFILE: Final = "EdgeProfileFamily"
-EDGE_PROFILE_SIZE: Final = "EdgeProfileSize"
 LENGTH: Final = "NewPartLength"
 WIDTH: Final = "NewPartWidth"
 THICKNESS: Final = "NewPartThickness"
@@ -94,17 +99,20 @@ GRAIN_AUTO: Final = (
 )
 SOLID_ALLOWANCES: Final = ("SolidLengthAllowance", "SolidWidthAllowance", "SolidThicknessAllowance")
 PANEL_ALLOWANCES: Final = ("PanelLengthAllowance", "PanelWidthAllowance", "PanelThicknessAllowance")
+COPY_DISTANCE: Final = "RepeatCopyDistance"
 WORKSHOP_FOLDER: Final = "WorkshopFolder"
 PROJECTS_FOLDER: Final = "ProjectsFolder"
 
 NEW_PARTS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièces neuves")
-EDGES: Final = QT_TRANSLATE_NOOP("Menuiserie", "Chants")
 STORAGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Stockage")
 
-_MAX_EDGE_MM: Final = 100.0
 _MAX_ALLOWANCE_MM: Final = 1000.0
 
 
+_COPY_DISTANCE_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "« Répéter » propose une copie parallèle à cette distance, tant qu'aucune butée n'est choisie.",
+)
 _ALLOWANCE_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Ajoutée à la cote finie dans la liste de débit d'une pièce neuve."
 )
@@ -169,6 +177,13 @@ def _new_parts() -> list[Setting]:
             NEW_PARTS,
             choices=(GRAIN_AUTO, GrainDirection.LENGTH.value, GrainDirection.WIDTH.value),
         ),
+        length_setting(
+            COPY_DISTANCE,
+            DEFAULT_COPY_DISTANCE_MM,
+            QT_TRANSLATE_NOOP("Menuiserie", "Distance d'une copie"),
+            _COPY_DISTANCE_TIP,
+            NEW_PARTS,
+        ),
         *_allowances(
             SOLID_ALLOWANCES,
             DEFAULT_SOLID_ALLOWANCES,
@@ -186,52 +201,6 @@ def _new_parts() -> list[Setting]:
                 QT_TRANSLATE_NOOP("Menuiserie", "Surcote en largeur, panneau"),
                 QT_TRANSLATE_NOOP("Menuiserie", "Surcote en épaisseur, panneau"),
             ),
-        ),
-    ]
-
-
-def _edges() -> list[Setting]:
-    return [
-        flag_setting(
-            BROKEN_EDGE,
-            False,
-            QT_TRANSLATE_NOOP("Menuiserie", "Arête cassée sur les pièces neuves"),
-            QT_TRANSLATE_NOOP(
-                "Menuiserie", "Ajoute une arête cassée à toutes les arêtes d'une pièce neuve."
-            ),
-            EDGES,
-        ),
-        length_setting(
-            BROKEN_EDGE_SIZE,
-            BROKEN_EDGE_MM,
-            QT_TRANSLATE_NOOP("Menuiserie", "Taille de l'arête cassée"),
-            QT_TRANSLATE_NOOP("Menuiserie", "Rayon de l'arête cassée des pièces neuves."),
-            EDGES,
-            maximum=_MAX_EDGE_MM,
-            remember_last=True,
-        ),
-        Setting(
-            EDGE_PROFILE,
-            Kind.CHOICE,
-            EdgeFamily.ROUND.value,
-            QT_TRANSLATE_NOOP("Menuiserie", "Profil proposé"),
-            QT_TRANSLATE_NOOP(
-                "Menuiserie", "Profil proposé à l'ouverture de la finition des chants."
-            ),
-            EDGES,
-            choices=tuple(family.value for family in EdgeFamily),
-            remember_last=True,
-        ),
-        length_setting(
-            EDGE_PROFILE_SIZE,
-            BROKEN_EDGE_MM,
-            QT_TRANSLATE_NOOP("Menuiserie", "Taille du profil proposé"),
-            QT_TRANSLATE_NOOP(
-                "Menuiserie", "Cote proposée à l'ouverture de la finition des chants."
-            ),
-            EDGES,
-            maximum=_MAX_EDGE_MM,
-            remember_last=True,
         ),
     ]
 
@@ -265,7 +234,7 @@ def _storage() -> list[Setting]:
 CATALOG: Final = Catalog(
     [
         *_new_parts(),
-        *_edges(),
+        *edges.edge_settings(),
         *joints.joint_settings(),
         *hardware.hardware_settings(),
         *templates.template_settings(),

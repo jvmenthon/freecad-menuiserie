@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 
 import FreeCAD as App
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
@@ -124,7 +125,7 @@ class PieceDepuisUnCorps(Etapes):
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
         usinee = usinee_de(self.piece_en_bois).Shape
         self.assertEqual(len(usinee.Solids), 1)
         self.assertLess(usinee.Volume, VOLUME - TOLERANCE_MM3, "pas de mortaise")
@@ -137,7 +138,7 @@ class PieceDepuisUnCorps(Etapes):
         self.doc.recompute()
         self.assertEqual(self.cotes(), (ALLONGEE, PLANCHE[1], PLANCHE[2]))
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
         allonge = VOLUME + (ALLONGEE - PLANCHE[0]) * PLANCHE[1] * PLANCHE[2]
         self.assertAlmostEqual(
             usinee_de(self.piece_en_bois).Shape.Volume, allonge - self.mortaise, delta=TOLERANCE_MM3
@@ -164,7 +165,7 @@ class PieceDepuisUnCorps(Etapes):
         controler_le_document(self, self.doc)
         retablir_tout(self.doc)
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
         self.assertEqual(len(usinee_de(self.piece_en_bois).Shape.Solids), 1)
         controler_le_document(self, self.doc)
         self.assertEqual(erreurs_python(vue_rapport()), [])

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import MITER, MITER_CUT, build, wood
 
@@ -118,8 +119,8 @@ def test_refus_avant_et_apres_creation(document: Any) -> None:
         api.make_miter(host, guest, reinforcement=1)
     assert len(document.Objects) == count
     joint = api.make_miter(host, guest)
-    assert not joint.isValid()
-    assert "s'arrêter au même coin" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "s'arrêter au même coin" in raison_casse(joint)
     guest.Placement.Base.x = 60
     document.recompute()
     assert joint.isValid()

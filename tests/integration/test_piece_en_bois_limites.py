@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.test_piece_en_bois import (
     TOLERANCE,
     assert_same_place,
@@ -174,7 +175,7 @@ def test_annuler_retablir_la_conversion_de_bout_en_bout(document: Any) -> None:
     assert restored.Source == source
     assert not source.Visibility
     assert dimensions(restored) == pytest.approx(expected, abs=TOLERANCE)
-    assert "Invalid" not in restored.State
+    assert not objet_casse(restored)
     assert_same_place(restored, source)
     document.undo()
     again = part_of(source)  # après un aller-retour, la source peut être convertie de nouveau
@@ -208,12 +209,12 @@ def test_supprimer_la_source_puis_annuler(document: Any) -> None:
     document.removeObject(name)
     document.commitTransaction()
     document.recompute()  # aucune exception Python
-    assert "Invalid" in part.State
+    assert objet_casse(part)
     document.undo()
     document.recompute()
     assert part.Source is not None
     assert part.Source.Name == name
-    assert "Invalid" not in part.State
+    assert not objet_casse(part)
     assert dimensions(part) == pytest.approx(expected, abs=TOLERANCE)
 
 
@@ -235,7 +236,7 @@ def test_cotes_aux_bornes(document: Any, size: tuple[float, float, float], accep
     if accepted:
         part = part_of(source)
         assert sorted(dimensions(part)) == pytest.approx(sorted(size), abs=0.01)
-        assert "Invalid" not in part.State
+        assert not objet_casse(part)
     else:
         assert_refused(document, source, ValueError, "Cote invalide")
 
@@ -247,10 +248,10 @@ def test_dessin_qui_devient_trop_mince_puis_se_corrige(document: Any) -> None:
     document.recompute()
     pad.Length = 0.05  # en dessous de la cote minimale : erreur traduite, pas d'exception
     document.recompute()
-    assert "Invalid" in part.State
+    assert objet_casse(part)
     pad.Length = 720.0
     document.recompute()
-    assert "Invalid" not in part.State
+    assert not objet_casse(part)
     assert dimensions(part) == pytest.approx((720.0, 95.0, 45.0), abs=TOLERANCE)
 
 
@@ -272,7 +273,7 @@ def test_forme_au_dela_des_plafonds_garde_les_axes_de_la_source(
     part = part_of(source)
     assert any("trop détaillée" in text for text in vue_rapport.de_niveau("Warning"))
     assert dimensions(part) == pytest.approx((200.0, 200.0, 30.0), abs=0.01)
-    assert "Invalid" not in part.State
+    assert not objet_casse(part)
     assert_same_place(part, source)
     api.reset_shaped_axes(part)  # le repère automatique retombe de même sur les axes de la source
     assert dimensions(part) == pytest.approx((200.0, 200.0, 30.0), abs=0.01)

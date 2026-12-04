@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import HALF_LAP, build, wood
 
@@ -87,8 +88,8 @@ def test_profondeur_trop_grande_en_erreur(document: Any) -> None:
     montage = build(document, HALF_LAP)
     montage.joint.Depth = 22
     document.recompute()
-    assert not montage.joint.isValid()
-    assert "moins profonde que l'épaisseur" in montage.joint.getStatusString()
+    assert objet_invalide(montage.joint)
+    assert "moins profonde que l'épaisseur" in raison_casse(montage.joint)
     montage.joint.Depth = 0
     document.recompute()
     montage.assert_expected()
@@ -103,5 +104,5 @@ def test_refus_avant_creation(document: Any) -> None:
         api.make_half_lap(host, guest, depth=-1)
     assert len(document.Objects) == count
     joint = api.make_half_lap(host, guest)
-    assert not joint.isValid()
-    assert "même épaisseur et être à fleur" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "même épaisseur et être à fleur" in raison_casse(joint)

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_repetition_ensembles import Meuble, board, copies
 
@@ -147,7 +148,9 @@ def test_sources_de_conteneurs_differents_refusees(document: Any) -> None:
 def test_modifier_une_repetition_sans_source_est_refuse(document: Any) -> None:
     stile, _rail = frame(document)
     rep = api.make_repeat([stile], api.RepeatParams(count=2, step=100.0, axis="Y"))
-    document.removeObject(stile.Name)
+    for copy in repeat.copies_of(rep):  # document ancien : répétition gardée sans copie
+        detach_one_copy(copy)
+    rep.Source = []
     assert repeat.sources_of(rep) == []
     with pytest.raises(ValueError, match="aucune pièce à répéter"):
         api.edit_repeat(rep, api.RepeatParams(count=3, step=100.0, axis="Y"))

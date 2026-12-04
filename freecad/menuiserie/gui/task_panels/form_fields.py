@@ -14,6 +14,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.features.freecad_types import Document
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.features.joints.feasible import object_problem
 from freecad.menuiserie.features.library import display_language, get_library
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, length_spinbox
 
@@ -77,8 +78,8 @@ def build_preview(
     try:
         with translated_errors():
             furniture, notices = build()
-        failed = [
-            str(obj.Label) for obj in doc.Objects if obj.Name not in before and not obj.isValid()
+        failed = [  # objet en erreur ou assemblage défait (ADR 0077)
+            str(obj.Label) for obj in doc.Objects if obj.Name not in before and object_problem(obj)
         ]
         if failed:
             raise RuntimeError(", ".join(failed))

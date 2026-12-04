@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides import touched_names
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import Cadre
@@ -46,7 +47,7 @@ def length_of(sheet: Any, mark: str) -> float:
 
 def in_error(doc: Any) -> list[str]:
     """Objets invalides du document."""
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 # --- L'objet créé par make_cut_list ----------------------------------------------------------

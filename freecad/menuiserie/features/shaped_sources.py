@@ -43,11 +43,13 @@ __all__ = [
     "SourceReader",
     "SourceReading",
     "container_of",
+    "depends_on_edited",
     "is_workshop_object",
     "picked_solid",
     "read_source",
     "signature_text",
     "solid_values",
+    "source_holder",
 ]
 
 PLANAR_TOLERANCE_MM: Final = 1e-5  # écart à l'épaisseur nulle d'une esquisse plane
@@ -318,6 +320,27 @@ def container_of(source: DocumentObject) -> DocumentObject | None:
         if parent is None or not parent.isDerivedFrom("PartDesign::Body"):
             return parent
         node = parent
+
+
+def source_holder(source: DocumentObject) -> DocumentObject:
+    """Objet à ranger pour déplacer ``source`` : le corps PartDesign (le plus haut) qui la
+    contient si c'est une esquisse ou une fonction de corps, sinon ``source`` elle-même."""
+    holder, parent = source, source.getParentGeoFeatureGroup()
+    while parent is not None and parent.isDerivedFrom("PartDesign::Body"):
+        holder, parent = parent, parent.getParentGeoFeatureGroup()
+    return holder
+
+
+def depends_on_edited(part: DocumentObject, edited: DocumentObject) -> bool:
+    """Vrai si ``edited`` est la source de la pièce en bois ``part``, le corps qui la range ou un
+    objet dont elle dépend (esquisse d'un corps, fonction précédente) ; faux pour la pièce
+    elle-même ou un objet d'un autre document."""
+    source = getattr(part, "Source", None)
+    if source is None or edited == part or edited.Document != part.Document:
+        return False
+    if edited in (source, source_holder(source)):
+        return True
+    return edited in source.OutListRecursive
 
 
 def solid_values(solid: Any) -> list[float]:

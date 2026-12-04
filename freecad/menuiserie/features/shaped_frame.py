@@ -18,6 +18,7 @@ from typing import Any, Final
 import FreeCAD as App
 import Part
 
+from freecad.menuiserie.core.drawn_bounds import Corner
 from freecad.menuiserie.core.geometry import RigidTransform, Vec3
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM
 from freecad.menuiserie.core.shaped import (
@@ -44,6 +45,7 @@ __all__ = [
 ]
 
 EXTENT_DECIMALS: Final = 2  # cotes d'encombrement arrondies au centième de mm
+BOUNDS_DECIMALS: Final = 4  # coins du dessin arrondis au dixième de micron (écarte le bruit)
 MESH_DIVISIONS: Final = 200.0  # tolérance du maillage grossier = diagonale / 200 ...
 MIN_MESH_TOLERANCE_MM: Final = 0.1  # ... bornée ...
 MAX_MESH_TOLERANCE_MM: Final = 50.0  # ... des deux côtés
@@ -60,11 +62,14 @@ class LocalForm:
     ``shape`` : solide dont l'encombrement occupe [0, L] x [0, l] x [0, e] ; ``frame`` : repère de
     la pièce exprimé dans le repère de la forme d'origine (``Placement`` : le point ``p`` de la
     pièce est le point ``frame · p`` de la forme d'origine) ; ``extents`` : (L, l, e) en mm,
-    arrondis au centième, mesurés sur l'encombrement exact de ``shape``."""
+    arrondis au centième, mesurés sur l'encombrement exact de ``shape`` ; ``bounds`` : coins minimal
+    et maximal de l'encombrement du dessin dans le repère tourné de la pièce, **avant** la
+    translation à l'origine (ADR 0074), arrondis au dix-millième de mm."""
 
     shape: Any
     frame: Any
     extents: tuple[float, float, float]
+    bounds: tuple[Corner, Corner]
 
 
 def axes_placement(axes: Axes) -> Any:
@@ -104,7 +109,18 @@ def local_form(raw: Any, axes: Axes) -> LocalForm:
         round(box.YLength, EXTENT_DECIMALS),
         round(box.ZLength, EXTENT_DECIMALS),
     )
-    return LocalForm(shape, to_local.inverse(), extents)
+    corners = (
+        (low.XMin, low.YMin, low.ZMin),
+        (low.XMax, low.YMax, low.ZMax),
+    )
+    bounds = (_rounded_corner(corners[0]), _rounded_corner(corners[1]))
+    return LocalForm(shape, to_local.inverse(), extents, bounds)
+
+
+def _rounded_corner(corner: tuple[float, float, float]) -> Corner:
+    """``corner`` arrondi à :data:`BOUNDS_DECIMALS` (``-0.0`` ramené à ``0.0``)."""
+    x, y, z = (round(value, BOUNDS_DECIMALS) + 0.0 for value in corner)
+    return (x, y, z)
 
 
 def sample_of(shape: Any) -> ShapeSample | None:

@@ -16,6 +16,7 @@ from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_assemblage_biais import placement_of
 from tests.integration.types_assemblages import wood
@@ -53,7 +54,7 @@ def check(
     document.recompute()
     joint = make(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     plan = strategy_for(kind).plan(host_block, guest_block, params)
     # Les enlèvements débordent de la matière (surépaisseur de coupe, queues ou plan qui sortent de
     # l'hôte) : le volume réel est compris entre « tout enlevé » et « rien enlevé », et au moins
@@ -120,7 +121,7 @@ def test_tourillons_en_biais_pieces_valides(document: Any) -> None:
     document.recompute()
     joint = api.make_dowels(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert api.machined_part_of(host).Shape.isValid()
     assert api.machined_part_of(guest).Shape.isValid()
     assert host_block and stale_or_invalid(document) == []
@@ -139,5 +140,5 @@ def test_feuillure_en_biais_qui_coupe_l_hote_en_deux_est_refusee(document: Any) 
         return  # refus à la création
     # Sinon l'assemblage est en erreur au recalcul : jamais une forme en deux morceaux.
     machined = api.machined_part_of(host)
-    assert not machined.isValid() or not joint.isValid()
+    assert objet_invalide(machined) or (not joint.isValid() or objet_casse(joint))
     assert len(machined.Shape.Solids) <= 1

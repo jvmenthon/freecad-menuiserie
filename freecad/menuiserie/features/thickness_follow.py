@@ -14,7 +14,7 @@ lui-même. Aucun import de ``FreeCADGui``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import FreeCAD as App
@@ -84,7 +84,7 @@ def _partners(
 def _blocker(
     group: Sequence[DocumentObject],
     fixed: Sequence[DocumentObject],
-    free: DocumentObject | None,
+    free: Collection[DocumentObject],
 ) -> str | None:
     """Raison pour laquelle ``group`` ne peut pas bouger, ``None`` s'il le peut. ``fixed`` :
     pièces assemblées à la pièce modifiée ailleurs que sur sa face haute ; ``free`` : voir
@@ -143,11 +143,11 @@ def follow_plan(
     thickness: float,
     *,
     lowered: bool = False,
-    free: DocumentObject | None = None,
+    free: Collection[DocumentObject] = (),
 ) -> FollowPlan | None:
     """Pièces posées sur la face haute de ``part`` (face basse si ``lowered``), prise à
     l'épaisseur ``thickness`` et à son placement actuel ; ``None`` sans assemblage. ``free`` :
-    ensemble dont les membres peuvent suivre (liaisons mises de côté)."""
+    ensembles dont les membres peuvent suivre (liaisons mises de côté)."""
     if not has_joints(part):
         return None
     size = dimensions_of(part)
@@ -174,7 +174,7 @@ def follow_thickness(
     new: float,
     *,
     lowered: bool = False,
-    free: DocumentObject | None = None,
+    free: Collection[DocumentObject] = (),
 ) -> list[str]:
     """Les pièces posées sur la face haute de ``part`` (épaisseur ``old`` avant, ``new`` après)
     suivent la face ; renvoie les messages (vue rapport) : pièces qui ont suivi, pièces laissées

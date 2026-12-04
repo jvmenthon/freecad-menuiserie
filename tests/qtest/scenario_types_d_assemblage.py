@@ -15,6 +15,7 @@ from typing import Any
 
 from PySide import QtCore, QtGui
 
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     activer_faulthandler,
@@ -104,7 +105,7 @@ class TypesDAssemblage(unittest.TestCase):
         refuse = not erreur.isHidden()
         self.assertEqual(refuse, bool(erreur.text().strip()), "message vide ou resté affiché")
         self.assertEqual(bouton_ok().isEnabled(), not refuse, "bouton OK incohérent")
-        self.assertEqual("Invalid" in assemblage.State, refuse, "état incohérent")
+        self.assertEqual(objet_casse(assemblage), refuse, "état incohérent")
         return refuse
 
     def retoucher(self, assemblage: Any) -> None:

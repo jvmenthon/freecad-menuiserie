@@ -16,6 +16,8 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
@@ -135,7 +137,7 @@ def test_corps_partdesign_devient_une_piece(document: Any) -> None:
     assert part.Proxy.TYPE == "Menuiserie::ShapedPart"
     assert dimensions(part) == pytest.approx((720.0, 95.0, 45.0), abs=TOLERANCE)
     assert part.Source == source
-    assert "Invalid" not in part.State
+    assert not objet_casse(part)
     assert not source.Visibility
 
 
@@ -338,8 +340,8 @@ def test_empreinte_differente_met_la_piece_en_erreur(document: Any) -> None:
     document.recompute()
     source.Shape = Part.makeCompound([Part.makeBox(10, 10, 10), Part.makeBox(5, 5, 5)])
     document.recompute()
-    assert "Invalid" in parts[0].State
-    assert "n'est plus celui" in parts[0].getStatusString()
+    assert objet_casse(parts[0])
+    assert "n'est plus celui" in raison_casse(parts[0])
 
 
 def test_objets_de_l_atelier_refuses(document: Any) -> None:
@@ -469,8 +471,8 @@ def test_source_supprimee_met_la_piece_en_erreur(document: Any) -> None:
     document.recompute()
     document.removeObject(source.Name)
     document.recompute()  # aucune exception Python
-    assert "Invalid" in part.State
-    assert "sans forme" in part.getStatusString()
+    assert objet_casse(part)
+    assert "sans forme" in raison_casse(part)
 
 
 def test_annuler_la_conversion_rend_la_source_visible(document: Any) -> None:

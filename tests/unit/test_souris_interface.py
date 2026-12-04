@@ -503,10 +503,24 @@ def _calls(path: str, method: str, owner: str | None = None) -> list[str]:
     return [ast.unparse(c.func) for c in ast.walk(node) if isinstance(c, ast.Call)]
 
 
+def _hooks_of_workbench() -> list[str]:
+    """Pose et retrait cités par ``_hooks`` : l'atelier les parcourt à l'activation et à la
+    désactivation (chacun tenté même si un autre échoue)."""
+    tree = ast.parse((PACKAGE / "init_gui.py").read_text(encoding="utf-8"))
+    scope = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "MenuiserieWorkbench"
+    )
+    node = next(n for n in ast.walk(scope) if isinstance(n, ast.FunctionDef) and n.name == "_hooks")
+    return [ast.unparse(a) for a in ast.walk(node) if isinstance(a, ast.Attribute)]
+
+
 def test_filtre_pose_a_l_activation_et_retire_a_la_desactivation() -> None:
-    assert "events.install" in _calls("init_gui.py", "Activated", "MenuiserieWorkbench")
-    assert "events.uninstall" in _calls("init_gui.py", "Deactivated", "MenuiserieWorkbench")
-    assert "double_click.install" in _calls("init_gui.py", "Activated", "MenuiserieWorkbench")
+    hooks = _hooks_of_workbench()
+    for name in ("events.install", "events.uninstall", "double_click.install"):
+        assert name in hooks
+    assert "double_click.uninstall" in hooks
+    assert "_hooks" in " ".join(_calls("init_gui.py", "Activated", "MenuiserieWorkbench"))
+    assert "_hooks" in " ".join(_calls("init_gui.py", "Deactivated", "MenuiserieWorkbench"))
 
 
 def test_observateur_de_selection_retire_avec_le_filtre() -> None:

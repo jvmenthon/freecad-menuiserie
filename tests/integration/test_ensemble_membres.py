@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import raison_casse
 from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
@@ -146,7 +147,7 @@ def test_assemblage_devenu_impossible_signale_pour_le_panneau(document: Any) -> 
     api.add_to_furniture(furniture, [traverse])
     assert set(invalid_joints_below(furniture)) == {joint.Name}
     (message,) = undone_joints(furniture)
-    assert "n'est plus réalisable" in message and joint.getStatusString() in message
+    assert "n'est plus réalisable" in message and raison_casse(joint) in message
     assert undone_joints(furniture, frozenset({joint.Name})) == []
 
 

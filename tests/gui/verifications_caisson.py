@@ -18,6 +18,7 @@ from PySide import QtGui
 
 from freecad.menuiserie.features.furniture_container import own_std_part
 from freecad.menuiserie.gui.drag import events
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_panneau import (
     annuler,
     avec_document,
@@ -129,7 +130,11 @@ def _apercu_puis_ok(doc: Any) -> list[str]:
         ),
         *ecarts("entrées", doc.UndoNames, ["Créer un caisson"]),
         *ecarts("gabarit", doc.getObject("Furniture").Template, "Carcass"),
-        *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+        *ecarts(
+            "objets invalides",
+            [o.Name for o in doc.Objects if objet_invalide(o)],
+            [],
+        ),
     ]
     doc.undo()
     return problemes + ecarts("annulé", doc.Objects, [])

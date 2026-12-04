@@ -100,7 +100,8 @@ class DragFollow:
         self.old = float(part.Thickness.Value)
         self._before = placed_blank(part)
         self._delta = 0.0
-        self._free = furniture_of(part)  # ses membres suivent comme des pièces seules (ADR 0060)
+        furniture = furniture_of(part)  # ses membres suivent comme des pièces seules (ADR 0060)
+        self._free = () if furniture is None else (furniture,)
         self.followers = self._find()
         self._plan = follow_plan(part, self.old, lowered=lowered, free=self._free)  # #133
         self._resting = self._rest_of(self._plan)

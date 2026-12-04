@@ -14,7 +14,7 @@ from freecad.menuiserie.gui.commands import hints
 
 COMMANDS = Path(__file__).resolve().parents[2] / "freecad" / "menuiserie" / "gui" / "commands"
 # Modules dont toutes les commandes attendent une sélection, sur la base TransactionCommand.
-MODULES = ("joints.py", "furniture.py", "repeat.py", "distance.py")
+MODULES = ("joints.py", "furniture.py", "repeat.py", "distance.py", "joint_repair.py")
 
 
 def _classes(module: str) -> dict[str, ast.ClassDef]:

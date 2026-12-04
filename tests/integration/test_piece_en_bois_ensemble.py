@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from freecad.menuiserie.core.geometry import Vec3
+from tests.etat_objets import objet_casse
 
 pytestmark = pytest.mark.integration
 
@@ -136,7 +137,7 @@ def test_dessin_modifie_d_un_membre_avertit(table: Table, vue_rapport: Any) -> N
     table.legs["A"].Source.Height = 700.0
     table.doc.recompute()
     assert table.sizes(table.legs["A"])[0] == 700.0
-    assert any("Relier les pièces" in text for text in vue_rapport.de_niveau("Warning"))
+    assert any("Réparer les assemblages" in text for text in vue_rapport.de_niveau("Warning"))
 
 
 def test_le_redimensionnement_avertit(table: Table) -> None:
@@ -401,7 +402,7 @@ def test_piece_en_bois_assemblee_suit_avec_sa_piece_usinee(document: Any) -> Non
     assert machined.isValid()
     assert traverse.Shape.BoundBox.YMin == pytest.approx(422.5, abs=1e-3)
     assert traverse.Width.Value == 60.0
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     expressions = {path.lstrip(".") for path, _text in pied.ExpressionEngine}
     assert expressions <= POSITION
     assert source.ExpressionEngine == []

@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 
 from freecad.menuiserie import api, icon_path
 from tests.commandes_ensembles import COMMANDES_ENSEMBLE
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_assemblages import observateurs_comptes, selectionner
 from tests.gui.verifications_panneau import (
     annuler,
@@ -240,7 +241,11 @@ def verifier_suppression_de_l_ensemble() -> list[str]:
             *ecarts("suppression acceptée", accepte, True),
             *ecarts("membres", [membre(p) for p in bureau.parts.values()], [False] * 4),
             *ecarts("expressions", [bureau.expressions(m) for m in LAYOUT], [{}] * 4),
-            *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+            *ecarts(
+                "objets invalides",
+                [o.Name for o in doc.Objects if objet_invalide(o)],
+                [],
+            ),
             *ecarts("une entrée", doc.UndoNames, ["Supprimer"]),
         ]
         doc.undo()
