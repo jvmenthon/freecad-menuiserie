@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre
 
 pytestmark = pytest.mark.integration
@@ -70,7 +71,7 @@ def test_vue_techdraw_d_une_piece_usinee(cadre_assemble: Cadre) -> None:
     view.Source = [cadre_assemble.machined("M1")]
     doc.recompute()
     assert view.isValid()
-    assert "Invalid" not in view.State
+    assert not objet_casse(view)
 
 
 def test_export_et_import_step(cadre_assemble: Cadre, tmp_path: Path) -> None:

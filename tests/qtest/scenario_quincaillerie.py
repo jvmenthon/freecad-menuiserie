@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from typing import Any, ClassVar
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
@@ -131,7 +132,7 @@ class Quincaillerie(Etapes):
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         (pieds,) = du_type(self.doc, TYPE_PIEDS)
-        self.assertTrue(pieds.isValid(), pieds.getStatusString())
+        self.assertFalse(objet_casse(pieds), raison_casse(pieds))
         self.assertEqual(pieds.Label, "Pieds : Dessous")  # la pièce n'est nommée qu'une fois
         self.controler_les_percages("Dessous")
         self.assertEqual(len(self.doc.UndoNames), 2, self.doc.UndoNames)
@@ -169,7 +170,7 @@ class Quincaillerie(Etapes):
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         (percage,) = du_type(self.doc, TYPE_PAS_DE_32)
-        self.assertTrue(percage.isValid(), percage.getStatusString())
+        self.assertFalse(objet_casse(percage), raison_casse(percage))
         self.controler_les_percages("Côté gauche", "Côté droit")
         self.assertAlmostEqual(self.enleve("Côté gauche"), self.enleve("Côté droit"), delta=1.0)
         self.assertEqual(len(self.doc.UndoNames), 3, self.doc.UndoNames)
@@ -186,7 +187,7 @@ class Quincaillerie(Etapes):
                 self.assertAlmostEqual(self.pieces["Côté gauche"].Length.Value, hauteur)
                 for quincaillerie in (TYPE_PIEDS, TYPE_PAS_DE_32):
                     (objet,) = du_type(self.doc, quincaillerie)
-                    self.assertTrue(objet.isValid(), objet.getStatusString())
+                    self.assertFalse(objet_casse(objet), raison_casse(objet))
                 self.controler_les_percages("Côté gauche", "Côté droit", "Dessous")
                 enleve[hauteur] = self.enleve("Côté gauche")
                 controler_le_document(self, self.doc)
@@ -196,13 +197,14 @@ class Quincaillerie(Etapes):
 
     def test_5_cote_trop_petit_pour_le_percage(self) -> None:
         """Le perçage devenu impossible est refusé dans le panneau, « OK » grisé, avec son
-        explication (aussi sur l'objet et dans la vue rapport) ; une hauteur qui convient lève
-        le refus ; « Annuler » rend le caisson d'avant, perçage valide."""
+        explication (aussi sur l'objet, sans erreur FreeCAD dans la vue rapport : ADR 0077) ; une
+        hauteur qui convient lève le refus ; « Annuler » rend le caisson d'avant, perçage
+        valide."""
         form = self.changer_la_hauteur(TROP_BAS)
         (percage,) = du_type(self.doc, TYPE_PAS_DE_32)
-        self.assertIn("Invalid", percage.State)
-        self.assertIn("trop petit pour un rang", percage.getStatusString())
-        self.assertIn("trop petit", vue_rapport())
+        self.assertTrue(objet_casse(percage))
+        self.assertIn("trop petit pour un rang", raison_casse(percage))
+        self.assertNotIn("trop petit", vue_rapport())
         refus = enfant(form, "refusalLabel").text()
         self.assertIn("Perçage LR32", refus)
         self.assertIn("trop petit pour un rang", refus)
@@ -210,7 +212,7 @@ class Quincaillerie(Etapes):
         taper(enfant(form, "Height"), f"{BAS:g} mm")
         self.assertEqual(enfant(form, "refusalLabel").text(), "")
         self.assertTrue(bouton_ok().isEnabled())
-        self.assertTrue(percage.isValid(), percage.getStatusString())
+        self.assertFalse(objet_casse(percage), raison_casse(percage))
         taper(enfant(form, "Height"), f"{TROP_BAS:g} mm")
         self.assertFalse(bouton_ok().isEnabled())
         # Fin d'un geste à la souris sur l'ensemble (poignée non simulée : la cote est écrite
@@ -224,7 +226,7 @@ class Quincaillerie(Etapes):
         cliquer(bouton_annuler())
         self.assertFalse(panneau_ouvert())
         self.doc.recompute()
-        self.assertTrue(percage.isValid(), percage.getStatusString())
+        self.assertFalse(objet_casse(percage), raison_casse(percage))
         self.assertAlmostEqual(self.pieces["Côté gauche"].Length.Value, BAS)
         self.controler_les_percages("Côté gauche", "Côté droit")
         controler_le_document(self, self.doc)
@@ -239,5 +241,5 @@ class Quincaillerie(Etapes):
         self.assertEqual([objet.Name for objet in self.doc.Objects], noms)
         for quincaillerie in (TYPE_PIEDS, TYPE_PAS_DE_32):
             (objet,) = du_type(self.doc, quincaillerie)
-            self.assertTrue(objet.isValid(), objet.getStatusString())
+            self.assertFalse(objet_casse(objet), raison_casse(objet))
         controler_le_document(self, self.doc)

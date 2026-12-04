@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from typing import Any, ClassVar
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
@@ -89,7 +90,7 @@ class Repetition(Etapes):
         tous = assemblages(self.doc)
         self.assertEqual(len(tous), nombre, [a.Label for a in tous])
         for assemblage in tous:
-            self.assertTrue(assemblage.isValid(), assemblage.Label)
+            self.assertFalse(objet_casse(assemblage), assemblage.Label)
         usine = usinee_de(self.montant).Shape
         self.assertEqual(len(usine.Solids), 1)
         mortaise = self.montant.Shape.Volume - usine.Volume
@@ -149,14 +150,14 @@ class Repetition(Etapes):
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         (a_la_main,) = (a for a in assemblages(self.doc) if a.GuestPart is copie)
-        self.assertTrue(a_la_main.isValid(), a_la_main.getStatusString())
+        self.assertFalse(objet_casse(a_la_main), raison_casse(a_la_main))
         form = self.ouvrir_la_modification()
         taper(enfant(form, "stepX"), "110 mm")
         self.assertTrue(enfant(form, "errorLabel").isHidden(), enfant(form, "errorLabel").text())
         cliquer(bouton_ok())
         self.assertAlmostEqual(copie.Placement.Base.x, DEPART + 110.0, delta=TOLERANCE_MM)
         self.assertIn(a_la_main, assemblages(self.doc))
-        self.assertTrue(a_la_main.isValid(), a_la_main.getStatusString())
+        self.assertFalse(objet_casse(a_la_main), raison_casse(a_la_main))
         self.controler_les_assemblages(2)
 
     def test_4_dissocier_la_repetition(self) -> None:

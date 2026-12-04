@@ -49,7 +49,7 @@ from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint, property_name
 from freecad.menuiserie.features.joints.factories import create_joint
-from freecad.menuiserie.features.joints.feasible import plan_error
+from freecad.menuiserie.features.joints.feasible import joint_problem, plan_error
 from freecad.menuiserie.features.repeat import cell_of, copies_of
 from freecad.menuiserie.features.repeat_members import original_parts
 from freecad.menuiserie.features.schema import PropertySpec, set_editor_mode
@@ -384,7 +384,7 @@ def hand_joints_warning(repeat: DocumentObject) -> str:
         joint
         for copy in copies_of(repeat)
         for joint in joints_of_part(copy)
-        if origin_of(joint) is None and "Invalid" in joint.State
+        if origin_of(joint) is None and joint_problem(joint)
     )
     if not broken:
         return ""

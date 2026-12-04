@@ -15,6 +15,7 @@ from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from freecad.menuiserie.features.joints import feasible
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import wood
 from tests.unit.aides_biais import Mode, leaning_rail, stile_block, tilted_rail
@@ -76,7 +77,7 @@ def assemble(document: Any, host_block: PlacedBlock, guest_block: PlacedBlock, m
 def test_tenon_mortaise_en_biais(document: Any, degrees: float, mode: Mode) -> None:
     host_block, guest_block = stile_block(), tilted_rail(degrees, mode)
     host, guest, joint = assemble(document, host_block, guest_block, api.make_mortise_tenon)
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     host_volume, guest_volume = expected_volumes(
         TENON, host_block, guest_block, MortiseTenonParams()
     )
@@ -99,7 +100,7 @@ def test_tenon_traversant_en_biais(document: Any) -> None:
         guest_block,
         lambda h, g: api.make_mortise_tenon(h, g, through=True),
     )
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     host_volume, guest_volume = expected_volumes(
         TENON, host_block, guest_block, MortiseTenonParams(through=True)
     )
@@ -110,7 +111,7 @@ def test_tenon_traversant_en_biais(document: Any) -> None:
 def test_biais_dans_l_epaisseur_sur_montant_epais(document: Any) -> None:
     host_block, guest_block = stile_block(thickness=80.0), leaning_rail(10.0)
     host, guest, joint = assemble(document, host_block, guest_block, api.make_mortise_tenon)
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     host_volume, guest_volume = expected_volumes(
         TENON, host_block, guest_block, MortiseTenonParams()
     )
@@ -121,7 +122,7 @@ def test_biais_dans_l_epaisseur_sur_montant_epais(document: Any) -> None:
 def test_rainure_languette_en_biais(document: Any) -> None:
     host_block, guest_block = stile_block(thickness=80.0), leaning_rail(10.0)
     host, guest, joint = assemble(document, host_block, guest_block, api.make_tongue_groove)
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     host_volume, guest_volume = expected_volumes(
         TONGUE, host_block, guest_block, TongueGrooveParams()
     )
@@ -158,7 +159,7 @@ def test_reference_du_tenon_en_biais(document: Any, reference: str) -> None:
         guest_block,
         lambda h, g: api.make_mortise_tenon(h, g, oblique_reference=reference),
     )
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert joint.ObliqueReference == reference
     assert joint.Version == 2
     host_volume, guest_volume = expected_volumes(

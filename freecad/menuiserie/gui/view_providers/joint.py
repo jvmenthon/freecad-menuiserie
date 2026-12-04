@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Affichage des assemblages : icône de leur type, pièces rapportées (tourillons) couleur hêtre,
+"""Affichage des assemblages : icône de leur type (avec le triangle rouge d'alerte du panneau
+Structure quand l'assemblage est défait, ADR 0077), pièces rapportées (tourillons) couleur hêtre,
 réglage dans le panneau de tâche au double-clic (J3e).
 
 Contrat de persistance (ADR 0003) : le chemin de ce module et le nom de la classe sont écrits
@@ -14,8 +15,10 @@ from typing import Any, Final
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.features.joints.base import JointFeature
+from freecad.menuiserie.features.joints.undone import UNDONE, undone_reason
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.gui.part_appearance import Rgb, show_diffuse
+from freecad.menuiserie.gui.structure_icons import alert_icon
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
 ViewObject = Any
@@ -39,16 +42,28 @@ class ViewProviderJoint(PanelEditing):
         self.vobj = vobj
 
     def updateData(self, obj: Any, prop: str) -> None:
-        """Couleur du pied selon sa matière (gris foncé : plastique, hêtre : bois)."""
-        if prop == "FootMaterial" and hasattr(self, "vobj"):
+        """Couleur du pied selon sa matière (gris foncé : plastique, hêtre : bois) ; icône
+        redemandée quand l'assemblage est défait ou tient de nouveau."""
+        if not hasattr(self, "vobj"):
+            return
+        if prop == "FootMaterial":
             show_diffuse(self.vobj, part_color(obj))
+        elif prop == UNDONE:
+            self.vobj.signalChangeIcon()
 
-    def getIcon(self) -> str:
-        """Icône de la commande du type : ``Menuiserie_<type>.svg``."""
+    def getIcon(self) -> Any:
+        """Icône de la commande du type : ``Menuiserie_<type>.svg``, avec le triangle rouge
+        d'alerte si l'assemblage est défait."""
         obj = getattr(getattr(self, "vobj", None), "Object", None)
         proxy = getattr(obj, "Proxy", None)
         if not isinstance(proxy, JointFeature):
             return icon_path(FALLBACK_ICON)
+        try:
+            undone = bool(undone_reason(obj))
+        except (ReferenceError, AttributeError):  # objet en cours de suppression
+            undone = False
+        if undone:
+            return alert_icon(joint_icon(proxy))
         return icon_path(joint_icon(proxy))
 
     def open_panel(self, vobj: ViewObject) -> bool | None:

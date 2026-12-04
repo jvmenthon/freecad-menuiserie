@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from tests.elements_choisis import element_name
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
@@ -507,7 +508,7 @@ def test_poignee_sur_une_piece_dont_l_assemblage_ne_tient_plus(document: Any) ->
     memento = drag.begin_drag(voile)
     drag.move_part(memento, Vec3(60, 0, 0))
     drag.resize_part(memento, "Length", voile.Length.Value - 10, Vec3(0, 0, 0))
-    assert "Invalid" not in machined.State
+    assert not objet_casse(machined)
     drag.end_drag(memento)  # un recalcul du document, sans exception
 
 

@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
@@ -33,7 +35,7 @@ def pieces(document: Any) -> Iterator[tuple[Any, Any, Any]]:
 
 def assert_joint_holds(document: Any, joint: Any) -> None:
     document.recompute()
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert base.plan_for(joint)  # le plan d'usinage existe : les pièces se touchent
 
 

@@ -64,6 +64,15 @@ faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
     )
     make_repeat([barreau], params, stops={RepeatAxis.X: Stop(montant, "Face3")})
 
+Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
+
+    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
+
+    bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
+    bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
+    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
+    repair_joints(apply=True, skipped=laissees)
+
 Liste de débit (J2) ::
 
     from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
@@ -79,9 +88,9 @@ Plan de l'ouvrage (issue #153, ADR 0053) : page TechDraw standard, quatre vues e
     make_overall_drawing(doc, [bureau], DrawingOptions(page_format="A4", client="Dupont"))
 
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
-``cutlist``, ``drawing``), les seuls modules hors de ``gui/`` autorisés à importer ``gui/``, et
-seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi dans
-``freecadcmd``.
+``cutlist``, ``drawing``, ``repair``), les seuls modules hors de ``gui/`` autorisés à importer
+``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi
+dans ``freecadcmd``.
 """
 
 from __future__ import annotations
@@ -146,6 +155,7 @@ from freecad.menuiserie._api.joints import (
     make_tongue_groove,
     slide_shortfall,
 )
+from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
     make_shaped_part,
@@ -172,6 +182,9 @@ from freecad.menuiserie.core.templates.closing_params import (
 from freecad.menuiserie.core.templates.closing_params import Element as ClosingElement
 from freecad.menuiserie.features.closing import closing_params
 from freecad.menuiserie.features.furniture_bindings import LockedPiecesError
+from freecad.menuiserie.features.joint_repair_model import RepairOutcome, SolutionKind
+from freecad.menuiserie.features.joint_repair_skip import action_key
+from freecad.menuiserie.features.joints.feasible import joint_problem
 from freecad.menuiserie.features.machined_part import (
     blank_of,
     is_machined_part,
@@ -181,6 +194,7 @@ from freecad.menuiserie.features.machined_part import (
 from freecad.menuiserie.features.picked import PickedElement
 from freecad.menuiserie.features.repeat_stop import Stop
 from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
+from freecad.menuiserie.kit.resolve import LoopPolicy
 
 __all__ = [
     "FRENCH_CSV",
@@ -195,13 +209,17 @@ __all__ = [
     "ClosingRole",
     "DrawingOptions",
     "LockedPiecesError",
+    "LoopPolicy",
     "Orientation",
     "PickedElement",
+    "RepairOutcome",
     "RepeatAxis",
     "RepeatMode",
     "RepeatParams",
+    "SolutionKind",
     "SpacingMode",
     "Stop",
+    "action_key",
     "add_edge_profile",
     "add_to_furniture",
     "align_faces",
@@ -222,6 +240,7 @@ __all__ = [
     "is_machined_part",
     "is_shaped_part",
     "is_timber",
+    "joint_problem",
     "machined_part_of",
     "make_biscuits",
     "make_carcass",
@@ -254,6 +273,7 @@ __all__ = [
     "remove_from_furniture",
     "remove_machined_part",
     "rename",
+    "repair_joints",
     "repeat_of",
     "reset_shaped_axes",
     "resize_furniture",

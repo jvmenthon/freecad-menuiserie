@@ -16,6 +16,8 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
@@ -85,7 +87,7 @@ def _encoche_a_gauche(doc: Any, sketch: Any) -> None:
 def _enleve(shaped: Any) -> float:
     machined = api.machined_part_of(shaped)
     assert machined.Shape.isValid()
-    assert "Invalid" not in machined.State
+    assert not objet_casse(machined)
     return float(shaped.Shape.Volume - machined.Shape.Volume)
 
 
@@ -134,7 +136,7 @@ def test_remplacement_apres_une_arete_perdue(document: Any) -> None:
     api.add_edge_profile(shaped, [avant], "Round", 2.0, replace=True)
     assert edge_profile.lost_edges(ancien) == perdues
     assert avant not in list(ancien.EdgeRefs[1])
-    assert "Invalid" not in ancien.State
+    assert not objet_casse(ancien)
     assert _enleve(shaped) == pytest.approx(_quart_de_rond(2.0, 400.0), rel=1e-2)
 
 
@@ -188,10 +190,10 @@ def test_recalcul_apres_chaque_propriete(document: Any) -> None:
     assert _enleve(shaped) == pytest.approx(0.5 * 4.0 * 3.0 * 400.0, rel=1e-2)
     profile.SizeA = 15.0  # plus de la moitié de l'épaisseur (20 mm)
     document.recompute()
-    assert "Invalid" in profile.State
+    assert objet_casse(profile)
     profile.SizeA = 4.0
     document.recompute()
-    assert "Invalid" not in profile.State
+    assert not objet_casse(profile)
     assert _enleve(shaped) == pytest.approx(0.5 * 4.0 * 3.0 * 400.0, rel=1e-2)
 
 
@@ -201,7 +203,7 @@ def test_codes_et_liens_ensemble_refuses_au_recalcul(document: Any) -> None:
     profile, _ = api.add_edge_profile(shaped, [_nom(shaped.Shape, AVANT)], "Round", 2.0)
     profile.Edges = ["Z+Y-"]
     document.recompute()
-    assert "Invalid" in profile.State
+    assert objet_casse(profile)
     with pytest.raises(ValueError, match="pas les deux"):
         edge_profile.edge_cuts(profile)
 
@@ -213,7 +215,7 @@ def test_lien_vers_une_autre_piece_refuse(document: Any) -> None:
     profile, _ = api.add_edge_profile(shaped, [name], "Round", 2.0)
     profile.EdgeRefs = (autre, [name])
     document.recompute()
-    assert "Invalid" in profile.State
+    assert objet_casse(profile)
 
 
 # --- Annuler / rétablir ------------------------------------------------------------------------
@@ -282,7 +284,7 @@ def test_reouverture_avec_une_arete_perdue(document: Any, rouvrir: Any) -> None:
     doc.recompute()
     reopened = doc.getObject(profile_name)
     assert edge_profile.lost_edges(reopened) == perdues
-    assert "Invalid" not in reopened.State
+    assert not objet_casse(reopened)
     assert _enleve(doc.getObject(shaped_name)) == pytest.approx(_chanfrein(2.0, 400.0), rel=1e-2)
 
 
@@ -314,7 +316,7 @@ def test_piece_dans_un_std_part_deplace(document: Any) -> None:
     assert shaped.getParentGeoFeatureGroup() == container
     profile, _ = api.add_edge_profile(shaped, [_nom(shaped.Shape, AVANT)], "Round", 2.0)
     assert profile.getParentGeoFeatureGroup() == container
-    assert "Invalid" not in profile.State
+    assert not objet_casse(profile)
     assert _enleve(shaped) == pytest.approx(_quart_de_rond(2.0, 400.0), rel=1e-2)
 
 
@@ -531,7 +533,7 @@ def test_fonction_supprimee_arete_perdue_signalee(document: Any, vue_rapport: An
     suivie = [name for name in profile.EdgeRefs[1] if not name.startswith("?")]
     assert suivie == [_nom(shaped.Shape, AVANT)]
     assert any("perdues" in text for text in vue_rapport.de_niveau("Warning"))
-    assert "Invalid" not in profile.State
+    assert not objet_casse(profile)
     assert _enleve(shaped) == pytest.approx(_chanfrein(2.0, 400.0), rel=1e-2)
 
 
@@ -573,7 +575,7 @@ def _profil_relu(doc: Any, noms: list[str]) -> tuple[Any, Any]:
 )
 def test_aretes_relues_invalides_profil_en_erreur(document: Any, noms: list[str]) -> None:
     _piece, profil = _profil_relu(document, noms)
-    assert "Invalid" in profil.State
+    assert objet_casse(profil)
     with pytest.raises(ValueError, match="au plus 64") as refus:
         edge_profile.edge_cuts(profil)
     assert "?Edge" not in str(refus.value)
@@ -583,7 +585,7 @@ def test_nom_illisible_signale_sans_etre_recopie(document: Any, vue_rapport: Any
     intrus = "<b>Texte‮injecté</b>"
     _piece, profil = _profil_relu(document, ["Edge1", intrus])
     # nom illisible traité comme une arête perdue : signalé, la pièce usinée suit
-    assert "Invalid" not in profil.State
+    assert not objet_casse(profil)
     avertissements = vue_rapport.de_niveau("Warning")
     assert any("nom illisible" in texte for texte in avertissements)
     assert all(intrus not in texte for texte in avertissements)
@@ -598,6 +600,6 @@ def test_aretes_d_une_autre_piece_refusees(document: Any) -> None:
     profil.EdgeRefs = (autre, ["Edge1"])
     document.recompute()
     assert profil.Part == piece
-    assert "Invalid" in profil.State
+    assert objet_casse(profil)
     with pytest.raises(ValueError, match="autre pièce"):
         edge_profile.edge_cuts(profil)

@@ -25,6 +25,7 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie import api
 from freecad.menuiserie.gui.commands import cutlist as commandes_debit
 from tests.commandes_debit import COMMANDES_DEBIT
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import selectionner
 from tests.gui.verifications_ensemble import boite_de_refus, pieces_du_bureau, regrouper
 from tests.gui.verifications_panneau import (
@@ -299,7 +300,7 @@ def _liste_vivante(bureau: Bureau) -> list[str]:
         *problemes,
         *ecarts("plateau suit la largeur", plateau[2], "1400"),
         *ecarts("rien à recalculer", a_recalculer(doc), []),
-        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if "Invalid" in o.State], []),
+        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if objet_casse(o)], []),
     ]
 
 
@@ -337,7 +338,7 @@ def _suppression_sans_avertissement(bureau: Bureau) -> list[str]:
         *ecarts("pièce supprimée", doc.getObject("Extra") is None, True),
         *ecarts("liste sans la pièce", "Extra" in reperes(feuilles(doc)[0]), False),
         *ecarts("liste conservée", doc.getObject("CutList") is not None, True),
-        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if "Invalid" in o.State], []),
+        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if objet_casse(o)], []),
         *ecarts("rien à recalculer", a_recalculer(doc), []),
     ]
 

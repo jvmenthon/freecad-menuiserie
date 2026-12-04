@@ -136,12 +136,12 @@ def test_membre_bloque_hors_de_son_ensemble_libere(bureau: Any) -> None:
     reason = common.blocker(joue, ("Length",))
     assert reason is not None and "membre d'un ensemble" in reason
     edit = choice.ThicknessEdit(joue)  # liaisons de l'atelier mises de côté
-    assert common.blocker(joue, ("Length",), bureau.furniture) is None
+    assert common.blocker(joue, ("Length",), (bureau.furniture,)) is None
     with furniture.writing(joue):  # sans relier l'ensemble
         joue.Locked = True
-    locked = common.blocker(joue, ("Length",), bureau.furniture)
+    locked = common.blocker(joue, ("Length",), (bureau.furniture,))
     assert locked is not None and "cotes fixes" in locked
-    assert common.blocker(joue, ("Placement",), bureau.furniture) is None
+    assert common.blocker(joue, ("Placement",), (bureau.furniture,)) is None
     edit.finish()
 
 

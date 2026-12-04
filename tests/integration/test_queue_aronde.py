@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import DOVETAIL, DOVETAIL_TAN, DOVETAIL_VOLUME, build, wood
 
@@ -103,8 +104,8 @@ def test_queues_trop_etroites_en_erreur(document: Any) -> None:
     montage = build(document, DOVETAIL)
     montage.joint.TailCount = 20
     document.recompute()
-    assert not montage.joint.isValid()
-    assert "Queues trop étroites" in montage.joint.getStatusString()
+    assert objet_invalide(montage.joint)
+    assert "Queues trop étroites" in raison_casse(montage.joint)
     montage.joint.TailCount = 0
     document.recompute()
     montage.assert_expected()
@@ -120,8 +121,8 @@ def test_refus_avant_creation(document: Any) -> None:
         api.make_dovetail(host, guest, angle=45)
     assert len(document.Objects) == count
     joint = api.make_dovetail(host, guest)
-    assert not joint.isValid()
-    assert "à fleur de la face extérieure" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "à fleur de la face extérieure" in raison_casse(joint)
 
 
 def test_ancienne_pente_convertie_en_angle(document: Any) -> None:

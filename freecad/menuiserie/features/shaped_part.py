@@ -11,8 +11,9 @@ repère (origine au coin minimal de l'encombrement, X = longueur, Y = largeur, Z
 ``Placement`` est libre, comme celui d'une pièce de bois. ``execute()`` ne lit que ``Source``,
 ``SourceAxes``, ``ProfileThickness`` et le solide désigné (``SolidIndex``, ``SolidSignature``).
 Exception documentée à la règle « ``execute()`` ne fait que reconstruire ``obj.Shape`` » (ADR 0020,
-décision 5) : il écrit aussi les trois cotes d'encombrement **de son propre objet**, en statut
-``Output`` et seulement si elles changent ; il n'écrit jamais dans un autre objet.
+décision 5, étendue par l'ADR 0074) : il écrit aussi les trois cotes d'encombrement et
+``DrawnBounds`` (coins de l'encombrement du dessin) **de son propre objet**, en statut ``Output``
+et seulement si elles changent ; il n'écrit jamais dans un autre objet.
 
 Les propriétés sont décrites dans :mod:`.shaped_part_schema`, la lecture des sources dans
 :mod:`.shaped_sources`, le repère dans :mod:`.shaped_frame`, la création dans :mod:`.shaped_create`.
@@ -20,16 +21,18 @@ Les propriétés sont décrites dans :mod:`.shaped_part_schema`, la lecture des 
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, Protocol
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.drawn_bounds import Bounds
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.materials import Material, MaterialLibrary
 from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.shaped import ShapeSignature
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
+from freecad.menuiserie.features.drawn_bounds_store import read_bounds, write_bounds
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression, proxy_is
 from freecad.menuiserie.features.furniture import MEMBER_OPTIONS, furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
@@ -38,10 +41,13 @@ from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.shaped_frame import LocalForm, local_form, placement_axes
 from freecad.menuiserie.features.shaped_part_schema import (
     DIMENSION_NAMES,
+    DRAWN_BOUNDS,
     MODEL_VERSION,
     NOUN,
     PROPERTIES,
+    SOURCE_BOUNDS,
     add_missing_properties,
+    add_reference_properties,
     apply_editor_modes,
     is_from_newer_version,
 )
@@ -60,6 +66,7 @@ __all__ = [
     "ShapedPart",
     "base_shape_of",
     "dimensions_of",
+    "initialize_reference",
     "is_profile",
     "is_shaped_part",
     "is_timber",
@@ -83,8 +90,8 @@ _AXES_UNREADABLE: Final = QT_TRANSLATE_NOOP(
 )
 _DRAWN_SIZE_CHANGED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Les cotes dessinées de « {label} » ont changé : relancez « Relier les pièces » sur son "
-    "ensemble pour que les pièces voisines en tiennent compte.",
+    "Les cotes dessinées de « {label} » ont changé : « Réparer les assemblages » replace les "
+    "pièces voisines.",
 )
 _DIMENSION_EXPRESSION: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -148,11 +155,14 @@ class ShapedPart(MaterialProxy):
 
     def onDocumentRestored(self, obj: DocumentObject) -> None:
         """Version et types des propriétés contrôlés, énumérations canoniques, migration, modes
-        d'édition (``Material`` en lecture seule si le document est plus récent), puis liste des
-        matériaux de la bibliothèque locale ; libellé rendu unique après une copie."""
+        d'édition (``Material`` en lecture seule si le document est plus récent), liste des
+        matériaux de la bibliothèque locale, référence du dessin initialisée si elle manque ;
+        libellé rendu unique après une copie."""
         library = get_library()
         with self._synchronizing():
             version = schema.restored_version(obj, MODEL_VERSION, NOUN)
+            add_reference_properties(obj)  # document d'avant l'ADR 0074 ; ``Version`` inchangée
+            schema.globalize_links(obj, PROPERTIES)  # ``Source`` locale d'avant l'ADR 0076
             mistyped = schema.remove_mistyped_properties(obj, PROPERTIES, NOUN)
             restore_enumerations(obj, library, keep_unknown=version > self.VERSION)
             self._migrate(obj, library, version, repair=bool(mistyped))
@@ -163,6 +173,7 @@ class ShapedPart(MaterialProxy):
                 profile=is_profile(obj),
             )
             restore_material_choices(obj, library)
+            initialize_reference(obj)  # document d'avant l'ADR 0074 : dessin enregistré
         from freecad.menuiserie.features.furniture_restore import restore_member
 
         restore_member(obj)  # membre d'un ensemble (J4) ; sans effet sinon
@@ -200,9 +211,13 @@ class ShapedPart(MaterialProxy):
 
     def execute(self, obj: DocumentObject) -> None:
         """Reconstruit la forme depuis la source, dans le repère de la pièce, sans toucher au
-        ``Placement`` ; écrit les cotes d'encombrement (propriétés de sortie) si elles changent,
-        et avertit si c'est un membre d'ensemble. ``ValueError`` ou ``TypeError`` traduite si la
-        source manque, a changé ou est refusée."""
+        ``Placement`` ; écrit les cotes d'encombrement et ``DrawnBounds`` (propriétés de sortie)
+        si elles changent, et avertit si c'est un membre d'ensemble. ``ValueError`` ou
+        ``TypeError`` traduite si la source manque, a changé ou est refusée. Rien n'est recalculé
+        tant que la source est en cours d'édition (esquisse ouverte dans Sketcher, corps dans
+        PartDesign) : la forme d'avant reste, la pièce est recalculée à la fermeture."""
+        if source_in_edit(obj):
+            return
         form = shaped_form(obj)
         placement = obj.Placement
         obj.Shape = form.shape
@@ -213,10 +228,28 @@ class ShapedPart(MaterialProxy):
             if old != value:
                 changed = changed or old > 0.0
                 setattr(obj, name, value)
+        write_bounds(obj, DRAWN_BOUNDS, Bounds(*form.bounds))
         if changed and furniture_of(obj) is not None:
             # Les voisines gardent leurs constantes figées (ADR 0019) : simple avertissement,
             # la pièce n'écrit pas dans un autre objet.
             schema.warn(obj, _DRAWN_SIZE_CHANGED)
+
+
+class SourceEditGate(Protocol):
+    """Contrat que le ViewProvider de la pièce en bois remplit (``gui/``) : ``features`` ne
+    connaît pas l'interface et le sonde par ce seul point."""
+
+    def defers_recompute(self) -> bool:
+        """Vrai si la source de la pièce est en cours d'édition : la pièce garde sa forme, et
+        l'interface la recalcule à la fin de l'édition."""
+
+
+def source_in_edit(obj: DocumentObject) -> bool:
+    """Vrai si l'interface édite la source de ``obj`` (ou un objet dont elle dépend) et se charge
+    de recalculer la pièce à la fin de l'édition ; faux sans interface ou sans ce contrat."""
+    view = getattr(getattr(obj, "ViewObject", None), "Proxy", None)
+    gate = getattr(view, "defers_recompute", None)
+    return bool(gate()) if callable(gate) else False
 
 
 def source_solid(obj: DocumentObject) -> Any:
@@ -245,6 +278,25 @@ def shaped_form(obj: DocumentObject) -> LocalForm:
     with translated_errors():
         Dimensions(*form.extents)
     return form
+
+
+def initialize_reference(obj: DocumentObject) -> bool:
+    """Référence du dessin de ``obj`` absente (document d'avant l'ADR 0074) : le dessin tel qu'il
+    est enregistré, lu dans sa source, est pris pour référence dès l'ouverture. Sinon, une esquisse
+    modifiée avant le premier contrôle de l'atelier serait prise pour référence et la réparation
+    ne verrait rien à faire. Rien pour une copie liée (sa référence est celle de sa source), ni si
+    la source est illisible (le contrôle de l'atelier l'initialisera). Vrai si elle est écrite."""
+    from freecad.menuiserie.features.drawn_reference import accept_reference
+    from freecad.menuiserie.features.repeat import is_copy
+
+    if read_bounds(obj, SOURCE_BOUNDS) is not None or is_copy(obj):
+        return False
+    try:
+        form = shaped_form(obj)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return False  # source absente ou refusée : l'état de la pièce le dira au recalcul
+    write_bounds(obj, DRAWN_BOUNDS, Bounds(*form.bounds))
+    return accept_reference(obj)
 
 
 def signature_of(obj: DocumentObject) -> ShapeSignature:

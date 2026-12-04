@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 
@@ -41,7 +42,7 @@ def test_page_de_vue_eclatee(bureau: Bureau) -> None:
     original = drawing.global_box(drawing.drawing_sources(bureau.doc, [bureau.furniture]))
     assert shape.Shape.BoundBox.XLength > original.XLength
     assert shape.Shape.BoundBox.ZLength > original.ZLength
-    assert all(view.isValid() and "Invalid" not in view.State for view in page.Views)
+    assert all(view.isValid() and not objet_casse(view) for view in page.Views)
     assert stale_or_invalid(bureau.doc) == []
 
 

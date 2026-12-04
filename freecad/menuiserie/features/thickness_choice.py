@@ -153,7 +153,7 @@ class ThicknessEdit:
         self.messages: list[str] = []  # vue rapport : saisie écrite telle quelle par probe
         # en dernier : rien ne peut plus échouer une fois les liaisons de l'ensemble mises de côté
         self._freedom = MemberFreedom(part)
-        self._free = self._freedom.furniture
+        self._free = self._freedom.furnitures
 
     @property
     def parts(self) -> list[DocumentObject]:

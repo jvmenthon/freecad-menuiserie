@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     OUI,
@@ -117,16 +118,17 @@ class Suppression(unittest.TestCase):
 
     def test_brute_supprimee_malgre_l_avertissement(self) -> None:
         """Brute supprimée depuis l'arbre, « Oui » à l'avertissement de FreeCAD (dépendances) :
-        l'assemblage passe en erreur avec un message clair, l'interface ne lève rien d'autre ;
-        Ctrl+Z répare."""
+        l'assemblage est défait avec un message clair, sans erreur FreeCAD (ADR 0077), l'interface
+        ne lève rien d'autre ; Ctrl+Z répare."""
         avant = self.noms()
         self.assertEqual(len(supprimer(self.hote, OUI)), 1)
         self.doc.recompute()
-        self.assertIn("Invalid", self.assemblage.State)
+        self.assertTrue(objet_casse(self.assemblage))
         rapport = vue_rapport()
-        self.assertIn(INCOMPLET, rapport)
-        # Le panneau « Structure » se rafraîchit sans erreur : seule la trace de l'assemblage
-        # incomplet (``ValueError``) est admise.
+        self.assertIn(INCOMPLET, raison_casse(self.assemblage))
+        self.assertNotIn(INCOMPLET, rapport)
+        # Le panneau « Structure » se rafraîchit sans erreur : seule la trace de la pièce usinée
+        # sans brute (``ValueError``) est admise.
         self.assertNotIn("TypeError", rapport)
         self.assertNotIn("structure_", rapport)
         self.annuler_et_verifier(avant)

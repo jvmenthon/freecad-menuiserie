@@ -15,6 +15,7 @@ import pytest
 from freecad.menuiserie.core.cutlist import HardwareKind
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.part_model import Allowances
+from tests.etat_objets import objet_casse, objet_invalide
 from tests.integration.aides import touched_names
 from tests.integration.bureau import LAYOUT, Bureau
 from tests.integration.cadre import Cadre, placement
@@ -354,7 +355,7 @@ def test_piece_en_erreur_n_interrompt_pas_la_liste(document: Any) -> None:
     broken, fine = part(document, "Cassée"), part(document, "Bonne")
     broken.Length = 0
     document.recompute()
-    assert not broken.isValid()
+    assert objet_invalide(broken) or objet_casse(broken)
     cut_list = api.cut_list_of(document)
     assert quantities(cut_list) == {"Bonne": 1}
     [notice] = cut_list.warnings
@@ -368,7 +369,7 @@ def test_forme_usinee_invalide_ajouts_nuls_et_avertissement(cadre: Cadre) -> Non
     cadre.parts["T1"].Placement = placement(5000, 5000)  # l'assemblage ne tient plus
     cadre.doc.recompute()
     machined = cadre.machined("T1")
-    assert "Invalid" in machined.State or "Touched" in machined.State
+    assert not objet_casse(machined)  # ADR 0077 : recalculée, forme d'avant gardée
     cut_list = api.cut_list_of(cadre.doc)
     # T1 (ajouts nuls faute de forme valide) et T2 (sans assemblage) se regroupent.
     assert line_of(cut_list, "T1").marks == ("T1", "T2")

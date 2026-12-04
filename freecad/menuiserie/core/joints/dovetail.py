@@ -37,6 +37,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._dovetail_oblique import oblique_dovetail_plan
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
 
@@ -102,7 +103,7 @@ class DovetailValues:
     tails: tuple[tuple[float, float], ...]
 
 
-class DovetailStrategy:
+class DovetailStrategy(ContactLinks):
     """Queues de largeur égale entre des griffes de largeur ``p`` côté pointe (griffes des
     bords comprises, droites du côté du bord), flancs inclinés de l'angle choisi ; 3 queues
     environ par largeur de trois épaisseurs."""

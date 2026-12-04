@@ -34,6 +34,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._dowels_oblique import oblique_dowel_plan, oblique_reach
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
 from freecad.menuiserie.core.joints._spacing import (
@@ -126,7 +127,7 @@ class DowelValues:
         return self.dowel_length - self.host_depth
 
 
-class DowelStrategy:
+class DowelStrategy(ContactLinks):
     """Tourillons Ø ≤ ½ épaisseur, à 2 Ø du bord, entraxe maximal réglable (128 mm par défaut)."""
 
     kind: ClassVar[JointKind] = JointKind.DOWELS

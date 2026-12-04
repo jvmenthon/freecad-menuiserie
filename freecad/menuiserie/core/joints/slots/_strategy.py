@@ -19,6 +19,7 @@ from freecad.menuiserie.core.joints._base import (
     JointPlan,
     mm_text,
 )
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._profile import ContactFrame, contact_frame
 from freecad.menuiserie.core.joints._slot_shapes import half_stadium, rounded_rectangle
 from freecad.menuiserie.core.joints._spacing import positions, spaced_count, spacing_of
@@ -40,7 +41,7 @@ from freecad.menuiserie.core.joints.slots._params import (
 )
 
 
-class _SlotStrategy:
+class _SlotStrategy(ContactLinks):
     """Mortaises plates centrées sur le contact ; les sous-classes fournissent le commerce et la
     forme des logements."""
 

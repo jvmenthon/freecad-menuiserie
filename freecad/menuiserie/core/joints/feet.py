@@ -32,6 +32,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._footprint import fit_centers
+from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.joints.dowels import positions
 
 __all__ = ["FOOT_MATERIALS", "FootParams", "FootStrategy", "FootValues"]
@@ -110,6 +111,13 @@ class FootStrategy:
         """Valeurs effectives : distance au bord et centres des pieds."""
         _underside(host)
         return _checked(host, params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: FootParams
+    ) -> tuple[LocalLink, ...]:
+        """Aucun lien : les pieds sont rapportés sous une seule pièce."""
+        del host, guest, params
+        return ()
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: FootParams) -> JointPlan:
         """Pieds en bois : logement de tige percé et tige rapportée. Pieds en plastique (vissés,

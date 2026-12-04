@@ -75,6 +75,7 @@ AUTRE_SELECTION = frozenset(
         "Menuiserie_RepeatEdit",
         "Menuiserie_RepeatDissociate",
         "Menuiserie_ShapedPart",
+        "Menuiserie_RepairJoints",  # une pièce en bois dont le dessin a changé (S24)
     }
 )
 AVEC_PREREQUIS = ASSEMBLAGES | UNE_PIECE | DES_PIECES | AUTRE_SELECTION

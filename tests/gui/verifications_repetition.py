@@ -24,6 +24,7 @@ from freecad.menuiserie.features import repeat
 from freecad.menuiserie.features.repeat_joints import origin_of
 from freecad.menuiserie.gui import dissociate_confirm
 from tests.commandes_repetition import COMMANDES_REPETITION
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_ensemble import lancer, pieces_du_bureau
 from tests.gui.verifications_panneau import (
     annuler,
@@ -252,7 +253,11 @@ def _apercu_puis_ok(doc: Any) -> list[str]:
         *ecarts("nombre", rep.Count, 5),
         *ecarts("entrées", doc.UndoNames, ["Répéter"]),
         *ecarts("ViewProvider", declaration_classe(rep), VP_REPETITION),
-        *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+        *ecarts(
+            "objets invalides",
+            [o.Name for o in doc.Objects if objet_invalide(o)],
+            [],
+        ),
     ]
     doc.undo()
     return problemes + ecarts("annulé en un bloc", [o.Name for o in doc.Objects], [barreau.Name])
@@ -552,7 +557,11 @@ def _modifier_le_nombre(doc: Any) -> list[str]:
         *ecarts("copies", len(copies_de(rep)), 6),
         *ecarts("nombre", rep.Count, 6),
         *ecarts("entrées", doc.UndoNames, ["Modifier la répétition"]),
-        *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+        *ecarts(
+            "objets invalides",
+            [o.Name for o in doc.Objects if objet_invalide(o)],
+            [],
+        ),
     ]
 
 

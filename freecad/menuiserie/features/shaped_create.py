@@ -15,11 +15,14 @@ from typing import Any, Final
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.drawn_bounds import Bounds
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.materials import Material
 from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.shaped import Axes
 from freecad.menuiserie.core.text import quoted_value
+from freecad.menuiserie.features.drawn_bounds_store import write_bounds
+from freecad.menuiserie.features.drawn_reference import DRAWN_BOUNDS, accept_reference
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.library import get_library
@@ -179,6 +182,8 @@ def _build(
     for name, value in zip(("Length", "Width", "Thickness"), plan.form.extents, strict=True):
         setattr(obj, name, value)
     obj.Placement = _placement_of(obj, source, plan.form.frame)
+    write_bounds(obj, DRAWN_BOUNDS, Bounds(*plan.form.bounds))  # référence initiale (ADR 0074)
+    accept_reference(obj)
     with proxy.synchronizing():  # le libellé est celui du repère (J6b), posé une seule fois
         obj.Mark = mark
         obj.Label = label_of_mark(obj, mark)
