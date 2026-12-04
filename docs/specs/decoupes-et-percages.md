@@ -24,6 +24,9 @@ planches : des découpes, du perçage. » Puis : « je veux par exemple pouvoir 
 triangle, rond, arc, etc., comme ce que propose PartDesign mais plus facile à utiliser, notamment
 sur les références avec d'autres pièces. »
 
+Puis : « je voudrais aussi pouvoir modifier une pièce directement dans la vue 3D en déplaçant des
+points ou des arêtes. »
+
 Ce que « plus facile que PartDesign » veut dire ici : **pas d'esquisse ni de contraintes à poser**
 pour les formes courantes ; une forme choisie dans une liste, ses cotes dans un panneau ; un clic
 sur une autre pièce suffit pour s'y référer (position, taille ou empreinte), sans liaison
@@ -174,6 +177,32 @@ Règles :
 - Les références restent des propriétés lisibles (`App::PropertyLinkSub`) : un utilisateur
   avancé peut aussi les remplacer par ses propres expressions.
 
+## 5 ter. Modifier la pièce dans la vue 3D (points et arêtes)
+
+Une planche reste une boîte tant qu'on ne touche pas son **contour** ; le contour est un usinage
+de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
+
+1. **Contour** : polygone fermé de points (u, v), créé égal au rectangle de la face. Ce qui sort
+   du contour est enlevé sur toute l'épaisseur (pièce chantournée, pied fuselé, pignon, plateau
+   à pans coupés). Chaque côté peut être droit ou en **arc** (flèche).
+2. **Poignées dans la vue 3D** (même rendu que les poignées en étiquettes, ADR 0068) :
+   - **point** : glisser un sommet le déplace dans la face ; aimantation sur les bords, les
+     milieux et les autres pièces (ADR 0021, 0058) ; Échap annule ;
+   - **arête** : glisser un côté le décale parallèlement (ses deux points suivent) ; Ctrl + glisser
+     le **cintre** (côté en arc, flèche affichée) ;
+   - double-clic sur une arête : ajoute un point au milieu ; Suppr sur un point : le retire.
+   Les cotes du point déplacé s'affichent en direct, saisissables au clavier.
+3. **Cotes ancrées** : chaque point garde une référence début / centre / fin sur u et v (§ 5) ;
+   « à 30 mm de la fin » reste vrai quand la pièce s'allonge. Un point peut se référer à une
+   autre pièce (§ 5 bis).
+4. **Débit** : inchangé, la pièce reste débitée dans sa brute (rectangle englobant) ; le plan de
+   pièce cote le contour.
+5. **Mêmes poignées pour les découpes** : les points d'une forme « Points », d'un triangle, le
+   rayon d'un rond se tirent aussi dans la vue.
+6. **Limites** : contour plan sur une grande face (pas de déformation hors du plan, pas de pièce
+   vrillée) ; contour qui se recoupe refusé (message, dernière forme valide gardée) ; pièce
+   en bois de forme libre : on modifie son esquisse dans Sketcher, pas de poignées (lot U-f).
+
 ## 6. Modèle (ADR 0079)
 
 - **Objet `PartMachining`** (`Part::FeaturePython`, type `Menuiserie::PartMachining`, nom affiché
@@ -254,6 +283,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
+| **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
 | **U-f** | découpe libre par esquisse ; faces natives des pièces en bois | U-c |
 | plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |
 
@@ -280,5 +310,7 @@ Claude et CI verte avant d'annoncer une PR prête.
   pièce seulement).
 - **Q7. CNC.** As-tu une machine à commande numérique, et dans quel format faudrait-il exporter
   (DXF par face, autre) ? ★ hors périmètre de ce jalon.
+- **Q9. Modifier dans la vue 3D (§ 5 ter).** ★ contour plan modifiable par points et arêtes, sur
+  une grande face ; ou aussi sur les chants (ex. dessus de pied en biais vu de côté), plus tard.
 - **Q8. Profils sur les arêtes d'une découpe** (arrondir le bord d'une lumière) : ★ plus tard ;
   ou dans ce jalon (demande un ADR de plus).

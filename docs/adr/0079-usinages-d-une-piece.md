@@ -45,7 +45,7 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
 
 1. **Objet** `PartMachining` (`Part::FeaturePython`, type `Menuiserie::PartMachining`,
    « Usinage ») : un usinage d'une famille (trou, trou lamé, trou fraisé, lumière, encoche,
-   découpe de bord, rainure arrêtée, coin, empreinte, découpe libre), série comprise, lié à une
+   découpe de bord, rainure arrêtée, coin, empreinte, découpe libre, **contour**), série comprise, lié à une
    pièce **brute** (`Part`). Forme vide ; `execute()` ne vérifie que ses bornes.
 2. **Pièce usinée** : nouvelle liste `Machinings` (lecture seule), `MachinedPart` en `Version` 3,
    liste vide à la migration. Ordre : `brute − bande − profils − trims, + ajouts − enlèvements
@@ -65,6 +65,11 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
    `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 1,
    noms de propriétés et valeurs d'énumération jamais renommés.
+
+7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
+   la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des
+   cotes ancrées. Les poignées de la vue 3D n'écrivent que ces propriétés, dans une transaction
+   (annulable), jamais la forme. Aucune nouvelle sorte de pièce.
 
 ## Conséquences
 
