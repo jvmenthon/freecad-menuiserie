@@ -1,11 +1,7 @@
----
-applyTo: "freecad/**/*.py,tests/**/*.py,tools/**/*.py"
----
-
 # Revue du code Python de l'atelier « Menuiserie » (FreeCAD ≥ 1.1)
 
 Classe chaque point **[Bloquant]**, **[Majeur]** ou **[Mineur]** (voir
-`.github/copilot-instructions.md`) et rédige en français.
+`docs/revue/criteres-de-revue.md`) et rédige en français.
 
 ## Règles FreeCAD (`CONTRIBUTING.md`)
 
