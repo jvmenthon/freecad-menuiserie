@@ -2,7 +2,8 @@
 """Taille initiale d'une nouvelle pièce limitée par la collision avec les autres pièces.
 
 À l'ouverture du panneau de création, les cotes par défaut (ou étirées par l'accrochage) sont
-ramenées au jeu libre avant les autres pièces de bois du document (:func:`limit_initial_size`) ;
+ramenées au jeu libre avant les autres pièces de bois du document (:func:`limit_initial_size`) :
+la pièce s'arrête à la première pièce qu'elle rencontre, même si elle en touche déjà une au départ ;
 ensuite le menuisier saisit ce qu'il veut. Aucun import de ``FreeCADGui``.
 """
 
@@ -33,7 +34,7 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         return False
     current = dimensions_of(obj)
 
-    def is_free(dimensions: Dimensions) -> bool:
+    def hits(dimensions: Dimensions) -> frozenset[int]:
         result = snap(
             dimensions,
             session.orientation,
@@ -43,9 +44,9 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         )
         box = Part.makeBox(dimensions.length, dimensions.width, dimensions.thickness)
         box.Placement = to_placement(result.placement)
-        return not any(_overlaps(box, shape) for shape in others)
+        return frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
 
-    limited = limit_dimensions(current, is_free)
+    limited = limit_dimensions(current, hits)
     if limited == current:
         return False
     changed = False

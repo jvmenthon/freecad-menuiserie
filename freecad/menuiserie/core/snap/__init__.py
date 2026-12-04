@@ -10,7 +10,7 @@ import de FreeCAD ni de Qt.
 from __future__ import annotations
 
 from freecad.menuiserie.core.snap._frames import tangent_frame, turned_in_place
-from freecad.menuiserie.core.snap._limit import DimensionsFree, limit_dimensions
+from freecad.menuiserie.core.snap._limit import DimensionsHits, limit_dimensions
 from freecad.menuiserie.core.snap._model import (
     EdgeTarget,
     FaceTarget,
@@ -41,7 +41,7 @@ from freecad.menuiserie.core.snap._solve import MAX_TARGETS, snap
 
 __all__ = [
     "MAX_TARGETS",
-    "DimensionsFree",
+    "DimensionsHits",
     "EdgeTarget",
     "FaceTarget",
     "Frame",
