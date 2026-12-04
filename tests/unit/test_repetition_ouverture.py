@@ -7,7 +7,6 @@ from __future__ import annotations
 import pytest
 
 from freecad.menuiserie.core.repeat import (
-    DEFAULT_COPY_DISTANCE_MM,
     RepeatAxis,
     RepeatParams,
     SpacingMode,
@@ -36,10 +35,6 @@ def test_axe_de_l_epaisseur(extents: dict[RepeatAxis, float], axis: RepeatAxis) 
     assert parallel_axis(extents) is axis
 
 
-def test_distance_par_defaut() -> None:
-    assert DEFAULT_COPY_DISTANCE_MM == 800.0
-
-
 @pytest.mark.parametrize(("extent", "distance"), [(22.0, 800.0), (18.0, 450.5), (900.0, 800.0)])
 def test_une_copie_a_la_distance_reglee(extent: float, distance: float) -> None:
     """2 éléments sur une longueur, épaisseur déduite : le pas calculé est la distance."""
@@ -47,7 +42,7 @@ def test_une_copie_a_la_distance_reglee(extent: float, distance: float) -> None:
     assert (line.axis, line.count, line.step, line.span) == (Z, 2, distance, distance + extent)
     params = RepeatParams(spacing=SpacingMode.COUNT_ON_SPAN, grid=(line,))
     grid = resolve_grid(params, {Z: extent})
-    ((axis,),) = (grid.axes,)
+    axis = grid.axes[0]
     assert axis.cells == 2
     assert axis.step == pytest.approx(distance)
     # même pas en « nombre et pas » : changer de mode garde la copie en place

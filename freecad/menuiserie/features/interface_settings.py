@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from freecad.menuiserie.core.cutlist import DEFAULT_MARK_PREFIX
+from freecad.menuiserie.core.repeat import DEFAULT_COPY_DISTANCE_MM
 from freecad.menuiserie.features import settings as config
 from freecad.menuiserie.kit.config.folder import absolute_path
 
@@ -35,8 +36,13 @@ def handle_step() -> float:
 
 
 def copy_distance() -> float:
-    """Distance (mm) de la copie proposée à l'ouverture de « Répéter » (jv, 2026-12-04)."""
-    return float(config.settings().value(config.COPY_DISTANCE))
+    """Distance (mm) de la copie proposée à l'ouverture de « Répéter » (jv, 2026-12-04) ; celle
+    par défaut si les préférences sont illisibles (un confort ne doit pas empêcher d'ouvrir le
+    panneau ; une valeur hors bornes est déjà ramenée au défaut par le catalogue)."""
+    try:
+        return float(config.settings().value(config.COPY_DISTANCE))
+    except (TypeError, ValueError, RuntimeError):
+        return DEFAULT_COPY_DISTANCE_MM
 
 
 def structure_auto_open() -> bool:

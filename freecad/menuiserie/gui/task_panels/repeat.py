@@ -9,7 +9,6 @@ n'est qu'un avertissement. Champs : norme « Entrées utilisateur » (``CONTRIBU
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 from functools import partial
 from operator import attrgetter
@@ -22,7 +21,6 @@ from PySide import QtGui
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
-    DEFAULT_COPY_DISTANCE_MM,
     NO_AXIS,
     RepeatAxis,
     RepeatError,
@@ -92,16 +90,6 @@ _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter « {label} »")
 _PIECES: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} pièces")
 _WARNING_STYLE: Final = "color: #b35c00;"
 _AXES: Final = (RepeatAxis.X, RepeatAxis.Y, RepeatAxis.Z)
-
-
-def _copy_distance() -> float:
-    """Distance réglée de la copie proposée ; celle par défaut si le réglage est illisible (un
-    confort ne doit pas empêcher d'ouvrir le panneau)."""
-    try:
-        distance = copy_distance()
-    except (TypeError, ValueError, RuntimeError):
-        return DEFAULT_COPY_DISTANCE_MM
-    return distance if math.isfinite(distance) and distance > 0.0 else DEFAULT_COPY_DISTANCE_MM
 
 
 class RepeatTaskPanel(TransactionTaskPanel):
@@ -218,12 +206,12 @@ class RepeatTaskPanel(TransactionTaskPanel):
         (800 mm par défaut), sur l'axe de l'épaisseur des pièces (jv, 2026-12-04) ; les autres
         axes inactifs, au pas de la cote des pièces."""
         self._spacing.setCurrentIndex(self._spacing.findData(SpacingMode.COUNT_ON_SPAN.value))
-        extents = {axis: self._default_step(axis) for axis in _AXES}
+        sizes = {axis: self._default_step(axis) for axis in _AXES}  # cotes des pièces par axe
         for axis, row in self._rows.items():
-            row.load(None, extents[axis])
-        axis = self._opening_axis = parallel_axis(extents)
-        line = opening_line(axis, extents[axis], _copy_distance())
-        self._rows[axis].load(line, extents[axis])
+            row.load(None, sizes[axis])
+        axis = self._opening_axis = parallel_axis(sizes)
+        line = opening_line(axis, sizes[axis], copy_distance())
+        self._rows[axis].load(line, sizes[axis])
 
     def _load(self, repeat: DocumentObject) -> None:
         self._spacing.setCurrentIndex(self._spacing.findData(str(repeat.Spacing)))
