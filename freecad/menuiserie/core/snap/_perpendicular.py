@@ -11,12 +11,18 @@ nouvelle pièce s'appuie sur la face.
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.geometry import Matrix3, Vec3, squared_rotation
+from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Matrix3, Vec3, squared_rotation
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
-from freecad.menuiserie.core.snap._model import Orientation, product
-from freecad.menuiserie.core.vectors import cross
+from freecad.menuiserie.core.snap._model import Frame, Orientation, product
+from freecad.menuiserie.core.vectors import cross, dot
 
-__all__ = ["along_edge", "face_section", "footprint", "perpendicular_orientation"]
+__all__ = [
+    "along_edge",
+    "face_section",
+    "footprint",
+    "owner_aligned_frame",
+    "perpendicular_orientation",
+]
 
 _LENGTH, _WIDTH, _THICKNESS = 0, 1, 2
 _NORMAL_ROW = 2  # ligne « normale sortante » du repère d'appui
@@ -57,6 +63,28 @@ def perpendicular_orientation(support: Matrix3, owner: Matrix3) -> Orientation |
     rows = [[axis.component(row) for axis in axes] for row in range(3)]
     x, y, z = (Vec3.of(row) for row in rows)
     return Orientation(((x.x, x.y, x.z), (y.x, y.y, y.z), (z.x, z.y, z.z)))
+
+
+def owner_aligned_frame(frame: Frame, owner: Matrix3) -> Frame | None:
+    """``frame`` tourné autour de sa normale pour que ses axes x et y suivent ceux de la pièce de
+    rotation ``owner`` (repère local → document) qui porte la face.
+
+    Le repère d'une face non rectangulaire (pièce dessinée à arête oblique) suit le rectangle
+    englobant le plus serré, souvent en biais avec la pièce ; la pièce perpendiculaire, elle, se
+    pose d'équerre avec la pièce. ``None`` si la normale ne suit aucun axe de la pièce (face en
+    biais avec elle : rien à redresser) ou si le repère est déjà d'équerre."""
+    columns = [_column(owner, i) for i in range(3)]
+    normal_axis = next(
+        (i for i, axis in enumerate(columns) if abs(dot(axis, frame.z)) >= 1.0 - ANGLE_TOLERANCE),
+        None,
+    )
+    if normal_axis is None:
+        return None
+    in_plane = [axis for i, axis in enumerate(columns) if i != normal_axis]
+    if any(abs(dot(axis, frame.x)) >= 1.0 - ANGLE_TOLERANCE for axis in in_plane):
+        return None
+    x = in_plane[0]
+    return Frame(frame.origin, x, cross(frame.z, x), frame.z)
 
 
 def face_section(

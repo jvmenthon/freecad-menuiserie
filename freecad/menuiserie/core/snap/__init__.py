@@ -34,6 +34,7 @@ from freecad.menuiserie.core.snap._perpendicular import (
     along_edge,
     face_section,
     footprint,
+    owner_aligned_frame,
     perpendicular_orientation,
 )
 from freecad.menuiserie.core.snap._solve import MAX_TARGETS, snap
@@ -58,6 +59,7 @@ __all__ = [
     "footprint",
     "initial_orientation",
     "limit_dimensions",
+    "owner_aligned_frame",
     "perpendicular_orientation",
     "snap",
     "source_orientation",
