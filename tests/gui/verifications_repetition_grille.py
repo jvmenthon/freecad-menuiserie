@@ -61,7 +61,7 @@ def _grille_4_x_3(doc: Any) -> list[str]:
             1,
         ),
         *ecarts(
-            "X seul à l'ouverture",
+            "X seul après rétablissement",
             [widget(form, f"axis{a}").isChecked() for a in "XYZ"],
             [True, False, False],
         ),

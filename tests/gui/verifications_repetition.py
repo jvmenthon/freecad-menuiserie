@@ -278,9 +278,25 @@ def _annule(doc: Any) -> list[str]:
     ]
 
 
+def _annule_a_l_ouverture(doc: Any) -> list[str]:
+    barreau = source(doc)
+    lancer(REPETER, barreau)  # copie proposée, sans autre réglage
+    if panneau() is None:
+        return ["panneau « Répéter » non ouvert"]
+    annuler()
+    return [
+        *ecarts("aucune copie", [o.Name for o in doc.Objects], [barreau.Name]),
+        *ecarts("aucune entrée", doc.UndoNames, []),
+        *ecarts("panneau fermé", panneau() is None, True),
+    ]
+
+
 def verifier_annulation() -> list[str]:
-    """« Annuler » : aucune copie, aucune répétition, aucune entrée d'annulation."""
-    return avec_document("VerifRepetitionAnnule", _annule)
+    """« Annuler » : aucune copie, aucune répétition, aucune entrée d'annulation (après un réglage
+    et juste après l'ouverture, copie proposée comprise)."""
+    return avec_document("VerifRepetitionAnnule", _annule) + avec_document(
+        "VerifRepetitionAnnuleOuverture", _annule_a_l_ouverture
+    )
 
 
 # --- R15 : refus et avertissement -----------------------------------------------------------

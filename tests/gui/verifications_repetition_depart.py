@@ -95,7 +95,7 @@ def _essai_epaisseur(doc: Any) -> list[str]:
     form = panneau()
     if form is None:
         return ["panneau « Répéter » non ouvert"]
-    sur_x(form)  # annule le choix d'ouverture (son axe serait Y), X seul actif
+    sur_x(form)  # annule le choix d'ouverture (sur Z), X seul actif
     choisir_sur_x(doc, form, proche, 250.0)
     problemes = [
         *ecarts("trop proche : case décochée", case(form), False),

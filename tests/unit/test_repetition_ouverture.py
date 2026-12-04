@@ -28,6 +28,7 @@ X, Y, Z = RepeatAxis.X, RepeatAxis.Y, RepeatAxis.Z
         ({X: 20.0, Y: 20.0, Z: 300.0}, X),  # égalité : X d'abord
         ({X: 50.0, Y: 20.0, Z: 20.0}, Y),  # égalité : Y avant Z
         ({}, X),
+        ({X: 18.0, Y: 18.0, Z: 0.0}, Z),  # cote nulle : la plus petite
         ({Z: 10.0}, Z),
     ],
 )
@@ -52,3 +53,10 @@ def test_une_copie_a_la_distance_reglee(extent: float, distance: float) -> None:
     # même pas en « nombre et pas » : changer de mode garde la copie en place
     same = resolve_grid(RepeatParams(spacing=SpacingMode.COUNT_AND_STEP, grid=(line,)), {Z: extent})
     assert same.axes[0].step == pytest.approx(distance)
+
+
+@pytest.mark.parametrize("distance", [0.0, -5.0])
+def test_distance_invalide_refusee(distance: float) -> None:
+    line = opening_line(Z, 22.0, distance)
+    with pytest.raises(ValueError):
+        resolve_grid(RepeatParams(spacing=SpacingMode.COUNT_ON_SPAN, grid=(line,)), {Z: 22.0})

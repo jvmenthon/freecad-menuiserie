@@ -9,6 +9,7 @@ n'est qu'un avertissement. Champs : norme « Entrées utilisateur » (``CONTRIBU
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from functools import partial
 from operator import attrgetter
@@ -21,6 +22,7 @@ from PySide import QtGui
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
+    DEFAULT_COPY_DISTANCE_MM,
     NO_AXIS,
     RepeatAxis,
     RepeatError,
@@ -35,11 +37,11 @@ from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.interface_settings import copy_distance
-from freecad.menuiserie.features.repeat import sources_of, stored_lines
+from freecad.menuiserie.features.repeat import repeat_of, sources_of, stored_lines
 from freecad.menuiserie.features.repeat_copies import resolve_for, source_extent, source_extents
 from freecad.menuiserie.features.repeat_coplanar import axis_indices
 from freecad.menuiserie.features.repeat_joints import hand_joints_warning, not_copied_warning
-from freecad.menuiserie.features.repeat_stop import Stops, bounded_params, stored_stops
+from freecad.menuiserie.features.repeat_stop import Stop, Stops, bounded_params, stored_stops
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     DeletionWatcher,
@@ -92,6 +94,16 @@ _WARNING_STYLE: Final = "color: #b35c00;"
 _AXES: Final = (RepeatAxis.X, RepeatAxis.Y, RepeatAxis.Z)
 
 
+def _copy_distance() -> float:
+    """Distance réglée de la copie proposée ; celle par défaut si le réglage est illisible (un
+    confort ne doit pas empêcher d'ouvrir le panneau)."""
+    try:
+        distance = copy_distance()
+    except (TypeError, ValueError, RuntimeError):
+        return DEFAULT_COPY_DISTANCE_MM
+    return distance if math.isfinite(distance) and distance > 0.0 else DEFAULT_COPY_DISTANCE_MM
+
+
 class RepeatTaskPanel(TransactionTaskPanel):
     """Réglage d'une répétition et aperçu en direct, dans la transaction ouverte par la commande
     (création : ``repeat`` est ``None``, ``sources`` les pièces à répéter) ou par
@@ -123,6 +135,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         self._captions: dict[str, Widget] = {}
         self._build()
         self._stops.settle_with(self._deduct, partial(attrgetter("_refused", "_overlapping"), self))
+        self._stops.ignore_with(self._own_copy)
         self._snap = FieldSnap(
             field for row in self._rows.values() for field in (row.step, row.span)
         )  # aimant des flèches du pas et de la longueur (ADR 0058)
@@ -209,7 +222,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         for axis, row in self._rows.items():
             row.load(None, extents[axis])
         axis = self._opening_axis = parallel_axis(extents)
-        line = opening_line(axis, extents[axis], copy_distance())
+        line = opening_line(axis, extents[axis], _copy_distance())
         self._rows[axis].load(line, extents[axis])
 
     def _load(self, repeat: DocumentObject) -> None:
@@ -248,6 +261,11 @@ class RepeatTaskPanel(TransactionTaskPanel):
         """Répétition du panneau (créée par l'aperçu, ou modifiée), ``None`` avant la première."""
         name = self._repeat_name
         return self.doc.getObject(name) if name is not None else None
+
+    def _own_copy(self, stop: Stop) -> bool:
+        """Vrai si la butée cliquée est une copie de la répétition du panneau (aperçu)."""
+        repeat = self._repeat()
+        return repeat is not None and repeat_of(stop.obj) == repeat
 
     def _spacing_mode(self) -> SpacingMode:
         return SpacingMode(str(self._spacing.itemData(self._spacing.currentIndex())))

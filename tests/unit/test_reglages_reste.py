@@ -336,6 +336,9 @@ def test_distance_de_copie_lue_a_l_usage(modules: Modules) -> None:
     assert modules.interface.copy_distance() == 800.0
     modules.values.set(modules.config.COPY_DISTANCE, 450.0)
     assert modules.interface.copy_distance() == 450.0
+    for bad in (-5.0, 1e12, float("nan")):
+        modules.config.group.SetFloat(modules.config.COPY_DISTANCE, bad)
+        assert modules.interface.copy_distance() == 800.0, bad
 
 
 def test_pas_de_rotation_lu_a_l_usage(modules: Modules) -> None:
