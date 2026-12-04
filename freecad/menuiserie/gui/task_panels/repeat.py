@@ -22,17 +22,19 @@ from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
     NO_AXIS,
-    AxisRepeat,
     RepeatAxis,
     RepeatError,
     RepeatParams,
     SpacingMode,
     axis_index,
+    opening_line,
+    parallel_axis,
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.features.interface_settings import copy_distance
 from freecad.menuiserie.features.repeat import sources_of, stored_lines
 from freecad.menuiserie.features.repeat_copies import resolve_for, source_extent, source_extents
 from freecad.menuiserie.features.repeat_coplanar import axis_indices
@@ -84,7 +86,6 @@ FORM_NAME: Final = "RepeatTaskPanel"
 ICON: Final = "Menuiserie_Repeat.svg"
 CREATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter")
 EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier la répétition")
-DEFAULT_COUNT: Final = 1  # copies proposées à l'ouverture (2 éléments sur X)
 _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter « {label} »")
 _PIECES: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} pièces")
 _WARNING_STYLE: Final = "color: #b35c00;"
@@ -111,6 +112,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         self._refused = self._overlapping = False  # saisie refusée, copies qui se chevauchent
         self._steps_edited: set[RepeatAxis] = set()  # pas saisis : ils ne suivent plus la cote
         self._coplanar = CoplanarCues()  # faces des copies au ras d'une voisine (ADR 0058)
+        self._opening_axis = RepeatAxis.X  # axe de la copie proposée à la création
         self.form = QtGui.QWidget()
         self.form.setObjectName(FORM_NAME)
         self.form.setWindowIcon(QtGui.QIcon(icon_path(ICON)))
@@ -128,12 +130,14 @@ class RepeatTaskPanel(TransactionTaskPanel):
         for row in self._rows.values():
             for field in (row.step, row.span):
                 self._snap.note(field, float(field.property("rawValue")))
-        self._connect()  # création : aucune copie avant la première saisie (demande de jv)
+        self._connect()
         if repeat is not None:  # modification : faces déjà au ras montrées dès l'ouverture
             axes = axis_indices(line.axis for line in stored_lines(repeat))
             self._coplanar.show(repeat, self._sources_now(), axes)
-        if repeat is None:
-            self._stops.pick_auto()  # le premier clic dans la vue 3D est la butée
+        else:  # création : copie parallèle proposée tant qu'aucune butée n'est choisie
+            self._update()
+            if not self.closed:
+                self._stops.pick_auto(self._opening_axis)  # le premier clic donne la butée
 
     # --- Construction ---------------------------------------------------------------------
 
@@ -197,15 +201,16 @@ class RepeatTaskPanel(TransactionTaskPanel):
             self._show_rows()
 
     def _defaults(self) -> None:
-        """« Nombre sur une longueur », X actif avec ``DEFAULT_COUNT`` copies, Y et Z inactifs ;
-        pas = cote des pièces."""
+        """« Nombre sur une longueur » et une copie parallèle à l'original, à la distance réglée
+        (800 mm par défaut), sur l'axe de l'épaisseur des pièces (jv, 2026-12-04) ; les autres
+        axes inactifs, au pas de la cote des pièces."""
         self._spacing.setCurrentIndex(self._spacing.findData(SpacingMode.COUNT_ON_SPAN.value))
+        extents = {axis: self._default_step(axis) for axis in _AXES}
         for axis, row in self._rows.items():
-            row.load(None, self._default_step(axis))
-        step = self._default_step(RepeatAxis.X)
-        cells = DEFAULT_COUNT + 1
-        line = AxisRepeat(RepeatAxis.X, cells, step, round(step * cells, 6))
-        self._rows[RepeatAxis.X].load(line, step)
+            row.load(None, extents[axis])
+        axis = self._opening_axis = parallel_axis(extents)
+        line = opening_line(axis, extents[axis], copy_distance())
+        self._rows[axis].load(line, extents[axis])
 
     def _load(self, repeat: DocumentObject) -> None:
         self._spacing.setCurrentIndex(self._spacing.findData(str(repeat.Spacing)))

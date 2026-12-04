@@ -109,6 +109,9 @@ class Repetition(Etapes):
         self.assertFalse(commande_active(DISSOCIER), "« Dissocier » actif sur l'original")
         lancer(REPETER)
         form = formulaire(PANNEAU_REPETITION)
+        for axe in "XYZ":  # copie proposée sur l'axe de l'épaisseur (jv, 2026-12-04) : X seul
+            if enfant(form, f"axis{axe}").isChecked() != (axe == "X"):
+                cliquer(enfant(form, f"axis{axe}"))
         choisir(enfant(form, "spacing"), NOMBRE_ET_PAS)
         taper(enfant(form, "countX"), "4")
         taper(enfant(form, "stepX"), "100 mm")

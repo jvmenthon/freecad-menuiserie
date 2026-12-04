@@ -22,6 +22,7 @@ from freecad.menuiserie.core.part_model import (
     Allowances,
     GrainDirection,
 )
+from freecad.menuiserie.core.repeat import DEFAULT_COPY_DISTANCE_MM
 from freecad.menuiserie.features import settings_hardware as hardware
 from freecad.menuiserie.features import settings_interface as interface
 from freecad.menuiserie.features import settings_joints as joints
@@ -35,6 +36,7 @@ from freecad.menuiserie.kit.config.store import FreeCADStore, Settings
 
 __all__ = [
     "CATALOG",
+    "COPY_DISTANCE",
     "PARAM_PATH",
     "USER_LIBRARY_FOLDER",
     "USER_LIBRARY_PARAM",
@@ -94,6 +96,7 @@ GRAIN_AUTO: Final = (
 )
 SOLID_ALLOWANCES: Final = ("SolidLengthAllowance", "SolidWidthAllowance", "SolidThicknessAllowance")
 PANEL_ALLOWANCES: Final = ("PanelLengthAllowance", "PanelWidthAllowance", "PanelThicknessAllowance")
+COPY_DISTANCE: Final = "RepeatCopyDistance"
 WORKSHOP_FOLDER: Final = "WorkshopFolder"
 PROJECTS_FOLDER: Final = "ProjectsFolder"
 
@@ -168,6 +171,17 @@ def _new_parts() -> list[Setting]:
             ),
             NEW_PARTS,
             choices=(GRAIN_AUTO, GrainDirection.LENGTH.value, GrainDirection.WIDTH.value),
+        ),
+        length_setting(
+            COPY_DISTANCE,
+            DEFAULT_COPY_DISTANCE_MM,
+            QT_TRANSLATE_NOOP("Menuiserie", "Distance d'une copie"),
+            QT_TRANSLATE_NOOP(
+                "Menuiserie",
+                "« Répéter » propose une copie parallèle à cette distance, tant qu'aucune butée "
+                "n'est choisie.",
+            ),
+            NEW_PARTS,
         ),
         *_allowances(
             SOLID_ALLOWANCES,

@@ -135,10 +135,11 @@ class StopControls:
             self._rows[axis].show_stop(None, picking=True)
             self._picker.start()
 
-    def pick_auto(self) -> None:
-        """Choix à l'ouverture du panneau de création, sans axe ni butée : le premier clic dans
-        la vue 3D donne la butée et l'axe (celui où elle est le plus loin des pièces)."""
-        self.pick(RepeatAxis.X)
+    def pick_auto(self, axis: RepeatAxis = RepeatAxis.X) -> None:
+        """Choix à l'ouverture du panneau de création, sans butée (``axis`` : celui de la copie
+        proposée) : le premier clic dans la vue 3D donne la butée et l'axe (celui où elle est le
+        plus loin des pièces)."""
+        self.pick(axis)
         self._auto = True
 
     def cancel(self) -> None:

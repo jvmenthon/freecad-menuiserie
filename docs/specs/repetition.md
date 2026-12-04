@@ -303,11 +303,16 @@ peut être **calculée jusqu'à une butée** au lieu d'être saisie.
 - **Sens** (jv, 2026-11-10) : déduit de la butée, la répétition va toujours vers elle ; la case
   « Inverser » est grisée tant qu'une butée est choisie. Une butée qui chevauche l'original est
   refusée.
-- **Ouverture de « Répéter »** (jv, 2026-11-10/11) : « nombre sur une longueur », 2 éléments, aucune
-  copie et aucune butée avant le premier choix (« OK » grisé jusque-là), mais le choix de la butée
-  est déjà en cours : le premier clic dans la vue 3D donne la butée et l'axe (celui où elle est le
-  plus loin de l'original), seul actif. « Butée… » sur une ligne ou un second clic sur ce bouton
-  reprend la main.
+- **Ouverture de « Répéter »** (jv, 2026-11-10/11, revue le 2026-12-04) : « nombre sur une
+  longueur », 2 éléments. Tant qu'aucune face (butée) n'est choisie, l'aperçu montre d'emblée **une
+  copie parallèle à l'original, à 800 mm** (d'une face à la même face), le long de l'axe où les
+  pièces sont le plus minces (leur épaisseur ; à égalité X, puis Y, puis Z) ; « OK » est actif et
+  la valide telle quelle. La distance est un réglage de l'atelier (« Pièces neuves » › « Distance
+  d'une copie », `RepeatCopyDistance`) ; la longueur affichée est la distance plus l'épaisseur
+  (déduite par défaut). Le choix de la butée est déjà en cours sur cet axe : le premier clic dans
+  la vue 3D donne la butée et l'axe (celui où elle est le plus loin de l'original), seul actif, et
+  remplace la copie proposée. « Butée… » sur une ligne ou un second clic sur ce bouton reprend la
+  main.
 - **Case « Laisser un pas libre après la dernière pièce »** (jv, 2026-11-10, libellé du 2026-11-11 ;
   propriété `EndGap`) : `n` éléments partagent la longueur en `n` intervalles égaux au lieu de `n - 1` ; la dernière pièce s'arrête
   un intervalle avant la fin (ou la butée). « Déduire l'épaisseur » est alors grisée. Avec « Suivre
@@ -349,6 +354,7 @@ peut être **calculée jusqu'à une butée** au lieu d'être saisie.
 | B5 | grille à deux butées, sens inverse, butée hors du conteneur | idem |
 | B6 | enregistrer / rouvrir, annuler / rétablir, document d'avant les butées (case cochée) | idem |
 | B7 | panneau hors écran : bouton Butée, sélection simulée, case d'épaisseur, retrait, prérempli | `tests/gui/verifications_repetition_butee.py` |
+| B8 | ouverture : copie parallèle à la distance réglée (800 mm), sur l'axe de l'épaisseur, « OK » actif ; la butée la remplace | `tests/unit/test_repetition_ouverture.py`, `tests/gui/verifications_repetition.py` |
 
 ## 11. Pièces en bois (ShapedPart) répétables (demande de jv, 2026-11-12 ; ADR 0050, proposé)
 

@@ -16,7 +16,7 @@ from freecad.menuiserie import api
 from tests.gui.verifications_ensemble import lancer
 from tests.gui.verifications_panneau import avec_document, ecarts, valider
 from tests.gui.verifications_panneau_assemblage import widget
-from tests.gui.verifications_repetition import REPETER, panneau, source
+from tests.gui.verifications_repetition import REPETER, panneau, source, sur_x
 from tests.gui.verifications_repetition_butee import cliquer_dans_la_vue
 
 
@@ -95,7 +95,7 @@ def _essai_epaisseur(doc: Any) -> list[str]:
     form = panneau()
     if form is None:
         return ["panneau « Répéter » non ouvert"]
-    widget(form, "stopX").click()  # annule le choix d'ouverture (son axe serait Y)
+    sur_x(form)  # annule le choix d'ouverture (son axe serait Y), X seul actif
     choisir_sur_x(doc, form, proche, 250.0)
     problemes = [
         *ecarts("trop proche : case décochée", case(form), False),

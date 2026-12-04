@@ -7,8 +7,8 @@ paramètres validés (:class:`RepeatParams`, :class:`AxisRepeat`), nombre et pas
 (:func:`resolve` pour un axe, :func:`resolve_grid` pour la grille), cellules et décalages des copies
 (:func:`cell_offsets`, :func:`offsets`) et détection du chevauchement (:func:`overlaps`,
 :func:`overlapping_axes`, :func:`grid_overlaps`) ; longueur jusqu'à une butée (:func:`stop_span`,
-ADR 0047). Les modes cercle et trajet sont réservés dans
-le modèle (ADR 0043 et 0045).
+ADR 0047) ; copie proposée à l'ouverture (:func:`parallel_axis`, :func:`opening_line`). Les
+modes cercle et trajet sont réservés dans le modèle (ADR 0043 et 0045).
 """
 
 from freecad.menuiserie.core.repeat._compute import (
@@ -45,6 +45,11 @@ from freecad.menuiserie.core.repeat._model import (
     copy_name,
     is_copy_name,
 )
+from freecad.menuiserie.core.repeat._opening import (
+    DEFAULT_COPY_DISTANCE_MM,
+    opening_line,
+    parallel_axis,
+)
 from freecad.menuiserie.core.repeat._stop import (
     StopKind,
     farthest_axis,
@@ -54,6 +59,7 @@ from freecad.menuiserie.core.repeat._stop import (
 )
 
 __all__ = [
+    "DEFAULT_COPY_DISTANCE_MM",
     "MAX_COPIES",
     "NO_AXIS",
     "ORIGIN",
@@ -78,8 +84,10 @@ __all__ = [
     "grid_text",
     "is_copy_name",
     "offsets",
+    "opening_line",
     "overlapping_axes",
     "overlaps",
+    "parallel_axis",
     "rank_of",
     "resolve",
     "resolve_grid",

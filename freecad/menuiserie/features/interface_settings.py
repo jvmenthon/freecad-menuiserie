@@ -15,6 +15,7 @@ from freecad.menuiserie.features import settings as config
 from freecad.menuiserie.kit.config.folder import absolute_path
 
 __all__ = [
+    "copy_distance",
     "export_folder",
     "handle_step",
     "mark_prefix",
@@ -31,6 +32,11 @@ def rotation_step() -> float:
 def handle_step() -> float:
     """Pas (mm) d'une cote tirée à la souris, hors aimantation (jv, 2026-11-29)."""
     return float(config.settings().value(config.HANDLE_STEP))
+
+
+def copy_distance() -> float:
+    """Distance (mm) de la copie proposée à l'ouverture de « Répéter » (jv, 2026-12-04)."""
+    return float(config.settings().value(config.COPY_DISTANCE))
 
 
 def structure_auto_open() -> bool:
