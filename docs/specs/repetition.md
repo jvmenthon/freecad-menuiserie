@@ -55,9 +55,14 @@ Répéter une ou plusieurs pièces (avec leurs assemblages) N fois : tasseaux, l
   et Std Part compris), dans la même annulation ; une copie dissociée reste.
 - **Répétition sans copie supprimée** (jv, 2026-12-04) : quand la dernière copie liée disparaît
   (supprimée à la main, ou dissociée parce que sa source est supprimée), la répétition est
-  supprimée dans la même annulation. Les copies que la répétition supprime elle-même (nombre
-  réduit, grille changée) ne comptent pas : elle reste, même vide un instant. Limite : la copie
-  d'un ensemble supprimée seule laisse ses membres copiés, qui gardent la répétition.
+  supprimée aussi (le Std Part d'un ensemble source supprimé compte comme la source). Les copies
+  que la répétition supprime elle-même (nombre réduit, grille changée) ne comptent pas : elle
+  reste, même vide un instant. Dans l'interface, FreeCAD supprime une sélection ou le contenu
+  d'un groupe sur une liste lue d'avance : la répétition vide est donc supprimée juste après,
+  dans sa propre entrée d'annulation « Supprimer la répétition vide » (deux Ctrl+Z rendent tout) ;
+  par script, dans la même transaction. Un objet qui citait la répétition (tableur) est signalé.
+  Limite (script seulement) : `removeObject` direct d'une copie d'ensemble, sans libérer ses
+  membres comme le fait l'interface, laisse les membres copiés, qui gardent la répétition.
 - **Butée sur une pièce usinée** : la butée vise sa pièce brute (la pièce usinée dépend des
   assemblages recopiés : cycle, « The graph must be a DAG »). Un document plus ancien est corrigé
   à l'ouverture.

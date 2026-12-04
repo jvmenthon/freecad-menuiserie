@@ -528,6 +528,51 @@ def test_supprimer_la_derniere_copie_supprime_la_repetition(undoable: Any) -> No
     assert stale_or_invalid(undoable) == []
 
 
+@pytest.fixture
+def differee() -> Any:
+    """Suppression différée comme dans l'interface : l'ordonnanceur garde le travail, que le
+    test lance ensuite (``QTimer`` dans FreeCAD)."""
+    from freecad.menuiserie.core import deferred  # FreeCAD n'est chargé qu'ici
+
+    runs: list[Any] = []
+    deferred.defer_with(runs.append)
+    yield runs
+    deferred.defer_with(None)
+
+
+def test_interface_supprime_la_repetition_vide_apres_la_suppression(
+    undoable: Any, differee: list[Any]
+) -> None:
+    """Dans l'interface, la répétition vidée part après la suppression de FreeCAD (sa liste
+    d'objets est lue d'avance), dans sa propre transaction ; plusieurs copies et la répétition
+    supprimées d'un coup ne laissent rien à faire."""
+    rep = api.make_repeat([source(undoable)], params(count=2))
+    names = [c.Name for c in copies(rep)]
+    undoable.openTransaction("Supprimer")
+    for name in names:
+        undoable.removeObject(name)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is rep and len(differee) == 1
+    differee.pop()()
+    assert undoable.getObject("Repeat") is None
+    assert undoable.UndoNames[0] == "Supprimer la répétition vide"
+    undoable.undo()
+    undoable.undo()
+    undoable.recompute()
+    rep = undoable.getObject("Repeat")
+    assert rep is not None and [c.Name for c in copies(rep)] == names
+    undoable.openTransaction("Tout supprimer")
+    for name in [*names, rep.Name]:
+        if undoable.getObject(name) is not None:
+            undoable.removeObject(name)
+    undoable.commitTransaction()
+    for run in differee:
+        run()  # plus rien à supprimer : aucune erreur, aucune transaction
+    assert undoable.UndoNames[0] == "Tout supprimer"
+    undoable.recompute()
+    assert stale_or_invalid(undoable) == []
+
+
 def test_nombre_reduit_garde_la_repetition(document: Any) -> None:
     """Les copies supprimées par la répétition elle-même (grille changée) ne la suppriment pas,
     même si toutes les anciennes partent avant que les nouvelles soient créées."""

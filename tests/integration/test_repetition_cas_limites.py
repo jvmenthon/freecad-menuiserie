@@ -196,9 +196,11 @@ def test_dissocier_ensemble_puis_supprimer_la_source_puis_rouvrir(
         :2
     ]
     detach_one_copy(first)
+    rep_name = rep.Name
     document.removeObject(source.Name)
     document.recompute()
-    names = (first.Name, second.Name, rep.Name)
+    assert document.getObject(rep_name) is None  # plus aucune copie (jv, 2026-12-04)
+    names = (first.Name, second.Name, rep_name)
     doc = rouvrir(document)
     assert stale_or_invalid(doc) == [], [o.Name for o in doc.Objects if "Invalid" in o.State]
     assert all(doc.getObject(n) is not None for n in names[:2])
