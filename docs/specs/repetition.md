@@ -53,8 +53,8 @@ Répéter une ou plusieurs pièces (avec leurs assemblages) N fois : tasseaux, l
   détachée que par la suppression de sa source.
 - **Supprimer la répétition** (jv, 2026-11-10) : ses copies sont supprimées avec elle (assemblages
   et Std Part compris), dans la même annulation ; une copie dissociée reste.
-- **Répétition sans copie supprimée** (jv, 2026-12-04 ; ADR 0078, proposé) : quand la dernière copie liée disparaît
-  (supprimée à la main, ou dissociée parce que sa source est supprimée), la répétition est
+- **Répétition sans copie supprimée** (jv, 2026-12-04 ; ADR 0078, proposé) : quand la
+  dernière copie liée disparaît (supprimée à la main, ou dissociée parce que sa source est supprimée), la répétition est
   supprimée aussi (le Std Part d'un ensemble source supprimé compte comme la source). Les copies
   que la répétition supprime elle-même (nombre réduit, grille changée) ne comptent pas : elle
   reste, même vide un instant. Dans l'interface, FreeCAD supprime une sélection ou le contenu

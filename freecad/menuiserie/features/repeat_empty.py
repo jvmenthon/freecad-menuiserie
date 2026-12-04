@@ -64,7 +64,8 @@ _state = _State()
 
 
 def reset() -> None:
-    """Oublie les suppressions en cours et à venir (tests, document fermé)."""
+    """Oublie les suppressions en cours et à venir (tests ; un document fermé est déjà ignoré par
+    :func:`remove_pending`)."""
     _state.quiet = 0
     _state.dying.clear()
     _state.pending.clear()
