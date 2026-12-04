@@ -1,0 +1,284 @@
+# Découpes et perçages d'une pièce
+
+- Statut : **proposée** (questions Q1 à Q8 pour jv, § 12)
+- Date : 2026-12-04
+- Issue : à créer (issue de jalon + sous-issues natives, § 11)
+- ADR : [0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0079-usinages-d-une-piece.md)
+- ADR liés : [0003](../adr/0003-modele-de-la-piece-de-bois.md),
+  [0006](../adr/0006-piece-brute-et-piece-usinee.md),
+  [0007](../adr/0007-compatibilite-avec-les-autres-ateliers.md),
+  [0020](../adr/0020-piece-en-bois-enveloppe-d-un-corps.md),
+  [0029](../adr/0029-profils-d-arete-par-balayage.md),
+  [0033](../adr/0033-quincaillerie-catalogue-et-modeles-generiques.md),
+  [0040](../adr/0040-modules-de-calcul-en-paquets.md),
+  [0043](../adr/0043-repetition-objet-de-cotes-et-copies-liees.md),
+  [0053](../adr/0053-plans-cotes-avec-techdraw.md),
+  [0056](../adr/0056-nommage-topologique-freecad-1-1.md),
+  [0063](../adr/0063-profils-sur-aretes-natives.md),
+  [0074](../adr/0074-reparer-les-assemblages.md)
+
+## 1. Demande
+
+jv (2026-12-04) : « J'ai besoin d'une nouvelle feature pour faire des pièces plus complexes que des
+planches : des découpes, du perçage. » Puis : « je veux par exemple pouvoir faire une forme de
+triangle, rond, arc, etc., comme ce que propose PartDesign mais plus facile à utiliser, notamment
+sur les références avec d'autres pièces. »
+
+Ce que « plus facile que PartDesign » veut dire ici : **pas d'esquisse ni de contraintes à poser**
+pour les formes courantes ; une forme choisie dans une liste, ses cotes dans un panneau ; un clic
+sur une autre pièce suffit pour s'y référer (position, taille ou empreinte), sans liaison
+`ShapeBinder` ni expression à écrire ; le résultat suit les deux pièces quand elles changent.
+
+Règles du projet qui s'appliquent : objets paramétriques et non destructifs, modules indépendants
+réutilisables dans un autre atelier (jv, 2026-11-25), compatibilité avec les autres addons
+(ADR 0007), nommage topologique de FreeCAD 1.1 (ADR 0056), textes d'interface professionnels et
+concis, 3 maquettes avant toute nouvelle interface ou icône.
+
+## 2. Ce que l'atelier sait déjà faire
+
+| Usinage | Où | Limite pour la demande |
+|---|---|---|
+| Feuillure, rainure-languette, tenon-mortaise, mi-bois, queue d'aronde, onglet | assemblages (`core/joints`, ADR 0006) | toujours **entre deux pièces** : aucune découpe sur une pièce seule |
+| Tourillons, faux tenons, biscuits, taquets LR32, coulisses, pieds, charnières à cuvette (#250) | assemblages de quincaillerie (ADR 0033, 0055) | perçages **imposés par l'assemblage**, jamais libres |
+| Profils d'arête (chanfrein, quart de rond…), bande de chant | `EdgeProfile`, liste `Finishes` (ADR 0029, 0063) | travaillent le long d'une arête, pas dans une face |
+| Pièce en bois dessinée (Sketcher, PartDesign) | `ShapedPart` (ADR 0020) | toute forme possible, mais **hors de l'atelier** : il faut savoir dessiner, et le perçage ne suit pas les cotes |
+| Plan de pièce : tableau des usinages (boîtes, cylindres, prismes) | `core/drawing/_machining.py` (ADR 0053) | ne lit que les assemblages |
+
+Briques réutilisables : solides du plan d'usinage (`Box`, `Cylinder`, `Prism`, `Extrusion`,
+`Polyhedron`), répartition (`core/joints/_spacing.py`), repère local de la pièce (X = longueur,
+Y = largeur, Z = épaisseur), pièce usinée qui soustrait des listes d'objets (`Joints`, `Finishes`),
+avertissement « usinage hors matière » des pièces en bois.
+
+Ce qui manque : **un usinage qui n'appartient qu'à une pièce**, posé sur une face, coté depuis ses
+bords, qui suit les cotes de la pièce, répétable en série, visible sur le plan.
+
+## 3. Cas d'usage
+
+| N° | Cas | Usinage |
+|---|---|---|
+| U1 | Passe-câble dans un plateau de bureau | lumière ronde Ø 60 traversante |
+| U2 | Côté de caisson posé sur plinthe | encoche rectangulaire au coin bas avant |
+| U3 | Fond de meuble en rainure arrêtée | rainure arrêtée à 20 mm des bouts |
+| U4 | Vis visibles d'un dessus | perçage + fraisure, série de 4 |
+| U5 | Boîtier d'excentrique (type Minifix) | perçage Ø 15 borgne + perçage de chant Ø 8 |
+| U6 | Trou de poignée, prise de main dans un tiroir | lumière oblongue, angles arrondis |
+| U7 | Ligne de trous système 32 (hors taquets) | série linéaire pas 32, premier à 37 mm du chant |
+| U8 | Grille d'aération | série en grille de perçages ou de lumières |
+| U9 | Coin coupé ou arrondi d'un plateau | pan coupé, arrondi de coin |
+| U10 | Forme libre (découpe décorative) | profil fermé dessiné dans une esquisse, poché |
+| U11 | Pignon triangulaire, jambe en arc, découpe en demi-lune | formes triangle, arc, segment de disque |
+| U12 | Passage d'un montant ou d'un tube à travers un plateau | découpe **à l'empreinte d'une autre pièce**, avec jeu |
+| U13 | Trou de poignée centré sur la traverse d'en face, perçage dans l'axe d'une étagère | position **référencée à une autre pièce** |
+| U14 | Encoche aussi large que la pièce qui vient s'y loger | taille **référencée à une autre pièce** (+ jeu) |
+
+## 4. Familles d'usinage
+
+### 4.1 Perçages
+
+| Famille | Paramètres | Défauts |
+|---|---|---|
+| **Trou** | diamètre, profondeur ou **débouchant**, fond plat ou pointe (118°) | Ø 8, débouchant |
+| **Trou lamé** | trou + diamètre et profondeur du lamage | lamage Ø 2 × trou, 3 mm |
+| **Trou fraisé** | trou + diamètre de fraisure, angle (90°) | Ø 2 × trou |
+
+Un perçage se fait sur **n'importe quelle face**, chants compris (U5). Débouchant = suit
+l'épaisseur traversée quand elle change.
+
+### 4.2 Découpes
+
+| Famille | Paramètres | Défauts |
+|---|---|---|
+| **Lumière** (poche ou traversée) | une **forme** du § 4.3 ; profondeur ou débouchant | rectangle 100 × 50 |
+| **Encoche** (au bord ou au coin) | longueur, largeur, profondeur ou débouchant, rayon d'angle intérieur ; ouverte sur 1 ou 2 bords | coin, débouchant |
+| **Rainure arrêtée** | largeur, profondeur, distance aux deux bouts (0 = filante), bouts droits ou ronds | 8 × 8, filante |
+| **Coin** | pan coupé (2 distances) ou arrondi (rayon), sur les coins choisis | arrondi 20 mm |
+| **Découpe de bord** | une **forme** du § 4.3 qui mord sur un bord (pignon, demi-lune, arc) | débouchant |
+| **Empreinte d'une pièce** | autre pièce, jeu, profondeur ou débouchant (§ 5 bis) | jeu 0,5 mm |
+| **Découpe libre** | esquisse fermée posée sur la face, profondeur ou débouchant | débouchant |
+
+Rayon d'angle intérieur : il représente la fraise ; il vaut 0 pour une découpe à la scie. Une
+rainure entre deux pièces reste un **assemblage** (rainure-languette) : la rainure arrêtée sert aux
+cas sans pièce invitée (passage de câble, rainure de fond posé plus tard).
+
+### 4.3 Formes prêtes à l'emploi
+
+Sans esquisse : chaque forme est un contour plan exact (segments et arcs), calculé en `core/`,
+avec ses cotes dans le panneau et un point d'ancrage (centre, ou coin, ou milieu d'un côté).
+
+| Forme | Cotes |
+|---|---|
+| Rectangle | longueur, largeur, rayon d'angle (0 = vif) |
+| Rond | diamètre |
+| Oblong | longueur, largeur (bouts en demi-cercle) |
+| Triangle | base, hauteur, décalage du sommet (0 = isocèle) ; ou rectangle (sommet au bout) |
+| Polygone régulier | nombre de côtés (3 à 12), diamètre du cercle circonscrit ou cote sur plats |
+| Arc (segment de disque) | corde et flèche, ou rayon et angle |
+| Secteur, demi-rond | rayon, angle |
+| Polygone par points | liste de points (u, v) cotés, rayon facultatif à chaque sommet |
+| Esquisse | contour fermé d'une esquisse Sketcher (lot U-f), pour tout le reste |
+
+Une rotation de la forme dans la face (angle libre) est permise. Le registre de formes est
+extensible (une stratégie par forme), comme celui des profils d'arête.
+
+### 4.4 Séries
+
+Chaque usinage peut être répété **dans le même objet** (pas de copie de pièce) :
+
+- **ligne** : nombre et pas, ou nombre réparti entre deux marges (`core/joints/_spacing.py`) ;
+- **grille** : ligne × colonnes, mêmes réglages sur les deux sens ;
+- **système 32** : préréglage de ligne (pas 32, premier trou à 37 mm du chant avant, Ø 5).
+
+## 5. Placement (positionnement)
+
+1. **Face** : une des 6 faces du repère local de la pièce, désignée par un code (`"Z+"`, `"Y-"`…),
+   comme les arêtes des profils (ADR 0029). Jamais de numéro de face : le choix survit aux
+   changements de cotes, aux rotations, aux assemblages et aux copies.
+2. **Axes de la face** : `u` et `v` dans le plan de la face, fixés par une table (ex. face `Z+` :
+   u = longueur, v = largeur), dessinés dans l'aperçu.
+3. **Cote ancrée** sur chaque axe : une **référence** (début, centre, fin) et un **décalage**.
+   « 50 mm de la fin » reste à 50 mm du bout quand la pièce s'allonge ; « centré » reste centré.
+   Les décalages acceptent les expressions natives de FreeCAD (ADR 0009).
+4. **Orientation** dans la face (lumières, encoches, rainures) : le long de u ou de v ; angle
+   libre reporté.
+5. **Découpe libre** : l'esquisse est dans le repère de la face (u, v) ; elle est liée, pas copiée.
+6. **Pièces en bois de forme libre** (`ShapedPart`) : les 6 faces de la boîte d'encombrement
+   d'abord (comme ADR 0020 § 7, avertissement si l'usinage tombe hors matière) ; faces
+   **natives** désignées par `PropertyLinkSub` avec carte d'éléments obligatoire, comme les arêtes
+   de l'ADR 0063, dans un lot à part (§ 11, U-f).
+
+## 5 bis. Références à d'autres pièces
+
+Une référence se pose **en cliquant une face ou une arête d'une autre pièce** dans la vue 3D.
+Trois usages :
+
+1. **Position** : la cote ancrée (§ 5) se mesure depuis une face, une arête ou l'axe d'une autre
+   pièce, projetée dans la face usinée (« centré sur la traverse », « à 20 mm sous l'étagère »).
+2. **Taille** : une cote de la forme vaut une cote de l'autre pièce, plus un jeu (encoche aussi
+   large que le montant + 1 mm).
+3. **Empreinte** : la découpe prend la section de l'autre pièce là où elle traverse (ou touche) la
+   pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en biais.
+
+Règles :
+
+- La référence désigne la **pièce brute** de l'autre pièce et une face par code local (`"X+"`…),
+  jamais par numéro : elle survit aux cotes, rotations et assemblages de l'autre pièce
+  (ADR 0029, 0056). Faces natives d'une pièce en bois de forme libre : lot U-f.
+- Graphe sans cycle : brutes (la sienne et les pièces référencées) → usinage → pièce usinée ;
+  un usinage ne lit jamais une pièce usinée, comme un assemblage (ADR 0006).
+- Pièce référencée supprimée ou qui ne touche plus : l'usinage garde sa dernière valeur et
+  l'avertit (vue rapport, panneau, Structure), sans bloquer le recalcul (comme l'arête perdue,
+  ADR 0063).
+- Différence avec un assemblage : l'usinage ne coupe que **sa** pièce ; l'autre pièce est
+  seulement lue. Si les deux pièces doivent être usinées (mi-bois, rainure-languette), c'est un
+  assemblage.
+- Les références restent des propriétés lisibles (`App::PropertyLinkSub`) : un utilisateur
+  avancé peut aussi les remplacer par ses propres expressions.
+
+## 6. Modèle (ADR 0079)
+
+- **Objet `PartMachining`** (`Part::FeaturePython`, type `Menuiserie::PartMachining`, nom affiché
+  « Usinage »), un par usinage (série comprise), lié à une pièce **brute** (`Part`). Forme vide ;
+  `execute()` ne vérifie que ses bornes.
+- **`MachinedPart.Machinings`** : nouvelle liste en lecture seule ; `MachinedPart` passe en
+  `Version` 3 (liste vide à la migration).
+- **Graphe** sans cycle : brute, pièces référencées et esquisse éventuelle → usinage → pièce
+  usinée.
+- **Ordre** : `brute − bande − profils − trims, + ajouts − enlèvements des assemblages − usinages`.
+  Les usinages passent en dernier : un perçage traverse aussi un tenon rapporté. Un usinage qui
+  touche la zone d'un assemblage donne un avertissement, pas une erreur.
+- **Calcul en `core/machining/`**, Python pur sans FreeCAD : registre de familles (une stratégie
+  par famille), ancrage des positions, séries ; il rend des `PlanSolid` dans le repère local de
+  la pièce. `features/solids.py` les convertit en solides `Part`.
+- **Réutilisation dans un autre atelier** : `core/machining` ne dépend que de `core/geometry` et
+  `core/_extrusion` ; il prend en entrée les cotes de la pièce et une description d'usinage, sans
+  rien connaître de `WoodPart`. Le côté FreeCAD lit la pièce par une petite interface (cotes,
+  repère local) qu'un autre atelier peut fournir.
+
+## 7. Interface
+
+Deux commandes dans une rubrique « Usinages » de la barre et du menu : **Percer** et **Découper**
+(icônes à choisir, 3 propositions). Parcours :
+
+1. sélectionner une face de la pièce dans la vue 3D (ou la pièce : face `Z+` par défaut) ;
+2. le panneau s'ouvre avec la famille, la forme (vignettes), la face, les cotes ancrées et la
+   série ; l'endroit cliqué sert de position de départ ;
+3. à côté de chaque cote, un bouton « référence » : clic sur une face ou une arête d'une autre
+   pièce, la cote devient « depuis cette pièce » (ou « = sa largeur + jeu ») ; la pièce
+   référencée est surlignée ;
+4. aperçu en direct dans la vue 3D à chaque changement (règle jv 2026-10-22), axes u/v dessinés ;
+5. double-clic sur l'usinage (arbre, panneau Structure) : retour au panneau.
+
+Panneau Structure : les usinages sous leur pièce, comme les profils. Trois maquettes du panneau
+sont proposées à jv avant tout code d'interface.
+
+## 8. Liste de débit, plans, quincaillerie
+
+- **Débit** : cotes inchangées (le débit est celui de la brute). Colonne « Usinages » facultative
+  avec un résumé (« 4 perçages, 1 encoche ») : question Q6.
+- **Plan de pièce** (ADR 0053) : chaque usinage ajouté au tableau des usinages (famille, face,
+  cotes depuis le coin bas gauche, diamètre, profondeur, nombre), et dessiné sur les vues.
+- **Quincaillerie** (ADR 0033) : un usinage peut, plus tard, être prérempli par une référence du
+  catalogue (boîtier d'excentrique, passe-câble) : question Q5. Les perçages imposés par une
+  quincaillerie à deux pièces restent des assemblages.
+- **Export CNC** (DXF par face) : hors périmètre, question Q7.
+
+## 9. Interactions avec l'existant
+
+- **Répétition** (ADR 0043, 0050) : une copie liée reprend les usinages de sa source (objets
+  `PartMachining` recréés sur la copie, paramètres liés par expressions) : question Q4.
+- **Réparer les assemblages** (ADR 0074) : rien à réparer, les usinages ancrés suivent les cotes.
+- **Profils d'arête** : une arête créée par une découpe n'est pas profilable dans ce jalon (les
+  profils lisent la brute) ; limite connue.
+- **Ensembles** : aucun changement, l'usinage suit la pièce.
+- **Autres addons** (ADR 0007) : la forme de la pièce usinée reste un `Part::Feature` ordinaire ;
+  l'objet `PartMachining` a une forme vide ; aucun objet d'un autre atelier n'est modifié
+  (l'esquisse d'une découpe libre est seulement lue).
+
+## 10. Contraintes et persistance
+
+- Chemins figés : `freecad.menuiserie.features.part_machining.PartMachining` et le view provider
+  correspondant ; proxy sans état ; `Version` = 1 ; noms des propriétés jamais renommés.
+- Bornes : 500 usinages par pièce, 1 000 éléments par série (temps de calcul des booléennes),
+  diamètre ≥ 1 mm, profondeur > 0 et ≤ épaisseur traversée.
+- Messages traduisibles (`QT_TRANSLATE_NOOP`), textes courts.
+- Tests : unitaires (`core/machining`), intégration FreeCAD 1.1 (forme, réouverture, migration
+  `MachinedPart` v2 → v3), QTest du panneau (ADR 0059), captures en CI.
+
+## 11. Lots (sous-issues)
+
+| Lot | Contenu | Dépend de |
+|---|---|---|
+| **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
+| **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
+| **U-b2** | références à d'autres pièces : position, taille, empreinte (§ 5 bis) | U-b, U-c |
+| **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
+| **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
+| **U-e** | plan de pièce et liste de débit | U-c |
+| **U-f** | découpe libre par esquisse ; faces natives des pièces en bois | U-c |
+| plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |
+
+Branche de jalon et sous-branches squash-fusionnées, PR finale vers `main` ; revue par les agents
+Claude et CI verte avant d'annoncer une PR prête.
+
+## 12. Questions pour jv
+
+★ = recommandation.
+
+- **Q1. Familles du premier jet.** ★ toutes celles du § 4 et les formes du § 4.3 sauf
+  l'esquisse (lot U-f) ; manque-t-il une forme (ellipse, étoile, cœur…) ?
+- **Q1 bis. Références (§ 5 bis).** ★ les trois usages (position, taille, empreinte) ; lequel
+  t'importe le plus, pour le livrer en premier ? As-tu un exemple concret de meuble ?
+- **Q2. Commandes.** ★ deux commandes (Percer, Découper) ; ou une seule « Usinage » avec choix
+  de la famille dans le panneau.
+- **Q3. Placement.** ★ face + cotes ancrées début / centre / fin (§ 5) ; ou cotes toujours depuis
+  le coin bas gauche (plus simple, ne suit pas un allongement par le bout).
+- **Q4. Copies (Répéter).** ★ une copie liée reprend les usinages de sa source ; ou les usinages
+  restent sur la source seulement.
+- **Q5. Quincaillerie.** ★ plus tard, préréglages depuis le catalogue (Minifix, passe-câble) ; ou
+  dès le premier jet.
+- **Q6. Liste de débit.** ★ colonne « Usinages » avec un résumé ; ou rien dans le débit (plan de
+  pièce seulement).
+- **Q7. CNC.** As-tu une machine à commande numérique, et dans quel format faudrait-il exporter
+  (DXF par face, autre) ? ★ hors périmètre de ce jalon.
+- **Q8. Profils sur les arêtes d'une découpe** (arrondir le bord d'une lumière) : ★ plus tard ;
+  ou dans ce jalon (demande un ADR de plus).
