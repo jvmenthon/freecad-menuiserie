@@ -1,0 +1,84 @@
+# ADR 0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée
+
+- Statut : **proposé**
+- Date : 2026-12-04
+- Spécification : [docs/specs/decoupes-et-percages.md](../specs/decoupes-et-percages.md), § 5 à 6
+- ADR liés : [0003](0003-modele-de-la-piece-de-bois.md),
+  [0006 — Pièce brute et pièce usinée](0006-piece-brute-et-piece-usinee.md) (complété),
+  [0007 — Compatibilité](0007-compatibilite-avec-les-autres-ateliers.md),
+  [0020 — La pièce en bois](0020-piece-en-bois-enveloppe-d-un-corps.md),
+  [0029 — Profils d'arête](0029-profils-d-arete-par-balayage.md),
+  [0040 — Modules de calcul en paquets](0040-modules-de-calcul-en-paquets.md),
+  [0056 — Nommage topologique](0056-nommage-topologique-freecad-1-1.md),
+  [0063 — Profils sur arêtes natives](0063-profils-sur-aretes-natives.md)
+
+## Contexte
+
+jv veut percer et découper une pièce seule (trous, lumières, encoches, formes triangle, rond,
+arc…), « comme PartDesign mais plus facile », en se référant à d'autres pièces. Aujourd'hui seuls
+les assemblages (deux pièces) et les profils d'arête (une arête) enlèvent de la matière.
+
+Contraintes : `WoodPart` est un contrat figé (ADR 0003) ; graphe sans cycle brute → usinages →
+pièce usinée (ADR 0006) ; `execute()` ne reconstruit que `obj.Shape` ; logique en Python pur
+dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` ordinaires
+(ADR 0007) ; aucun numéro de face ou d'arête instable (ADR 0056).
+
+## Options
+
+1. **Propriétés de `WoodPart`** (liste de perçages dans la brute) : change un contrat figé,
+   migration de tous les documents, mélange cotes et usinage. Rejetée (même raison qu'ADR 0029).
+2. **Convertir la pièce en corps PartDesign** (`Hole`, `Pocket` sur esquisse) : l'utilisateur
+   retombe sur les esquisses et contraintes que jv veut éviter ; une `WoodPart` cesse d'être une
+   `WoodPart` ; une référence à une autre pièce passe par `ShapeBinder`, que PartDesign réserve
+   aux objets hors du corps et qui suit mal les placements ; ensembles et répétitions cassés.
+   Rejetée comme mécanisme ; reste possible pour l'utilisateur avancé via la pièce en bois
+   (ADR 0020).
+3. **Un `Part::Cut` par usinage** : change l'objet affiché, brise les assemblages qui lisent la
+   pièce usinée, multiplie les objets. Rejetée (ADR 0029, option 4).
+4. **Assemblage à une seule pièce** (`GuestPart` vide) : réutilise le pipeline des assemblages,
+   mais brouille les rôles hôte / invitée, le nommage « {type} : {hôte} {invitée} », le
+   résolveur de l'ADR 0074 et le panneau Structure. Rejetée ; les solides du plan d'usinage et
+   la répartition sont partagés.
+5. **Un objet `PartMachining` par usinage, listé par la pièce usinée.** Retenue.
+
+## Décision
+
+1. **Objet** `PartMachining` (`Part::FeaturePython`, type `Menuiserie::PartMachining`,
+   « Usinage ») : un usinage d'une famille (trou, trou lamé, trou fraisé, lumière, encoche,
+   découpe de bord, rainure arrêtée, coin, empreinte, découpe libre, **contour**), série comprise, lié à une
+   pièce **brute** (`Part`). Forme vide ; `execute()` ne vérifie que ses bornes.
+2. **Pièce usinée** : nouvelle liste `Machinings` (lecture seule), `MachinedPart` en `Version` 3,
+   liste vide à la migration. Ordre : `brute − bande − profils − trims, + ajouts − enlèvements
+   des assemblages − usinages`.
+3. **Désignation sans numéro** : face usinée par code du repère local (`"Z+"`…) ; cotes ancrées
+   (début, centre, fin + décalage) ; références à d'autres pièces par `App::PropertyLinkSub`
+   vers leur **brute** avec un code de face local, ou une face native avec carte d'éléments
+   obligatoire (règle de l'ADR 0063) pour une pièce en bois de forme libre.
+4. **Graphe** : brute, brutes référencées et esquisse éventuelle → usinage → pièce usinée. Un
+   usinage ne lit jamais une pièce usinée. Référence perdue : dernière valeur gardée et
+   avertissement, recalcul non bloqué.
+5. **Calcul** dans un paquet `core/machining/` (ADR 0040) sans FreeCAD : registre de familles et
+   registre de formes (contours plans exacts, segments et arcs), ancrage, séries, empreinte
+   (section d'un solide de référence projetée sur la face). Sortie : `PlanSolid` dans le repère
+   local. Entrée : cotes de la pièce et description de l'usinage, sans dépendance à `WoodPart`,
+   pour être réutilisable dans un autre atelier.
+6. **Persistance** (règles de l'ADR 0003) : chemin figé
+   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 1,
+   noms de propriétés et valeurs d'énumération jamais renommés.
+
+7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
+   la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des
+   cotes ancrées. Les poignées de la vue 3D n'écrivent que ces propriétés, dans une transaction
+   (annulable), jamais la forme. Aucune nouvelle sorte de pièce.
+
+## Conséquences
+
+- Les documents existants s'ouvrent sans changement ; une version plus ancienne de l'atelier
+  refuse une pièce usinée enregistrée en version 3.
+- Une pièce percée compte un objet de plus par usinage (une série = un objet).
+- Le débit ne change pas ; le plan de pièce et, si jv le veut, la liste de débit lisent les
+  usinages.
+- Les arêtes créées par une découpe ne sont pas profilables (les profils lisent la brute) :
+  limite connue, à rouvrir par un ADR si besoin.
+- Revenir sur cette décision demanderait une migration de tous les documents percés : d'où cet
+  ADR.
