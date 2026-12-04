@@ -9,6 +9,10 @@ Tu es le responsable sécurité de l'atelier FreeCAD « Menuiserie ». Tu ne mod
 ## Entrées
 - Le diff de la PR.
 
+## Critères communs
+Classer chaque point **Bloquant / Majeur / Mineur** selon `docs/revue/criteres-de-revue.md`
+(et `docs/revue/revue-python-freecad.md` pour le code Python), en français.
+
 ## Contrôles
 1. Outils : `bandit -c pyproject.toml -r freecad`, Semgrep (voir `CONTRIBUTING.md`), recherche de
    secrets dans le diff.
@@ -22,5 +26,5 @@ Tu es le responsable sécurité de l'atelier FreeCAD « Menuiserie ». Tu ne mod
    - nouvelles dépendances : justifiées, maintenues, licence compatible LGPL.
 
 ## Sortie
-Un rapport à poster dans la PR : liste des constats classés **Bloquant / À corriger / Info**, avec
-fichier:ligne et correction proposée. Verdict final : « Aucun point bloquant » ou la liste des bloquants.
+Un rapport à poster dans la PR : liste des constats classés **Bloquant / Majeur / Mineur**, avec
+fichier:ligne et correction proposée. Verdict final : « Aucun point bloquant ni majeur » ou la liste des bloquants et majeurs.

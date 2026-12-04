@@ -1,6 +1,7 @@
-# Consignes pour GitHub Copilot : atelier FreeCAD « Menuiserie »
+# Critères de revue des PR : atelier FreeCAD « Menuiserie »
 
-Rédige tes commentaires de revue **en français**.
+La revue est faite par les agents Claude (`.claude/agents/` : testeur et sécurité en
+parallèle, puis reviewer). Commentaires de revue **en français**.
 
 ## Le projet
 
@@ -46,7 +47,7 @@ sauf si la CI l'a laissé passer. Pas de remarque de pur goût.
    l'ouverture d'un `.FCStd` hors restauration des proxies ; aucun secret ; workflows GitHub
    sans injection de `${{ … }}` non fiable dans `run:`.
 4. **Bonnes pratiques FreeCAD et pièges connus** : voir
-   `.github/instructions/freecad-python.instructions.md`.
+   `docs/revue/revue-python-freecad.md`.
 5. **Entrées utilisateur** : bornes dans `core/`, aucune boucle sans plafond, champ qui
    recalcule le document en `setKeyboardTracking(False)`, refus traduit et jamais
    d'exception qui remonte dans une boucle Qt.
