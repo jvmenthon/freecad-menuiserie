@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import Cadre
 
 pytestmark = pytest.mark.integration
@@ -306,7 +307,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     assert machined.Version == 2
     doc.recompute()
     assert machined.Shape.Volume == pytest.approx(volume, rel=1e-9)
-    assert not [o.Name for o in doc.Objects if "Invalid" in o.State]
+    assert not [o.Name for o in doc.Objects if objet_casse(o)]
 
 
 def test_ancienne_pièce_usinee_migree_sans_perte(cadre_assemble: Cadre, rouvrir: Reopen) -> None:

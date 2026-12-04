@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_ensemble_epaisseurs_au_prorata import empilees, etat
 
@@ -45,7 +46,7 @@ def test_assemblage_entre_pieces_empilees_suit(document: Any, maker: str) -> Non
     document.recompute()
     assert etat(fond, dessus) == (27.5, 22.5, 0.0, 27.5, 50.0)
     assert stale_or_invalid(document) == []
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_saisie_caractere_par_caractere(document: Any) -> None:

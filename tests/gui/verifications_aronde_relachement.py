@@ -18,6 +18,7 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie import api
 from freecad.menuiserie.features.machined_part import machined_part_of
 from freecad.menuiserie.gui import joint_choice
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_ensemble import pieces_du_bureau
 from tests.gui.verifications_panneau import ecarts
 from tests.gui.verifications_souris import (
@@ -140,7 +141,7 @@ def _constats(bureau: Any, identifiant: str, avant: Any, *, supprime: bool, mode
         f"{mode} : assemblage supprimé", doc.getObject(identifiant) is None, supprime
     )
     problemes += ecarts(f"{mode} : session libre", session_libre(), True)
-    invalides = [o.Name for o in doc.Objects if "Invalid" in o.State]
+    invalides = [o.Name for o in doc.Objects if objet_casse(o)]
     problemes += ecarts(f"{mode} : aucun objet en erreur", invalides, [])
     if supprime:
         problemes += [

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 
@@ -42,7 +43,7 @@ def test_page_standard_marquee(bureau: Bureau) -> None:
     assert page.Scale == pytest.approx(0.1)
     views = [bureau.doc.getObject(name) for name in VIEWS]
     assert all(view is not None and view in page.Views for view in views)
-    assert all(view.isValid() and "Invalid" not in view.State for view in views)
+    assert all(view.isValid() and not objet_casse(view) for view in views)
     assert stale_or_invalid(bureau.doc) == []
 
 

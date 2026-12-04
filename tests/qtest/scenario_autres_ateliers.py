@@ -20,6 +20,7 @@ from typing import Any, ClassVar
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     ATELIER,
@@ -130,7 +131,7 @@ class AutresAteliers(Etapes):
         )
         # Trois queues en trapèze : bien plus d'arêtes que le rectangle d'une pièce brute.
         self.assertGreater(len(vue.getVisibleEdges()), 4)
-        self.assertTrue(vue.isValid(), vue.getStatusString())
+        self.assertFalse(objet_casse(vue), raison_casse(vue))
 
     def test_4_retour_dans_l_atelier(self) -> None:
         activer(ATELIER)

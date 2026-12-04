@@ -19,6 +19,7 @@ from freecad.menuiserie.core.joints._base import (
     offset_param,
     validate_params,
 )
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique import build_any
 from freecad.menuiserie.core.joints._oblique_frame import Frame, profile_frame
 from freecad.menuiserie.core.joints._profile import ProfileRules, ProfileValues
@@ -46,7 +47,7 @@ class MortiseTenonParams:
         validate_params(self)
 
 
-class MortiseTenonStrategy:
+class MortiseTenonStrategy(ContactLinks):
     """Tenon au tiers de l'épaisseur, épaulements d'un sixième, longueur aux deux tiers."""
 
     kind: ClassVar[JointKind] = JointKind.MORTISE_TENON

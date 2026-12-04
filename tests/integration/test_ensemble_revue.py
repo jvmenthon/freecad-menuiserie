@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import build_parts
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_ensemble_membres import caisson
@@ -245,7 +246,7 @@ def test_piece_libre_assemblee_a_un_membre_reste_libre(document: Any) -> None:
     assert api.furniture_of(desk.parts["V"]) is None  # sans être membre
     assert notices == ()
     document.recompute()
-    assert [o.Name for o in document.Objects if "Invalid" in o.State] == []
+    assert [o.Name for o in document.Objects if objet_casse(o)] == []
 
 
 # --- 9 : le libellé du Std Part suit le renommage de l'ensemble ---------------------------------

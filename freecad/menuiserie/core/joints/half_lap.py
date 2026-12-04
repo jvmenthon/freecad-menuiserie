@@ -35,6 +35,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._bridge import cut_plan, through_host
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 
 __all__ = ["HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
@@ -80,7 +81,7 @@ class HalfLapValues:
     guest_cut: Box | Polyhedron  # repère de l'invitée
 
 
-class HalfLapStrategy:
+class HalfLapStrategy(ContactLinks):
     """L'hôte perd le haut (+Z local) de la boîte commune sur ``depth``, l'invitée le bas sur
     le reste de l'épaisseur ; ``flip_side`` inverse haut et bas."""
 

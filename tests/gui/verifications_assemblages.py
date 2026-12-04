@@ -22,6 +22,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.gui import joint_choice
 from tests.commandes_assemblages import COMMANDES_ASSEMBLAGE
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_panneau import (
     annuler,
     ecarts,
@@ -221,7 +222,11 @@ def verifier_creation_d_un_assemblage() -> list[str]:
             *ecarts("invitée", joint.GuestPart.Label, "T1"),
             *ecarts("entrées d'annulation", doc.UndoNames, [CREATION, *avant]),
             *ecarts("panneau ouvert", bool(Gui.Control.activeDialog()), False),
-            *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+            *ecarts(
+                "objets invalides",
+                [o.Name for o in doc.Objects if objet_invalide(o)],
+                [],
+            ),
         ]
         autre = assembler(doc, pieces["M2"], pieces["T2"])
         problemes += ecarts(

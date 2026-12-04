@@ -17,6 +17,7 @@ from typing import Any
 
 import FreeCAD as App
 
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     bouton_ok,
@@ -150,7 +151,7 @@ def controler_le_document(test: unittest.TestCase, doc: Any) -> None:
 
     for obj in doc.Objects:
         with test.subTest(objet=obj.Label):
-            test.assertNotIn("Invalid", obj.State)
+            test.assertFalse(objet_casse(obj), obj.Label)
             test.assertNotIn("Touched", obj.State)
             if hasattr(obj, "Shape") and not obj.Shape.isNull():
                 test.assertTrue(obj.Shape.isValid())

@@ -238,8 +238,9 @@ class MachinedPart(SyncingProxy):
             machining = machining_of(obj, blank)
             profiles = finishes_of(obj, blank)
         except JointFailedError:
-            # Un assemblage impossible signale lui-même son erreur (une seule trace, ADR 0026) ;
-            # la forme reste celle d'avant (jamais partielle hors aperçu), le placement suit.
+            # Un assemblage impossible est défait et le signale lui-même (``Undone``, ADR 0026 et
+            # 0077) ; la forme reste celle d'avant (jamais partielle hors aperçu), le placement
+            # suit.
             with self._executing():
                 obj.Placement = blank.Placement
             return

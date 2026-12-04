@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Arbre Qt du panneau « Structure » (ADR 0046) : remplissage, état déplié et sélection.
+"""Arbre Qt du panneau « Structure » (ADR 0046) : remplissage, état déplié et sélection ; alerte
+(triangle rouge, infobulle) sur les lignes cassées et sur celles qui en contiennent.
 
 Fonctions sur un ``QTreeWidget`` seulement, sans FreeCAD : le panneau (``structure_panel``) et
 la synchronisation (``structure_sync``) s'en servent. Chaque ligne garde la clé de son objet
@@ -9,14 +10,18 @@ la synchronisation (``structure_sync``) s'en servent. Chaque ligne garde la clé
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from typing import Final
 
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.core.structure_actions import DRAGGABLE_KINDS
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.structure_actions import DRAGGABLE_KINDS, plain_tooltip
+from freecad.menuiserie.core.structure_alerts import hidden_alerts
 from freecad.menuiserie.core.structure_icons import icon_name
 from freecad.menuiserie.core.structure_sync import expanded_after_refresh, node_id
 from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
-from freecad.menuiserie.gui.structure_icons import load_icons
+from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui.structure_icons import alert_icon, load_icons
 
 __all__ = [
     "ID_ROLE",
@@ -36,6 +41,8 @@ ID_ROLE = QtCore.Qt.UserRole + 1  # chemin de la ligne, stable d'un rafraîchiss
 KIND_ROLE = QtCore.Qt.UserRole + 2  # genre de la ligne (``NodeKind.value``)
 _ROW_FLAGS = QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable
 _DRAG_FLAGS = _ROW_FLAGS | QtCore.Qt.ItemIsDragEnabled  # pièces et ensembles se glissent
+ONE_HIDDEN: Final = QT_TRANSLATE_NOOP("Menuiserie", "1 élément à corriger.")
+SEVERAL_HIDDEN: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} éléments à corriger.")
 
 
 def _add_node(
@@ -44,13 +51,18 @@ def _add_node(
     parent_id: str,
     previous: Mapping[str, bool],
     icons: Mapping[str, QtGui.QIcon],
+    alerts: Mapping[str, str],
 ) -> None:
     """Ajoute ``node`` et ses descendants sous ``parent``."""
     item = QtGui.QTreeWidgetItem(parent)
     ident = node_id(parent_id, node)
     item.setText(0, node.label)
     name = icon_name(node.kind, node.subtype)
-    if name in icons:
+    alert = _alert_text(node, alerts)
+    if alert:
+        item.setIcon(0, alert_icon(name if name in icons else ""))
+        item.setToolTip(0, plain_tooltip(alert))
+    elif name in icons:
         item.setIcon(0, icons[name])
     item.setData(0, KEY_ROLE, node.key)
     item.setData(0, ID_ROLE, ident)
@@ -60,7 +72,7 @@ def _add_node(
     flags = _DRAG_FLAGS if node.kind in DRAGGABLE_KINDS else _ROW_FLAGS
     item.setFlags(flags if node.key else QtCore.Qt.ItemIsEnabled)
     for child in node.children:
-        _add_node(item, child, ident, previous, icons)
+        _add_node(item, child, ident, previous, icons, alerts)
     item.setExpanded(expanded_after_refresh(node.expanded, ident, previous))
 
 
@@ -69,17 +81,32 @@ def fill_tree(
     nodes: tuple[StructureNode, ...],
     message: str,
     previous: Mapping[str, bool] | None = None,
+    alerts: Mapping[str, str] | None = None,
 ) -> None:
     """Remplace le contenu de ``tree`` par ``nodes`` ; ``message`` s'affiche s'il n'y en a pas.
-    ``previous`` (:func:`expansion_of`) rend aux lignes leur état déplié."""
+    ``previous`` (:func:`expansion_of`) rend aux lignes leur état déplié ; ``alerts`` : message
+    de chaque objet cassé, par clé de ligne."""
     tree.clear()
     icons = load_icons()
     for node in nodes:
-        _add_node(tree, node, "", previous or {}, icons)
+        _add_node(tree, node, "", previous or {}, icons, alerts or {})
     if not nodes:
         placeholder = QtGui.QTreeWidgetItem(tree)
         placeholder.setText(0, message)
         placeholder.setFlags(QtCore.Qt.NoItemFlags)
+
+
+def _alert_text(node: StructureNode, alerts: Mapping[str, str]) -> str:
+    """Infobulle d'alerte de la ligne : le message de son objet cassé, sinon le nombre d'objets
+    cassés qu'elle contient ; vide si rien n'est cassé."""
+    if node.key in alerts:
+        return alerts[node.key]
+    count = hidden_alerts(node, alerts)
+    if count == 0:
+        return ""
+    return (
+        translated(ONE_HIDDEN) if count == 1 else translated(SEVERAL_HIDDEN, {"count": str(count)})
+    )
 
 
 def _items(tree: QtGui.QTreeWidget) -> Iterator[QtGui.QTreeWidgetItem]:

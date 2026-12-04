@@ -19,6 +19,7 @@ from freecad.menuiserie.core.joints._base import (
     offset_param,
     validate_params,
 )
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._oblique import build_any
 from freecad.menuiserie.core.joints._oblique_frame import Frame, profile_frame
 from freecad.menuiserie.core.joints._profile import ProfileRules, ProfileValues
@@ -44,7 +45,7 @@ class TongueGrooveParams:
         validate_params(self)
 
 
-class TongueGrooveStrategy:
+class TongueGrooveStrategy(ContactLinks):
     """Languette au tiers de l'épaisseur sur toute la longueur du contact, rainure filante."""
 
     kind: ClassVar[JointKind] = JointKind.TONGUE_GROOVE

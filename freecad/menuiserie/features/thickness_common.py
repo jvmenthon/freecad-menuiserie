@@ -11,7 +11,7 @@ de ``FreeCADGui``.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Final
 
 import FreeCAD as App
@@ -141,18 +141,18 @@ def _is_copy(part: DocumentObject) -> bool:
 
 
 def blocker(
-    part: DocumentObject, props: Sequence[str], free: DocumentObject | None = None
+    part: DocumentObject, props: Sequence[str], free: Collection[DocumentObject] = ()
 ) -> str | None:
     """Pourquoi ``part`` ne peut pas voir changer ses propriétés ``props`` (cotes de
     :data:`SIZE_PROPS`, ``Placement``), ``None`` si elle le peut. Message traduit. ``free`` :
-    ensemble dont les liaisons sont mises de côté (ses membres changent comme des pièces seules,
-    sauf ceux à cotes fixes)."""
+    ensembles dont les liaisons sont mises de côté (leurs membres changent comme des pièces
+    seules, sauf ceux à cotes fixes) ; aucun par défaut."""
     label = {"label": quoted(part)}
     sizes = [prop for prop in props if prop != PLACEMENT]
     if _is_copy(part):
         return translated(_COPY, label)
     furniture = furniture_of(part)
-    if furniture is not None and (free is None or furniture != free):
+    if furniture is not None and furniture not in free:
         return translated(_MEMBER, label)
     if furniture is not None and sizes and bool(getattr(part, "Locked", False)):
         return translated(_LOCKED, label)

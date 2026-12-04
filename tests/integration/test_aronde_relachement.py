@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import build_parts
 from tests.integration.cadre import stale_or_invalid
 
@@ -88,7 +89,7 @@ def test_annuler_sans_transaction_propre_remet_aussi_la_piece(document: Any) -> 
         drag.end_drag(memento, Chooser(False))
     assert voile.Placement == start
     assert machined.machined_part_of(voile).Placement == start
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_supprimer_l_assemblage_garde_le_deplacement(document: Any) -> None:
@@ -223,5 +224,5 @@ def test_assemblage_impossible_refuse_avant_tout_recalcul(document: Any) -> None
 def test_assemblage_possible_cree_par_la_commande(document: Any) -> None:
     bureau = build_parts(document)
     joint = api.make_dowels(bureau.parts["JG"], bureau.parts["V"], check=feasible.feasible_joint)
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert stale_or_invalid(document) == []

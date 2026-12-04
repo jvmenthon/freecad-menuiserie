@@ -34,6 +34,7 @@ from freecad.menuiserie.features.joints.footprint import footprint_of
 from freecad.menuiserie.features.joints.frames import placement_in_frame_of
 from freecad.menuiserie.features.joints.link_migration import migrate_links
 from freecad.menuiserie.features.joints.plan_cache import cached_plan
+from freecad.menuiserie.features.joints.undone import prepare_undone, record_undone
 from freecad.menuiserie.features.schema import PropertySpec, version_spec
 from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.solids import inserts_shape, rigid_transform
@@ -180,6 +181,7 @@ class JointFeature(StatelessProxy):
         schema.add_missing_properties(obj, self.specs(), choices=self.choices())
         obj.Version = self.VERSION
         schema.apply_editor_modes(obj, self.specs())
+        prepare_undone(obj)
 
     @classmethod
     def specs(cls) -> tuple[PropertySpec, ...]:
@@ -213,12 +215,27 @@ class JointFeature(StatelessProxy):
         return params_from(obj, self.PARAMS)
 
     def execute(self, obj: DocumentObject) -> None:
-        """Forme = pièces rapportées du plan (vide sinon), au ``Placement`` de l'hôte ;
-        avertit si une pièce en bois n'a pas la matière à usiner (E3) ;
-        ``ValueError`` traduite si l'assemblage est impossible ou si ses pièces ne sont plus
-        celles de ses pièces usinées (``HostPart`` ou ``GuestPart`` modifiée par un script)."""
-        plan = plan_for(obj)
-        _check_machined_parts(obj)
+        """Forme = pièces rapportées du plan, au ``Placement`` de l'hôte ; avertit si une pièce
+        en bois n'a pas la matière à usiner (E3). Assemblage impossible : défait, sans erreur
+        FreeCAD (ADR 0077) ; sa raison traduite va dans ``Undone``. ``ValueError`` traduite si
+        ses pièces ne sont plus celles de ses pièces usinées (``HostPart`` ou ``GuestPart``
+        modifiée par un script). Défait ou en erreur, ses pièces rapportées sont retirées (un
+        tourillon ne reste pas affiché à son ancienne place)."""
+        try:
+            plan = plan_for(obj)
+        except ValueError as error:
+            self._drop_inserts(obj)
+            record_undone(obj, str(error))
+            return
+        except TypeError:
+            self._drop_inserts(obj)
+            raise
+        record_undone(obj, "")
+        try:
+            _check_machined_parts(obj)
+        except ValueError:
+            self._drop_inserts(obj)
+            raise
         check_joint_material(obj, plan)
         _warn_cross_grain(obj)
         assigned: AssignedShape = self.__dict__.setdefault("_assigned", AssignedShape())
@@ -226,6 +243,12 @@ class JointFeature(StatelessProxy):
             obj.Shape = inserts_shape(plan.inserts)
             assigned.remember(plan.inserts, obj.Shape)
         obj.Placement = obj.HostPart.Placement
+
+    def _drop_inserts(self, obj: DocumentObject) -> None:
+        """Pièces rapportées retirées (forme vide) ; la forme suivante sera réécrite."""
+        self.__dict__.pop("_assigned", None)
+        if not obj.Shape.isNull():
+            obj.Shape = inserts_shape(())
 
     def _remove_obsolete(self, obj: DocumentObject) -> None:
         """Propriétés retirées du modèle (ex. ``Count``, ADR 0070) : effacées seulement d'un objet
@@ -240,6 +263,7 @@ class JointFeature(StatelessProxy):
         migrate_links(obj, COMMON_PROPERTIES[:2])  # ADR 0054
         self._remove_obsolete(obj)
         schema.restore_schema(obj, self.specs(), self.VERSION, NOUN, self.choices())
+        prepare_undone(obj)  # ADR 0077 : ajoutée aux anciens assemblages
         for name, choices in self.choices().items():
             if name in obj.PropertiesList and obj.getEnumerationsOfProperty(name) != choices:
                 current = getattr(obj, name)

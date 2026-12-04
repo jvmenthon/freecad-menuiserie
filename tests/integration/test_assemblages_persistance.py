@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide
 from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre, placement, stale_or_invalid
 
 pytestmark = pytest.mark.integration
@@ -200,9 +201,9 @@ def test_supprimer_une_brute(cadre_assemble: Cadre) -> None:
     doc.removeObject(cadre_assemble.parts["T2"].Name)
     doc.recompute()
     for pair in (("M1", "T2"), ("M2", "T2")):
-        assert not cadre_assemble.joints[pair].isValid()
+        assert objet_invalide(cadre_assemble.joints[pair])
     # Dépendante d'assemblages invalides, la pièce usinée n'est pas recalculée (comme en O6).
-    assert "Invalid" in machined.State or "Touched" in machined.State
+    assert objet_casse(machined) or "Touched" in machined.State
     assert cadre_assemble.machined("T1").isValid()
 
 
@@ -240,7 +241,7 @@ def test_deplacer_la_piece_usinee(cadre_assemble: Cadre) -> None:
     assert blank.Placement == machined.Placement
     doc.recompute()
     assert blank.Placement == machined.Placement
-    assert "Invalid" in cadre_assemble.joints["M1", "T1"].State
+    assert objet_casse(cadre_assemble.joints["M1", "T1"])
     doc.undo()
     doc.recompute()
     assert blank.Placement == placement(60, 60, 90)
