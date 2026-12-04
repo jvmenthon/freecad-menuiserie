@@ -257,3 +257,11 @@ de répétitions m5) sont corrigés.
 | co1 | mineur | `gui/task_panels/base.py` (`show_panel`), `repeat.py` | Si `Gui.Control.showDialog` échoue, la transaction est abandonnée mais l'observateur de sélection posé par `pick_auto` n'est pas retiré (préexistant ; l'aperçu à l'ouverture rend ce chemin un peu plus probable). Non testé. | Appeler la fermeture du panneau (`_release_display`) dans `show_panel` en cas d'échec ; test avec `showDialog` qui lève. |
 | co2 | mineur | `tests/gui/verifications_repetition.py` | La distance réglée (`RepeatCopyDistance`) n'est vérifiée hors écran qu'à sa valeur par défaut (800 mm) ; une autre valeur n'est testée qu'en unitaire. | Vérification hors écran avec 450 mm, valeur rétablie ensuite. |
 | co3 | mineur | `gui/task_panels/repeat.py` | 480 lignes (469 avant la PR, au-delà de 400 comme ca8). | Sortir l'ouverture (`_defaults`, aperçu proposé) et les aimants dans des modules à part, avec ca8. |
+
+## Nouvelle pièce : face à arête biaise, arrêt à la planche rencontrée (PR #301), 2026-12-04
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| np1 | mineur | `features/size_limit.py` (`_overlaps`) | Une panne OCC sur `common` compte comme « pas de chevauchement » sans trace ; avec les pièces déjà touchées ignorées, un essai peut passer pour libre à tort (préexistant). | Journaliser l'échec ; compter la panne comme un chevauchement pour la cote haute seulement. |
+| np2 | mineur | `features/size_limit.py` (`hits`) | `Part.makeBox` et `snap` ne sont pas protégés : une cote de départ invalide lèverait dans le panneau (préexistant, la validation des cotes l'empêche). | `except ERRORS` qui laisse les cotes telles quelles. |
+| np3 | mineur | `features/perpendicular.py` | Si la tranche au clic échoue sur une face redressée, la cible d'origine en biais est gardée et le départ perpendiculaire reste refusé (pas de régression). | Repli sur la cible redressée avec son étendue recalculée. |

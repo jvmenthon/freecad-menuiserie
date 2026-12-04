@@ -14,7 +14,7 @@ from __future__ import annotations
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Matrix3, Vec3, squared_rotation
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
 from freecad.menuiserie.core.snap._model import Frame, Orientation, product
-from freecad.menuiserie.core.vectors import cross, dot
+from freecad.menuiserie.core.vectors import cross, dot, unit
 
 __all__ = [
     "along_edge",
@@ -72,7 +72,9 @@ def owner_aligned_frame(frame: Frame, owner: Matrix3) -> Frame | None:
     Le repère d'une face non rectangulaire (pièce dessinée à arête oblique) suit le rectangle
     englobant le plus serré, souvent en biais avec la pièce ; la pièce perpendiculaire, elle, se
     pose d'équerre avec la pièce. ``None`` si la normale ne suit aucun axe de la pièce (face en
-    biais avec elle : rien à redresser) ou si le repère est déjà d'équerre."""
+    biais avec elle : rien à redresser) ou si le repère est déjà d'équerre. L'axe x pris est le
+    premier axe de la pièce dans le plan de la face (longueur, sinon largeur) ; le départ
+    perpendiculaire choisit ensuite l'arête suivie d'après le clic."""
     columns = [_column(owner, i) for i in range(3)]
     normal_axis = next(
         (i for i, axis in enumerate(columns) if abs(dot(axis, frame.z)) >= 1.0 - ANGLE_TOLERANCE),
@@ -83,7 +85,7 @@ def owner_aligned_frame(frame: Frame, owner: Matrix3) -> Frame | None:
     in_plane = [axis for i, axis in enumerate(columns) if i != normal_axis]
     if any(abs(dot(axis, frame.x)) >= 1.0 - ANGLE_TOLERANCE for axis in in_plane):
         return None
-    x = in_plane[0]
+    x = unit(in_plane[0] - frame.z.scaled(dot(in_plane[0], frame.z)))  # exactement dans le plan
     return Frame(frame.origin, x, cross(frame.z, x), frame.z)
 
 

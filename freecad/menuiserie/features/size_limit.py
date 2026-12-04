@@ -27,14 +27,19 @@ __all__ = ["limit_initial_size"]
 
 def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
     """Ramène les cotes de la nouvelle pièce ``obj`` au jeu libre avant les autres pièces de bois
-    (aucune cote écrite si elle est pilotée par une expression), puis la repose. Vrai si une cote
-    a changé."""
+    (aucune cote écrite si elle est pilotée par une expression), puis la repose. Une pièce déjà
+    chevauchée à la valeur minimale d'une cote ne l'arrête pas : la pièce peut la traverser et
+    s'arrête à la suivante. Vrai si une cote a changé."""
     others = _other_shapes(obj)
     if not others:
         return False
     current = dimensions_of(obj)
 
+    seen: dict[Dimensions, frozenset[int]] = {}  # la recherche repasse par les mêmes cotes
+
     def hits(dimensions: Dimensions) -> frozenset[int]:
+        if dimensions in seen:
+            return seen[dimensions]
         result = snap(
             dimensions,
             session.orientation,
@@ -44,7 +49,8 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         )
         box = Part.makeBox(dimensions.length, dimensions.width, dimensions.thickness)
         box.Placement = to_placement(result.placement)
-        return frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
+        seen[dimensions] = frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
+        return seen[dimensions]
 
     limited = limit_dimensions(current, hits)
     if limited == current:

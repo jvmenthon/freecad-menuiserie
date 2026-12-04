@@ -261,7 +261,7 @@ def perpendicular_start(reading: TargetReading) -> PerpendicularStart | None:
         reading if aligned is None else replace(reading, targets=(replace(target, frame=aligned),))
     )
     local = local_face_target(sliced, blank_face, owner_shape(reading.elements[0]))
-    if local is not None:
+    if local is not None:  # sinon cible d'origine : face en biais, accrochage habituel
         reading, target = replace(reading, targets=(local,)), local
     support = support_rotation(reading.targets)
     orientation = None if support is None else perpendicular_orientation(support, owner)

@@ -618,7 +618,9 @@ SHELF = [
 ]
 
 
-@pytest.mark.parametrize("click", [(-2080, -250), (-2090, -150), (-1950, -200), (-2080, -20)])
+@pytest.mark.parametrize(
+    "click", [(-2080, -250), (-2090, -150), (-1950, -200), (-2080, -20), (-1900, -150)]
+)
 def test_face_a_arete_biaise_piece_perpendiculaire(
     document: Any, click: tuple[float, float]
 ) -> None:
@@ -629,10 +631,12 @@ def test_face_a_arete_biaise_piece_perpendiculaire(
     assert start is not None
     assert start.width >= 100
     assert start.thickness == pytest.approx(50)
+    length_axis = [row[0] for row in start.orientation.rotation()]
+    assert abs(length_axis[2]) == pytest.approx(1.0)  # longueur selon la normale : dressée
 
 
-def test_clic_pres_du_bord_droit_suit_ce_bord(document: Any) -> None:
-    """Clic près du bord x = -2100 (270 mm) de l'étagère : la pièce le suit sur sa longueur."""
+def test_clic_pres_du_bord_gauche_suit_ce_bord(document: Any) -> None:
+    """Clic près du bord gauche x = -2100 (270 mm) de l'étagère : la pièce le suit."""
     owner = prism(document, SHELF)
     start = check_no_overflow(document, owner, (-2080, -250))
     assert start is not None
