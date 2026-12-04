@@ -53,6 +53,7 @@ from freecad.menuiserie.features.repeat import (
     sources_of,
     stored_lines,
 )
+from freecad.menuiserie.features.repeat_empty import drop_if_empty, is_dying
 from freecad.menuiserie.features.repeat_furniture_links import (
     COMPONENTS,
     DIMENSIONS,
@@ -248,27 +249,34 @@ def repeat_removed(repeat: DocumentObject) -> None:
 
     if _during_deletion(repeat):
         return
-    for copy in [c for c in copies_of(repeat) if not is_inner_copy(c)]:
+    for copy in [c for c in copies_of(repeat) if not is_inner_copy(c) and not is_dying(c)]:
         drop_copy(copy)  # une copie d'ensemble emporte les copies de ses membres
 
 
 def detach_copies(source: DocumentObject) -> None:
     """Dissocie les copies de ``source`` (aucune expression ne doit citer un objet qui disparaît :
-    la source, ou le Std Part d'un ensemble source supprimé à la main). Rien pendant une
-    annulation, un rétablissement ou une restauration."""
+    la source, ou le Std Part d'un ensemble source supprimé à la main) ; une répétition qui n'a
+    plus de copie est supprimée. Rien pendant une annulation, un rétablissement ou une
+    restauration."""
     if _during_deletion(source):
         return
+    emptied: dict[str, DocumentObject] = {}
     for parent in list(source.InList):
         if is_copy(parent) and parent.RepeatSource == source:
+            emptied[parent.Repeat.Name] = parent.Repeat
             _unlink_quietly(parent)
+    for repeat in emptied.values():
+        drop_if_empty(repeat)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)
 
 
 def source_removed(source: DocumentObject) -> None:
     """Pièce ou ensemble source supprimé (``unsetupObject``) : ses copies restantes sont
-    dissociées, puis il sort de ``Source`` de ses répétitions."""
+    dissociées, puis il sort de ``Source`` de ses répétitions ; une répétition sans plus aucune
+    copie est supprimée."""
     if _during_deletion(source):
         return
     detach_copies(source)
     for parent in list(source.InList):
         if is_repeat(parent) and source in sources_of(parent):
             parent.Source = [obj for obj in sources_of(parent) if obj != source]
+            drop_if_empty(parent)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)

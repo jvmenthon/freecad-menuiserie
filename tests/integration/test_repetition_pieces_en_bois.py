@@ -183,10 +183,10 @@ def test_supprimer_la_repetition_emporte_les_copies(undoable: Any) -> None:
 def test_supprimer_la_source_dissocie_les_copies(undoable: Any) -> None:
     pied = shaped_source(undoable)
     rep = api.make_repeat([pied], params())
-    kept = copies(rep)
+    kept, rep_name = copies(rep), rep.Name
     body = pied.Source
     undoable.removeObject(pied.Name)
-    assert rep.Source == [] and undoable.getObject(body.Name) is body
+    assert undoable.getObject(rep_name) is None and undoable.getObject(body.Name) is body
     for copy in kept:
         assert not repeat.is_copy(copy) and copy.ExpressionEngine == []
     undoable.recompute()

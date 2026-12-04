@@ -180,12 +180,15 @@ class ShapedPart(MaterialProxy):
             member_changed(obj, prop)  # membre d'ensemble (J4) : ses cotes restent fixes (F1)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
-        """Pièce supprimée (même transaction) : ses copies de répétition sont dissociées
+        """Pièce supprimée (même transaction) : si c'est la dernière copie d'une répétition, la
+        répétition est supprimée ; ses propres copies de répétition sont dissociées
         (:func:`.repeat_links.source_removed`), puis ses voisines d'ensemble sont reliées sans
         elle."""
         from freecad.menuiserie.features.furniture_relink import member_removed
+        from freecad.menuiserie.features.repeat_empty import copy_removed
         from freecad.menuiserie.features.repeat_links import source_removed
 
+        copy_removed(obj)  # dernière copie d'une répétition : la répétition part aussi
         source_removed(obj)
         member_removed(obj)
 

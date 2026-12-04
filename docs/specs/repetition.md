@@ -53,6 +53,11 @@ Répéter une ou plusieurs pièces (avec leurs assemblages) N fois : tasseaux, l
   détachée que par la suppression de sa source.
 - **Supprimer la répétition** (jv, 2026-11-10) : ses copies sont supprimées avec elle (assemblages
   et Std Part compris), dans la même annulation ; une copie dissociée reste.
+- **Répétition sans copie supprimée** (jv, 2026-12-04) : quand la dernière copie liée disparaît
+  (supprimée à la main, ou dissociée parce que sa source est supprimée), la répétition est
+  supprimée dans la même annulation. Les copies que la répétition supprime elle-même (nombre
+  réduit, grille changée) ne comptent pas : elle reste, même vide un instant. Limite : la copie
+  d'un ensemble supprimée seule laisse ses membres copiés, qui gardent la répétition.
 - **Butée sur une pièce usinée** : la butée vise sa pièce brute (la pièce usinée dépend des
   assemblages recopiés : cycle, « The graph must be a DAG »). Un document plus ancien est corrigé
   à l'ouverture.
