@@ -53,7 +53,7 @@ from freecad.menuiserie.features.repeat import (
     sources_of,
     stored_lines,
 )
-from freecad.menuiserie.features.repeat_empty import drop_if_empty, is_dying
+from freecad.menuiserie.features.repeat_empty import copy_removed, drop_if_empty, is_dying
 from freecad.menuiserie.features.repeat_furniture_links import (
     COMPONENTS,
     DIMENSIONS,
@@ -79,6 +79,7 @@ __all__ = [
     "furniture_expressions",
     "link_copy",
     "link_inner",
+    "part_removed",
     "repeat_removed",
     "source_removed",
     "unlink_copy",
@@ -267,6 +268,14 @@ def detach_copies(source: DocumentObject) -> None:
             _unlink_quietly(parent)
     for repeat in emptied.values():
         drop_if_empty(repeat)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)
+
+
+def part_removed(obj: DocumentObject) -> None:
+    """Pièce, pièce en bois ou ensemble supprimé (``unsetupObject``) : si c'était la dernière
+    copie d'une répétition, la répétition part aussi (ADR 0078) ; ses propres copies sont
+    dissociées (:func:`source_removed`)."""
+    copy_removed(obj)
+    source_removed(obj)
 
 
 def source_removed(source: DocumentObject) -> None:

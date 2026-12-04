@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Répétition supprimée quand elle n'a plus de copie (jv, 2026-12-04).
+"""Répétition supprimée quand elle n'a plus de copie (jv, 2026-12-04 ; ADR 0078).
 
 Une répétition sans copie liée ne répète plus rien : elle disparaît quand sa dernière copie est
 supprimée à la main, ou dissociée parce que sa source (ou le Std Part d'un ensemble source) est
@@ -9,16 +9,17 @@ un instant. Rien pendant une annulation, un rétablissement ou une restauration.
 
 Dans l'interface, FreeCAD supprime une sélection ou le contenu d'un groupe sur une liste lue
 d'avance : supprimer un autre objet pendant ce temps laisserait des pointeurs morts (voir
-``gui/view_providers/deletion.py``). La suppression est donc différée après celle de FreeCAD
-(ordonnanceur de :mod:`freecad.menuiserie.core.deferred`, posé par l'interface, comme ADR
-0061), dans sa propre transaction « Supprimer la répétition vide ». Sans interface (script),
-elle est immédiate, dans la transaction en cours.
+``gui/view_providers/deletion.py``). La suppression est donc reportée après celle de FreeCAD
+(ordonnanceur de :mod:`freecad.menuiserie.core.deferred`, posé par l'interface), dans sa propre
+transaction « Supprimer la répétition vide ». Sans interface (script), elle est immédiate, dans
+la transaction en cours.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from typing import Final
 
 import FreeCAD as App
@@ -37,6 +38,7 @@ __all__ = [
     "dropping",
     "is_dying",
     "remove_pending",
+    "reset",
 ]
 
 REMOVE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Supprimer la répétition vide")
@@ -46,30 +48,47 @@ _CITED: Final = QT_TRANSLATE_NOOP(
     "{objects}.",
 )
 
-_quiet: list[int] = [0]  # copies supprimées par l'atelier en cours (imbriquées)
-_dying: set[tuple[str, str]] = set()  # copie dont la suppression emporte sa répétition
-_pending: dict[tuple[str, str], None] = {}  # répétitions à vérifier (document, nom)
+Key = tuple[str, str]  # (document, nom de l'objet)
+
+
+@dataclass
+class _State:
+    """État du module (un seul fil : celui de FreeCAD), remis à zéro par :func:`reset`."""
+
+    quiet: int = 0  # suppressions de copies par l'atelier en cours (imbriquées)
+    dying: set[Key] = field(default_factory=set)  # copie qui emporte sa répétition (immédiat)
+    pending: dict[Key, None] = field(default_factory=dict)  # répétitions à vérifier (report)
+
+
+_state = _State()
+
+
+def reset() -> None:
+    """Oublie les suppressions en cours et à venir (tests, document fermé)."""
+    _state.quiet = 0
+    _state.dying.clear()
+    _state.pending.clear()
 
 
 @contextmanager
 def dropping() -> Iterator[None]:
     """Copies supprimées par l'atelier : leur répétition n'est pas supprimée, même vide. Ne
     couvre que :func:`copy_removed` (une source supprimée vide toujours ses répétitions)."""
-    _quiet[0] += 1
+    _state.quiet += 1
     try:
         yield
     finally:
-        _quiet[0] -= 1
+        _state.quiet -= 1
 
 
-def _key(obj: DocumentObject) -> tuple[str, str]:
+def _key(obj: DocumentObject) -> Key:
     return obj.Document.Name, obj.Name
 
 
 def is_dying(copy: DocumentObject) -> bool:
     """Vrai pour la copie en cours de suppression qui emporte sa répétition (suppression
     immédiate) : celle-ci ne doit pas la supprimer une seconde fois."""
-    return _key(copy) in _dying
+    return _key(copy) in _state.dying
 
 
 def _undoing(obj: DocumentObject) -> bool:
@@ -79,47 +98,44 @@ def _undoing(obj: DocumentObject) -> bool:
 def copy_removed(copy: DocumentObject) -> None:
     """Copie supprimée à la main (``unsetupObject``) : si c'était la dernière de sa répétition,
     la répétition est supprimée aussi."""
-    if _quiet[0] or not is_copy(copy) or _undoing(copy):
+    if _state.quiet or not is_copy(copy) or _undoing(copy):
         return
     repeat = copy.Repeat
     if any(other.Name != copy.Name for other in copies_of(repeat)):
         return
-    if scheduler() is not None:
-        _request(repeat)
-        return
-    _dying.add(_key(copy))
+    _state.dying.add(_key(copy))
     try:
-        _remove(repeat)
+        _drop_or_defer(repeat)
     finally:
-        _dying.discard(_key(copy))
+        _state.dying.discard(_key(copy))
 
 
 def drop_if_empty(repeat: DocumentObject) -> None:
     """Supprime ``repeat`` s'il ne lui reste aucune copie liée (copies dissociées par la
     suppression de leur source)."""
-    if not is_repeat(repeat) or _undoing(repeat) or copies_of(repeat):
-        return
-    if scheduler() is not None:
-        _request(repeat)
-    else:
-        _remove(repeat)
+    if is_repeat(repeat) and not _undoing(repeat) and not copies_of(repeat):
+        _drop_or_defer(repeat)
 
 
-def _request(repeat: DocumentObject) -> None:
-    first = not _pending
-    _pending[_key(repeat)] = None
+def _drop_or_defer(repeat: DocumentObject) -> None:
+    """Interface : suppression notée et reportée après celle de FreeCAD ; script : immédiate."""
     schedule = scheduler()
-    if first and schedule is not None:
+    if schedule is None:
+        _remove(repeat)
+        return
+    first = not _state.pending
+    _state.pending[_key(repeat)] = None
+    if first:
         schedule(remove_pending)
 
 
 def remove_pending() -> None:
-    """Supprime les répétitions demandées et toujours sans copie (documents encore ouverts),
-    une transaction par document ; si une transaction est encore ouverte (script, macro), les
+    """Supprime les répétitions notées et toujours sans copie (documents encore ouverts), une
+    transaction par document ; si une transaction est encore ouverte (script, macro), les
     suppressions s'y ajoutent."""
-    keys = list(_pending)
+    keys = list(_state.pending)
+    _state.pending.clear()
     by_doc: dict[str, list[DocumentObject]] = {}
-    _pending.clear()
     for document, name in keys:
         doc = App.listDocuments().get(document)
         found = doc.getObject(name) if doc is not None else None
@@ -127,14 +143,14 @@ def remove_pending() -> None:
             by_doc.setdefault(document, []).append(found)
     for repeats in by_doc.values():
         doc = repeats[0].Document
-        own = not doc.HasPendingTransaction
+        own = not doc.HasPendingTransaction  # transaction d'une macro : elle reste à son auteur
         if own:
             doc.openTransaction(translated(REMOVE_TRANSACTION))
         try:
             for repeat in repeats:
                 _remove(repeat)
         except Exception:
-            if own:
+            if own:  # rien de la suppression ne reste ; l'erreur va dans la vue rapport
                 doc.abortTransaction()
             raise
         if own:

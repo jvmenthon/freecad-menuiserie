@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Report d'un travail après l'opération en cours de FreeCAD (ADR 0061).
+"""Report d'un travail après l'opération en cours de FreeCAD (ADR 0078).
 
 L'interface pose un ordonnanceur (un ``QTimer.singleShot(0, …)``) au chargement de l'atelier ;
 sans interface (script, ``freecadcmd``), il n'y en a pas et l'appelant agit tout de suite. Ce

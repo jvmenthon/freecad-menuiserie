@@ -533,11 +533,13 @@ def differee() -> Any:
     """Suppression différée comme dans l'interface : l'ordonnanceur garde le travail, que le
     test lance ensuite (``QTimer`` dans FreeCAD)."""
     from freecad.menuiserie.core import deferred  # FreeCAD n'est chargé qu'ici
+    from freecad.menuiserie.features import repeat_empty
 
     runs: list[Any] = []
     deferred.defer_with(runs.append)
     yield runs
     deferred.defer_with(None)
+    repeat_empty.reset()
 
 
 def test_interface_supprime_la_repetition_vide_apres_la_suppression(
@@ -571,6 +573,41 @@ def test_interface_supprime_la_repetition_vide_apres_la_suppression(
     assert undoable.UndoNames[0] == "Tout supprimer"
     undoable.recompute()
     assert stale_or_invalid(undoable) == []
+
+
+def _warnings(run: Callable[[], None]) -> list[str]:
+    messages: list[str] = []
+    original = App.Console.PrintWarning
+    App.Console.PrintWarning = messages.append
+    try:
+        run()
+    finally:
+        App.Console.PrintWarning = original
+    return messages
+
+
+@pytest.mark.parametrize("reporte", [False, True])
+def test_repetition_vide_citee_est_signalee(document: Any, reporte: bool) -> None:
+    """Une formule de l'utilisateur sur la répétition vidée est signalée, jamais modifiée."""
+    from freecad.menuiserie.core import deferred
+    from freecad.menuiserie.features import repeat_empty
+
+    rep = api.make_repeat([source(document)], params(count=1))
+    sheet = document.addObject("Spreadsheet::Sheet", "Tableur")
+    sheet.set("A1", f"={rep.Name}.Count")
+    document.recompute()
+    runs: list[Any] = []
+    deferred.defer_with(runs.append if reporte else None)
+    try:
+        messages = _warnings(lambda: document.removeObject(copies(rep)[0].Name))
+        for run in runs:
+            messages += _warnings(run)
+    finally:
+        deferred.defer_with(None)
+        repeat_empty.reset()
+    assert document.getObject("Repeat") is None
+    assert [m for m in messages if "Tableur" in m and "citaient" in m]
+    assert document.getObject("Tableur") is not None
 
 
 def test_nombre_reduit_garde_la_repetition(document: Any) -> None:
