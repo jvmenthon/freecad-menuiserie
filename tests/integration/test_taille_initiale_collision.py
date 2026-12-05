@@ -74,3 +74,30 @@ def test_montant_deja_en_place_n_empeche_pas_l_arret(
     assert geometry.global_shape(upright).BoundBox.ZMax == pytest.approx(375)
     part = created_on_top(document, low, Vec3(10, 150, 25))
     assert wood_part.dimensions_of(part).length == pytest.approx(350)
+
+
+def test_largeur_garde_la_longueur_du_chant(document: Any, shelves: tuple[Any, Any]) -> None:
+    """Un montant voisin (y de 200 à 300) gêne la largeur : la largeur reste la longueur du chant
+    (300 mm), seule la longueur est limitée, sous la planche du haut."""
+    low, _high = shelves
+    upright = api.make_wood_part(350, 100, 25, doc=document)
+    upright.Placement = App.Placement(
+        App.Vector(25, 200, 25), App.Rotation(App.Vector(0, 1, 0), -90)
+    )
+    document.recompute()
+    part = created_on_top(document, low, Vec3(10, 150, 25))
+    dimensions = wood_part.dimensions_of(part)
+    assert dimensions.width == pytest.approx(300)
+    assert dimensions.length == pytest.approx(350)
+
+
+def test_session_perpendiculaire_section_fixee(document: Any, shelves: tuple[Any, Any]) -> None:
+    """La session d'une pièce perpendiculaire fige la section ; sans orientation imposée, non."""
+    low, _high = shelves
+    element = picked.PickedElement(low, top_face_name(low), Vec3(10, 150, 25))
+    reading = targets.read_targets([element], ABOVE)
+    start = perpendicular.perpendicular_start(reading)
+    assert start is not None
+    dims = wood_part.dimensions_of(low)
+    assert targets.new_session(start.reading, dims, start.orientation).section_fixed
+    assert not targets.new_session(reading, dims).section_fixed

@@ -91,3 +91,12 @@ def test_seule_la_longueur_limitee_quand_la_section_vient_de_la_face() -> None:
         )
 
     assert limit_dimensions(DEFAULT, hits, ("length",)) == Dimensions(350, 100, 20)
+
+
+def test_toutes_les_cotes_limitees_par_defaut() -> None:
+    """Sans liste d'axes, la largeur est limitée quand la longueur ne libère rien."""
+
+    def hits(d: Dimensions) -> frozenset[int]:
+        return frozenset({2}) if d.width > 78 else NONE
+
+    assert limit_dimensions(DEFAULT, hits) == Dimensions(1000, 78, 20)

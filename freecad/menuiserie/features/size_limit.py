@@ -14,7 +14,7 @@ from typing import Any
 import Part
 
 from freecad.menuiserie.core.part_model import Dimensions
-from freecad.menuiserie.core.snap import ALL_AXES, limit_dimensions, snap
+from freecad.menuiserie.core.snap import limit_dimensions, snap
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression
 from freecad.menuiserie.features.placement import SnapSession, snap_part, to_placement
 from freecad.menuiserie.features.shaped_part import is_timber
@@ -54,7 +54,7 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         seen[dimensions] = frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
         return seen[dimensions]
 
-    limited = limit_dimensions(current, hits, ("length",) if session.section_fixed else ALL_AXES)
+    limited = limit_dimensions(current, hits, ("length",) if session.section_fixed else None)
     if limited == current:
         return False
     changed = False

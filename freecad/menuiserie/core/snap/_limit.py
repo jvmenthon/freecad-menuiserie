@@ -12,32 +12,34 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from typing import Literal
 
 from freecad.menuiserie.core._validation import MIN_DIMENSION_MM
 from freecad.menuiserie.core.part_model import Dimensions
 
-__all__ = ["ALL_AXES", "DimensionsHits", "limit_dimensions"]
+__all__ = ["Axis", "DimensionsHits", "limit_dimensions"]
 
 DimensionsHits = Callable[[Dimensions], frozenset[int]]
 """Numéros des pièces que chevauche la pièce de ces cotes, posée comme la création la pose."""
 
-ALL_AXES = ("length", "width", "thickness")
+Axis = Literal["length", "width", "thickness"]
+_ALL_AXES: tuple[Axis, ...] = ("length", "width", "thickness")
 
 
 def limit_dimensions(
-    dimensions: Dimensions, hits: DimensionsHits, axes: Sequence[str] = ALL_AXES
+    dimensions: Dimensions, hits: DimensionsHits, axes: Sequence[Axis] | None = None
 ) -> Dimensions:
     """``dimensions`` ramenées au jeu libre : inchangées si la pièce ne chevauche rien. Seules
     les cotes ``axes`` (dans cet ordre) sont limitées ; les autres sont gardées."""
     current = dimensions
-    for axis in axes:
+    for axis in _ALL_AXES if axes is None else axes:
         if not hits(current):
             break
         current = _limited(current, axis, hits)
     return current
 
 
-def _limited(dimensions: Dimensions, axis: str, hits: DimensionsHits) -> Dimensions:
+def _limited(dimensions: Dimensions, axis: Axis, hits: DimensionsHits) -> Dimensions:
     """Cote ``axis`` ramenée à la plus grande valeur libre (plus grande valeur entière, ou la
     valeur minimale si aucune ne l'est), sans compter les pièces déjà chevauchées à la valeur
     minimale. Inchangée si rien d'autre ne la gêne."""
