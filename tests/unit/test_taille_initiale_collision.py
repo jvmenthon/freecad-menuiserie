@@ -80,3 +80,14 @@ def test_nouvelle_piece_a_cote_minimale_limite_a_la_valeur_minimale() -> None:
     result = limit_dimensions(DEFAULT, lambda d: NONE if d.length <= low else frozenset({1}))
     assert result.length == pytest.approx(low, abs=1.0)
     assert (result.width, result.thickness) == (100, 20)
+
+
+def test_seule_la_longueur_limitee_quand_la_section_vient_de_la_face() -> None:
+    """Pièce perpendiculaire : la largeur reste la longueur du chant même si un montant gêne."""
+
+    def hits(d: Dimensions) -> frozenset[int]:
+        return (frozenset({1}) if d.length > 350 else NONE) | (
+            frozenset({2}) if d.width > 78 else NONE
+        )
+
+    assert limit_dimensions(DEFAULT, hits, ("length",)) == Dimensions(350, 100, 20)

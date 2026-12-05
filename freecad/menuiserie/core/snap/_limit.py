@@ -10,24 +10,27 @@ s'arrête à la pièce suivante qu'elle rencontre. Aucun import de FreeCAD ni de
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from freecad.menuiserie.core._validation import MIN_DIMENSION_MM
 from freecad.menuiserie.core.part_model import Dimensions
 
-__all__ = ["DimensionsHits", "limit_dimensions"]
+__all__ = ["ALL_AXES", "DimensionsHits", "limit_dimensions"]
 
 DimensionsHits = Callable[[Dimensions], frozenset[int]]
 """Numéros des pièces que chevauche la pièce de ces cotes, posée comme la création la pose."""
 
-_AXES = ("length", "width", "thickness")
+ALL_AXES = ("length", "width", "thickness")
 
 
-def limit_dimensions(dimensions: Dimensions, hits: DimensionsHits) -> Dimensions:
-    """``dimensions`` ramenées au jeu libre : inchangées si la pièce ne chevauche rien."""
+def limit_dimensions(
+    dimensions: Dimensions, hits: DimensionsHits, axes: Sequence[str] = ALL_AXES
+) -> Dimensions:
+    """``dimensions`` ramenées au jeu libre : inchangées si la pièce ne chevauche rien. Seules
+    les cotes ``axes`` (dans cet ordre) sont limitées ; les autres sont gardées."""
     current = dimensions
-    for axis in _AXES:
+    for axis in axes:
         if not hits(current):
             break
         current = _limited(current, axis, hits)

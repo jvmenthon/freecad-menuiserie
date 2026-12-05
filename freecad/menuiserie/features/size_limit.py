@@ -14,7 +14,7 @@ from typing import Any
 import Part
 
 from freecad.menuiserie.core.part_model import Dimensions
-from freecad.menuiserie.core.snap import limit_dimensions, snap
+from freecad.menuiserie.core.snap import ALL_AXES, limit_dimensions, snap
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression
 from freecad.menuiserie.features.placement import SnapSession, snap_part, to_placement
 from freecad.menuiserie.features.shaped_part import is_timber
@@ -29,7 +29,9 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
     """Ramène les cotes de la nouvelle pièce ``obj`` au jeu libre avant les autres pièces de bois
     (aucune cote écrite si elle est pilotée par une expression), puis la repose. Une pièce déjà
     chevauchée à la valeur minimale d'une cote ne l'arrête pas : la pièce peut la traverser et
-    s'arrête à la suivante. Vrai si une cote a changé."""
+    s'arrête à la suivante. Pièce perpendiculaire à une face (``session.section_fixed``) : seule
+    la longueur est limitée, la largeur reste la longueur du chant. Vrai si une cote a
+    changé."""
     others = _other_shapes(obj)
     if not others:
         return False
@@ -52,7 +54,7 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         seen[dimensions] = frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
         return seen[dimensions]
 
-    limited = limit_dimensions(current, hits)
+    limited = limit_dimensions(current, hits, ("length",) if session.section_fixed else ALL_AXES)
     if limited == current:
         return False
     changed = False
