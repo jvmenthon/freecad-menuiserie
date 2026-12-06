@@ -8,13 +8,15 @@ JD-V (hôte = joue). Module d'aide des tests d'intégration (importé seulement 
 
 from __future__ import annotations
 
+import importlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Y_AXIS = App.Vector(0, 1, 0)
 X_AXIS = App.Vector(1, 0, 0)
@@ -25,31 +27,42 @@ LAYOUT = {
     "V": ("Voile", (1156, 400, 18), (22, 459, 320), App.Rotation(X_AXIS, 90)),
 }
 # Expressions de l'ADR 0019 (options par défaut), par repère et propriété : l'épaisseur d'une pièce
-# est vivante, citée par son libellé (``Thickness`` pour la pièce elle-même, comme FreeCAD réécrit
-# la référence) ; les termes sont triés par ``Name`` (JG avant JD).
-EXPRESSIONS = {
+# est vivante, citée par son ``Name`` (``Thickness`` pour la pièce elle-même, comme FreeCAD réécrit
+# la référence) ; les termes sont triés par ``Name`` (JG avant JD). ``{P}``, ``{JG}``, ``{JD}``,
+# ``{V}`` sont remplacés par le ``Name`` de la brute (:func:`expected_expressions`) : FreeCAD
+# l'attribue, l'ordre de création ne doit pas casser les tests.
+EXPRESSION_TEMPLATES = {
     "P": {
         "Length": "<<Bureau>>.Width",
         "Width": "<<Bureau>>.Depth",
         "Placement.Base.z": "<<Bureau>>.Origin.z + <<Bureau>>.Height - Thickness",
     },
     "JG": {
-        "Length": "<<Bureau>>.Height - WoodPart.Thickness",
+        "Length": "<<Bureau>>.Height - {P}.Thickness",
         "Width": "<<Bureau>>.Depth - 40 mm",
         "Placement.Base.x": "<<Bureau>>.Origin.x + Thickness",
     },
     "JD": {
-        "Length": "<<Bureau>>.Height - WoodPart.Thickness",
+        "Length": "<<Bureau>>.Height - {P}.Thickness",
         "Width": "<<Bureau>>.Depth - 40 mm",
         "Placement.Base.x": "<<Bureau>>.Origin.x + <<Bureau>>.Width",
     },
     "V": {
-        "Length": "<<Bureau>>.Width - WoodPart001.Thickness - WoodPart002.Thickness",
-        "Width": "<<Bureau>>.Height - WoodPart.Thickness - 320 mm",
-        "Placement.Base.x": "<<Bureau>>.Origin.x + WoodPart001.Thickness",
+        "Length": "<<Bureau>>.Width - {JG}.Thickness - {JD}.Thickness",
+        "Width": "<<Bureau>>.Height - {P}.Thickness - 320 mm",
+        "Placement.Base.x": "<<Bureau>>.Origin.x + {JG}.Thickness",
         "Placement.Base.y": "<<Bureau>>.Origin.y + <<Bureau>>.Depth - 141 mm",
     },
 }
+
+
+def expected_expressions(names: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    """Expressions attendues des quatre brutes, d'après leurs ``Name`` (``names`` : repère → Name,
+    ``Bureau.names`` ou les noms relevés avant une réouverture)."""
+    return {
+        mark: {prop: text.format(**names) for prop, text in expressions.items()}
+        for mark, expressions in EXPRESSION_TEMPLATES.items()
+    }
 
 
 @dataclass
@@ -61,6 +74,16 @@ class Bureau:
     joints: list[Any] = field(default_factory=list)
     furniture: Any = None
     notices: tuple[str, ...] = ()
+
+    @property
+    def names(self) -> dict[str, str]:
+        """``Name`` de chaque brute, par repère."""
+        return {mark: part.Name for mark, part in self.parts.items()}
+
+    @property
+    def expected(self) -> dict[str, dict[str, str]]:
+        """Expressions attendues de chaque brute (options par défaut), par repère."""
+        return expected_expressions(self.names)
 
     def shown(self, mark: str) -> Any:
         """Pièce visible : la pièce usinée de la brute, sinon la brute."""

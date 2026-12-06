@@ -9,6 +9,7 @@ assemblages qui tiennent, pour que les usinages soient à leur place.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,10 +17,10 @@ import pytest
 from tests.integration.test_epaisseur_cote import corner, holds
 
 App = pytest.importorskip("FreeCAD")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-Vec3 = pytest.importorskip("freecad.menuiserie.core.geometry").Vec3
-machined = pytest.importorskip("freecad.menuiserie.features.machined_part")
-machined_plans = pytest.importorskip("freecad.menuiserie.features.machined_plans")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+Vec3 = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
+machined = importlib.import_module("freecad.menuiserie.features.machined_part")
+machined_plans = importlib.import_module("freecad.menuiserie.features.machined_plans")
 
 pytestmark = pytest.mark.integration
 
@@ -99,7 +100,7 @@ def test_piece_posee_bloquee_reste_en_place_pendant_le_glissement(document: Any)
 
 def test_piece_posee_membre_d_ensemble_reste_en_place(document: Any) -> None:
     host, guest, _joint = corner(document)
-    api = pytest.importorskip("freecad.menuiserie.api")
+    api = importlib.import_module("freecad.menuiserie.api")
     api.make_furniture([guest], "Meuble")
     document.recompute()
     memento = drag.begin_drag(host)
@@ -164,7 +165,7 @@ def test_exception_pendant_le_suivi_ne_laisse_rien_a_moitie_ecrit(
 ) -> None:
     from tests.integration.test_epaisseur_cote_limites import two_hosts
 
-    thickness_follow = pytest.importorskip("freecad.menuiserie.features.thickness_follow")
+    thickness_follow = importlib.import_module("freecad.menuiserie.features.thickness_follow")
     host, top, guest, _joint, _joint2 = two_hosts(document)
     original = thickness_follow.shift_part
     calls: list[str] = []
@@ -201,7 +202,7 @@ def test_apercu_assemblage_qui_ne_tient_plus_change_quand_meme_la_taille(
     """Assemblage qui ne tient plus pendant le glissement : la pièce usinée change de taille à
     l'écran (jv, 2026-11-16 : elle se déplaçait sans grandir), sans trace ni recalcul de
     l'assemblage."""
-    blank_preview = pytest.importorskip("freecad.menuiserie.features.blank_preview")
+    blank_preview = importlib.import_module("freecad.menuiserie.features.blank_preview")
     _host, guest, joint = corner(document)
     machined_guest = machined.machined_part_of(guest)
     assert machined_guest is not None
@@ -255,7 +256,7 @@ def test_echap_rend_la_forme_usinee_complete(document: Any) -> None:
 
 
 def _broken_joint(monkeypatch: pytest.MonkeyPatch) -> None:
-    blank_preview = pytest.importorskip("freecad.menuiserie.features.blank_preview")
+    blank_preview = importlib.import_module("freecad.menuiserie.features.blank_preview")
 
     def broken(_joint: Any) -> None:
         raise ValueError("ne tient plus")

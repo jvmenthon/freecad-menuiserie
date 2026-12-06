@@ -18,7 +18,12 @@ from freecad.menuiserie.core.structure_actions import (
     decide_drop,
     decide_rename,
 )
-from freecad.menuiserie.core.structure_menu import Action, menu_entries, verbatim_text
+from freecad.menuiserie.core.structure_menu import (
+    MAX_MENU_LABEL,
+    Action,
+    menu_entries,
+    verbatim_text,
+)
 from freecad.menuiserie.core.structure_sync import Coalescer, node_id
 from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode, build_structure
 from tests.unit.test_structure_arbre import FakeSource
@@ -121,6 +126,16 @@ def test_le_et_commercial_est_double_dans_un_menu_qt() -> None:
     assert verbatim_text("Cuisine") == "Cuisine"
     assert verbatim_text("") == ""
     assert verbatim_text("x" * 500) == "x" * 79 + "…"  # libellé démesuré tronqué
+
+
+def test_libelle_de_menu_a_la_limite() -> None:
+    """Limite exacte de ``MAX_MENU_LABEL`` : intact ; un caractère de plus : tronqué avec « … »."""
+    assert MAX_MENU_LABEL == 80
+    exact = "x" * MAX_MENU_LABEL
+    assert verbatim_text(exact) == exact
+    assert verbatim_text(exact + "y") == "x" * (MAX_MENU_LABEL - 1) + "…"
+    assert len(verbatim_text("z" * (MAX_MENU_LABEL + 1))) == MAX_MENU_LABEL
+    assert verbatim_text("x" * (MAX_MENU_LABEL - 1)) == "x" * (MAX_MENU_LABEL - 1)
 
 
 def test_les_entrees_d_ensemble_sont_citees_sans_interpretation() -> None:

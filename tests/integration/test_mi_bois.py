@@ -4,6 +4,7 @@ couvertes avec les autres types (``test_assemblages_types_persistance.py``)."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -15,7 +16,7 @@ from tests.integration.types_assemblages import HALF_LAP, build, wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 BLANK = 600 * 60 * 22
 

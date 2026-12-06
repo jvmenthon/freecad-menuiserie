@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-api = pytest.importorskip("freecad.menuiserie.api")
+pytest.importorskip("FreeCAD")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
 X, Y, Z = api.RepeatAxis.X, api.RepeatAxis.Y, api.RepeatAxis.Z

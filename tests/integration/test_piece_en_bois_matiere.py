@@ -8,6 +8,7 @@ face plane qui coïncide avec la boîte d'encombrement, aucun avertissement.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -26,7 +27,7 @@ from tests.integration.pieces_galbees import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 GUEST = (150.0, 40.0, 20.0)
 

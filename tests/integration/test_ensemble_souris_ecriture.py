@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -15,12 +16,12 @@ from tests.integration.test_ensemble_std_part import geometry
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-core_furniture = pytest.importorskip("freecad.menuiserie.core.furniture")
-core_geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-core_magnet = pytest.importorskip("freecad.menuiserie.core.magnet")
+api = importlib.import_module("freecad.menuiserie.api")
+drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+core_furniture = importlib.import_module("freecad.menuiserie.core.furniture")
+core_geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+core_magnet = importlib.import_module("freecad.menuiserie.core.magnet")
 
 Handle = core_magnet.Handle
 Vec3 = core_geometry.Vec3
@@ -304,7 +305,7 @@ def test_gestes_invalides(bureau: Bureau) -> None:
 
 def old_furniture(document: Any) -> Any:
     box = core_furniture.FurnitureBox(100, 100, 100)
-    furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
+    furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
     return furniture_module.create_furniture(document, box, Vec3(0, 0, 0), "Ancien", None)
 
 

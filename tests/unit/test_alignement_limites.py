@@ -8,6 +8,7 @@ import math
 import pytest
 
 from freecad.menuiserie.core.align import AlignError, Alignment, AlignMode, align
+from freecad.menuiserie.core.align._align import MIN_AXIS_SLOPE
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.snap import FaceTarget, Frame
 from freecad.menuiserie.core.vectors import cross, dot, norm, unit
@@ -168,6 +169,22 @@ def test_sur_un_axe_quasi_dans_le_plan_refuse_sans_deplacement_gigantesque(slope
     moving = face(Vec3(0, 0, 40), Vec3(0, 0, 1))
     with pytest.raises(AlignError):
         align(REFERENCE, moving, axis=unit_of(1, 0, slope))
+
+
+def _axis_with_slope(slope: float) -> Vec3:
+    """Axe unitaire dont la pente sur la normale (0, 0, 1) vaut ``slope``."""
+    return Vec3(math.sqrt(1.0 - slope * slope), 0.0, slope)
+
+
+def test_pente_minimale_a_la_limite_de_la_constante() -> None:
+    """Juste sous ``MIN_AXIS_SLOPE`` : refusé ; à la constante et au-dessus : accepté."""
+    moving = face(Vec3(0, 0, 40), Vec3(0, 0, 1))
+    with pytest.raises(AlignError):
+        align(REFERENCE, moving, axis=_axis_with_slope(MIN_AXIS_SLOPE * (1 - 1e-6)))
+    for slope in (MIN_AXIS_SLOPE * (1 + 1e-6), 2 * MIN_AXIS_SLOPE):
+        motion = align(REFERENCE, moving, axis=_axis_with_slope(slope))
+        assert moved(motion, moving.frame.origin).z == pytest.approx(10.0)
+    assert MIN_AXIS_SLOPE == 0.05  # la pente de la spécification (sin ≈ 3°)
 
 
 def test_sur_un_axe_pente_suffisante_acceptee_et_deplacement_borne() -> None:

@@ -8,6 +8,7 @@ source doit changer la clé.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,11 +18,11 @@ from tests.integration.aides_grille import Line, X, Y, grid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-machined_cache = pytest.importorskip("freecad.menuiserie.features.machined_cache")
-plan_cache = pytest.importorskip("freecad.menuiserie.features.joints.plan_cache")
-machined_part = pytest.importorskip("freecad.menuiserie.features.machined_part")
-solids = pytest.importorskip("freecad.menuiserie.features.solids")
+api = importlib.import_module("freecad.menuiserie.api")
+machined_cache = importlib.import_module("freecad.menuiserie.features.machined_cache")
+plan_cache = importlib.import_module("freecad.menuiserie.features.joints.plan_cache")
+machined_part = importlib.import_module("freecad.menuiserie.features.machined_part")
+solids = importlib.import_module("freecad.menuiserie.features.solids")
 
 
 def signature(doc: Any) -> dict[str, tuple[float, tuple[float, ...], int, int]]:

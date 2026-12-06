@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -16,8 +17,8 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 pytest.importorskip("TechDraw", reason="TechDraw non importable dans freecadcmd")
-api = pytest.importorskip("freecad.menuiserie.api")
-drawing = pytest.importorskip("freecad.menuiserie.features.drawing")
+api = importlib.import_module("freecad.menuiserie.api")
+drawing = importlib.import_module("freecad.menuiserie.features.drawing")
 
 ANNOTATION = "TechDraw::DrawViewAnnotation"
 
@@ -186,7 +187,7 @@ def test_plan_de_piece_suit_un_changement_de_cote(bureau: Bureau) -> None:
 def test_libelle_d_assemblage_hors_du_regroupement(bureau: Bureau) -> None:
     """Revue : deux pièces identiques assemblées à deux pièces de noms différents restent une
     seule pièce distincte (le libellé « … avec « Traverse 1 » » n'entre pas dans la clé)."""
-    parts = pytest.importorskip("freecad.menuiserie.features.drawing_parts")
+    parts = importlib.import_module("freecad.menuiserie.features.drawing_parts")
     blank = bureau.parts["JG"]
 
     def line(other: str) -> tuple[str, dict[str, str]]:

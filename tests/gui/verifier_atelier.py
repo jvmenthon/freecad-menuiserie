@@ -17,7 +17,6 @@ import json
 import math
 import os
 import struct
-import tempfile
 import traceback
 import zipfile
 import zlib
@@ -29,7 +28,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from tests.gui.aides_panneau import DEFAUTS_CONSTATES
+from tests.gui.temporaire import dossier_temporaire, nettoyer
 from tests.gui.verifications_alignement import VERIFICATIONS_ALIGNEMENT
 from tests.gui.verifications_apercu import VERIFICATIONS_APERCU
 from tests.gui.verifications_aronde_relachement import VERIFICATIONS_ARONDE_RELACHEMENT
@@ -160,7 +159,7 @@ def classe_du_proxy(vobj: Any) -> str:
 
 def rouvrir(doc: Any) -> Any:
     """Enregistre ``doc`` dans un dossier temporaire, le ferme et le rouvre."""
-    path = Path(tempfile.mkdtemp()) / f"{doc.Name}.FCStd"
+    path = dossier_temporaire() / f"{doc.Name}.FCStd"
     doc.saveAs(str(path))
     App.closeDocument(doc.Name)
     return App.openDocument(str(path))
@@ -297,7 +296,7 @@ def bibliotheque(*materiaux: dict[str, object], nom_du_dossier: str = "") -> Ite
 
     parametres = App.ParamGet(PARAM_PATH)
     precedent = parametres.GetString(USER_LIBRARY_PARAM, "")
-    fichier = Path(tempfile.mkdtemp()) / nom_du_dossier / "materiaux.json"
+    fichier = dossier_temporaire() / nom_du_dossier / "materiaux.json"
     fichier.parent.mkdir(exist_ok=True)
     contenu = {"format": 1, "materials": list(materiaux)}
     fichier.write_text(json.dumps(contenu, ensure_ascii=False), encoding="utf-8")
@@ -1026,7 +1025,7 @@ def verifier_texture_confinement() -> list[str]:
             make_wood_part(material_id="erable", doc=doc).ViewObject,
             IMAGE_PIXELS,
         )
-        exterieur = Path(tempfile.mkdtemp()) / "secret.png"
+        exterieur = dossier_temporaire() / "secret.png"
         ecrire_image(exterieur, (8, 4))
         (dossier / "erable.png").unlink()
         (dossier / "erable.png").symlink_to(exterieur)
@@ -1383,8 +1382,8 @@ def main() -> None:
         rapport.seek(0)
         rapport.truncate()
         lignes = problemes or ["OK : atelier chargé et pièces affichées"]
-        # Défauts connus (équivalent de xfail strict) : rapportés après le résultat.
-        rapport.write("\n".join([*lignes, *DEFAUTS_CONSTATES]) + "\n")
+        rapport.write("\n".join(lignes) + "\n")
+    nettoyer()  # les dossiers temporaires : os._exit ne passe ni par atexit ni par finally
     # Quitte immédiatement, sans boîte de dialogue ni boucle d'événements.
     os._exit(1 if problemes else 0)
 

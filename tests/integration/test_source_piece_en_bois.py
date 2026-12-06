@@ -5,6 +5,7 @@ migration du lien local d'un ancien document."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,12 +17,12 @@ from tests.integration.test_piece_en_bois import box
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-schema = pytest.importorskip("freecad.menuiserie.features.schema")
-shaped_schema = pytest.importorskip("freecad.menuiserie.features.shaped_part_schema")
-is_furniture = pytest.importorskip("freecad.menuiserie.features.furniture").is_furniture
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+schema = importlib.import_module("freecad.menuiserie.features.schema")
+shaped_schema = importlib.import_module("freecad.menuiserie.features.shaped_part_schema")
+is_furniture = importlib.import_module("freecad.menuiserie.features.furniture").is_furniture
 
 SIZE = (200.0, 100.0, 50.0)
 

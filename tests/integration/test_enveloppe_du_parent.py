@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -12,8 +13,8 @@ from tests.integration.test_ensemble_membres import caisson
 
 pytestmark = pytest.mark.integration
 
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
 
 
 def names(objects: list[Any]) -> list[str]:
@@ -31,8 +32,8 @@ def meuble(document: Any) -> tuple[Any, Any, Any, dict[str, Any]]:
     return furniture, sub, bureau.parts["P"], parts
 
 
-drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
-envelope = pytest.importorskip("freecad.menuiserie.features.furniture_envelope")
+drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
+envelope = importlib.import_module("freecad.menuiserie.features.furniture_envelope")
 
 
 def global_boxes(document: Any, skip: set[str]) -> dict[str, tuple[float, ...]]:

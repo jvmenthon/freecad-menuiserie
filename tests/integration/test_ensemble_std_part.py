@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,10 @@ from tests.integration.test_ensemble_membres import caisson
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-entry = pytest.importorskip("freecad.menuiserie.features.furniture_entry")
-furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+entry = importlib.import_module("freecad.menuiserie.features.furniture_entry")
+furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
 
 TURNED = App.Placement(App.Vector(150, -80, 25), App.Rotation(App.Vector(0, 0, 1), 30))
 

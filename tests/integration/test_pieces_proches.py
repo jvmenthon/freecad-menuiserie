@@ -4,6 +4,7 @@ l'assemblage (ADR 0039)."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -14,7 +15,7 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 GAP = 8.0
 THICKNESS = 22.0
@@ -134,7 +135,7 @@ def frame_with_joint(doc: Any) -> tuple[Any, Any, Any, Any]:
 
 
 def test_deplacer_qui_defait_un_assemblage_peut_etre_annule(document: Any) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     near, _far, rail, joint = frame_with_joint(document)
     asked: list[Any] = []
 

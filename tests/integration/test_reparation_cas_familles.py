@@ -4,6 +4,7 @@ autres axes et plusieurs pièces modifiées (ADR 0074), dans un vrai document.""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -16,9 +17,9 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
 
 Reopen = Callable[[Any], Any]
 

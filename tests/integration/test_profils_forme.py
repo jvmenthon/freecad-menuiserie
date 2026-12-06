@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 
 import pytest
@@ -14,7 +15,9 @@ pytestmark = pytest.mark.integration
 
 pytest.importorskip("FreeCAD")
 pytest.importorskip("Part")
-extrusion_shape = pytest.importorskip("freecad.menuiserie.features.extrusion_shape").extrusion_shape
+extrusion_shape = importlib.import_module(
+    "freecad.menuiserie.features.extrusion_shape"
+).extrusion_shape
 
 PIECE = Dimensions(600.0, 300.0, 20.0)
 CASES = [

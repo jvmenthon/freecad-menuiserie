@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -10,10 +11,10 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-coplanar = pytest.importorskip("freecad.menuiserie.features.repeat_coplanar")
-guides_module = pytest.importorskip("freecad.menuiserie.features.magnet_guides")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+coplanar = importlib.import_module("freecad.menuiserie.features.repeat_coplanar")
+guides_module = importlib.import_module("freecad.menuiserie.features.magnet_guides")
 
 
 def shelf(doc: Any) -> Any:
@@ -96,7 +97,7 @@ def test_dans_un_std_part_tourne(document: Any) -> None:
 
 
 def test_axes_repetes() -> None:
-    axis = pytest.importorskip("freecad.menuiserie.core.repeat").RepeatAxis
+    axis = importlib.import_module("freecad.menuiserie.core.repeat").RepeatAxis
     axes = [axis.Z, axis.X, axis.Z]
     assert coplanar.axis_indices(axes) == (2, 0)
 

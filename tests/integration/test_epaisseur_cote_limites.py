@@ -5,6 +5,7 @@ pièces à fleur, expressions, membre d'ensemble, annulation, enregistrement, so
 from __future__ import annotations
 
 import contextlib
+import importlib
 from typing import Any
 
 import pytest
@@ -15,12 +16,12 @@ from tests.integration.test_epaisseur_cote import corner, holds
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-choice = pytest.importorskip("freecad.menuiserie.features.thickness_choice")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-thickness_drag = pytest.importorskip("freecad.menuiserie.features.thickness_drag")
-common = pytest.importorskip("freecad.menuiserie.features.thickness_common")
-Vec3 = pytest.importorskip("freecad.menuiserie.core.geometry").Vec3
+api = importlib.import_module("freecad.menuiserie.api")
+choice = importlib.import_module("freecad.menuiserie.features.thickness_choice")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+thickness_drag = importlib.import_module("freecad.menuiserie.features.thickness_drag")
+common = importlib.import_module("freecad.menuiserie.features.thickness_common")
+Vec3 = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
 
 
 def two_hosts(doc: Any) -> tuple[Any, Any, Any, Any, Any]:

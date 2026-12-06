@@ -4,6 +4,7 @@ pièces usinées valides, un seul solide, volumes égaux à ceux que calcule ``c
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -22,8 +23,8 @@ from tests.unit.aides_biais import Mode, leaning_rail, stile_block, tilted_rail
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-feasible = pytest.importorskip("freecad.menuiserie.features.joints.feasible")
+api = importlib.import_module("freecad.menuiserie.api")
+feasible = importlib.import_module("freecad.menuiserie.features.joints.feasible")
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)

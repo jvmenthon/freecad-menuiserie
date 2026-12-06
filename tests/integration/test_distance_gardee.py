@@ -7,6 +7,7 @@ Bureau de référence : la Distance relie le bas de la joue gauche (z = 0) au ba
 
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 from typing import Any
@@ -21,10 +22,10 @@ from tests.integration.test_assemblages_compatibilite import FREECAD_LIB, run_py
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-distance_module = pytest.importorskip("freecad.menuiserie.features.distance")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
+api = importlib.import_module("freecad.menuiserie.api")
+distance_module = importlib.import_module("freecad.menuiserie.features.distance")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
 
 BAS_JOUE = (11, 280, 0)
 BAS_VOILE = (600, 450, 320)
@@ -105,10 +106,11 @@ def test_expressions_et_valeurs(bureau: Bureau) -> None:
     dist = keep(bureau)
     assert dist.Name == "Distance"
     expressions = bureau.expressions("V")
-    assert expressions["Width"] == "<<Bureau>>.Height - WoodPart.Thickness - Distance.Value"
+    plateau = bureau.parts["P"].Name
+    assert expressions["Width"] == f"<<Bureau>>.Height - {plateau}.Thickness - Distance.Value"
     assert expressions["Placement.Base.z"] == "<<Bureau>>.Origin.z + Distance.Value"
     assert bureau.expressions("JG") == {
-        "Length": "<<Bureau>>.Height - WoodPart.Thickness",
+        "Length": f"<<Bureau>>.Height - {plateau}.Thickness",
         "Width": "<<Bureau>>.Depth - 40 mm",
         "Placement.Base.x": "<<Bureau>>.Origin.x + Thickness",
     }
@@ -159,7 +161,8 @@ def test_supprimer_une_piece_supprime_la_distance(document: Any) -> None:
     bureau.doc.removeObject(bureau.parts["V"].Name)
     bureau.doc.recompute()
     assert distances(bureau.doc) == []
-    assert bureau.expressions("JG")["Length"] == "<<Bureau>>.Height - WoodPart.Thickness"
+    plateau = bureau.parts["P"].Name
+    assert bureau.expressions("JG")["Length"] == f"<<Bureau>>.Height - {plateau}.Thickness"
     assert stale_or_invalid(bureau.doc) == []
 
 
@@ -338,12 +341,12 @@ def test_garde_dans_un_std_part_tourne(document: Any) -> None:
 def test_rangee_bloquee_puis_ne_plus_garder(bureau: Bureau) -> None:
     """La Distance compte comme une pièce verrouillée : cote refusée, puis « Ne plus garder et
     appliquer » (la Distance fait partie des pièces proposées)."""
-    keep(bureau)
+    dist = keep(bureau)
     api.set_member_options(bureau.parts["V"], locked=True)
     with pytest.raises(api.LockedPiecesError) as error:
         api.resize_furniture(bureau.furniture, height=800)
     pieces = list(error.value.members)
-    assert [p.Name for p in pieces] == ["WoodPart003", "Distance"]
+    assert [p.Name for p in pieces] == [bureau.parts["V"].Name, dist.Name]
     assert "Distance : Joue gauche" in str(error.value)
     assert bureau.furniture.Height.Value == 750  # rien n'a été écrit
     api.unlock_and_resize(bureau.furniture, pieces, height=800)

@@ -8,6 +8,7 @@ rejouent la suite d'appels du panneau : ``read_targets``, ``new_session``, ``sna
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -20,11 +21,11 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-picked = pytest.importorskip("freecad.menuiserie.features.picked")
-placement_module = pytest.importorskip("freecad.menuiserie.features.placement")
-geometry = pytest.importorskip("freecad.menuiserie.features.snap_geometry")
-targets = pytest.importorskip("freecad.menuiserie.features.snap_targets")
+api = importlib.import_module("freecad.menuiserie.api")
+picked = importlib.import_module("freecad.menuiserie.features.picked")
+placement_module = importlib.import_module("freecad.menuiserie.features.placement")
+geometry = importlib.import_module("freecad.menuiserie.features.snap_geometry")
+targets = importlib.import_module("freecad.menuiserie.features.snap_targets")
 
 PickedElement = picked.PickedElement
 ABOVE = Vec3(0, 0, 1)
@@ -80,7 +81,7 @@ def snapped(doc: Any, *elements: Any, view: Vec3 = ABOVE) -> tuple[Any, Any, Any
 
 
 def geometry_dimensions(doc: Any) -> Any:
-    wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+    wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
     return wood_part.DEFAULT_DIMENSIONS
 
 
@@ -231,7 +232,7 @@ def test_objet_entier_clique_donne_la_face_sous_le_clic(document: Any, block: An
 
 def test_piece_choisie_en_entier_pose_la_nouvelle_a_cote(document: Any, block: Any) -> None:
     """Objet entier sans point cliqué (arbre) : la pièce se pose contre le côté +X de la pièce."""
-    beside = pytest.importorskip("freecad.menuiserie.features.beside")
+    beside = importlib.import_module("freecad.menuiserie.features.beside")
     reading = beside.beside_reading([pick(block, "")])
     assert reading is not None
     session = targets.new_session(reading, geometry_dimensions(document))

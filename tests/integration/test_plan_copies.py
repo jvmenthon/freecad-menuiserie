@@ -8,6 +8,7 @@ leur place et les plans de pièce les comptent dans la quantité.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -18,10 +19,10 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 TechDraw = pytest.importorskip("TechDraw", reason="TechDraw non importable dans freecadcmd")
-api = pytest.importorskip("freecad.menuiserie.api")
-drawing = pytest.importorskip("freecad.menuiserie.features.drawing")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-furniture = pytest.importorskip("freecad.menuiserie.features.furniture")
+api = importlib.import_module("freecad.menuiserie.api")
+drawing = importlib.import_module("freecad.menuiserie.features.drawing")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+furniture = importlib.import_module("freecad.menuiserie.features.furniture")
 
 WIDTH, DEPTH, HEIGHT = 1200.0, 600.0, 750.0  # le bureau de test
 
@@ -85,7 +86,7 @@ def test_copie_par_repeter_dessinee_et_comptee(bureau: Bureau) -> None:
 def test_arbre_du_choix_des_pieces(bureau: Bureau) -> None:
     """Panneau « Plans de pièce » sans sélection : le bureau et ses 4 pièces, la copie par
     lien comme une ligne à cocher."""
-    choice = pytest.importorskip("freecad.menuiserie.features.drawing_choice")
+    choice = importlib.import_module("freecad.menuiserie.features.drawing_choice")
     link = _link_copy(bureau, 2000.0)
     groups, loose = choice.part_choices(bureau.doc)
     assert loose == []

@@ -4,6 +4,7 @@ la pièce usinée de l'invitée est raccourcie jusqu'au contact puis reçoit ses
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -15,7 +16,7 @@ from tests.integration.types_assemblages import DOVETAIL_VOLUME, wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 TENON = 40 * 40 * 7  # tenon automatique d'une traverse 60 x 22 dans un montant de 60
 MORTISE = 40 * 42 * 7

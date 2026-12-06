@@ -9,6 +9,7 @@ HTML) et les totaux.
 from __future__ import annotations
 
 import csv
+import importlib
 import io
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from tests.integration.debit import kinds, row_of, text
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 THICKNESS_COLUMN = "H"  # « Épaisseur de débit (mm) » de la feuille
 CSV_THICKNESS_INDEX = 7

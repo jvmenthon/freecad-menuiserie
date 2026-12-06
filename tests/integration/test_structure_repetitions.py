@@ -9,6 +9,7 @@ jamais son Std Part ; faits, décisions, mise en évidence et dissociation.
 
 from __future__ import annotations
 
+import importlib
 from collections import Counter
 from typing import Any
 
@@ -20,17 +21,17 @@ from tests.integration.bureau import build_desk
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-shaped_sources = pytest.importorskip("freecad.menuiserie.features.shaped_sources")
-structure_source = pytest.importorskip("freecad.menuiserie.features.structure_source")
-structure_facts = pytest.importorskip("freecad.menuiserie.features.structure_facts")
-highlight = pytest.importorskip("freecad.menuiserie.features.highlight_targets")
-tree_module = pytest.importorskip("freecad.menuiserie.core.structure_tree")
-actions_module = pytest.importorskip("freecad.menuiserie.core.structure_actions")
-highlight_module = pytest.importorskip("freecad.menuiserie.core.structure_highlight")
-menu_module = pytest.importorskip("freecad.menuiserie.core.structure_menu")
-furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
-repeat_module = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+shaped_sources = importlib.import_module("freecad.menuiserie.features.shaped_sources")
+structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
+structure_facts = importlib.import_module("freecad.menuiserie.features.structure_facts")
+highlight = importlib.import_module("freecad.menuiserie.features.highlight_targets")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure_tree")
+actions_module = importlib.import_module("freecad.menuiserie.core.structure_actions")
+highlight_module = importlib.import_module("freecad.menuiserie.core.structure_highlight")
+menu_module = importlib.import_module("freecad.menuiserie.core.structure_menu")
+furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
+repeat_module = importlib.import_module("freecad.menuiserie.features.repeat")
 
 NodeKind = tree_module.NodeKind
 TIMES = chr(0x00D7)

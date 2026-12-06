@@ -6,6 +6,7 @@ décroissantes, une transaction, libellé qui suit le repère, liste vivante à 
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,7 +18,7 @@ from tests.integration.debit import column, sheets
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 TITLE = "Numéroter les repères"
 

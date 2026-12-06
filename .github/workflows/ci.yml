@@ -68,6 +68,7 @@ jobs:
           create-args: >-
             freecad${{ matrix.freecad == 'latest' && '' || format('={0}.*', matrix.freecad) }}
             pytest
+            pytest-cov
           condarc: |
             channels:
               - conda-forge
@@ -79,11 +80,17 @@ jobs:
       - name: Tests d'intégration
         # Dossier utilisateur temporaire : la fixture de tests/integration/conftest.py modifie
         # UserLibraryPath dans user.cfg, qui ne doit pas être celui du runner.
+        # MENUISERIE_REFUSER_SKIPS : FreeCAD est présent, donc un test ou un module sauté
+        # (import cassé de l'atelier, par exemple) est un échec (tests/integration/controle_skips.py).
+        # Couverture de features/ et de _api/, que les tests unitaires n'exercent pas : rapportée
+        # sans seuil (--cov-fail-under=0 écarte celui des tests unitaires).
+        env:
+          MENUISERIE_REFUSER_SKIPS: "1"
         run: |
           export PYTHONPATH="$CONDA_PREFIX/lib:$PYTHONPATH"
           export FREECAD_USER_HOME="$RUNNER_TEMP/freecad-home-tests"
           mkdir -p "$FREECAD_USER_HOME"
-          pytest tests/integration -m integration
+          pytest tests/integration -m integration --cov --cov-report=term-missing --cov-fail-under=0
       - name: Chargement dans l'interface de FreeCAD
         env:
           QT_QPA_PLATFORM: offscreen

@@ -4,6 +4,7 @@ calculé, recalcul, réouverture, ancien document avec ``Count``, annuler / rét
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -17,8 +18,8 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-joints_base = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+joints_base = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 SCENARIOS = (DOWELS, LOOSE_TENON, BISCUIT)
 IDS = [scenario.name for scenario in SCENARIOS]
