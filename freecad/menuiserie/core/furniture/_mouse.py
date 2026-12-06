@@ -28,7 +28,7 @@ from freecad.menuiserie.core.magnet import (
     resize,
 )
 from freecad.menuiserie.core.rotation import Ring, ring_of
-from freecad.menuiserie.core.snap import Frame
+from freecad.menuiserie.core.targets import Frame
 
 MIN_FURNITURE_MM: Final = 0.1  # cote minimale d'un ensemble tiré à la souris (A2)
 

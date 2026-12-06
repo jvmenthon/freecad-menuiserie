@@ -8,9 +8,9 @@ import re
 
 import pytest
 
-from freecad.menuiserie.core.structure_autostart import should_open_by_default
-from freecad.menuiserie.core.structure_icons import ICON_BY_KIND, icon_name
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.autostart import should_open_by_default
+from freecad.menuiserie.core.structure.icons import ICON_BY_KIND, icon_name
+from freecad.menuiserie.core.structure.tree import NodeKind
 from tests.unit.aides import ROOT
 
 ICONS = ROOT / "freecad" / "menuiserie" / "resources" / "icons"

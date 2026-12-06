@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from freecad.menuiserie.core.joints import JointKind
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.tree import NodeKind
 
 __all__ = ["DISTANCE_SUBTYPE", "ICON_BY_KIND", "ICON_BY_SUBTYPE", "SHAPED_SUBTYPE", "icon_name"]
 

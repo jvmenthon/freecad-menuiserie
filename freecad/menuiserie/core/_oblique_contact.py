@@ -27,6 +27,7 @@ from freecad.menuiserie.core.geometry import (
     Vec3,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.tolerances import SINGULAR_TOLERANCE
 from freecad.menuiserie.core.vectors import dot
 
 __all__ = ["EDGE_HIT", "TOO_OBLIQUE", "oblique_relation"]
@@ -45,7 +46,6 @@ EDGE_HIT: Final = QT_TRANSLATE_NOOP(
 _IDENTITY: Final = RigidTransform.identity()
 _ENDS: Final = (Axis.X_POS, Axis.X_NEG)  # bouts, essayés d'abord
 _EDGES: Final = (Axis.Y_POS, Axis.Y_NEG)  # chants (languette)
-_PARALLEL: Final = 1e-9
 _ANGLE_SLACK_DEG: Final = 1e-6
 
 
@@ -124,7 +124,7 @@ def _in_face(setup: _Setup, face: _HostFace, point: Vec3) -> bool:
 def _entered_through(setup: _Setup, face: _HostFace, centre: Vec3, direction: Vec3) -> bool:
     """L'axe de la face de l'invitée entre dans l'hôte par ``face``."""
     slope = dot(direction, face.normal)
-    if slope > -_PARALLEL:
+    if slope > -SINGULAR_TOLERANCE:
         return False
     reach = -face.distance(centre) / slope
     return _in_face(setup, face, centre + direction.scaled(reach))

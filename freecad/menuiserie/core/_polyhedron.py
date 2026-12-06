@@ -27,12 +27,12 @@ from freecad.menuiserie.core.geometry import (
     Solid,
     Vec3,
 )
+from freecad.menuiserie.core.tolerances import SINGULAR_TOLERANCE
 from freecad.menuiserie.core.vectors import cross, dot, norm, unit
 
 __all__ = ["PlanSolid", "Plane", "Polyhedron", "SlantedCylinder", "clipped_box"]
 
 _MERGE_MM: Final = 1e-6  # sommets plus proches : un seul ; plan : « sur » ce plan
-_PARALLEL: Final = 1e-9  # déterminant sous lequel trois plans n'ont pas de point commun unique
 MAX_PLANES: Final = 6  # plans de coupe d'un polyèdre (§ 4.9 de la spécification)
 
 
@@ -77,7 +77,10 @@ class Plane:
             self.normal.y,
             self.normal.z,
         )
-        if not all(math.isfinite(value) for value in values) or norm(self.normal) < _PARALLEL:
+        if (
+            not all(math.isfinite(value) for value in values)
+            or norm(self.normal) < SINGULAR_TOLERANCE
+        ):
             raise ValueError("plan : point fini et normale non nulle attendus")
 
     def distance(self, point: Vec3) -> float:
@@ -112,7 +115,7 @@ def _solve(a: _HalfSpace, b: _HalfSpace, c: _HalfSpace) -> Vec3 | None:
     """Point commun aux trois plans, ``None`` si le système est (presque) singulier."""
     n1, n2, n3 = a.normal, b.normal, c.normal
     denominator = dot(n1, cross(n2, n3))
-    if abs(denominator) < _PARALLEL:
+    if abs(denominator) < SINGULAR_TOLERANCE:
         return None
     point = (
         cross(n2, n3).scaled(a.offset)

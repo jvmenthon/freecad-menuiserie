@@ -27,6 +27,7 @@ from freecad.menuiserie.core.furniture._model import (
 )
 from freecad.menuiserie.core.furniture._spans import Span, Spans
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM
+from freecad.menuiserie.core.intervals import intervals_overlap
 
 
 @dataclass(frozen=True)
@@ -114,7 +115,7 @@ def _index(points: Sequence[float], value: float) -> int:
 
 
 def _overlap(first: Span, second: Span) -> bool:
-    return min(first.hi, second.hi) - max(first.lo, second.lo) > CONTACT_TOLERANCE_MM
+    return intervals_overlap(first.lo, first.hi, second.lo, second.hi, CONTACT_TOLERANCE_MM)
 
 
 def row_keys(

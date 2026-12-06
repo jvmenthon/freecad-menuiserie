@@ -12,7 +12,7 @@ import ast
 
 import pytest
 
-from freecad.menuiserie.core.structure_autostart import should_resume
+from freecad.menuiserie.core.structure.autostart import should_resume
 from tests.unit.aides import ROOT
 
 PACKAGE = ROOT / "freecad" / "menuiserie"

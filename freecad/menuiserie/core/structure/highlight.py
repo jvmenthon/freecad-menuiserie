@@ -7,7 +7,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Final
 
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.tree import NodeKind
 
 __all__ = ["SCOPE_BY_KIND", "Scope", "scope_of"]
 

@@ -24,11 +24,11 @@ from typing import Final
 
 from freecad.menuiserie.core.assembly_scope import CREATE_NOTHING, CREATE_STAYS, GOES_TO, STAYS_IN
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_decision import Decision, Move, Note, refuse
-from freecad.menuiserie.core.structure_move_facts import MoveFacts, top_level
-from freecad.menuiserie.core.structure_plan import Part, plan_parts
-from freecad.menuiserie.core.structure_rename import MAX_NAME_LENGTH, cleaned_name, decide_rename
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.decision import Decision, Move, Note, refuse
+from freecad.menuiserie.core.structure.move_facts import MoveFacts, top_level
+from freecad.menuiserie.core.structure.plan import Part, plan_parts
+from freecad.menuiserie.core.structure.rename import MAX_NAME_LENGTH, cleaned_name, decide_rename
+from freecad.menuiserie.core.structure.tree import NodeKind
 
 __all__ = [
     "BUSY",

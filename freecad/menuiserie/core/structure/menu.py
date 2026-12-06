@@ -15,7 +15,7 @@ from enum import Enum
 from typing import Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     Decision,
     MoveFacts,
     creates_sub_furniture,

@@ -23,7 +23,7 @@ container = importlib.import_module("freecad.menuiserie.features.furniture_conta
 structure_facts = importlib.import_module("freecad.menuiserie.features.structure_facts")
 structure_foreign = importlib.import_module("freecad.menuiserie.features.structure_foreign")
 structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
-tree_module = importlib.import_module("freecad.menuiserie.core.structure_tree")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure.tree")
 
 
 def holder(obj: Any) -> Any:

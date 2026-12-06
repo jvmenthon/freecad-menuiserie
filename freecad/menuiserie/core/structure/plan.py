@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from freecad.menuiserie.core.assembly_scope import destination, keeps_assembly
-from freecad.menuiserie.core.structure_move_facts import MoveFacts
+from freecad.menuiserie.core.structure.move_facts import MoveFacts
 
 __all__ = ["Part", "plan_parts"]
 

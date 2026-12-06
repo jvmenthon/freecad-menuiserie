@@ -3,17 +3,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-
-import pytest
+from collections.abc import Callable
 
 from freecad.menuiserie.core import deferred
-
-
-@pytest.fixture(autouse=True)
-def sans_ordonnanceur() -> Iterator[None]:
-    yield
-    deferred.defer_with(None)
 
 
 def test_aucun_ordonnanceur_par_defaut() -> None:
@@ -31,4 +23,14 @@ def test_ordonnanceur_pose_puis_retire() -> None:
     runs[0]()
     assert done == [1]
     deferred.defer_with(None)
+    assert deferred.scheduler() is None
+
+
+def test_l_ordonnanceur_pose_par_un_test_est_retire_par_la_fixture_commune_1() -> None:
+    deferred.defer_with(lambda run: run())
+    assert deferred.scheduler() is not None
+
+
+def test_l_ordonnanceur_pose_par_un_test_est_retire_par_la_fixture_commune_2() -> None:
+    """Joue après le précédent (ordre du fichier) : ``tests/conftest.py`` a remis ``None``."""
     assert deferred.scheduler() is None

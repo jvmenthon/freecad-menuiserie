@@ -27,7 +27,7 @@ from freecad.menuiserie.core.joints.shelf_pins import (
 )
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
 from freecad.menuiserie.core.rotation import DEFAULT_STEP_DEGREES, snapped_turn
-from freecad.menuiserie.core.structure_autostart import should_open_by_default
+from freecad.menuiserie.core.structure.autostart import should_open_by_default
 from freecad.menuiserie.core.templates.carcass import CarcassParams
 from freecad.menuiserie.kit.config.catalog import Kind, Reason, SettingError
 from tests.unit.aides import ROOT

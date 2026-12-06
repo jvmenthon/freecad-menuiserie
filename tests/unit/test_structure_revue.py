@@ -12,20 +12,20 @@ from collections.abc import Sequence
 import pytest
 
 from freecad.menuiserie.core._validation import has_forbidden_character
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     MAX_NAME_LENGTH,
     MoveFacts,
     decide_drop,
     decide_rename,
 )
-from freecad.menuiserie.core.structure_menu import (
+from freecad.menuiserie.core.structure.menu import (
     MAX_MENU_LABEL,
     Action,
     menu_entries,
     verbatim_text,
 )
-from freecad.menuiserie.core.structure_sync import Coalescer, node_id
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode, build_structure
+from freecad.menuiserie.core.structure.sync import Coalescer, node_id
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode, build_structure
 from tests.unit.test_structure_arbre import FakeSource
 
 NASTY = ["Bureau {0} {name}", "R&D", "a\nb", "‮RTL", "<b>gras</b>", "x" * 500, "« guillemets »"]

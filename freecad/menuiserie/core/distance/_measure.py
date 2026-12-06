@@ -25,7 +25,7 @@ from typing import Final
 from freecad.menuiserie.core._validation import MAX_DIMENSION_MM
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
-from freecad.menuiserie.core.snap import EdgeTarget, FaceTarget, Frame, Target, VertexTarget
+from freecad.menuiserie.core.targets import EdgeTarget, FaceTarget, Frame, Target, VertexTarget
 from freecad.menuiserie.core.vectors import cross, dot, is_finite, norm, unit
 
 NOT_PARALLEL: Final = QT_TRANSLATE_NOOP(

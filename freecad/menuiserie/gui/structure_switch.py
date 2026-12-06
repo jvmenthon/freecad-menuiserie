@@ -18,7 +18,7 @@ from typing import Any, Final
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.core.structure_actions import BUSY
+from freecad.menuiserie.core.structure.actions import BUSY
 from freecad.menuiserie.core.task_switch import (
     APPLY_LABEL,
     ASK_TEXT,

@@ -139,7 +139,7 @@ pour l'instant.
 
 | Point | Valeur actuelle | Où | Avis |
 |---|---|---|---|
-| Ouverture automatique du panneau | oui, sauf s'il a été fermé | `core/structure_autostart.py` | R |
+| Ouverture automatique du panneau | oui, sauf s'il a été fermé | `core/structure/autostart.py` | R |
 | Panneau fermé par l'utilisateur | dernier choix | `gui/structure_preferences.py` | M (existe) |
 
 ## 11. Liste de débit et exports

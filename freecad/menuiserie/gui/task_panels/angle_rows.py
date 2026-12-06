@@ -23,6 +23,7 @@ from PySide import QtCore
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.rotation import Angles, angles_of
+from freecad.menuiserie.core.throttle import Throttle
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject, placement_expression
 from freecad.menuiserie.features.furniture import is_furniture
@@ -36,7 +37,6 @@ from freecad.menuiserie.features.part_drag import (
 )
 from freecad.menuiserie.features.part_rotate import end_rotation, rotate_to
 from freecad.menuiserie.features.solids import rigid_transform
-from freecad.menuiserie.gui.drag.drawing import Throttle
 from freecad.menuiserie.gui.task_panels.base import connect, weak_callback
 
 __all__ = ["ANGLE_FIELDS", "AngleRows"]

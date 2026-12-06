@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from freecad.menuiserie.core.structure_tree import StructureNode
+from freecad.menuiserie.core.structure.tree import StructureNode
 
 __all__ = ["hidden_alerts"]
 

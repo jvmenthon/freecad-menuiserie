@@ -41,6 +41,7 @@ from freecad.menuiserie.core.rotation import (
     ring_angle,
     snapped_turn,
 )
+from freecad.menuiserie.core.throttle import Throttle
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.i18n import report_warning, translate_text, translated
 from freecad.menuiserie.features.interface_settings import handle_step, rotation_step
@@ -51,7 +52,6 @@ from freecad.menuiserie.gui.drag.drawing import (
     HOVER_COLOR,
     REFUSAL_COLOR,
     Label,
-    Throttle,
     is_locked_key,
     parse_key,
 )

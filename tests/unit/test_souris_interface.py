@@ -23,6 +23,7 @@ from freecad.menuiserie.core.magnet import (
 )
 from freecad.menuiserie.core.snap import Frame
 from freecad.menuiserie.core.text import mm_text
+from freecad.menuiserie.core.throttle import Throttle
 from freecad.menuiserie.gui.drag.badge_place import (
     Slot,
     badge_width_px,
@@ -40,7 +41,6 @@ from freecad.menuiserie.gui.drag.drawing import (
     LOCKED_COLOR,
     BadgeState,
     Layout,
-    Throttle,
     arrow_key,
     build_drawing,
     build_layout,

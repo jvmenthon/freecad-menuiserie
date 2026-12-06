@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Actions du panneau « Structure » : menu contextuel et glisser-déposer (ADR 0046, lot 3).
 
-Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure_actions.py`` et
-``core/structure_menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
+Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure/actions.py`` et
+``core/structure/menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
 et on les exécute par l'api de l'atelier, chaque action dans **une** transaction annulable d'un
 seul Ctrl+Z. Rien ne se fait si la décision est un refus. Le panneau se redessine ensuite.
 
@@ -30,7 +30,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     Decision,
     MoveFacts,
     creates_sub_furniture,
@@ -39,8 +39,8 @@ from freecad.menuiserie.core.structure_actions import (
     plain_tooltip,
     split_delete,
 )
-from freecad.menuiserie.core.structure_decision import Note
-from freecad.menuiserie.core.structure_menu import Action, MenuEntry, menu_entries, verbatim_text
+from freecad.menuiserie.core.structure.decision import Note
+from freecad.menuiserie.core.structure.menu import Action, MenuEntry, menu_entries, verbatim_text
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_members import member_object

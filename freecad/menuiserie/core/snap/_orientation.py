@@ -17,16 +17,14 @@ from freecad.menuiserie.core.geometry import Matrix3, squared_rotation
 from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.snap._frames import anchor_of
 from freecad.menuiserie.core.snap._model import (
-    EdgeTarget,
     FreeTest,
     Orientation,
     SnapNoticeKind,
     SnapResult,
-    Target,
-    Turn,
     product,
 )
 from freecad.menuiserie.core.snap._solve import snap
+from freecad.menuiserie.core.targets import EdgeTarget, Target, Turn
 
 _VERTICAL_ROW = 2  # ligne « Z du document » de la rotation repère d'appui → document
 

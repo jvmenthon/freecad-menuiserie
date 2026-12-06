@@ -9,7 +9,7 @@ from typing import Final
 from freecad.menuiserie.core._validation import has_forbidden_character
 from freecad.menuiserie.core.furniture import FurnitureError, label_reference
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_decision import Decision, refuse
+from freecad.menuiserie.core.structure.decision import Decision, refuse
 
 __all__ = ["MAX_NAME_LENGTH", "cleaned_name", "decide_rename"]
 

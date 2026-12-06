@@ -16,9 +16,9 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.joints import JointKind
-from freecad.menuiserie.core.structure_icons import ICON_BY_KIND
-from freecad.menuiserie.core.structure_menu import Action
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.icons import ICON_BY_KIND
+from freecad.menuiserie.core.structure.menu import Action
+from freecad.menuiserie.core.structure.tree import NodeKind
 from freecad.menuiserie.features.cutlist_object import find_cut_list
 from freecad.menuiserie.gui.cutlist_preview import DIALOG_NAME
 from freecad.menuiserie.gui.structure_panel import (

@@ -15,7 +15,7 @@ from freecad.menuiserie.core.align import AlignMode
 from freecad.menuiserie.core.furniture import Notice
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_rename import cleaned_name, decide_rename
+from freecad.menuiserie.core.structure.rename import cleaned_name, decide_rename
 from freecad.menuiserie.core.templates.carcass import CarcassParams
 from freecad.menuiserie.core.templates.closing_params import ClosingParams
 from freecad.menuiserie.core.text import quoted_value

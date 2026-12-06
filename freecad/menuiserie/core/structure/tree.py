@@ -5,7 +5,7 @@ L'arbre est une valeur immuable bâtie par :func:`build_structure` d'après une
 :class:`StructureSource` (lecture du document, fournie par ``features/``). Un nœud par ensemble
 (les sous-ensembles sont ses enfants), ses pièces (brute et pièce usinée : une seule ligne), puis
 un nœud « Assemblages (N) » (assemblages taillés dans le bois et Distances) et un nœud
-« Quincaillerie (N) » (objets du commerce, ADR 0033 : voir ``core/structure_hardware``). Les
+« Quincaillerie (N) » (objets du commerce, ADR 0033 : voir ``core/structure/hardware``). Les
 pièces hors ensemble sont à la racine. Les clés des nœuds sont les noms des objets du document.
 
 Lot 4 : une répétition est une seule ligne « <nom> xN » dépliable en ses copies (qui ne sont plus

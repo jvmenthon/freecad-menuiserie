@@ -18,7 +18,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_autostart import should_open_by_default, should_resume
+from freecad.menuiserie.core.structure.autostart import should_open_by_default, should_resume
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.interface_settings import structure_auto_open
 from freecad.menuiserie.gui.structure_actions import StructureActions

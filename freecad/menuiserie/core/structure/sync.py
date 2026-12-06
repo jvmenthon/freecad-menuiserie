@@ -14,7 +14,7 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Final
 
-from freecad.menuiserie.core.structure_tree import StructureNode
+from freecad.menuiserie.core.structure.tree import StructureNode
 
 __all__ = [
     "IGNORED_PROPERTIES",

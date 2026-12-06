@@ -16,7 +16,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.tree import NodeKind
 from freecad.menuiserie.features.structure_source import row_key_of
 from freecad.menuiserie.gui.structure_tree_widget import KEY_ROLE, KIND_ROLE
 from tests.gui.aides_reparation import LARGEUR, laisser_passer, panneau

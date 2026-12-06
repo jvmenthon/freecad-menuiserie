@@ -26,8 +26,8 @@ App = pytest.importorskip("FreeCAD")
 api = importlib.import_module("freecad.menuiserie.api")
 shaped_sources = importlib.import_module("freecad.menuiserie.features.shaped_sources")
 structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
-tree_module = importlib.import_module("freecad.menuiserie.core.structure_tree")
-hardware_module = importlib.import_module("freecad.menuiserie.core.structure_hardware")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure.tree")
+hardware_module = importlib.import_module("freecad.menuiserie.core.structure.hardware")
 joint_module = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 NodeKind = tree_module.NodeKind

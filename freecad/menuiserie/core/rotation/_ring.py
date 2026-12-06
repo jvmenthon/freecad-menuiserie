@@ -10,6 +10,7 @@ from typing import Final
 from freecad.menuiserie.core.geometry import Box, RigidTransform, Vec3
 from freecad.menuiserie.core.magnet import Ray
 from freecad.menuiserie.core.rotation._turn import check_axis
+from freecad.menuiserie.core.tolerances import ANGLE_TOLERANCE
 from freecad.menuiserie.core.vectors import cross, dot, is_finite, norm
 
 MIN_RING_RADIUS_MM: Final = 20.0
@@ -32,6 +33,8 @@ class Ring:
         check_axis("Ring", self.axis)
         if not (is_finite(self.center) and is_finite(self.normal)):
             raise ValueError("Ring : coordonnées non finies")
+        if abs(norm(self.normal) - 1.0) > ANGLE_TOLERANCE:
+            raise ValueError("Ring.normal : le vecteur doit être unitaire")
         if not math.isfinite(self.radius) or self.radius <= 0:
             raise ValueError("Ring.radius : rayon strictement positif attendu")
 

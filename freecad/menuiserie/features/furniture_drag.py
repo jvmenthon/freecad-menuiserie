@@ -124,8 +124,14 @@ def _write_position(memento: FurnitureMemento, box: Box) -> None:
     part = memento.std_part
     if part is None:
         return
+    _write_shifted(memento, part, _shift_of(memento, box))
+
+
+def _write_shifted(memento: FurnitureMemento, part: DocumentObject, delta: Vec3) -> None:
+    """Écrit le ``Placement`` du début de ``memento`` décalé de ``delta`` (exprimé dans le repère de
+    l'ensemble : tourné par ce placement)."""
     start = memento.placement
-    moved = start.Rotation.multVec(vector(_shift_of(memento, box)))
+    moved = start.Rotation.multVec(vector(delta))
     write_std_placement(part, App.Placement(start.Base + moved, start.Rotation))
 
 
@@ -209,9 +215,7 @@ def move_furniture_by(memento: FurnitureMemento, delta: Vec3) -> bool:
     part = memento.std_part
     if part is None or not _free_to_turn(memento):
         return False
-    start = memento.placement
-    moved = start.Rotation.multVec(vector(delta))
-    write_std_placement(part, App.Placement(start.Base + moved, start.Rotation))
+    _write_shifted(memento, part, delta)
     return True
 
 
