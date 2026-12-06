@@ -16,8 +16,10 @@ from typing import Any, ClassVar
 import FreeCADGui as Gui
 from PySide import QtGui
 
+from freecad.menuiserie.features.interface_settings import (
+    remember_structure_closed as remember_closed,
+)
 from freecad.menuiserie.gui.structure_panel import DOCK_NAME
-from freecad.menuiserie.gui.structure_preferences import remember_closed
 from freecad.menuiserie.gui.structure_sync import StructureSync
 from tests.qtest.aides import (
     ATELIER,

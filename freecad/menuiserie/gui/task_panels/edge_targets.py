@@ -17,7 +17,6 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from typing import Any, ClassVar, Final
 
-import FreeCAD as App
 from PySide import QtGui
 
 from freecad.menuiserie.core.edges import all_edges, loop_edges
@@ -25,7 +24,10 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.box_parts import is_box_part
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.settings import PARAM_PATH
+from freecad.menuiserie.features.interface_settings import (
+    EDGE_VIEW_KEY as VIEW_KEY,
+)
+from freecad.menuiserie.features.interface_settings import remember_edge_view, stored_edge_view
 from freecad.menuiserie.features.wood_part_record import dimensions_of
 from freecad.menuiserie.gui.task_panels.base import Widget, connect
 from freecad.menuiserie.gui.task_panels.edge_diagram import BOX, NET, VIEWS, EdgeDiagram
@@ -48,7 +50,6 @@ PALETTE: Final = (
     "#06989a",
     "#8f5902",
 )
-VIEW_KEY: Final = "EdgeFinishView"  # dessin préféré, dans les préférences de l'atelier
 _LIST: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièces concernées ({count})")
 _HINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -72,13 +73,13 @@ _REMOVE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Retirer cette pièce (ses arê
 
 def preferred_view() -> str:
     """Dessin mémorisé (patron déplié par défaut)."""
-    view = str(App.ParamGet(PARAM_PATH).GetString(VIEW_KEY, NET))
+    view = stored_edge_view(NET)
     return view if view in VIEWS else NET
 
 
 def remember_view(view: str) -> None:
     """Mémorise le dessin choisi."""
-    App.ParamGet(PARAM_PATH).SetString(VIEW_KEY, view)
+    remember_edge_view(view)
 
 
 class PieceCard(QtGui.QFrame):  # type: ignore[misc]

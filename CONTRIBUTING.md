@@ -85,7 +85,11 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    refusé (`JointPlan`), avant toute opération booléenne d'OCC.
 3. **Saisie appliquée en fin de frappe** : un champ dont la modification recalcule le document
    est en `setKeyboardTracking(False)` (Entrée, changement de champ ou flèches) ; le direct
-   à chaque touche est réservé aux aperçus bon marché.
+   à chaque touche est réservé aux aperçus bon marché. **Exception documentée** : les cotes
+   (longueur, largeur, épaisseur) et les surcotes du panneau de la pièce en bois
+   (`task_panels/wood_part.py`, `timber_rows.py`) recalculent l'aperçu à chaque frappe, y
+   compris les plans d'usinage des assemblages (règle de jv du 2026-10-22, spécification
+   `piece-en-bois.md` D2, ADR 0060) ; toute autre exception passe par un ADR.
 4. **Erreur expliquée, pas d'exception qui remonte** : un refus devient un message traduit
    (état de l'objet, panneau, rapport), jamais une trace dans une boucle d'événements Qt.
 5. **Test** : chaque garde-fou a son test unitaire (valeur 0, valeur juste sous le minimum,

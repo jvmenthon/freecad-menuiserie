@@ -36,8 +36,11 @@ from freecad.menuiserie.features.cutlist_export import (
 )
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.interface_settings import export_folder
-from freecad.menuiserie.features.settings import PARAM_PATH
+from freecad.menuiserie.features.interface_settings import (
+    export_folder,
+    remember_csv_format,
+    stored_csv_format,
+)
 from freecad.menuiserie.gui import cutlist_preview, existing_file
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.kit.config.message_box import plain_box
@@ -51,7 +54,6 @@ NUMBER_MARKS: Final = "Menuiserie_NumberMarks"
 COMMANDS: Final = (CUT_LIST, CUT_LIST_PREVIEW, CUT_LIST_EXPORT, CUT_LIST_PDF, NUMBER_MARKS)
 CONFIRMATION_DISPLAY_MS: Final = 10_000  # durée d'affichage de la confirmation d'export
 TOUCHED: Final = "Touched"
-CSV_FORMAT_KEY: Final = "CutListCsvFormat"  # dernier format de CSV choisi (préférences)
 
 _DIALOG_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter la liste de débit")
 _DIALOG_FILTER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Fichiers CSV (*.csv)")
@@ -399,8 +401,7 @@ def ask_csv_path(
     temps que le fichier. Le format présélectionné est le dernier choisi, sinon le français quand
     FreeCAD est en français. Le choix est retenu dans les préférences de l'atelier. ``None`` si
     l'utilisateur annule."""
-    params = App.ParamGet(PARAM_PATH)
-    first = csv_format.initial_format(str(params.GetString(CSV_FORMAT_KEY, "")), _language())
+    first = csv_format.initial_format(stored_csv_format(), _language())
     order = [first, *(name for name in csv_format.FILTERS if name != first)]
     texts = {name: translated(csv_format.FILTERS[name]) for name in order}
     proposed = proposed_path(doc.Label, doc.FileName, suffix=CSV_SUFFIX, folder=export_folder())
@@ -416,7 +417,7 @@ def ask_csv_path(
         return None
     selected = answer[1] if isinstance(answer, tuple) else texts[first]
     name = next((key for key, text in texts.items() if text == selected), first)
-    params.SetString(CSV_FORMAT_KEY, name)
+    remember_csv_format(name)
     target = completed_target(chosen, CSV_SUFFIX, existing_file.ask)
     return (target, csv_format.dialect_of(name)) if target is not None else None
 

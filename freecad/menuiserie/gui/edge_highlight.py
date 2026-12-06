@@ -19,7 +19,6 @@ from types import MappingProxyType
 from typing import Any, Final, NamedTuple
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from freecad.menuiserie.core.edges import (
     FACE_CODES,
@@ -33,6 +32,7 @@ from freecad.menuiserie.features.edge_frames import edge_index
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.shaped_part import base_shape_of
 from freecad.menuiserie.features.wood_part_record import dimensions_of
+from freecad.menuiserie.gui.camera import scene_graph
 from freecad.menuiserie.gui.drag.drawing import Drawing, Solid, Stroke
 from freecad.menuiserie.gui.drag.overlay import Overlay
 
@@ -131,7 +131,7 @@ class EdgeHighlight:
     def show(self, entries: Sequence[Entry]) -> None:
         """Remplace la mise en valeur par celle de ``entries`` (sans vue 3D : rien)."""
         if self._overlay is None:
-            root = _scene_graph(self._document_name)
+            root = scene_graph(self._document_name)
             if root is None:
                 return
             self._overlay = Overlay(root, NODE_NAME)
@@ -142,12 +142,3 @@ class EdgeHighlight:
         overlay, self._overlay = self._overlay, None
         if overlay is not None:
             overlay.remove()
-
-
-def _scene_graph(document_name: str) -> Any:
-    """Racine Coin de la vue 3D active du document, ``None`` sans vue 3D."""
-    gui_document = Gui.getDocument(document_name)
-    view = None if gui_document is None else gui_document.ActiveView
-    if view is None or not hasattr(view, "getSceneGraph"):
-        return None
-    return view.getSceneGraph()

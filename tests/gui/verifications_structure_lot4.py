@@ -20,13 +20,18 @@ from freecad.menuiserie.core.structure.icons import ICON_BY_KIND
 from freecad.menuiserie.core.structure.menu import Action
 from freecad.menuiserie.core.structure.tree import NodeKind
 from freecad.menuiserie.features.cutlist_object import find_cut_list
+from freecad.menuiserie.features.interface_settings import (
+    remember_structure_closed as remember_closed,
+)
+from freecad.menuiserie.features.interface_settings import (
+    structure_closed_by_user as closed_by_user,
+)
 from freecad.menuiserie.gui.cutlist_preview import DIALOG_NAME
 from freecad.menuiserie.gui.structure_panel import (
     DOCK_NAME,
     open_by_default,
     show_panel,
 )
-from freecad.menuiserie.gui.structure_preferences import closed_by_user, remember_closed
 from freecad.menuiserie.gui.structure_sync import StructureSync
 from freecad.menuiserie.gui.structure_tree_widget import (
     KEY_ROLE,

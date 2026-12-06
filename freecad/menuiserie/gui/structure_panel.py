@@ -20,10 +20,13 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.structure.autostart import should_open_by_default, should_resume
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.interface_settings import structure_auto_open
+from freecad.menuiserie.features.interface_settings import (
+    remember_structure_closed,
+    structure_auto_open,
+    structure_closed_by_user,
+)
 from freecad.menuiserie.gui.structure_actions import StructureActions
 from freecad.menuiserie.gui.structure_dnd import DropTree
-from freecad.menuiserie.gui.structure_preferences import closed_by_user, remember_closed
 from freecad.menuiserie.gui.structure_sync import StructureSync
 from freecad.menuiserie.gui.structure_tree_widget import fill_tree
 
@@ -50,7 +53,7 @@ class _StructureDock(QtGui.QDockWidget):  # type: ignore[misc]
     préférences de l'atelier pour qu'il ne se rouvre pas seul."""
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
-        remember_closed(True)
+        remember_structure_closed(True)
         super().closeEvent(event)
 
 
@@ -96,7 +99,7 @@ def show_panel(*, activate: bool = True) -> None:
         return
     dock = window.findChild(QtGui.QDockWidget, DOCK_NAME) or _create_dock(window)
     if activate:
-        remember_closed(False)
+        remember_structure_closed(False)
     dock.show()
     if activate:
         dock.raise_()
@@ -113,7 +116,7 @@ def suspend() -> None:
     dock = None if window is None else window.findChild(QtGui.QDockWidget, DOCK_NAME)
     if dock is None:
         return
-    dock.setProperty(_SUSPENDED, not closed_by_user())
+    dock.setProperty(_SUSPENDED, not structure_closed_by_user())
     sync = dock.findChild(StructureSync)
     try:
         dock.hide()  # ``visibilityChanged`` détache déjà ; le retrait ci-dessous n'en dépend pas
@@ -132,7 +135,7 @@ def resume() -> None:
         return
     suspended = bool(dock.property(_SUSPENDED))
     dock.setProperty(_SUSPENDED, False)
-    if should_resume(suspended=suspended, closed_by_user=closed_by_user()):
+    if should_resume(suspended=suspended, closed_by_user=structure_closed_by_user()):
         show_panel(activate=False)
 
 
@@ -144,7 +147,7 @@ def open_by_default() -> None:
         return
     exists = window.findChild(QtGui.QDockWidget, DOCK_NAME) is not None
     if should_open_by_default(
-        closed_by_user=closed_by_user(), exists=exists, enabled=structure_auto_open()
+        closed_by_user=structure_closed_by_user(), exists=exists, enabled=structure_auto_open()
     ):
         show_panel(activate=False)
 

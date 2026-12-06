@@ -46,7 +46,7 @@ def test_le_retrait_du_dock_est_dans_les_crochets_de_l_atelier() -> None:
 
 def test_masquer_le_dock_ne_memorise_pas_de_fermeture_et_detache_meme_en_cas_d_erreur() -> None:
     suspend = _function("gui/structure_panel.py", "suspend")
-    assert "remember_closed" not in _calls(suspend)
+    assert "remember_structure_closed" not in _calls(suspend)
     assert "dock.hide" in _calls(suspend)
     assert "sync.detach" in _calls(suspend)
     finally_calls = [
@@ -58,7 +58,7 @@ def test_masquer_le_dock_ne_memorise_pas_de_fermeture_et_detache_meme_en_cas_d_e
 def test_rouvrir_le_dock_respecte_la_fermeture_de_l_utilisateur() -> None:
     resume = _function("gui/structure_panel.py", "resume")
     calls = _calls(resume)
-    assert "closed_by_user" in calls and "should_resume" in calls
+    assert "structure_closed_by_user" in calls and "should_resume" in calls
     assert "show_panel" in calls
 
 

@@ -163,8 +163,13 @@ def _verifier_atelier_actif(
 ) -> list[str]:
     """Dock lié à l'atelier actif (ADR 0046) : masqué et détaché hors de l'atelier, rouvert au
     retour ; fermé par l'utilisateur, il reste fermé."""
+    from freecad.menuiserie.features.interface_settings import (
+        remember_structure_closed as remember_closed,
+    )
+    from freecad.menuiserie.features.interface_settings import (
+        structure_closed_by_user as closed_by_user,
+    )
     from freecad.menuiserie.gui.structure_panel import resume, suspend
-    from freecad.menuiserie.gui.structure_preferences import closed_by_user, remember_closed
 
     remember_closed(False)
     suspend()
