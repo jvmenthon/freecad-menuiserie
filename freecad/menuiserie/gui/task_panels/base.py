@@ -411,6 +411,27 @@ class DeletionWatcher:
             self._on_deleted()
 
 
+class PiecesDeletionWatcher(DeletionWatcher):
+    """Comme :class:`DeletionWatcher`, pour un panneau qui travaille sur plusieurs objets
+    (``is_listed`` dit si un nom d'objet du document en fait partie) : ``on_deleted`` est appelé à
+    la suppression de l'un d'eux."""
+
+    def __init__(
+        self, document_name: str, is_listed: Callable[[str], bool], on_deleted: Callable[[], None]
+    ) -> None:  # pylint: disable=super-init-not-called  # pas d'objet unique à retenir
+        self.document_name = document_name
+        self.object_name = ""
+        self._is_listed = is_listed
+        self._on_deleted = on_deleted
+
+    def slotDeletedObject(self, obj: DocumentObject) -> None:
+        """Objet d'une liste du panneau supprimé : ``on_deleted`` est appelé."""
+        if self._on_deleted is None:
+            return
+        if obj.Document.Name == self.document_name and self._is_listed(obj.Name):
+            self._on_deleted()
+
+
 class UpdateGuard:
     """Garde des mises à jour des widgets par le panneau (``with guard:``) : tant qu'elle est
     levée (:attr:`active`), les saisies ne sont pas réécrites dans l'objet. Réentrante."""

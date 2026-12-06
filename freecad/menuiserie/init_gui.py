@@ -188,7 +188,8 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     def Activated(self) -> None:
         """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018), flèches de
         déplacement de la pièce sélectionnée (ADR 0021) et contrôle des assemblages à réparer
-        (ADR 0074). Chaque pose est tentée même si une autre échoue."""
+        (ADR 0074) ; le panneau « Structure » masqué en quittant l'atelier se rouvre (ADR 0046).
+        Chaque pose est tentée même si une autre échoue."""
         _attempt_all([install for install, _ in self._hooks()])
         from freecad.menuiserie.gui.structure_panel import open_by_default_later
 
@@ -196,18 +197,20 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
     def Deactivated(self) -> None:
         """Atelier quitté : filtre du double-clic, flèches et observateur des assemblages à
-        réparer sont retirés, chacun tenté même si un autre échoue."""
+        réparer sont retirés, le panneau « Structure » est masqué et détaché (sans compter pour
+        une fermeture de l'utilisateur), chacun tenté même si un autre échoue."""
         _attempt_all([remove for _, remove in self._hooks()])
 
     def _hooks(self) -> list[tuple[Callable[[], None], Callable[[], None]]]:
         """Paires (pose, retrait) de ce que l'atelier pose à son activation."""
-        from freecad.menuiserie.gui import double_click
+        from freecad.menuiserie.gui import double_click, structure_panel
         from freecad.menuiserie.gui.drag import events
 
         return [
             (double_click.install, double_click.uninstall),
             (events.install, events.uninstall),
             (self._install_watch, self._remove_watch),
+            (structure_panel.resume, structure_panel.suspend),  # dock lié à l'atelier (ADR 0046)
         ]
 
     def _install_watch(self) -> None:

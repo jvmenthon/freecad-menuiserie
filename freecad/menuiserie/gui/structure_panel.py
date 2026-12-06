@@ -5,7 +5,8 @@ Le panneau montre l'arbre calculé par ``features/structure_source`` et ne crée
 modifie aucun objet de lui-même ; l'arbre natif de FreeCAD reste intact. Le rafraîchissement, la
 sélection synchronisée et le double-clic sont dans ``structure_sync`` ; le menu contextuel et le
 glisser-déposer, qui passent par l'api de l'atelier, dans ``structure_actions``. Les observateurs
-ne sont posés que tant que le panneau est visible.
+ne sont posés que tant que le panneau est visible, et le panneau n'est visible que dans l'atelier
+actif (:func:`suspend` et :func:`resume`, ADR 0007 § 3).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_autostart import should_open_by_default
+from freecad.menuiserie.core.structure_autostart import should_open_by_default, should_resume
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.interface_settings import structure_auto_open
 from freecad.menuiserie.gui.structure_actions import StructureActions
@@ -32,12 +33,15 @@ __all__ = [
     "fill_tree",
     "open_by_default",
     "open_by_default_later",
+    "resume",
     "show_panel",
+    "suspend",
 ]
 
 DOCK_NAME: Final = "MenuiserieStructureDock"
 TREE_NAME: Final = "MenuiserieStructureTree"
 COMBO_VIEW: Final = "Combo View"
+_SUSPENDED: Final = "menuiserieSuspended"  # propriété du dock : masqué par l'atelier quitté
 _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Structure")
 
 
@@ -99,6 +103,37 @@ def show_panel(*, activate: bool = True) -> None:
     sync = dock.findChild(StructureSync)
     if sync is not None:
         sync.attach()  # sans effet si les observateurs sont posés : met le panneau à jour
+
+
+def suspend() -> None:
+    """Atelier quitté (ADR 0046, « Panneau lié à l'atelier actif ») : le dock est masqué et ses
+    observateurs App, Gui et Gui.Selection sont retirés, sans mémoriser de fermeture (ce n'est pas
+    l'utilisateur qui l'a fermé). Il est noté « suspendu » s'il n'était pas fermé par lui."""
+    window = Gui.getMainWindow()
+    dock = None if window is None else window.findChild(QtGui.QDockWidget, DOCK_NAME)
+    if dock is None:
+        return
+    dock.setProperty(_SUSPENDED, not closed_by_user())
+    sync = dock.findChild(StructureSync)
+    try:
+        dock.hide()  # ``visibilityChanged`` détache déjà ; le retrait ci-dessous n'en dépend pas
+    finally:
+        if sync is not None:
+            sync.detach()
+
+
+def resume() -> None:
+    """Atelier retrouvé : le dock masqué par :func:`suspend` se rouvre (sans voler le premier plan,
+    observateurs reposés) sauf si l'utilisateur l'a fermé depuis ; sans effet s'il n'existe pas
+    encore (:func:`open_by_default_later` le crée)."""
+    window = Gui.getMainWindow()
+    dock = None if window is None else window.findChild(QtGui.QDockWidget, DOCK_NAME)
+    if dock is None:
+        return
+    suspended = bool(dock.property(_SUSPENDED))
+    dock.setProperty(_SUSPENDED, False)
+    if should_resume(suspended=suspended, closed_by_user=closed_by_user()):
+        show_panel(activate=False)
 
 
 def open_by_default() -> None:
