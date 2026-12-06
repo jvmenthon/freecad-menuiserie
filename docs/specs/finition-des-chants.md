@@ -92,7 +92,7 @@ seule pièce.
 
 ### CH-c — Interface (`gui/`)
 
-- C1 Commande « Finition des chants » (icône `Menuiserie_FinitionChants.svg`, générée par
+- C1 Commande « Finition des chants » (icône `Menuiserie_EdgeFinish.svg`, générée par
   `tools/generer_icones.py`), active quand une pièce de l'atelier (brute ou usinée) est
   sélectionnée.
 - C2 Panneau de tâche (simplifié le 2026-11-05 à la demande de jv) : famille (liste, « Quart de

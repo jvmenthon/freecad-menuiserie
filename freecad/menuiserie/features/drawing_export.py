@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Choix des plans à exporter en PDF (issue #153, retour de jv du 24/11, maquette B).
 
-Le panneau « Exporter en PDF » montre les plans de l'ouvrage (existants ou à créer), les autres
+Le panneau « Exporter en PDF » montre les plans de l'ensemble (existants ou à créer), les autres
 pages, puis l'arbre des ensembles où chaque pièce dit si son plan existe. Ce module, sans Qt,
 lit l'état du document (quelle page dessine quelle pièce) et rassemble les pages à exporter en
 créant d'abord les plans qui manquent.
@@ -46,7 +46,7 @@ __all__ = [
 
 
 class PlanKind(str, Enum):
-    """Plan de l'ouvrage que l'export peut créer."""
+    """Plan de l'ensemble que l'export peut créer."""
 
     OVERALL = "overall"
     EXPLODED = "exploded"
@@ -141,7 +141,7 @@ def pages_to_export(
     kinds: Sequence[PlanKind] = (),
     options: DrawingOptions | None = None,
 ) -> list[DocumentObject]:
-    """Pages à exporter, dans l'ordre : plans de l'ouvrage à créer (``kinds``), ``pages``
+    """Pages à exporter, dans l'ordre : plans de l'ensemble à créer (``kinds``), ``pages``
     existantes, puis les plans des pièces que montrent ``parts`` (ensembles, pièces, copies par
     lien), créés d'abord s'ils manquent. ``ValueError`` traduite
     si un plan ne peut pas être fait ou s'il y aurait plus de ``MAX_EXPORT_PAGES`` pages."""

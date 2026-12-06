@@ -27,7 +27,7 @@ def make_overall_drawing(
     *,
     transaction: bool = True,
 ) -> DocumentObject:
-    """Crée ou refait le **plan de l'ouvrage** de ``objects`` (ensembles, pièces, Std Part) et
+    """Crée ou refait le **plan de l'ensemble** de ``objects`` (ensembles, pièces, Std Part) et
     renvoie sa page, une ``TechDraw::DrawPage`` ordinaire : face, coupe verticale (A-A) et
     coupe horizontale (B-B) au milieu de l'ouvrage, perspective, à la même échelle normalisée,
     cotes hors tout (largeur, profondeur, hauteur) qui suivent le modèle, gabarit de l'atelier
@@ -39,7 +39,7 @@ def make_overall_drawing(
     (A3 paysage par défaut) ou de la page déjà faite. Relancer la fonction sur les mêmes objets
     refait l'échelle, la mise en page et le cartouche ; une page modifiée à la main (vue ajoutée
     ou retirée) est laissée telle quelle et une nouvelle page est créée. Une seule transaction
-    « Plan de l'ouvrage » (``transaction=False`` ou transaction déjà en cours : celle de
+    « Plan de l'ensemble » (``transaction=False`` ou transaction déjà en cours : celle de
     l'appelant, qui la valide). ``ValueError`` traduite si TechDraw n'est pas disponible, s'il n'y a
     rien à dessiner ou pour un format inconnu."""
     return drawing.make_overall_drawing(doc, objects, options, transaction=transaction)

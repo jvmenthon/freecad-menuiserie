@@ -7,7 +7,7 @@ Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 import FreeCAD as App
 
@@ -18,6 +18,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.structure_rename import cleaned_name, decide_rename
 from freecad.menuiserie.core.templates.carcass import CarcassParams
 from freecad.menuiserie.core.templates.closing_params import ClosingParams
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import (
     closing,
     distance_move,
@@ -430,6 +431,9 @@ def make_closed_carcass(
     return _finished(closing.build_closing(anchor.Document, anchor, chosen), anchor.Document)
 
 
+_UNKNOWN_MODE: Final = QT_TRANSLATE_NOOP("Menuiserie", "mode d'alignement inconnu : « {mode} ».")
+
+
 def align_faces(
     first: PickedElement,
     second: PickedElement,
@@ -463,7 +467,7 @@ def align_faces(
     try:
         chosen = AlignMode(mode)
     except ValueError:
-        raise ValueError(f"mode d'alignement inconnu : {mode!r}") from None
+        raise ValueError(translated(_UNKNOWN_MODE, {"mode": quoted_value(mode)})) from None
     aligner = part_align.FaceAlign(first, second)
     _alignment, messages = aligner.apply(chosen, Vec3(*offset), axis=axis, layout=layout)
     report(messages)

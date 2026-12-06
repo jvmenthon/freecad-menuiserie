@@ -54,10 +54,12 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     repair_refused: "set[DrawingKey]"
 
     # Commandes enregistrées par l'atelier, regroupées par thème : une barre d'outils par
-    # thème, séparés par un trait dans le menu.
+    # thème, séparés par un trait dans le menu. Le titre est la chaîne source (contexte
+    # « Workbench »), passée telle quelle à FreeCAD : il la traduit lui-même et s'en sert, non
+    # traduite, comme clé de l'état enregistré de la barre.
     themes: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
-            QT_TRANSLATE_NOOP("Workbench", "Pièces"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Pièces"),
             (
                 "Menuiserie_WoodPart",  # pièce en bois
                 "Menuiserie_ShapedPart",  # pièce à forme libre (PD-d)
@@ -67,7 +69,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Assemblages"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Assemblages"),
             (
                 "Menuiserie_MortiseTenon",
                 "Menuiserie_TongueGroove",
@@ -82,7 +84,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Quincaillerie"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Quincaillerie"),
             (
                 "Menuiserie_Foot",
                 "Menuiserie_ShelfPins",
@@ -90,7 +92,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Ensembles"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Ensembles"),
             (
                 "Menuiserie_Furniture",  # (J4c)
                 "Menuiserie_FurnitureAdd",
@@ -101,11 +103,11 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Vue"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Vue"),
             ("Menuiserie_Structure",),  # panneau « Structure » (ADR 0046)
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Répétition"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Répétition"),
             (
                 "Menuiserie_Repeat",  # (R-c)
                 "Menuiserie_RepeatEdit",
@@ -113,7 +115,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Liste de débit"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Liste de débit"),
             (
                 "Menuiserie_CutList",  # (J2d, J2g)
                 "Menuiserie_CutListPreview",
@@ -123,7 +125,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Plans"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Plans"),
             (
                 "Menuiserie_Drawing",  # plans cotés (issue #153, ADR 0053)
                 "Menuiserie_PartDrawings",
@@ -179,10 +181,9 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         # Un menu, thèmes séparés : FreeCAD déforme les accents du titre d'un sous-menu.
         menu: list[str] = []
         for theme, names in self.themes:
-            title = translate("Workbench", theme)
-            self.appendToolbar(f"{translate('Workbench', 'Menuiserie')} : {title}", list(names))
+            self.appendToolbar(theme, list(names))
             menu += [*names, "Separator"]
-        self.appendMenu(translate("Workbench", "&Menuiserie"), menu[:-1])
+        self.appendMenu(QT_TRANSLATE_NOOP("Workbench", "&Menuiserie"), menu[:-1])
 
     def Activated(self) -> None:
         """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018), flèches de

@@ -60,7 +60,8 @@ _CONFLICT_NOTE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Déjà profilées ailleurs (remplacées à la validation) : {edges}."
 )
 _IGNORED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Cliquez sur une pièce de bois, une de ses faces, arêtes ou sommets."
+    "Menuiserie",
+    "Cliquez sur une pièce de bois ou une pièce en bois, une de ses faces, arêtes ou sommets.",
 )
 _NO_EDGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Choisissez au moins une arête de « {piece} » ou supprimez ce profil."

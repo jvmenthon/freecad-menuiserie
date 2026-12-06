@@ -510,7 +510,7 @@ def attendre_les_vues(doc: Any) -> None:
 
 
 def capturer_les_plans(dossier: Path) -> None:
-    """Plan de l'ouvrage de tout le document de la scène et ses premiers plans de pièce
+    """Plan de l'ensemble de tout le document de la scène et ses premiers plans de pièce
     (``plan-ouvrage.png``, ``plan-piece-<n>.png``) : pour juger la lisibilité des pages."""
     from freecad.menuiserie import api
     from freecad.menuiserie.features.drawing import document_scope
@@ -533,7 +533,7 @@ def capturer_les_plans(dossier: Path) -> None:
 
 
 def capturer_l_export_pdf(dossier: Path, page: Any) -> None:
-    """Panneau « Exporter en PDF » (maquette B), le plan de l'ouvrage sélectionné avant le clic
+    """Panneau « Exporter en PDF » (maquette B), le plan de l'ensemble sélectionné avant le clic
     donc précoché (``panneau-export-pdf.png``)."""
     from freecad.menuiserie.gui.task_panels.drawing_export import ExportPdfTaskPanel
 

@@ -46,12 +46,12 @@ _POLICY_LABELS: Final = {
 _POLICY_TIPS: Final = {
     LoopPolicy.KEEP_OUTSIDE: QT_TRANSLATE_NOOP(
         "Menuiserie",
-        "Les cotes extérieures de l'ouvrage ne changent pas : les pièces retenues de part et "
+        "Les cotes extérieures de l'ensemble ne changent pas : les pièces retenues de part et "
         "d'autre s'ajustent à l'intérieur.",
     ),
     LoopPolicy.KEEP_INSIDE: QT_TRANSLATE_NOOP(
         "Menuiserie",
-        "Les cotes de l'intérieur ne changent pas : l'ouvrage grandit ou rétrécit à l'extérieur.",
+        "Les cotes de l'intérieur ne changent pas : l'ensemble grandit ou rétrécit à l'extérieur.",
     ),
 }
 _POLICY_NAMES: Final = {

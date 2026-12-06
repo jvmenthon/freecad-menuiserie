@@ -48,7 +48,7 @@ from freecad.menuiserie.core.snap import Frame
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_container import carried_furniture
-from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.i18n import report_error, report_warning, translated
 from freecad.menuiserie.features.part_drag import raw_part
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.drag.copying import (
@@ -100,6 +100,9 @@ __all__ = ["DragSession", "PanelContext"]
 _RESIZE_ERRORS: Final = (RuntimeError, ValueError, TypeError, AttributeError, ReferenceError)
 _VIEW_ERRORS: Final = (*_RESIZE_ERRORS, App.Base.FreeCADError)  # erreurs levées par FreeCAD
 _GONE_ERRORS: Final = (ReferenceError, RuntimeError, App.Base.FreeCADError)  # pièce disparue
+_NOT_SETTLED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Le panneau n'a pas été figé avant le geste : {error}"
+)
 _ABORT_FAILED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Glissement annulé : la pièce a disparu pendant le geste, la transaction est abandonnée "
@@ -485,7 +488,7 @@ class DragSession:
         try:
             panel.settle()
         except _RESIZE_ERRORS as error:  # rappel de la souris : rien ne doit en sortir
-            App.Console.PrintError(f"Menuiserie : panneau non figé avant le geste : {error}\n")
+            report_error(translated(_NOT_SETTLED, {"error": str(error)}))
 
     def written(self, guides: Sequence[Guide], guides_frame: Frame) -> None:
         """La pièce a été écrite : flèches redessinées avec les ``guides`` aimantés (dans le repère

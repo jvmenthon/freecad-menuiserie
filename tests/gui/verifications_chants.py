@@ -91,7 +91,7 @@ def verifier_commande() -> list[str]:
     problemes = [
         *ecarts("libellé", infos["menuText"], "Finition des chants"),
         *ecarts("infobulle renseignée", bool(infos["toolTip"].strip()), True),
-        *ecarts("icône", infos["pixmap"], icon_path("Menuiserie_FinitionChants.svg")),
+        *ecarts("icône", infos["pixmap"], icon_path("Menuiserie_EdgeFinish.svg")),
         *ecarts(
             "emplacements",
             sorted(emplacements(COMMANDE)),

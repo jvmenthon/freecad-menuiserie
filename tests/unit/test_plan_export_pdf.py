@@ -313,3 +313,44 @@ def test_fichier_deja_la_selon_le_choix(exports: ModuleType, tmp_path: Any) -> N
     assert exports.free_target(plans, choix(exports.NUMBERED)) == tmp_path / "plans 2.pdf"
     assert exports.free_target(plans, choix(None)) is None
     assert questions == [("plans.pdf", "plans 2.pdf")] * 3
+
+
+def test_extension_ajoutee_sur_un_fichier_existant_demande_confirmation(
+    exports: ModuleType, tmp_path: Any
+) -> None:
+    """S1 : « plans » saisi alors que « plans.pdf » existe : Qt ne voit aucun conflit, la
+    décision passe par la fenêtre « Le fichier existe déjà »."""
+    (tmp_path / "plans.pdf").write_bytes(b"")
+    questions: list[tuple[str, str]] = []
+
+    def choose(reponse: str | None) -> Any:
+        def ask(path: Any, other: Any) -> str | None:
+            questions.append((path.name, other.name))
+            return reponse
+
+        return ask
+
+    saisi = str(tmp_path / "plans")
+    assert exports.completed_target(saisi, ".pdf", choose(exports.OVERWRITE)) == (
+        tmp_path / "plans.pdf"
+    )
+    assert exports.completed_target(saisi, ".pdf", choose(exports.NUMBERED)) == (
+        tmp_path / "plans 2.pdf"
+    )
+    assert exports.completed_target(saisi, ".pdf", choose(None)) is None
+    assert questions == [("plans.pdf", "plans 2.pdf")] * 3
+
+
+def test_nom_saisi_tel_quel_ou_libre_ne_pose_pas_de_question(
+    exports: ModuleType, tmp_path: Any
+) -> None:
+    """Extension déjà saisie : Qt a confirmé ; fichier libre : rien à confirmer."""
+
+    def interdit(*_args: Any) -> str | None:
+        pytest.fail("pas de question")
+
+    (tmp_path / "plans.pdf").write_bytes(b"")
+    existant = str(tmp_path / "plans.pdf")
+    assert exports.completed_target(existant, ".pdf", interdit) == tmp_path / "plans.pdf"
+    libre = str(tmp_path / "autre")
+    assert exports.completed_target(libre, ".csv", interdit) == tmp_path / "autre.csv"

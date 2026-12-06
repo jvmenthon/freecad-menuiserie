@@ -37,6 +37,7 @@ __all__ = [
     "NUMBERED",
     "OVERWRITE",
     "PDF_SUFFIX",
+    "completed_target",
     "export_csv",
     "free_target",
     "numbered_path",
@@ -224,6 +225,19 @@ def free_target(path: Path, choose: Callable[[Path, Path], str | None]) -> Path 
     if choice == OVERWRITE:
         return path
     return other if choice == NUMBERED else None
+
+
+def completed_target(
+    chosen: str, suffix: str, choose: Callable[[Path, Path], str | None]
+) -> Path | None:
+    """Chemin saisi dans une boîte d'enregistrement, complété de ``suffix`` s'il n'avait aucune
+    extension. La boîte de Qt ne confirme l'écrasement que du nom saisi tel quel : si l'extension
+    a été ajoutée ici et que le fichier existe, la décision passe par :func:`free_target`
+    (``choose`` : écraser, « <nom> 2 », annuler). ``None`` si l'utilisateur annule."""
+    path = Path(with_suffix(chosen, suffix))
+    if path == Path(chosen):
+        return path  # nom saisi tel quel : Qt a déjà demandé confirmation
+    return free_target(path, choose)
 
 
 def with_csv_suffix(path: str) -> str:

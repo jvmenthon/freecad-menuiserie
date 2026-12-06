@@ -185,7 +185,8 @@ def source(name: str) -> str:
 
 def test_la_boite_de_choix_est_en_texte_brut_sans_lambda() -> None:
     text = source("structure_switch.py")
-    assert "Qt.PlainText" in text  # texte brut : pas d'interprétation du nom d'objet
+    assert "plain_box(" in text  # fabrique en texte brut : pas d'interprétation du nom d'objet
+    assert "QMessageBox(" not in text
     assert "lambda" not in text
 
 

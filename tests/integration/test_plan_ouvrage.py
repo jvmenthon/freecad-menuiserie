@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Plan de l'ouvrage dans une page TechDraw standard (issue #153, ADR 0053, lot P-a)."""
+"""Plan de l'ensemble dans une page TechDraw standard (issue #153, ADR 0053, lot P-a)."""
 
 from __future__ import annotations
 
@@ -195,7 +195,7 @@ def test_gabarit_francais_de_l_atelier(bureau: Bureau) -> None:
     assert texts["client"] == "Mme Dupont", texts
     assert texts["quote"] == "D-2026-014", texts
     assert texts["scale"] == "1 : 10", texts
-    assert texts["document_type"] == "Plan de l'ouvrage", texts
+    assert texts["document_type"] == "Plan de l'ensemble", texts
     assert str(bureau.parts["P"].Material) in texts["material"], texts
 
 

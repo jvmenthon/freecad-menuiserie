@@ -152,7 +152,7 @@ def _plan(lignes: list[str]) -> list[str]:
 
 
 def plan_de_l_ouvrage() -> str:
-    return document(_plan(["  <!-- Plan de l'ouvrage : face, dessus, côté et cote hors tout -->"]))
+    return document(_plan(["  <!-- Plan de l'ensemble : face, dessus, côté et cote hors tout -->"]))
 
 
 def plans_de_piece() -> str:
@@ -437,7 +437,7 @@ ICONES = {
     "Menuiserie_Carcass.svg": caisson,
     "Menuiserie_CloseCarcass.svg": fermer_le_caisson,
     # Finition des chants (issue #5)
-    "Menuiserie_FinitionChants.svg": finition_des_chants,
+    "Menuiserie_EdgeFinish.svg": finition_des_chants,
     # Ensembles (J4c)
     "Menuiserie_Furniture.svg": ensemble,
     "Menuiserie_FurnitureAdd.svg": ensemble_ajouter,

@@ -21,6 +21,7 @@ from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import THICKNESS_AXIS
 from freecad.menuiserie.core.near_gap import NearGap, near_gap
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
@@ -122,7 +123,7 @@ def closing_options(host: DocumentObject, guest: DocumentObject) -> Closing | No
             piece = _actor(host, guest, how)[0]
         except ValueError:
             continue
-        options[how] = str(piece.Label)
+        options[how] = quoted_value(piece.Label)
         if how == MOVE:
             machined = machined_part_of(piece)
             has_joints = machined is not None and bool(machined.Joints)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Ce que la face du plan de l'ouvrage cote en détail (retour de jv du 2026-11-13) : où commence
+"""Ce que la face du plan de l'ensemble cote en détail (retour de jv du 2026-11-13) : où commence
 et finit chaque pièce en largeur et en hauteur, et l'angle des pièces en biais.
 
 La face regarde l'ouvrage de devant (direction -Y) : la largeur de la feuille suit X, sa hauteur

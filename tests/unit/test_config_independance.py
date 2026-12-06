@@ -16,6 +16,7 @@ QT_PAGES = frozenset(  # seuls modules qui parlent à Qt
         "page_extra.py",
         "page_exchange.py",
         "page_dialogs.py",
+        "message_box.py",
         "page_import.py",
     }
 )

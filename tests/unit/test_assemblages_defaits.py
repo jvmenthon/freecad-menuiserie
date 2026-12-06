@@ -269,6 +269,7 @@ class FakeMessageBox:
     ``None`` pour Échap / fermeture, que Qt rend par le bouton d'échappement)."""
 
     Warning = "warning"
+    Icon = SimpleNamespace(Information="information")
     RejectRole = "reject"
     DestructiveRole = "destructive"
     clicked = "remove"
@@ -277,6 +278,7 @@ class FakeMessageBox:
     def __init__(self, _parent: Any = None) -> None:
         self.buttons: dict[str, str] = {}
         self.title = self.text = ""
+        self.text_format: Any = None
         self.default: str | None = None
         self.escape: str | None = None
         self.pressed: str | None = None
@@ -284,6 +286,9 @@ class FakeMessageBox:
 
     def setIcon(self, _icon: Any) -> None:
         pass
+
+    def setTextFormat(self, text_format: Any) -> None:
+        self.text_format = text_format
 
     def setWindowTitle(self, title: str) -> None:
         self.title = title
@@ -319,6 +324,10 @@ def joint_choice_gui(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
         monkeypatch.setitem(sys.modules, "FreeCADGui", gui_module)
         pyside = types.ModuleType("PySide")
         pyside.QtGui = types.SimpleNamespace(QMessageBox=FakeMessageBox)  # type: ignore[attr-defined]
+        pyside.QtCore = types.SimpleNamespace(  # type: ignore[attr-defined]
+            Qt=types.SimpleNamespace(TextFormat=types.SimpleNamespace(PlainText="plain"))
+        )
+        monkeypatch.delitem(sys.modules, "freecad.menuiserie.kit.config.message_box", raising=False)
         monkeypatch.setitem(sys.modules, "PySide", pyside)
         monkeypatch.delitem(sys.modules, "freecad.menuiserie.gui.joint_choice", raising=False)
         FakeMessageBox.clicked = "remove"
@@ -328,6 +337,7 @@ def joint_choice_gui(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
             yield joint_choice
         finally:
             sys.modules.pop("freecad.menuiserie.gui.joint_choice", None)
+            sys.modules.pop("freecad.menuiserie.kit.config.message_box", None)  # lié au faux PySide
 
 
 def test_la_fenetre_a_deux_boutons_et_annuler_par_defaut(joint_choice_gui: ModuleType) -> None:
@@ -339,6 +349,7 @@ def test_la_fenetre_a_deux_boutons_et_annuler_par_defaut(joint_choice_gui: Modul
     }
     assert box.default == box.escape == FakeMessageBox.RejectRole  # annuler : défaut et Échap
     assert box.title == "Menuiserie : assemblage défait"
+    assert box.text_format == "plain"  # S2 : les libellés du document ne sont jamais du HTML
     assert "« Aronde »" in box.text
     assert joint_choice_gui.ask(["« A »", "« B »"]) is True
     assert (

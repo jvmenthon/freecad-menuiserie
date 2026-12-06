@@ -109,7 +109,10 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
 5. **Qt** : toujours `from PySide import QtCore, QtGui` (couche de compatibilité FreeCAD),
    jamais `PySide2` ni `PySide6`. Seule exception (ADR 0059) : `tests/qtest/qttest.py`, unique
    point d'entrée de `QtTest`, que la couche `PySide` n'expose pas ; jamais dans `freecad/`.
-6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP`.
+6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP` ; le
+   vocabulaire est fixé dans [docs/glossaire.md](docs/glossaire.md). Une boîte de message se
+   construit par `kit.config.message_box.plain_box` (texte brut), jamais par `QMessageBox(` ni par
+   une fonction statique de `QMessageBox` : un test l'impose (ADR 0080).
 7. **Unités** : mm en interne, propriétés `App::PropertyLength` pour les cotes.
 
 ## Compatibilité avec les autres ateliers

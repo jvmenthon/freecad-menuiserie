@@ -47,7 +47,7 @@ STORED: Final = {
 MAX_MATERIALS: Final = 3  # au-delà, le cartouche écrit « divers »
 
 _VARIOUS: Final = QT_TRANSLATE_NOOP("Menuiserie", "divers")
-_KIND: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
+_KIND: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 
 
 def _materials(objects: Sequence[DocumentObject], seen: set[str], walk: LinkWalk) -> set[str]:
@@ -99,7 +99,7 @@ def fill_title_block(
 ) -> None:
     """Écrit le cartouche du gabarit de ``page`` (``inputs`` : saisies ``title``, ``client`` et
     ``quote``, ``None`` pour garder celle de la page ; ``kind`` : genre du document, déjà traduit,
-    « Plan de l'ouvrage » par défaut) ; les cases que l'atelier ne connaît pas (et
+    « Plan de l'ensemble » par défaut) ; les cases que l'atelier ne connaît pas (et
     celles que le menuisier a remplies lui-même dans ces cases-là) ne sont pas touchées."""
     doc = page.Document
     values = TitleFields(

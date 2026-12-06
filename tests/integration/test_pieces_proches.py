@@ -38,6 +38,16 @@ def test_pieces_proches_proposent_deplacer_et_agrandir(document: Any) -> None:
     assert closing.options == {"move": upper.Label, "grow": upper.Label}
 
 
+def test_libelle_cite_echappe_dans_les_options(document: Any) -> None:
+    """S2 : le libellé d'une pièce venu du document est cité par ``quoted_value`` (contrôles et
+    marque de sens du texte échappés), jamais brut."""
+    lower, upper = stack(document)
+    upper.Label = "Plaque\u202e<b>x</b>\n"
+    closing = api.closing_options(lower, upper)
+    assert closing is not None
+    assert closing.options["move"] == "Plaque\\u202e<b>x</b>\\n"
+
+
 def test_panneaux_superposes_sans_agrandir_l_epaisseur(document: Any) -> None:
     """Panneaux (MDF) : l'épaisseur tirée va par crans standard (jv, 2026-11-26), elle ne
     comblerait pas l'écart exactement ; seul « déplacer » est proposé."""

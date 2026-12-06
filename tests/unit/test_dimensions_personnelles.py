@@ -167,3 +167,24 @@ def test_suppression_d_un_format() -> None:
 
 def test_menu_sans_doublon_avec_le_materiau() -> None:
     assert listed_thicknesses((12.0, 18.0), (8.0, 18.02, 22.0)) == (12.0, 18.0, 8.0, 22.0)
+
+
+def test_chaque_motif_de_refus_est_un_gabarit_declare() -> None:
+    """M2 : ``_invalid`` ne reçoit que des constantes de ``REASONS`` (marquées pour la
+    traduction), jamais un texte ou une f-string écrits sur place."""
+    import ast
+    from pathlib import Path
+
+    from freecad.menuiserie.core import user_dimensions
+
+    tree = ast.parse(Path(user_dimensions.__file__).read_text(encoding="utf-8"))
+    arguments = [
+        node.args[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_invalid" and node.args
+    ]
+    assert len(arguments) >= 11
+    assert all(isinstance(argument, ast.Name) for argument in arguments)
+    declared = {name for name in vars(user_dimensions) if name.startswith("_")}
+    assert {argument.id for argument in arguments if isinstance(argument, ast.Name)} <= declared
+    assert len(set(user_dimensions.REASONS)) == len(user_dimensions.REASONS)

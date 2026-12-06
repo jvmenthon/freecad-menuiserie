@@ -25,6 +25,7 @@ from freecad.menuiserie.core.joints import mm_text
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.near_gap import GROW, MOVE
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["CANCEL", "KEEP", "ask", "choose", "chooser", "message_for", "propose"]
 
@@ -69,10 +70,12 @@ def message_for(gap: float, options: Mapping[str, str], move_has_joints: bool = 
 def ask(gap: float, options: Mapping[str, str], move_has_joints: bool = False) -> str | None:
     """Ouvre la fenêtre modale ; ``"move"``, ``"grow"``, ou ``None`` pour « Annuler », Échap ou
     la fermeture de la fenêtre."""
-    box = QtGui.QMessageBox(Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Question)
-    box.setWindowTitle(translated(_TITLE))
-    box.setText(message_for(gap, options, move_has_joints))
+    box = plain_box(
+        Gui.getMainWindow(),
+        translated(_TITLE),
+        message_for(gap, options, move_has_joints),
+        QtGui.QMessageBox.Question,
+    )
     buttons = {}
     if MOVE in options:
         buttons[box.addButton(translated(_MOVE), QtGui.QMessageBox.AcceptRole)] = MOVE

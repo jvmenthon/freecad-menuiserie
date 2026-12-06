@@ -96,7 +96,8 @@ def noop(value: ast.expr) -> tuple[str, str]:
 
 
 def init_gui_themes() -> dict[str, tuple[str, ...]]:
-    """Commandes de l'atelier par thème (``themes`` de ``init_gui.py``), dans l'ordre."""
+    """Commandes de l'atelier par thème (``themes`` de ``init_gui.py``), dans l'ordre ; la clé est
+    le thème sans le préfixe « Menuiserie : » de la barre d'outils."""
     for node in ast.walk(tree(PACKAGE / "init_gui.py")):
         if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "themes":
             assert isinstance(node.value, ast.Tuple)
@@ -105,7 +106,8 @@ def init_gui_themes() -> dict[str, tuple[str, ...]]:
                 assert isinstance(entry, ast.Tuple)
                 title, names = entry.elts
                 assert isinstance(title, ast.Call)
-                themes[ast.literal_eval(title.args[1])] = ast.literal_eval(names)
+                name = ast.literal_eval(title.args[1]).removeprefix("Menuiserie : ")
+                themes[name] = ast.literal_eval(names)
             return themes
     raise AssertionError("themes absent de init_gui.py")
 

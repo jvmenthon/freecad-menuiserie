@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Vues du plan de l'ouvrage : face, coupes au milieu du meuble, perspective et cotes hors tout,
+"""Vues du plan de l'ensemble : face, coupes au milieu du meuble, perspective et cotes hors tout,
 en objets TechDraw standard (ADR 0053). Choix de jv du 2026-11-13 : les menuisiers lisent un
 meuble en coupe, la vue de dessus et la vue de gauche cèdent la place à deux coupes."""
 

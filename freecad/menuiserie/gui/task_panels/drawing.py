@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Panneau « Plan de l'ouvrage » (issue #153, ADR 0053, lot P-b).
+"""Panneau « Plan de l'ensemble » (issue #153, ADR 0053, lot P-b).
 
 Format et sens de la feuille (préremplis par la configuration de l'atelier), titre, client et
 numéro de devis (facultatifs), case « Exporter en PDF ». « OK » crée ou refait la page par l'api
@@ -30,7 +30,7 @@ from freecad.menuiserie.gui.task_panels.base import ok_cancel_buttons
 __all__ = ["FORM_NAME", "DrawingTaskPanel"]
 
 FORM_NAME: Final = "MenuiserieDrawingPanel"
-_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
+_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 _SCOPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dessine : {labels}")
 _FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Format")
 _ORIENTATION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sens")
@@ -56,7 +56,7 @@ def _scope_text(objects: Sequence[DocumentObject]) -> str:
 
 
 class DrawingTaskPanel:
-    """Panneau du plan de l'ouvrage de ``objects`` dans ``doc``."""
+    """Panneau du plan de l'ensemble de ``objects`` dans ``doc``."""
 
     def __init__(self, doc: Document, objects: Sequence[DocumentObject]) -> None:
         self.doc = doc

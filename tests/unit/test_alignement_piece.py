@@ -219,6 +219,24 @@ def test_mode_inconnu_de_l_api_refuse_avant_toute_lecture(monkeypatch: pytest.Mo
             api.align_faces(object(), object(), mode="FLUSH")  # type: ignore[arg-type]
 
 
+def test_mode_inconnu_traduit_et_cite_echappe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """F8 : la ``ValueError`` passe par un gabarit marqué traduit, le mode cité est échappé."""
+    with simulated_freecad(monkeypatch):
+        from freecad.menuiserie import api
+
+        asked: list[tuple[str, dict[str, str]]] = []
+
+        def translated(template: str, params: dict[str, str]) -> str:
+            asked.append((template, params))
+            return "traduit"
+
+        # module qui définit ``align_faces`` (celui que ``api`` ré-exporte)
+        monkeypatch.setitem(api.align_faces.__globals__, "translated", translated)
+        with pytest.raises(ValueError, match=r"^traduit$"):
+            api.align_faces(object(), object(), mode="x\u202e")  # type: ignore[arg-type]
+        assert asked == [("mode d'alignement inconnu : « {mode} ».", {"mode": "x\\u202e"})]
+
+
 # --- Alignement sur un axe ---------------------------------------------------------------------
 
 

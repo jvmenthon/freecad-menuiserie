@@ -62,7 +62,7 @@ class EdgeFinishCommand:
             "MenuText": QT_TRANSLATE_NOOP("Menuiserie_EdgeFinish", "Finition des chants"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "Menuiserie_EdgeFinish",
-                "Donne un profil aux arêtes d'une pièce de bois, en boîte ou dessinée : quart "
+                "Donne un profil aux arêtes d'une pièce de bois ou d'une pièce en bois : quart "
                 "de rond (arête cassée), chanfrein, gorge, demi-rond, bec-de-corbin ou doucine. "
                 "Sélectionnez avant une face, une arête ou un sommet pour choisir ses arêtes. "
                 "Les cotes finies ne changent pas.",

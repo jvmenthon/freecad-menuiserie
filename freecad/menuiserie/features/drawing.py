@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Plan de l'ouvrage dans une page TechDraw standard (issue #153, ADR 0053, lot P-a).
+"""Plan de l'ensemble dans une page TechDraw standard (issue #153, ADR 0053, lot P-a).
 
 Une ``TechDraw::DrawPage`` ordinaire, sans proxy, marquée par la propriété booléenne masquée
 ``MenuiserieDrawing`` : face, coupe verticale A-A à droite, coupe horizontale B-B dessous et
@@ -86,7 +86,7 @@ PAGE_TYPE: Final = "TechDraw::DrawPage"
 TEMPLATE_TYPE: Final = "TechDraw::DrawSVGTemplate"
 MAX_TEMPLATES: Final = 2000  # plafond du balayage du dossier de gabarits de TechDraw
 
-TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
+TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 _MARKER_TOOLTIP: Final = QT_TRANSLATE_NOOP(
     "App::Property", "Page de plan construite par l'atelier Menuiserie."
 )
@@ -97,7 +97,7 @@ _NO_TECHDRAW: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Plan impossible : l'atelier TechDraw de FreeCAD n'est pas disponible."
 )
 _KIND_TOOLTIP: Final = QT_TRANSLATE_NOOP(
-    "App::Property", "Genre du plan construit par l'atelier Menuiserie (vide : de l'ouvrage)."
+    "App::Property", "Genre du plan construit par l'atelier Menuiserie (vide : de l'ensemble)."
 )
 _STORED_TOOLTIP: Final = QT_TRANSLATE_NOOP(
     "App::Property", "Saisie du cartouche de ce plan (atelier Menuiserie)."
@@ -257,7 +257,7 @@ def set_owned(page: DocumentObject, names: Sequence[str]) -> None:
 
 @dataclass(frozen=True)
 class _Placed:
-    """Mise en page du plan de l'ouvrage, et ses chaînes de cotes de détail ou non."""
+    """Mise en page du plan de l'ensemble, et ses chaînes de cotes de détail ou non."""
 
     layout: OverallLayout
     chains: bool
@@ -294,9 +294,9 @@ def make_overall_drawing(
     *,
     transaction: bool = True,
 ) -> DocumentObject:
-    """Crée ou refait le plan de l'ouvrage de ``objects`` dans ``doc`` et renvoie sa page.
+    """Crée ou refait le plan de l'ensemble de ``objects`` dans ``doc`` et renvoie sa page.
 
-    Une seule transaction « Plan de l'ouvrage » (``transaction=False`` ou transaction déjà
+    Une seule transaction « Plan de l'ensemble » (``transaction=False`` ou transaction déjà
     en cours : celle de l'appelant, qui la valide). ``ValueError`` traduite, avant toute
     modification, si TechDraw manque, s'il n'y a rien à dessiner, pour un objet d'un autre
     document ou un format de page inconnu."""

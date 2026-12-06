@@ -88,7 +88,7 @@ def test_relance_refait_les_memes_pages(bureau: Bureau) -> None:
     again = api.make_part_drawings(bureau.doc, [bureau.furniture])
     assert sorted(page.Name for page in again) == sorted(page.Name for page in pages)
     overall = api.make_overall_drawing(bureau.doc, [bureau.parts["P"]])
-    assert overall not in pages  # le plan de l'ouvrage d'une pièce seule reste une autre page
+    assert overall not in pages  # le plan de l'ensemble d'une pièce seule reste une autre page
 
 
 def test_selection_d_une_piece(bureau: Bureau) -> None:

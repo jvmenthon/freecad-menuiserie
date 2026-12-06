@@ -2,7 +2,7 @@
 """Copies dessinées sur les plans (retour de jv du 23/11 : « les copies n'apparaissent pas »).
 
 Copie par « Répéter » (vraies pièces de bois) et copie par lien (``App::Link`` du Std Part d'un
-ensemble, comme le conseille le panneau des ensembles) : le plan de l'ouvrage les dessine à
+ensemble, comme le conseille le panneau des ensembles) : le plan de l'ensemble les dessine à
 leur place et les plans de pièce les comptent dans la quantité.
 """
 

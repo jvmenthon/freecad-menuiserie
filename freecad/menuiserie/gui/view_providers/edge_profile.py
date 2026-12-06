@@ -16,7 +16,7 @@ from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
 ViewObject = Any
 
-ICON: Final = "Menuiserie_FinitionChants.svg"
+ICON: Final = "Menuiserie_EdgeFinish.svg"
 
 
 class ViewProviderEdgeProfile(PanelEditing):

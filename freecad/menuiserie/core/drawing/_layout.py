@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Mise en page du plan de l'ouvrage : échelle normalisée et place des vues sur la feuille.
+"""Mise en page du plan de l'ensemble : échelle normalisée et place des vues sur la feuille.
 
 Disposition européenne (premier dièdre) : dessus sous la face, vue de gauche à droite de la face,
 perspective à droite. Le groupe de vues est centré dans la place libre au-dessus du cartouche, qui
@@ -42,7 +42,7 @@ _ISO_RISE: Final = 1.0 / math.sqrt(6.0)
 _ISO_UP: Final = math.sqrt(2.0 / 3.0)
 
 _BAD_SIZE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Plan impossible : l'ouvrage à dessiner n'a pas de volume."
+    "Menuiserie", "Plan impossible : l'ensemble à dessiner n'a pas de volume."
 )
 _BAD_FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Format de page inconnu : {format}.")
 
@@ -72,7 +72,7 @@ class Spot:
 
 @dataclass(frozen=True)
 class OverallLayout:
-    """Échelle commune et place des quatre vues du plan de l'ouvrage. ``top`` (sous la face) et
+    """Échelle commune et place des quatre vues du plan de l'ensemble. ``top`` (sous la face) et
     ``side`` (à droite) reçoivent la coupe horizontale et la coupe verticale, de même encombrement
     que les vues de dessus et de gauche. ``fits`` est faux quand même la plus petite échelle
     déborde de la feuille. La perspective, qui n'est pas cotée, peut être dessinée deux fois

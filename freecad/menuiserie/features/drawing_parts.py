@@ -85,7 +85,8 @@ _HEADER: Final = QT_TRANSLATE_NOOP(
 _NONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Aucun usinage.")
 _MORE: Final = QT_TRANSLATE_NOOP("Menuiserie", "… et {count} autres usinages")
 _NO_PART: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Plan de pièce impossible : aucune pièce de bois dans la sélection."
+    "Menuiserie",
+    "Plan de pièce impossible : aucune pièce de bois ni pièce en bois dans la sélection.",
 )
 _TOO_MANY_COPIES: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Plan de pièce impossible : plus de {limit} exemplaires d'une même pièce."
