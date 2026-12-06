@@ -53,7 +53,7 @@ def in_transaction(doc: Document, title: str, *, own: bool | None = None) -> Ite
     doc.openTransaction(title)
     try:
         yield
-    except BaseException:
+        doc.commitTransaction()
+    except BaseException:  # y compris une validation qui échoue : rien ne reste ouvert
         abort_quietly(doc)
         raise
-    doc.commitTransaction()

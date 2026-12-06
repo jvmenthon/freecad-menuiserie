@@ -124,8 +124,8 @@ def test_partenaire_membre_d_ensemble(document: Any) -> None:
     document.recompute()
     assert api.furniture_of(host) is not None
     conflict = choice.ThicknessEdit(guest).probe(30)
-    if conflict is None:
-        pytest.skip("assemblage non défait : ensemble relié")
+    # Un saut ici serait refusé par la CI (MENUISERIE_REFUSER_SKIPS) : l'issue est déterministe.
+    assert conflict is not None, "l'assemblage doit être défait : l'ensemble est relié"
     reasons = {o.choice: o.reason for o in conflict.options}
     assert "ensemble" in (reasons[choice.Choice.EXTEND] or "")
     memento = drag.begin_drag(guest)

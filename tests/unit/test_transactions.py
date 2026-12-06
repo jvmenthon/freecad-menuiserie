@@ -16,19 +16,27 @@ from tests.unit.aides_freecad import simulated_freecad
 class FakeDoc:
     """Document simulé qui note l'ouverture, la validation et l'abandon des transactions."""
 
-    def __init__(self, *, pending: bool = False, abort_fails: bool = False) -> None:
+    def __init__(
+        self, *, pending: bool = False, abort_fails: bool = False, commit_fails: bool = False
+    ) -> None:
         self.HasPendingTransaction = pending
         self.log: list[str] = []
         self._abort_fails = abort_fails
+        self._commit_fails = commit_fails
 
     def openTransaction(self, title: str) -> None:
         self.log.append(f"open {title}")
+        self.HasPendingTransaction = True
 
     def commitTransaction(self) -> None:
         self.log.append("commit")
+        if self._commit_fails:
+            raise RuntimeError("validation impossible")
+        self.HasPendingTransaction = False
 
     def abortTransaction(self) -> None:
         self.log.append("abort")
+        self.HasPendingTransaction = False
         if self._abort_fails:
             raise RuntimeError("abandon impossible")
 
@@ -104,3 +112,24 @@ def test_sans_transaction_en_cours_l_atelier_ouvre_la_sienne(module: Any) -> Non
     with module.in_transaction(doc, "Titre"):
         pass
     assert doc.log == ["open Titre", "commit"]
+
+
+def test_validation_qui_echoue_abandonne_et_se_propage(module: Any) -> None:
+    doc = FakeDoc(commit_fails=True)
+    with pytest.raises(RuntimeError, match="validation"), module.in_transaction(doc, "Titre"):
+        pass
+    assert doc.log == ["open Titre", "commit", "abort"]
+    assert not doc.HasPendingTransaction
+
+
+def test_own_none_imbrique_dans_une_transaction_ouverte_ici_ne_l_ouvre_pas_deux_fois(
+    module: Any,
+) -> None:
+    """``own=None`` : la transaction ouverte ici par l'extérieur est celle de l'appelant."""
+    doc = FakeDoc()
+    with module.in_transaction(doc, "Externe"), module.in_transaction(doc, "Interne", own=None):
+        doc.log.append("travail")
+    assert doc.log == ["open Externe", "travail", "commit"]
+    with module.in_transaction(doc, "Seule", own=None):
+        pass
+    assert doc.log[-2:] == ["open Seule", "commit"]

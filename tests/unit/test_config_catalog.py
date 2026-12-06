@@ -192,6 +192,13 @@ def test_entier_sans_bornes_prend_celles_de_freecad() -> None:
 
     setting = Setting("Nombre", Kind.INT, 0, "Nombre", "Un entier.", "Groupe")
     assert (setting.minimum, setting.maximum) == (INT_MINIMUM, INT_MAXIMUM)
+    # valeurs littérales d'un entier 32 bits signé de FreeCAD (pas de test circulaire)
+    assert (INT_MINIMUM, INT_MAXIMUM) == (-2147483648, 2147483647)
+    assert setting.check(2147483647) == 2147483647
+    with pytest.raises(SettingError):
+        setting.check(2147483648)
+    with pytest.raises(SettingError):
+        setting.check(-2147483649)
     assert setting.check(INT_MAXIMUM) == INT_MAXIMUM
     assert setting.check(INT_MINIMUM) == INT_MINIMUM
     with pytest.raises(SettingError) as refus:
