@@ -42,9 +42,13 @@ jobs:
     name: ${{ inputs.action }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Environment « projet » : à protéger dans GitHub (Settings > Environments) en n'autorisant
-    # que la branche main ; PROJECT_TOKEN y est un secret d'environnement, pas de dépôt. Une
-    # branche modifiée ne peut alors pas lire le jeton.
+    # Environment « projet » : la protection n'est effective qu'à deux conditions, à régler par un
+    # humain dans GitHub (Settings > Environments > projet) et non vérifiables depuis ce fichier :
+    # (1) « Deployment branches » limité à main ; (2) PROJECT_TOKEN présent comme secret
+    # d'environnement ET supprimé des secrets du dépôt (Settings > Secrets > Actions). Sans cela,
+    # une branche modifiée (workflow_dispatch exécute le fichier de la branche choisie) peut
+    # retirer la ligne ``environment:`` et lire le secret de dépôt, ou GitHub crée l'Environment
+    # sans règle au premier run.
     environment: projet
     steps:
       - name: Vérifier le secret

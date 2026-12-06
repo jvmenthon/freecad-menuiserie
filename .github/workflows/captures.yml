@@ -92,6 +92,11 @@ jobs:
       contents: write
       pull-requests: write
     # Un seul push à la fois sur la branche partagée « captures » (sinon rejet non fast-forward).
+    # Limite connue : avec ``cancel-in-progress: false`` GitHub ne garde qu'un run en attente par
+    # groupe et annule les autres en attente (trois PR simultanées : une publication peut être
+    # perdue, sans erreur). Les captures se régénèrent au push suivant de la PR ; le push lui-même
+    # est repris en boucle et idempotent. Le groupe de concurrence du workflow (par branche) peut
+    # aussi annuler ce job entre le push et le commentaire : même remède.
     concurrency:
       group: captures-publier
       cancel-in-progress: false
@@ -117,10 +122,18 @@ jobs:
           dossier="pr-$PR/${SHA:0:7}"
           depot="$GITHUB_WORKSPACE/branche-captures"
           # L'artefact vient d'une PR : seuls de vrais PNG de taille raisonnable sont publiés.
+          # Nom sûr (lettres minuscules, chiffres, tirets : ni espace, ni tiret initial, ni retour
+          # à la ligne) et au plus 50 Mio au total (la branche « captures » n'est jamais purgée).
           nombre=0
+          total=0
           for image in "$RUNNER_TEMP"/captures/*.png; do
             [ -f "$image" ] && [ ! -L "$image" ] || { echo "::error::$image n'est pas un fichier"; exit 1; }
-            [ "$(stat -c %s "$image")" -le 5242880 ] || { echo "::error::$image dépasse 5 Mio"; exit 1; }
+            [[ $(basename "$image") =~ ^[a-z0-9][a-z0-9-]*\.png$ ]] \
+              || { echo "::error::nom de capture refusé : $image"; exit 1; }
+            taille=$(stat -c %s "$image")
+            [ "$taille" -le 5242880 ] || { echo "::error::$image dépasse 5 Mio"; exit 1; }
+            total=$((total + taille))
+            [ "$total" -le 52428800 ] || { echo "::error::captures : plus de 50 Mio au total"; exit 1; }
             [ "$(head -c 8 "$image" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
               || { echo "::error::$image n'est pas un PNG"; exit 1; }
             nombre=$((nombre + 1))

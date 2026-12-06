@@ -7,22 +7,36 @@ cassé ne doit pas faire passer la CI au vert avec zéro test exécuté. Seuls l
 de ``ALLOWED_REASONS`` restent permis, chacun avec sa raison : TechDraw (non importable dans
 ``freecadcmd``) et le dessin du PDF (exige l'interface, absente en ligne de
 commande). Toute autre raison est un échec : ajouter une exception ici, avec sa justification, ou
-ne pas engendrer le cas.
+ne pas engendrer le cas. Chaque exception est limitée aux fichiers qui la portent
+(``ALLOWED_SKIPS``) : un nouveau module ne peut pas se cacher derrière la même raison. Un test
+``xfail`` n'est pas un saut (pytest le range pourtant dans ``skipped``) : il reste permis.
 """
 
 from __future__ import annotations
 
 import os
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 ENV_VAR = "MENUISERIE_REFUSER_SKIPS"
-ALLOWED_REASONS = (
-    "TechDraw non importable",  # le module n'existe pas dans freecadcmd
-    "le dessin du PDF exige l'interface",  # test_liste_de_debit_pdf : couvert par tests/gui
-)
+_TECHDRAW = "TechDraw non importable"  # le module n'existe pas dans freecadcmd
+_PDF = "le dessin du PDF exige l'interface"  # couvert par tests/gui
+ALLOWED_SKIPS = {
+    _TECHDRAW: (
+        "test_assemblages_compatibilite.py",
+        "test_assemblages_types_persistance.py",
+        "test_ensemble_compatibilite.py",
+        "test_plan_copies.py",
+        "test_plan_eclate.py",
+        "test_plan_ouvrage.py",
+        "test_plan_pieces.py",
+    ),
+    _PDF: ("test_liste_de_debit_pdf.py",),
+}
+ALLOWED_REASONS = tuple(ALLOWED_SKIPS)
 FAILURE_MESSAGE = "saut interdit dans la CI (variable " + ENV_VAR + ") : "
 
 
@@ -39,17 +53,22 @@ def skip_reason(longrepr: Any) -> str:
     return str(longrepr)
 
 
-def is_forbidden(reason: str) -> bool:
-    """Vrai si ce saut n'est pas l'un des sauts documentés."""
-    return not any(allowed in reason for allowed in ALLOWED_REASONS)
+def is_forbidden(reason: str, nodeid: str | None = None) -> bool:
+    """Vrai si ce saut n'est pas l'un des sauts documentés. ``nodeid`` donné : le saut doit en
+    plus venir d'un des fichiers de l'exception (``ALLOWED_SKIPS``)."""
+    for allowed, files in ALLOWED_SKIPS.items():
+        if allowed in reason:
+            return nodeid is not None and Path(nodeid.split("::")[0]).name not in files
+    return True
 
 
 def _forbid_skip(report: Any) -> None:
-    """Transforme un rapport sauté non permis en échec, en gardant la raison d'origine."""
-    if not report.skipped or not is_enforced():
+    """Transforme un rapport sauté non permis en échec, en gardant la raison d'origine. Un
+    ``xfail`` (``wasxfail``) n'est pas un saut."""
+    if not report.skipped or hasattr(report, "wasxfail") or not is_enforced():
         return
     reason = skip_reason(report.longrepr)
-    if is_forbidden(reason):
+    if is_forbidden(reason, report.nodeid):
         report.outcome = "failed"
         report.longrepr = FAILURE_MESSAGE + reason
 
