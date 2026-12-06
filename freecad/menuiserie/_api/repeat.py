@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any, Final
+from typing import Final
 
-import FreeCAD as App
-
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie._api.joints import show_joint
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import RepeatParams
@@ -54,19 +53,13 @@ def _undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
 
 def _show(created: repeat_copies.Created) -> None:
     """ViewProviders des copies et des assemblages créés, quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-        from freecad.menuiserie.gui.view_providers.shaped_part import ViewProviderShapedPart
-        from freecad.menuiserie.gui.view_providers.wood_part import ViewProviderWoodPart
-
-        for copy in created.copies:
-            if is_furniture(copy):
-                provider: Any = ViewProviderFurniture
-            elif is_shaped_part(copy):
-                provider = ViewProviderShapedPart
-            else:
-                provider = ViewProviderWoodPart
-            provider(copy.ViewObject)
+    for copy in created.copies:
+        if is_furniture(copy):
+            attach(copy, "furniture", "ViewProviderFurniture")
+        elif is_shaped_part(copy):
+            attach(copy, "shaped_part", "ViewProviderShapedPart")
+        else:
+            attach(copy, "wood_part", "ViewProviderWoodPart")
     for joint in created.joints:
         show_joint(joint)
     report(created.notices)
@@ -131,10 +124,7 @@ def make_repeat(
 
 def _show_repeat(obj: DocumentObject) -> None:
     """ViewProvider de la répétition (icône, double-clic), quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.repeat import ensure_view_provider
-
-        ensure_view_provider(obj)
+    attach(obj, "repeat", "ViewProviderRepeat")
 
 
 def _checked_repeat(obj: DocumentObject) -> DocumentObject:

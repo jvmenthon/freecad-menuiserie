@@ -12,6 +12,7 @@ from pathlib import Path
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.cutlist import INTERNATIONAL_CSV, CsvDialect, CutList
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features import (
@@ -60,11 +61,9 @@ def make_cut_list(
 def _shown_cut_list(doc: Document) -> None:
     """Pose le ViewProvider de la liste vivante (si l'interface est chargée et qu'il manque)."""
     if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.cutlist import ViewProviderCutList
-
         cut_list = cutlist_object.find_cut_list(doc)
-        if cut_list is not None and not isinstance(cut_list.ViewObject.Proxy, ViewProviderCutList):
-            ViewProviderCutList(cut_list.ViewObject)
+        if cut_list is not None:
+            attach(cut_list, "cutlist", "ViewProviderCutList")
 
 
 def count_unmarked_parts(doc: Document, objects: Sequence[DocumentObject] | None = None) -> int:

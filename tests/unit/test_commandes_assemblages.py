@@ -196,13 +196,8 @@ def test_view_providers_aux_chemins_figes(module: str, classe: str) -> None:
 
 
 def test_view_providers_poses_par_l_api() -> None:
-    """L'api pose les ViewProviders des assemblages et des pièces usinées, sous ``GuiUp``."""
-    imported = {
-        node.module
-        for node in ast.walk(tree(PACKAGE / "_api" / "joints.py"))
-        if isinstance(node, ast.ImportFrom) and node.module
-    }
-    assert {
-        "freecad.menuiserie.gui.view_providers.joint",
-        "freecad.menuiserie.gui.view_providers.machined_part",
-    } <= imported
+    """L'api pose les ViewProviders des assemblages et des pièces usinées (``_views.attach``,
+    sous ``GuiUp``)."""
+    source = (PACKAGE / "_api" / "joints.py").read_text(encoding="utf-8")
+    assert 'attach(joint, "joint", "ViewProviderJoint")' in source
+    assert 'attach(machined, "machined_part", "ViewProviderMachinedPart")' in source

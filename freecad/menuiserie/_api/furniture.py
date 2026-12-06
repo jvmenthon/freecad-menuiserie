@@ -11,6 +11,7 @@ from typing import Any, Final
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.align import AlignMode
 from freecad.menuiserie.core.furniture import Notice
 from freecad.menuiserie.core.geometry import Vec3
@@ -70,10 +71,7 @@ def make_furniture(
     transaction n'est ouverte : c'est à l'appelant de le faire pour pouvoir annuler.
     """
     furniture, notices = furniture_members.build_furniture(objects, label)
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-
-        ViewProviderFurniture(furniture.ViewObject)
+    attach(furniture, "furniture", "ViewProviderFurniture")
     return furniture, _reported(notices, furniture.Document)
 
 
@@ -305,10 +303,7 @@ def furniture_of(obj: DocumentObject) -> DocumentObject | None:
 
 def _show_distance(distance: DocumentObject) -> None:
     """ViewProvider de la Distance créée, quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.distance import ViewProviderDistance
-
-        ViewProviderDistance(distance.ViewObject)
+    attach(distance, "distance", "ViewProviderDistance")
 
 
 def set_distance(
@@ -382,22 +377,15 @@ def make_carcass(
 def _finished(built: templates.Built, document: Document) -> tuple[DocumentObject, _Notices]:
     """ViewProviders des objets créés par un gabarit (pièces, pièces usinées, assemblages,
     ensemble) en interface, document recalculé, avertissements traduits."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.edge_profile import ViewProviderEdgeProfile
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-        from freecad.menuiserie.gui.view_providers.joint import ViewProviderJoint
-        from freecad.menuiserie.gui.view_providers.machined_part import ViewProviderMachinedPart
-        from freecad.menuiserie.gui.view_providers.wood_part import ViewProviderWoodPart
-
-        for group, provider in (
-            (built.parts, ViewProviderWoodPart),
-            (built.machined, ViewProviderMachinedPart),
-            (built.profiles, ViewProviderEdgeProfile),
-            (built.joints, ViewProviderJoint),
-            ((built.furniture,), ViewProviderFurniture),
-        ):
-            for obj in group:
-                provider(obj.ViewObject)
+    for group, module, provider in (
+        (built.parts, "wood_part", "ViewProviderWoodPart"),
+        (built.machined, "machined_part", "ViewProviderMachinedPart"),
+        (built.profiles, "edge_profile", "ViewProviderEdgeProfile"),
+        (built.joints, "joint", "ViewProviderJoint"),
+        ((built.furniture,), "furniture", "ViewProviderFurniture"),
+    ):
+        for obj in group:
+            attach(obj, module, provider)
     return built.furniture, _reported(built.notices, document)
 
 

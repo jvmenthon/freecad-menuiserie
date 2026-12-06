@@ -203,12 +203,13 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
     def _hooks(self) -> list[tuple[Callable[[], None], Callable[[], None]]]:
         """Paires (pose, retrait) de ce que l'atelier pose à son activation."""
-        from freecad.menuiserie.gui import double_click, structure_panel
+        from freecad.menuiserie.gui import cache_release, double_click, structure_panel
         from freecad.menuiserie.gui.drag import events
 
         return [
             (double_click.install, double_click.uninstall),
             (events.install, events.uninstall),
+            (cache_release.install, cache_release.uninstall),  # caches libérés à la fermeture (F7)
             (self._install_watch, self._remove_watch),
             (structure_panel.resume, structure_panel.suspend),  # dock lié à l'atelier (ADR 0046)
         ]
