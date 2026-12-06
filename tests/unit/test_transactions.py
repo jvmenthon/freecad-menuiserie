@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.unit.aides_freecad import open_caller_transaction, simulated_freecad
+from tests.unit.aides_freecad import simulated_freecad
 
 
 class FakeDoc:
@@ -65,8 +65,7 @@ def test_fermeture_du_generateur_abandonne(module: Any) -> None:
 
 
 def test_transaction_de_l_appelant_laissee_a_l_appelant(module: Any) -> None:
-    open_caller_transaction()  # macro : transaction ouverte, même encore vide
-    doc = FakeDoc()
+    doc = FakeDoc(pending=True)  # macro ou script qui a déjà modifié le document
     with module.in_transaction(doc, "Titre"):
         pass
     with pytest.raises(ValueError, match="x"), module.in_transaction(doc, "Titre"):
@@ -83,7 +82,7 @@ def test_own_explicite_l_emporte(module: Any, own: bool, pending: bool, opened: 
 
 
 def test_own_for_traduit_le_parametre_public(module: Any) -> None:
-    assert module.own_for(True) is None  # détectée par App.getActiveTransaction()
+    assert module.own_for(True) is True  # toujours ouverte ici, comme avant l'audit
     assert module.own_for(False) is False  # celle de l'appelant
 
 
@@ -99,10 +98,9 @@ def test_echec_de_l_abandon_ne_masque_pas_l_erreur_d_origine(
     assert "abandon impossible" in errors[0]
 
 
-def test_transaction_implicite_du_document_n_est_pas_celle_d_une_macro(module: Any) -> None:
-    """Un document qui a déjà une modification en attente (``HasPendingTransaction``) sans
-    transaction d'application : l'atelier ouvre la sienne (FreeCAD valide l'implicite)."""
-    doc = FakeDoc(pending=True)
+def test_sans_transaction_en_cours_l_atelier_ouvre_la_sienne(module: Any) -> None:
+    """``own=None`` : un document sans modification en attente reçoit celle de l'atelier."""
+    doc = FakeDoc(pending=False)
     with module.in_transaction(doc, "Titre"):
         pass
     assert doc.log == ["open Titre", "commit"]

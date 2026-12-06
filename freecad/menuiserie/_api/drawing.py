@@ -39,8 +39,8 @@ def make_overall_drawing(
     (A3 paysage par défaut) ou de la page déjà faite. Relancer la fonction sur les mêmes objets
     refait l'échelle, la mise en page et le cartouche ; une page modifiée à la main (vue ajoutée
     ou retirée) est laissée telle quelle et une nouvelle page est créée. Une seule transaction
-    « Plan de l'ensemble » (``transaction=False`` ou transaction déjà en cours : celle de
-    l'appelant, qui la valide). ``ValueError`` traduite si TechDraw n'est pas disponible, s'il n'y a
+    « Plan de l'ensemble » (``transaction=False`` : celle de l'appelant, qui la valide).
+    ``ValueError`` traduite si TechDraw n'est pas disponible, s'il n'y a
     rien à dessiner ou pour un format inconnu."""
     return drawing.make_overall_drawing(doc, objects, options, transaction=transaction)
 
@@ -61,7 +61,7 @@ def make_part_drawings(
     cotes et mêmes usinages partagent une page ; leur nombre est au cartouche. ``options`` fixe le
     format, le sens, le client et le numéro de devis (le titre est le nom de la pièce). Une page
     modifiée à la main est laissée telle quelle. Une seule transaction « Plan de pièce »
-    (``transaction=False`` ou transaction déjà en cours : celle de l'appelant, qui la
+    (``transaction=False`` : celle de l'appelant, qui la
     valide). ``ValueError`` traduite si TechDraw n'est pas disponible ou s'il n'y a aucune pièce."""
     return drawing_parts.make_part_drawings(doc, objects, options, transaction=transaction)
 
@@ -77,6 +77,6 @@ def make_exploded_drawing(
     une perspective où chaque pièce s'écarte du centre de l'ouvrage, à la plus grande échelle
     normalisée qui tient au-dessus du cartouche. La forme éclatée est un ``Part::Feature``
     masqué, photographie du modèle refaite à chaque relance. Une seule transaction « Vue
-    éclatée » (``transaction=False`` ou transaction déjà en cours : celle de l'appelant, qui la
+    éclatée » (``transaction=False`` : celle de l'appelant, qui la
     valide). ``ValueError`` traduite si TechDraw manque ou s'il n'y a rien à dessiner."""
     return drawing_exploded.make_exploded_drawing(doc, objects, options, transaction=transaction)

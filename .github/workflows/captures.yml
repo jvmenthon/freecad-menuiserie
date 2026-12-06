@@ -97,7 +97,7 @@ jobs:
       cancel-in-progress: false
     # Le code de la PR n'est ni extrait ni exécuté ici : seules les images de l'artefact sont lues.
     # Le dépôt extrait est celui de la branche par défaut (jamais la PR) ; actions/checkout
-    # enregistre le jeton lui-même (hors URL, sans commande ::add-mask::).
+    # enregistre le jeton lui-même (hors URL, sans masquage manuel).
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

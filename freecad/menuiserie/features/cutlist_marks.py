@@ -63,7 +63,7 @@ def number_marks(
     surcotes et ajouts) partagent le leur ; le premier numéro libre est pris, ensemble puis
     cotes décroissantes. Une pièce qui a déjà un repère ne change pas, ni une dont le repère est
     piloté par une expression. Une seule transaction « Numéroter les repères »
-    (``transaction=False`` ou transaction déjà en cours : celle de l'appelant, qui la valide),
+    (``transaction=False`` : celle de l'appelant, qui la valide),
     document recalculé (la liste de débit vivante suit) ; rien n'est ouvert s'il n'y a rien à
     numéroter.
     ``prefix`` absent : celui de l'atelier (« M » par défaut) ; il est copié dans les repères

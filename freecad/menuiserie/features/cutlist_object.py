@@ -196,7 +196,7 @@ def ensure_cut_list(
 ) -> tuple[DocumentObject, tuple[str, ...]]:
     """Crée ou retrouve la feuille et l'objet ``CutList`` de ``doc``, fixe leur portée
     (``objects``, ``None`` ou vide : tout le document) et écrit la liste. Une seule transaction
-    « Liste de débit » (``transaction=False`` ou transaction déjà en cours : celle de l'appelant).
+    « Liste de débit » (``transaction=False`` : celle de l'appelant).
     Renvoie la feuille et les avertissements traduits. ``ValueError`` traduite, avant toute
     modification, pour un objet d'un autre document."""
     computed = collect_cut_list(doc, objects)

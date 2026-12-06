@@ -80,8 +80,9 @@ def test_refus_corps_et_autre_conteneur(cadre: Cadre) -> None:
     """Conteneur qui n'est pas un Std Part : même conteneur seulement (ADR 0054). FreeCAD 1.1
     refuse une pièce de bois dans un corps PartDesign (``addObject`` : « object is not
     allowed ») : le conteneur de test est un groupe géométrique de l'extension Python, d'un type
-    autre que ``App::Part`` comme le corps."""
-    holder = cadre.doc.addObject("App::FeaturePython", "Conteneur")
+    autre que ``App::Part`` comme le corps. L'extension de groupe ne s'applique qu'à un
+    ``GeoFeature`` (FreeCAD 1.1) : le support est un ``Part::FeaturePython``."""
+    holder = cadre.doc.addObject("Part::FeaturePython", "Conteneur")
     holder.addExtension("App::GeoFeatureGroupExtensionPython")
     t1 = cadre.parts["T1"]
     holder.addObject(t1)

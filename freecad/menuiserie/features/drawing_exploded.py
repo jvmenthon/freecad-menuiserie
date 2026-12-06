@@ -129,9 +129,10 @@ def make_exploded_drawing(
     transaction: bool = True,
 ) -> DocumentObject:
     """Crée ou refait la vue éclatée de ``objects`` (ensembles, pièces) et renvoie sa page.
-    Une seule transaction « Vue éclatée » (``transaction=False`` ou transaction déjà en cours :
-    celle de l'appelant, qui la valide). ``ValueError`` traduite, avant toute modification,
-    si TechDraw manque, s'il n'y a rien à dessiner ou pour un format de page inconnu."""
+    Une seule transaction « Vue éclatée » (``transaction=False`` : celle de
+    l'appelant, qui la valide). ``ValueError`` traduite, avant toute
+    modification, si TechDraw manque, s'il n'y a rien à dessiner ou pour un format de page
+    inconnu."""
     require_techdraw()
     chosen = options or DrawingOptions()
     sources = drawing_sources(doc, objects)

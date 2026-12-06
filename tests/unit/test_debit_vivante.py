@@ -15,7 +15,6 @@ import pytest
 
 from tests.unit.aides_debit_document import Obj, World, group, link, simulated_world
 from tests.unit.aides_debit_feuille import FakeFeature, FakeSheet, SheetDoc
-from tests.unit.aides_freecad import open_caller_transaction
 
 
 @pytest.fixture
@@ -138,15 +137,11 @@ def test_echec_annule_la_transaction(world: World, monkeypatch: pytest.MonkeyPat
     assert "commit" not in doc.log
 
 
-@pytest.mark.parametrize(("pending", "transaction"), [(True, True), (False, False), (True, False)])
-def test_transaction_de_l_appelant_jamais_coupee(
-    world: World, pending: bool, transaction: bool
-) -> None:
-    """F1/F6 : en transaction d'une macro (en cours) ou ``transaction=False``, rien n'est ouvert,
-    validé ni abandonné : l'appelant garde sa transaction."""
+def test_transaction_de_l_appelant_jamais_coupee(world: World) -> None:
+    """F1/F6 : avec ``transaction=False``, rien n'est ouvert, validé ni abandonné : l'appelant
+    garde sa transaction."""
     doc = SheetDoc(part(world, "WoodPart", "M1"))
-    open_caller_transaction(pending)
-    world.features.cutlist_object.ensure_cut_list(doc, transaction=transaction)
+    world.features.cutlist_object.ensure_cut_list(doc, transaction=False)
     assert not any(entry in ("commit", "abort") or entry.startswith("open") for entry in doc.log)
 
 
@@ -158,9 +153,8 @@ def test_echec_sans_transaction_propre_n_abandonne_pas_celle_de_l_appelant(
 
     monkeypatch.setattr(world.features.cutlist_sheet, "_fill", boom)
     doc = SheetDoc(part(world, "WoodPart", "M1"))
-    open_caller_transaction()
     with pytest.raises(RuntimeError):
-        world.features.cutlist_object.ensure_cut_list(doc)
+        world.features.cutlist_object.ensure_cut_list(doc, transaction=False)
     assert "abort" not in doc.log
 
 
@@ -312,11 +306,8 @@ def test_reperes_existants_gardes_et_sautes_prefixe_et_portee(world: World) -> N
 
 def test_numerotation_dans_la_transaction_de_l_appelant(world: World) -> None:
     doc = SheetDoc(part(world, "A", length=800))
-    open_caller_transaction()
-    assert numbered(world, doc) == {"A": "M1"}
+    assert numbered(world, doc, transaction=False) == {"A": "M1"}
     assert doc.log == ["recompute"]
-    open_caller_transaction(False)
-    assert numbered(world, SheetDoc(part(world, "B", length=800)), transaction=False) == {"B": "M1"}
 
 
 def test_rien_a_numeroter_n_ouvre_pas_de_transaction(world: World) -> None:

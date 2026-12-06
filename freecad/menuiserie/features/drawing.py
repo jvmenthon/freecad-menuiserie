@@ -296,8 +296,8 @@ def make_overall_drawing(
 ) -> DocumentObject:
     """Crée ou refait le plan de l'ensemble de ``objects`` dans ``doc`` et renvoie sa page.
 
-    Une seule transaction « Plan de l'ensemble » (``transaction=False`` ou transaction déjà
-    en cours : celle de l'appelant, qui la valide). ``ValueError`` traduite, avant toute
+    Une seule transaction « Plan de l'ensemble » (``transaction=False`` : celle de
+    l'appelant, qui la valide). ``ValueError`` traduite, avant toute
     modification, si TechDraw manque, s'il n'y a rien à dessiner, pour un objet d'un autre
     document ou un format de page inconnu."""
     require_techdraw()

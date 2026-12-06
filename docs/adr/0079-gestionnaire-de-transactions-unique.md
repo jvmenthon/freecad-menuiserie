@@ -19,20 +19,26 @@ transaction la voyait coupée en deux.
    (patron *Context Manager*). Il ouvre la transaction, la valide à la sortie normale et
    l'abandonne sur toute `BaseException` avant de la relancer ; un échec de l'abandon va dans la
    vue rapport sans masquer l'erreur d'origine. `own=None` ouvre seulement si
-   l'application n'a aucune transaction active (`App.getActiveTransaction()`, qui voit aussi une
-   transaction de macro encore vide, contrairement à `doc.HasPendingTransaction`, vrai à tort pour
-   la transaction implicite d'un script : FreeCAD la valide alors, comme avant) ; `True` / `False` forcent. `own_for(transaction)` traduit le
-   paramètre public `transaction: bool = True`.
+   le document n'a pas de transaction en cours (`not doc.HasPendingTransaction`, sémantique
+   d'origine de `std_part_watch` et `repeat_empty`) ; `True` / `False` forcent. `own_for(transaction)`
+   traduit le paramètre public `transaction: bool = True` : `True` ouvre toujours (comportement
+   d'avant l'audit), `False` laisse la transaction à l'appelant.
+   Aucune détection automatique de la transaction d'une macro : en `freecadcmd`, FreeCAD ouvre
+   d'office une transaction implicite à la première modification d'un script (`UndoMode = 1`),
+   indiscernable d'une transaction de macro, que ce soit par `HasPendingTransaction` ou par
+   `App.getActiveTransaction()`. Le choix est donc explicite, laissé à l'appelant.
 2. Les fonctions publiques qui ouvraient toujours leur transaction (`make_cut_list`,
    `number_marks`, `make_overall_drawing`, `make_part_drawings`, `make_exploded_drawing`) reçoivent
-   `transaction: bool = True`, comme `make_repeat` : `False`, ou une transaction déjà en cours, laisse
-   la transaction à l'appelant.
+   `transaction: bool = True`, comme `make_repeat` : `True` ouvre la transaction de la fonction,
+   `False` laisse la transaction à l'appelant (rien n'est ouvert, validé ni abandonné).
 3. Les retours arrière manuels qui relancent l'erreur attrapent `BaseException`, comme le gestionnaire.
 4. Côté interface, `run_in_transaction` (panneau Structure) s'appuie sur `refusable_transaction`.
 
 ## Conséquences
 
-- Une macro garde sa transaction ; une seule entrée d'annulation pour tout ce qu'elle écrit.
-- Une macro qui a ouvert sa transaction (`doc.openTransaction`) est reconnue même avant sa première
-  modification ; `transaction=False` reste possible pour la forcer.
+- Une macro qui veut une seule entrée d'annulation pour tout ce qu'elle écrit ouvre sa transaction
+  et passe `transaction=False` aux fonctions publiques ; sans cela, comme avant l'audit, la
+  fonction ouvre la sienne (FreeCAD valide alors celle de la macro).
+- Aucune détection implicite : un script qui a seulement modifié le document garde le comportement
+  de `main` (une entrée d'annulation par fonction).
 - `drawing_transaction` est supprimé (usage interne).

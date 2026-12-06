@@ -184,7 +184,7 @@ def test_macro_en_transaction_garde_la_sienne_en_une_entree(document: Any) -> No
     document.clearUndos()
     document.openTransaction("Macro")
     api.make_wood_part(300.0, 100.0, 22.0, "chene", doc=document)
-    api.number_marks(document)
+    api.number_marks(document, transaction=False)
     api.make_cut_list(document, transaction=False)
     assert document.HasPendingTransaction  # écrite par la macro : la transaction est créée
     document.commitTransaction()

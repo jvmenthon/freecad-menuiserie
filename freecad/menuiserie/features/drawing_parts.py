@@ -320,8 +320,8 @@ def make_part_drawings(
     transaction: bool = True,
 ) -> list[DocumentObject]:
     """Crée ou refait une page par pièce distincte de ``objects`` (tout le document s'il est
-    vide) et renvoie les pages. Une seule transaction « Plan de pièce » (``transaction=False``
-    ou transaction déjà en cours : celle de l'appelant, qui la valide) ; ``ValueError``
+    vide) et renvoie les pages. Une seule transaction « Plan de pièce » (``transaction=False`` :
+    celle de l'appelant, qui la valide) ; ``ValueError``
     traduite, avant toute modification, si TechDraw manque ou s'il n'y a aucune pièce de bois.
     Le titre saisi dans ``options`` est ignoré : chaque page porte le nom de sa pièce."""
     require_techdraw()

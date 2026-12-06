@@ -48,8 +48,8 @@ def make_cut_list(
     ajoutée ou supprimée) ; relancer cette fonction les retrouve, change la portée (``objects``,
     sinon tout le document) et réécrit tout de suite. Colonnes A à O réécrites, celles de P et
     au-delà conservées ; avertissements en bas de la feuille et dans la vue rapport. Une seule
-    transaction « Liste de débit » (Annuler restaure la feuille) ; ``transaction=False`` ou
-    transaction déjà en cours (macro) : c'est celle de l'appelant, qui la valide. Supprimer l'objet
+    transaction « Liste de débit » (Annuler restaure la feuille) ; ``transaction=False`` : celle de
+    l'appelant, qui la valide (une macro qui a sa transaction le passe). Supprimer l'objet
     ou la feuille arrête la mise à jour ; un nouvel appel la rétablit."""
     sheet, messages = cutlist_object.ensure_cut_list(doc, objects, transaction=transaction)
     _shown_cut_list(doc)
@@ -86,8 +86,8 @@ def number_marks(
     numéro libre, ensemble puis cotes décroissantes. ``prefix`` absent : le préfixe réglé dans
     l'atelier (« M » par défaut). Les pièces qui ont déjà un repère ne
     changent pas ; le libellé suit le repère. Renvoie le repère écrit pour chaque pièce (nom
-    interne → repère). Une seule transaction « Numéroter les repères » (``transaction=False`` ou
-    transaction déjà en cours : celle de l'appelant, qui la valide), document recalculé (la liste
+    interne → repère). Une seule transaction « Numéroter les repères » (``transaction=False`` :
+    celle de l'appelant, qui la valide), document recalculé (la liste
     de débit vivante suit). ``ValueError`` traduite pour un préfixe vide ou un objet d'un autre
     document."""
     return cutlist_marks.number_marks(doc, objects, prefix, transaction=transaction)

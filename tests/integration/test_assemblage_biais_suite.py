@@ -148,7 +148,9 @@ def test_feuillure_en_biais_qui_coupe_l_hote_en_deux_est_refusee(document: Any) 
     assert "part en part" in raison_casse(joint)
     machined = api.machined_part_of(host)
     assert not objet_invalide(machined)
-    # La pièce usinée n'a pas de forme précédente à garder (assemblage défait dès sa création) :
-    # forme vide, ou au plus la pièce entière ; jamais deux morceaux.
-    assert len(machined.Shape.Solids) <= 1
-    assert machined.Shape.Volume <= math.prod(size_of(host_block)) + 1e-3
+    # Pas de forme précédente à garder (assemblage défait dès sa création) : la pièce usinée garde
+    # la forme brute de l'hôte, un solide valide (ADR 0077), jamais vide ni en deux morceaux.
+    assert not machined.Shape.isNull()
+    assert machined.Shape.isValid()
+    assert len(machined.Shape.Solids) == 1
+    assert machined.Shape.Volume == pytest.approx(math.prod(size_of(host_block)), abs=1e-3)

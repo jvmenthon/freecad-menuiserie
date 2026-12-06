@@ -30,9 +30,11 @@ def abort_quietly(doc: Document) -> None:
 
 
 def own_for(transaction: bool) -> bool | None:
-    """``own`` de :func:`in_transaction` pour un paramètre public ``transaction`` : vrai,
-    ouverte ici sauf si l'appelant en a déjà une en cours ; faux, c'est la sienne."""
-    return None if transaction else False
+    """``own`` de :func:`in_transaction` pour un paramètre public ``transaction`` : vrai, ouverte
+    ici (comme avant l'audit) ; faux, c'est celle de l'appelant. FreeCAD ouvre d'office une
+    transaction implicite à la première modification d'un script : elle ne se distingue pas d'une
+    transaction de macro, d'où le choix explicite laissé à l'appelant."""
+    return transaction
 
 
 @contextmanager
@@ -41,11 +43,10 @@ def in_transaction(doc: Document, title: str, *, own: bool | None = None) -> Ite
     (puis l'erreur relancée) sur toute ``BaseException``.
 
     ``own`` vrai : ouverte ici ; faux : c'est celle de l'appelant, qui la valide, rien n'est
-    ouvert, validé ni abandonné ; ``None`` : ouverte ici seulement si l'application n'a aucune
-    transaction active (``App.getActiveTransaction()``), une macro garde la sienne même encore
-    vide (``Document.HasPendingTransaction`` ne la voit qu'après la première modification, et
-    voit à tort une transaction implicite de script)."""
-    mine = (App.getActiveTransaction() is None) if own is None else own
+    ouvert, validé ni abandonné ; ``None`` : ouverte ici seulement si ``doc`` n'a pas de
+    transaction en cours (``HasPendingTransaction`` : une macro ou un script qui a déjà modifié
+    le document garde la sienne)."""
+    mine = (not doc.HasPendingTransaction) if own is None else own
     if not mine:
         yield
         return
