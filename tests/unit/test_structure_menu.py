@@ -183,7 +183,9 @@ def test_chaque_ecriture_passe_par_l_api_dans_une_transaction() -> None:
     source = (GUI / "structure_actions.py").read_text(encoding="utf-8")
     for call in ("api.remove_from_furniture", "api.add_to_furniture", "api.make_furniture"):
         assert call in source
-    assert "openTransaction" in calls_in(GUI / "structure_actions.py")
+    # la transaction est ouverte par refusable_transaction (J9), jamais écrite à la main ici
+    assert "refusable_transaction" in source
+    assert "openTransaction" not in calls_in(GUI / "structure_actions.py")
     # jamais « retirer puis recréer » les propriétés de membre (FreeCAD 1.1 ne les rétablit pas
     # au Ctrl+Z) : changement d'ensemble et sortie gardent les propriétés
     assert "move=True" in source

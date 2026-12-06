@@ -326,7 +326,7 @@ def _relink(memento: DragMemento) -> list[str]:
         if thicker:
             return _relink_thickness(memento, furniture)
         return list(notice_messages(relink_framed(furniture)))  # boîtes recalées (ADR 0065)
-    except Exception:  # toute erreur : brute, voisines et liaisons rendues, puis relancée
+    except BaseException:  # toute erreur : brute, voisines et liaisons rendues, puis relancée
         restore(memento)
         raise
 

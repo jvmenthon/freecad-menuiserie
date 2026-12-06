@@ -241,3 +241,11 @@ def test_pas_de_chevauchement_en_diagonale_sans_chevauchement_par_axe() -> None:
         grid(AxisRepeat(X, 3, 45.0), AxisRepeat(Y, 3, 45.0), AxisRepeat(Z, 2, 45.0)), EXTENT
     )
     assert grid_overlaps(clear, EXTENT) is False and overlapping_axes(clear, EXTENT) == ()
+
+
+@pytest.mark.parametrize("value", [1e-200, 1e200])
+def test_m1_grille_pas_et_longueur_hors_bornes_refuses(value: float) -> None:
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        grid(AxisRepeat(X, 2, value, 100.0), spacing=SpacingMode.STEP_ON_SPAN)
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        grid(AxisRepeat(X, 2, 10.0, value), spacing=SpacingMode.STEP_ON_SPAN)

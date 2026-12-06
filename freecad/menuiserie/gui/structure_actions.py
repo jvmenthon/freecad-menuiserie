@@ -49,12 +49,11 @@ from freecad.menuiserie.features.repeat import repeats_of
 from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
 from freecad.menuiserie.gui import dissociate_confirm
-from freecad.menuiserie.gui.commands.base import report_refusal
+from freecad.menuiserie.gui.commands.base import refusable_transaction, report_refusal
 from freecad.menuiserie.gui.commands.furniture import refresh_tree, show_notices
 from freecad.menuiserie.gui.structure_dnd import DropTree
 from freecad.menuiserie.gui.structure_sync import NO_DOCUMENT, later, report_errors
 from freecad.menuiserie.gui.structure_tree_widget import KEY_ROLE, item_for, selected_keys
-from freecad.menuiserie.gui.task_panels.base import aborted_on_error, close_transaction
 
 __all__ = ["StructureActions", "current_facts", "decision_text"]
 
@@ -92,16 +91,11 @@ def run_in_transaction(
     """Exécute ``action`` dans une transaction ``name`` (une entrée d'annulation). Un refus de
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
-    doc.openTransaction(translated(name))
-    transaction = App.getActiveTransaction()
-    try:
-        with aborted_on_error(transaction):
-            messages = action()
-    except (TypeError, ValueError) as error:
-        report_refusal(str(error))
-        return None
-    close_transaction(transaction, abort=False)
-    show_notices(messages)
+    messages: Sequence[str] | None = None
+    with refusable_transaction(doc, name):  # refus : abandon, signalé, bloc interrompu
+        messages = action()
+    if messages is not None:
+        show_notices(messages)
     return messages
 
 

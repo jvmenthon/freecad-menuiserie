@@ -20,6 +20,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.interface_settings import mark_prefix
 from freecad.menuiserie.features.part_names import mark_is_bound
 from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = ["count_unmarked", "number_marks"]
 
@@ -53,14 +54,18 @@ def number_marks(
     doc: Document,
     objects: Sequence[DocumentObject] | None = None,
     prefix: str | None = None,
+    *,
+    transaction: bool = True,
 ) -> dict[str, str]:
     """Donne un repère ``<prefix><n>`` à chaque groupe de pièces sans repère de ``doc`` (ou de
     ``objects``, ``None`` ou vide : tout le document) et renvoie le repère écrit pour chaque
     pièce (nom interne → repère). Les pièces d'un même groupe (mêmes cotes, matériau, fil,
     surcotes et ajouts) partagent le leur ; le premier numéro libre est pris, ensemble puis
     cotes décroissantes. Une pièce qui a déjà un repère ne change pas, ni une dont le repère est
-    piloté par une expression. Une seule transaction « Numéroter les repères », document
-    recalculé (la liste de débit vivante suit) ; rien n'est ouvert s'il n'y a rien à numéroter.
+    piloté par une expression. Une seule transaction « Numéroter les repères »
+    (``transaction=False`` ou transaction déjà en cours : celle de l'appelant, qui la valide),
+    document recalculé (la liste de débit vivante suit) ; rien n'est ouvert s'il n'y a rien à
+    numéroter.
     ``prefix`` absent : celui de l'atelier (« M » par défaut) ; il est copié dans les repères
     écrits, jamais relu ensuite. ``ValueError`` traduite pour un préfixe vide ou un objet d'un
     autre document."""
@@ -70,13 +75,8 @@ def number_marks(
     written = _plan(doc, objects, chosen)
     if not written:
         return {}
-    doc.openTransaction(translated(TITLE))
-    try:
+    with in_transaction(doc, translated(TITLE), own=own_for(transaction)):
         for name, mark in written.items():
             doc.getObject(name).Mark = mark
         doc.recompute()
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.commitTransaction()
     return written

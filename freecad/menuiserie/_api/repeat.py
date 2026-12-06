@@ -29,6 +29,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat_dissociate import dissociate_repeat
 from freecad.menuiserie.features.repeat_stop_raw import raw_stops
 from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.features.transactions import in_transaction
 
 __all__ = ["dissociate", "edit_repeat", "make_repeat", "repeat_of"]
 
@@ -46,17 +47,9 @@ def _undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
     validée après le recalcul, ou abandonnée si une erreur survient (rien ne reste à moitié
     écrit) ; sinon elle est celle de l'appelant, qui la valide (FreeCAD ne permet pas de savoir
     si une transaction encore vide est ouverte)."""
-    if own:
-        doc.openTransaction(translated(title))
-    try:
+    with in_transaction(doc, translated(title), own=own):
         yield
         doc.recompute()
-    except BaseException:
-        if own:
-            doc.abortTransaction()
-        raise
-    if own:
-        doc.commitTransaction()
 
 
 def _show(created: repeat_copies.Created) -> None:

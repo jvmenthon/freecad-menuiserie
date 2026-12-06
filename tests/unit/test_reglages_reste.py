@@ -411,6 +411,7 @@ class _Document:
     def __init__(self) -> None:
         self.objects = {name: types.SimpleNamespace(Mark="") for name in "ab"}
         self.opened: list[str] = []
+        self.HasPendingTransaction = False
 
     def getObject(self, name: str) -> Any:
         return self.objects[name]

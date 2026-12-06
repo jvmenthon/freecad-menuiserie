@@ -22,6 +22,7 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Final
 
+from freecad.menuiserie.core._validation import MAX_DIMENSION_MM
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.snap import EdgeTarget, FaceTarget, Frame, Target, VertexTarget
@@ -31,7 +32,7 @@ NOT_PARALLEL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Les éléments ne sont pas parallèles : la distance n'est pas définie."
 )
 INVALID_VALUE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "La distance doit être un nombre fini, positif ou nul (reçu : {value} mm)."
+    "Menuiserie", "La distance doit être un nombre fini, de 0 à {max} mm (reçu : {value} mm)."
 )
 INVALID_AXIS: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "L'axe de mesure doit être un vecteur fini et non nul."
@@ -227,10 +228,11 @@ def measure(fixed: Target, moving: Target, axis: Vec3 | None = None) -> Gap:
 
 
 def moved_by(gap: Gap, value: float) -> Vec3:
-    """Translation de la pièce mobile qui amène la distance à ``value`` (≥ 0) le long de
-    ``gap.direction`` : la pièce reste de son côté, même si la distance actuelle est nulle (D3)."""
-    if not math.isfinite(value) or value < 0:
-        raise DistanceError(INVALID_VALUE, {"value": f"{value:g}"})
+    """Translation de la pièce mobile qui amène la distance à ``value`` (de 0 à
+    ``MAX_DIMENSION_MM``) le long de ``gap.direction`` : la pièce reste de son côté, même si la
+    distance actuelle est nulle (D3)."""
+    if not math.isfinite(value) or not 0 <= value <= MAX_DIMENSION_MM:
+        raise DistanceError(INVALID_VALUE, {"value": f"{value:g}", "max": f"{MAX_DIMENSION_MM:g}"})
     return gap.direction.scaled(value - gap.value)
 
 

@@ -225,15 +225,20 @@ class TransactionTaskPanel:
         self._remove_watcher()
         if self.creating:
             self._restore_styles()  # dans la transaction de création : rien d'enregistré en plus
-        self._release_display()
-        withdrawn = (
-            DISPLAY.withdraw()
-        )  # sélection de ligne retirée de la transaction avant son solde
-        abort = abort or (withdrawn and self._unchanged())
-        close_transaction(self._transaction, abort=abort)
-        self._restore_styles()  # modification : transaction close, aucune entrée d'annulation
-        _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
-        DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
+        aborted = abort  # une étape annexe qui échoue ne change pas le choix de l'utilisateur
+        try:
+            self._release_display()
+            withdrawn = (
+                DISPLAY.withdraw()
+            )  # sélection de ligne retirée de la transaction avant son solde
+            aborted = abort or (withdrawn and self._unchanged())
+        finally:  # jamais de transaction laissée ouverte alors que le panneau se croit fermé
+            close_transaction(self._transaction, abort=aborted)
+            try:
+                self._restore_styles()  # modification : aucune entrée d'annulation
+            finally:
+                _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
+                DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
 
     def _on_closed_by_freecad(self) -> None:
         """Formulaire détruit sans « OK » ni « Annuler » (document fermé, objet supprimé,

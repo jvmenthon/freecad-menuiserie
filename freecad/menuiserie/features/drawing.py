@@ -14,8 +14,7 @@ se charge sans lui.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
@@ -47,6 +46,7 @@ from freecad.menuiserie.features.drawing_views import (
 )
 from freecad.menuiserie.features.freecad_types import HIDDEN, Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = [
     "KIND",
@@ -61,7 +61,6 @@ __all__ = [
     "create_page",
     "document_scope",
     "drawing_sources",
-    "drawing_transaction",
     "find_overall_drawing",
     "global_box",
     "global_shape",
@@ -170,18 +169,6 @@ def require_techdraw() -> None:
     """``ValueError`` traduite si l'atelier TechDraw n'est pas disponible."""
     if not techdraw_available():
         raise ValueError(translated(_NO_TECHDRAW))
-
-
-@contextmanager
-def drawing_transaction(doc: Document, title: str) -> Iterator[None]:
-    """Une transaction ``title`` (déjà traduit) : validée à la fin, annulée sur une erreur."""
-    doc.openTransaction(title)
-    try:
-        yield
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.commitTransaction()
 
 
 def owned_names(page: DocumentObject) -> list[str]:
@@ -301,11 +288,16 @@ def _fill(
 
 
 def make_overall_drawing(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> DocumentObject:
     """Crée ou refait le plan de l'ouvrage de ``objects`` dans ``doc`` et renvoie sa page.
 
-    Une seule transaction « Plan de l'ouvrage ». ``ValueError`` traduite, avant toute
+    Une seule transaction « Plan de l'ouvrage » (``transaction=False`` ou transaction déjà
+    en cours : celle de l'appelant, qui la valide). ``ValueError`` traduite, avant toute
     modification, si TechDraw manque, s'il n'y a rien à dessiner, pour un objet d'un autre
     document ou un format de page inconnu."""
     require_techdraw()
@@ -315,7 +307,7 @@ def make_overall_drawing(
     with translated_errors():
         size = page_size(chosen.resolved_format(), chosen.resolved_orientation())
         placed = _placed(box, size)
-    with drawing_transaction(doc, translated(TITLE)):
+    with in_transaction(doc, translated(TITLE), own=own_for(transaction)):
         page = find_overall_drawing(doc, sources)
         if page is None:
             page = create_page(doc)

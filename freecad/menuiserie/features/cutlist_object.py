@@ -39,6 +39,7 @@ from freecad.menuiserie.features.freecad_types import (
 from freecad.menuiserie.features.furniture_bindings import notice_messages
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.schema import PropertySpec, version_spec
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = [
     "MODEL_VERSION",
@@ -191,24 +192,20 @@ def _create(doc: Document) -> DocumentObject:
 
 
 def ensure_cut_list(
-    doc: Document, objects: Sequence[DocumentObject] | None = None
+    doc: Document, objects: Sequence[DocumentObject] | None = None, *, transaction: bool = True
 ) -> tuple[DocumentObject, tuple[str, ...]]:
     """Crée ou retrouve la feuille et l'objet ``CutList`` de ``doc``, fixe leur portée
     (``objects``, ``None`` ou vide : tout le document) et écrit la liste. Une seule transaction
-    « Liste de débit ». Renvoie la feuille et les avertissements traduits. ``ValueError``
-    traduite, avant toute modification, pour un objet d'un autre document."""
+    « Liste de débit » (``transaction=False`` ou transaction déjà en cours : celle de l'appelant).
+    Renvoie la feuille et les avertissements traduits. ``ValueError`` traduite, avant toute
+    modification, pour un objet d'un autre document."""
     computed = collect_cut_list(doc, objects)
-    doc.openTransaction(translated(cutlist_sheet.TITLE))
-    try:
+    with in_transaction(doc, translated(cutlist_sheet.TITLE), own=own_for(transaction)):
         sheet = cutlist_sheet.find_sheet(doc) or cutlist_sheet.create_sheet(doc)
         obj = find_cut_list(doc) or _create(doc)
         if obj.Sheet != sheet:
             obj.Sheet = sheet
         obj.Scope = list(objects or ())
         refresh(obj, computed)
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.commitTransaction()
     obj.purgeTouched()  # la liste vient d'être écrite : rien à recalculer
     return sheet, notice_messages(computed[0].warnings)

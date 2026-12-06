@@ -8,9 +8,8 @@ recalcul se fait dans la transaction ouverte.
 
 from __future__ import annotations
 
-import traceback
-from collections.abc import Iterator, Mapping
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 
 import FreeCAD as App
@@ -44,6 +43,7 @@ from freecad.menuiserie.features.thickness_common import (
     shift_part,
 )
 from freecad.menuiserie.features.thickness_member import FurnitureFreedom
+from freecad.menuiserie.features.transactions import in_transaction
 from freecad.menuiserie.kit.resolve import Move, Resize
 
 __all__ = [
@@ -59,21 +59,7 @@ __all__ = [
 def transaction(doc: App.Document, title: str, *, own: bool) -> AbstractContextManager[None]:
     """Transaction ``title`` (gabarit à traduire) : ouverte ici, validée à la fin ou abandonnée si
     une erreur survient, quand ``own`` ; sinon c'est celle de l'appelant, rien n'est ouvert."""
-    return _own_transaction(doc, title) if own else nullcontext()
-
-
-@contextmanager
-def _own_transaction(doc: App.Document, title: str) -> Iterator[None]:
-    doc.openTransaction(translated(title))
-    try:
-        yield
-    except BaseException:
-        try:
-            doc.abortTransaction()
-        except Exception:  # pylint: disable=broad-exception-caught
-            App.Console.PrintError(traceback.format_exc())  # l'erreur d'origine prime
-        raise
-    doc.commitTransaction()
+    return in_transaction(doc, translated(title), own=own)
 
 
 def write_group(group: GroupPlan) -> None:

@@ -173,3 +173,18 @@ def test_numeroter_puis_lister_donne_une_ligne_par_groupe(document: Any) -> None
     sheet = api.make_cut_list(document)
     rows = [cell for cell in column(sheet)[5:] if cell in ("M1", "M2")]
     assert rows == ["M1", "M2"]  # trois pièces identiques = une seule ligne, quantité 3
+
+
+def test_macro_en_transaction_garde_la_sienne_en_une_entree(document: Any) -> None:
+    """F1/F6 : numéroter puis lister dans la transaction d'une macro : FreeCAD ne la coupe pas,
+    une seule entrée d'annulation pour tout, et ``transaction=False`` la laisse à l'appelant."""
+    first = blank(document, 800)
+    document.clearUndos()
+    document.openTransaction("Macro")
+    api.make_wood_part(300.0, 100.0, 22.0, "chene", doc=document)
+    api.number_marks(document)
+    api.make_cut_list(document, transaction=False)
+    assert document.HasPendingTransaction
+    document.commitTransaction()
+    assert document.UndoNames == ["Macro"]
+    assert first.Mark == "M1"

@@ -8,7 +8,12 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Final, TypeVar
 
-from freecad.menuiserie.core._validation import decimal_text, to_finite_float
+from freecad.menuiserie.core._validation import (
+    MAX_DIMENSION_MM,
+    MIN_DIMENSION_MM,
+    decimal_text,
+    to_finite_float,
+)
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 
 MAX_COPIES: Final = 100
@@ -34,6 +39,10 @@ COUNT_RANGE: Final = QT_TRANSLATE_NOOP(
 )
 POSITIVE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Répétition : {field} = {value} mm ; il faut un nombre fini supérieur à 0."
+)
+DIMENSION_RANGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Répétition : {field} = {value} mm ; il faut un nombre de {min} à {max} mm.",
 )
 GRID_COUNT_RANGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -105,6 +114,24 @@ def positive(name: str, value: object, axis: RepeatAxis | None = None) -> float:
     return number
 
 
+def bounded(name: str, value: object, axis: RepeatAxis | None = None) -> float:
+    """Pas ou longueur (mm) : nombre fini de ``MIN_DIMENSION_MM`` à ``MAX_DIMENSION_MM``, sinon
+    :class:`RepeatError`. La borne haute évite un rapport longueur / pas qui déborde le calcul du
+    nombre de copies (``OverflowError`` avec 1e-200 et 1e200)."""
+    number = positive(name, value, axis)
+    if not MIN_DIMENSION_MM <= number <= MAX_DIMENSION_MM:
+        raise RepeatError(
+            DIMENSION_RANGE,
+            {
+                "field": field_name(name, axis),
+                "value": shown(value),
+                "min": decimal_text(MIN_DIMENSION_MM),
+                "max": decimal_text(MAX_DIMENSION_MM),
+            },
+        )
+    return number
+
+
 def _check_count(count: object) -> None:
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_COPIES:
         raise RepeatError(
@@ -159,9 +186,9 @@ def checked_grid(grid: tuple[AxisRepeat, ...], spacing: SpacingMode) -> tuple[Ax
         raise RepeatError(NO_AXIS, {})
     for line in active:
         if spacing is not SpacingMode.COUNT_ON_SPAN:
-            positive("step", line.step, line.axis)
+            bounded("step", line.step, line.axis)
         if spacing is not SpacingMode.COUNT_AND_STEP:
-            positive("span", line.span, line.axis)
+            bounded("span", line.span, line.axis)
     if spacing is not SpacingMode.STEP_ON_SPAN:
         _check_total(tuple(active))
     return tuple(active)
@@ -250,9 +277,9 @@ class RepeatParams:
         if spacing is not SpacingMode.STEP_ON_SPAN:
             _check_count(self.count)
         if spacing is not SpacingMode.COUNT_ON_SPAN:
-            positive("step", self.step)
+            bounded("step", self.step)
         if spacing is not SpacingMode.COUNT_AND_STEP:
-            positive("span", self.span)
+            bounded("span", self.span)
 
     def _set_grid(self, lines: tuple[AxisRepeat, ...]) -> None:
         first = lines[0]

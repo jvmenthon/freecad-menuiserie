@@ -36,6 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import (
     MAGNET_PX,
     Guide,
@@ -47,6 +48,7 @@ from freecad.menuiserie.core.snap import Frame
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_container import carried_furniture
+from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.part_drag import raw_part
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.drag.copying import (
@@ -97,6 +99,12 @@ __all__ = ["DragSession", "PanelContext"]
 
 _RESIZE_ERRORS: Final = (RuntimeError, ValueError, TypeError, AttributeError, ReferenceError)
 _VIEW_ERRORS: Final = (*_RESIZE_ERRORS, App.Base.FreeCADError)  # erreurs levées par FreeCAD
+_GONE_ERRORS: Final = (ReferenceError, RuntimeError, App.Base.FreeCADError)  # pièce disparue
+_ABORT_FAILED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Glissement annulé : la pièce a disparu pendant le geste, la transaction est abandonnée "
+    "({error}).",
+)
 
 
 class DragSession:
@@ -310,9 +318,15 @@ class DragSession:
         self.state.shift_changed(self, shift)
 
     def abort(self) -> None:
-        """Annule le glissement en cours, quel que soit son état (erreur, atelier quitté)."""
+        """Annule le glissement en cours, quel que soit son état (erreur, atelier quitté). Ne lève
+        jamais : appelée par un gestionnaire d'erreur, hors de la boucle Qt. Une pièce disparue
+        pendant le geste (``ReferenceError``, ``RuntimeError``) est signalée dans la vue rapport ;
+        la transaction est abandonnée et l'état quitté malgré tout (:meth:`Gesture.escape`)."""
         if self.dragging:
-            self.state.escape(self)
+            try:
+                self.state.escape(self)
+            except _GONE_ERRORS as error:
+                report_warning(translated(_ABORT_FAILED, {"error": str(error)}))
 
     # --- Rayon et cibles ----------------------------------------------------------------
 

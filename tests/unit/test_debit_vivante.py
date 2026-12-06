@@ -137,6 +137,32 @@ def test_echec_annule_la_transaction(world: World, monkeypatch: pytest.MonkeyPat
     assert "commit" not in doc.log
 
 
+@pytest.mark.parametrize(("pending", "transaction"), [(True, True), (False, False), (True, False)])
+def test_transaction_de_l_appelant_jamais_coupee(
+    world: World, pending: bool, transaction: bool
+) -> None:
+    """F1/F6 : en transaction d'une macro (en cours) ou ``transaction=False``, rien n'est ouvert,
+    validé ni abandonné : l'appelant garde sa transaction."""
+    doc = SheetDoc(part(world, "WoodPart", "M1"))
+    doc.HasPendingTransaction = pending
+    world.features.cutlist_object.ensure_cut_list(doc, transaction=transaction)
+    assert not any(entry in ("commit", "abort") or entry.startswith("open") for entry in doc.log)
+
+
+def test_echec_sans_transaction_propre_n_abandonne_pas_celle_de_l_appelant(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("échec")
+
+    monkeypatch.setattr(world.features.cutlist_sheet, "_fill", boom)
+    doc = SheetDoc(part(world, "WoodPart", "M1"))
+    doc.HasPendingTransaction = True
+    with pytest.raises(RuntimeError):
+        world.features.cutlist_object.ensure_cut_list(doc)
+    assert "abort" not in doc.log
+
+
 # --- recalcul : execute / mustExecute -------------------------------------------------------
 
 
@@ -281,6 +307,15 @@ def test_reperes_existants_gardes_et_sautes_prefixe_et_portee(world: World) -> N
     assert numbered(world, doc, prefix="P") == {"C": "P1"}
     assert kept.Mark == "M1"
     assert named.Mark == "Plateau"
+
+
+def test_numerotation_dans_la_transaction_de_l_appelant(world: World) -> None:
+    doc = SheetDoc(part(world, "A", length=800))
+    doc.HasPendingTransaction = True
+    assert numbered(world, doc) == {"A": "M1"}
+    assert doc.log == ["recompute"]
+    doc.HasPendingTransaction = False
+    assert numbered(world, SheetDoc(part(world, "B", length=800)), transaction=False) == {"B": "M1"}
 
 
 def test_rien_a_numeroter_n_ouvre_pas_de_transaction(world: World) -> None:
