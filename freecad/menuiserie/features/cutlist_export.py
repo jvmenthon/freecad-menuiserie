@@ -46,7 +46,6 @@ __all__ = [
     "proposed_path",
     "replace_atomically",
     "validated_path",
-    "with_csv_suffix",
     "with_suffix",
 ]
 
@@ -238,11 +237,6 @@ def completed_target(
     if path == Path(chosen):
         return path  # nom saisi tel quel : Qt a déjà demandé confirmation
     return free_target(path, choose)
-
-
-def with_csv_suffix(path: str) -> str:
-    """``path`` complété de « .csv » s'il n'a aucune extension (voir :func:`with_suffix`)."""
-    return with_suffix(path, CSV_SUFFIX)
 
 
 def pdf_html(

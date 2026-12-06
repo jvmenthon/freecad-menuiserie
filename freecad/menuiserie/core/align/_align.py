@@ -155,13 +155,6 @@ def _along_axis(
     return Alignment(_IDENTITY, pivot, axis.scaled(gap / slope), 0.0, chosen)
 
 
-def face_center(face: FaceTarget) -> Vec3:
-    """Centre du rectangle englobant de ``face`` : son repère part d'un coin, axes vers
-    l'intérieur, étendue le long de ces axes."""
-    frame = face.frame
-    return frame.origin + frame.x.scaled(face.extent[0] / 2) + frame.y.scaled(face.extent[1] / 2)
-
-
 def turned_point(motion: Alignment, point: Vec3) -> Vec3:
     """Image de ``point`` par le mouvement ``motion``."""
     return rotated(motion.rotation, point - motion.pivot) + motion.pivot + motion.shift

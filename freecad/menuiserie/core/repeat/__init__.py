@@ -29,7 +29,6 @@ from freecad.menuiserie.core.repeat._grid import (
     grid_text,
     offsets,
     overlapping_axes,
-    rank_of,
     resolve_grid,
 )
 from freecad.menuiserie.core.repeat._model import (
@@ -88,7 +87,6 @@ __all__ = [
     "overlapping_axes",
     "overlaps",
     "parallel_axis",
-    "rank_of",
     "resolve",
     "resolve_grid",
     "resolve_line",

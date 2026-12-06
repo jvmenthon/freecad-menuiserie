@@ -22,7 +22,6 @@ from freecad.menuiserie.core.repeat import (
     grid_overlaps,
     offsets,
     overlapping_axes,
-    rank_of,
     resolve,
     resolve_grid,
 )
@@ -188,7 +187,6 @@ def test_ordre_des_rangs_x_puis_y_puis_z() -> None:
     cells = cells_of((3, 2, 2))
     assert cells[:4] == ((1, 0, 0), (2, 0, 0), (0, 1, 0), (1, 1, 0))
     assert ORIGIN not in cells and len(cells) == 11
-    assert [rank_of(cell, (3, 2, 2)) for cell in cells] == list(range(1, 12))
 
 
 def test_la_cellule_ne_change_pas_quand_le_nombre_change() -> None:
@@ -196,9 +194,6 @@ def test_la_cellule_ne_change_pas_quand_le_nombre_change() -> None:
     renumérote les rangs linéaires (affichage seulement)."""
     before, after = cells_of((4, 3, 1)), cells_of((5, 3, 1))
     assert set(before) <= set(after)
-    assert rank_of((0, 1, 0), (4, 3, 1)) == 4 and rank_of((0, 1, 0), (5, 3, 1)) == 5
-    assert rank_of((4, 0, 0), (4, 3, 1)) == 0  # hors grille : pas de rang
-    assert rank_of(ORIGIN, (4, 3, 1)) == 0
 
 
 def test_chevauchement_par_axe_puis_grille() -> None:

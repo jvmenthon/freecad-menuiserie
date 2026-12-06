@@ -66,7 +66,6 @@ from freecad.menuiserie.features.repeat_furniture_links import (
     furniture_expressions,
     inner_expressions,
     shift_terms,
-    shift_text,
 )
 from freecad.menuiserie.features.repeat_joints import unlink_part_joints
 from freecad.menuiserie.features.repeat_props import CELL_PROPERTY
@@ -75,7 +74,6 @@ from freecad.menuiserie.features.shaped_part import is_shaped_part
 __all__ = [
     "BOUND_PATHS",
     "cell_expressions",
-    "copy_expressions",
     "detach_copies",
     "furniture_expressions",
     "link_copy",
@@ -116,12 +114,6 @@ def cell_expressions(
     for axis, text in shifts.items():
         expressions[f"Placement.Base.{COMPONENTS[axis]}"] += f" + {text}"
     return expressions
-
-
-def copy_expressions(source: str, repeat: str, index: int, axis: RepeatAxis) -> dict[str, str]:
-    """Expressions de la copie de rang ``index`` d'une répétition sur un seul axe : propriété →
-    texte. ``source`` et ``repeat`` sont les noms (``Name``) des objets."""
-    return cell_expressions(source, {axis: shift_text(repeat, index)})
 
 
 def link_copy(copy: DocumentObject, source: DocumentObject, repeat: DocumentObject) -> None:
