@@ -17,7 +17,7 @@ from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.furniture_bindings import common_furniture
+from freecad.menuiserie.features.furniture_scope import common_furniture
 from freecad.menuiserie.features.hardware import get_catalog
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints import slide_room

@@ -299,7 +299,9 @@ def end_furniture_drag(memento: FurnitureMemento) -> list[str]:
     document ; renvoie les avertissements traduits pour la vue rapport. Rangée bloquée ou liaison
     impossible : l'ensemble revient à son état du début (:func:`restore`) et l'erreur
     (:class:`~freecad.menuiserie.features.furniture_bindings.LockedPiecesError` ou ``ValueError``)
-    est relancée, pour proposer « Déverrouiller et appliquer »."""
+    est relancée. L'appelant de la vue 3D (``gui.drag.states.Gesture._finish``) l'affiche dans la
+    vue rapport : « Déverrouiller et appliquer » n'existe que dans le panneau de l'ensemble (mineur
+    e12)."""
     try:
         notices = _full_notices(memento) if _resized(memento) else []
     except ValueError:

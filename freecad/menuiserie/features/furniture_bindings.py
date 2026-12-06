@@ -36,7 +36,6 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.distance import distances_of, kept_gap_of, remove_touching
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import (
-    ancestors,
     furniture_of,
     is_furniture,
     option_name,
@@ -48,6 +47,10 @@ from freecad.menuiserie.features.furniture_container import (
     position_of,
     set_member_expression,
     std_part_of,
+)
+from freecad.menuiserie.features.furniture_scope import (
+    cited_names,
+    members_of,
 )
 from freecad.menuiserie.features.i18n import (
     report_warning,
@@ -136,19 +139,6 @@ def locked_error(error: BlockedRowError, objects: Mapping[str, DocumentObject]) 
     return LockedPiecesError(message, locked, tuple(objects[key] for key in error.members))
 
 
-def members_of(furniture: DocumentObject) -> list[DocumentObject]:
-    """Membres directs de ``furniture`` (``InList`` filtrée par le lien ``Furniture``), par nom."""
-    found = {obj.Name: obj for obj in furniture.InList if furniture_of(obj) == furniture}
-    return [found[name] for name in sorted(found)]
-
-
-def common_furniture(first: DocumentObject, second: DocumentObject) -> DocumentObject | None:
-    """Ensemble le plus proche qui contient ``first`` et ``second`` (directement ou par ses
-    sous-ensembles), ``None`` si aucun."""
-    above = ancestors(first)
-    return next((f for f in ancestors(second) if f in above), None)
-
-
 def _in_joint_group(obj: DocumentObject) -> bool:
     return obj.TypeId == _JOINT_GROUP or any(parent.TypeId == _JOINT_GROUP for parent in obj.InList)
 
@@ -173,7 +163,8 @@ def _recorded(obj: DocumentObject) -> dict[str, str]:
 
 def _driven(obj: DocumentObject, entering: bool) -> frozenset[str]:
     recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    driven = driven_properties(member_expressions(obj), recorded)
+    names = None if entering else cited_names(obj)
+    driven = driven_properties(member_expressions(obj), recorded, names)
     return driven | {"Placement"} if _assembly_constrained(obj) else driven
 
 
@@ -281,13 +272,23 @@ def _bindings(
     return list(bindings), [*rule_notices, *notices]
 
 
-def remove_bindings(obj: DocumentObject) -> None:
-    """Retire de ``obj`` les seules liaisons de l'atelier (texte = celui enregistré)."""
+def _atelier_expressions(obj: DocumentObject) -> dict[str, str]:
+    """Expressions de ``obj`` qui sont des liaisons de l'atelier (texte = celui enregistré, aux
+    pièces de l'ensemble près), par propriété ; les autres sont des formules de l'utilisateur."""
     current = member_expressions(obj)
     recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    for prop, text in recorded.items():
-        if prop in current and same_binding(current[prop], text):
-            set_member_expression(obj, prop, None)
+    names = cited_names(obj)
+    return {
+        prop: current[prop]
+        for prop, text in recorded.items()
+        if prop in current and same_binding(current[prop], text, names)
+    }
+
+
+def remove_bindings(obj: DocumentObject) -> None:
+    """Retire de ``obj`` les seules liaisons de l'atelier (texte = celui enregistré)."""
+    for prop in _atelier_expressions(obj):
+        set_member_expression(obj, prop, None)
 
 
 def _write(obj: DocumentObject, bindings: Sequence[Binding]) -> None:
@@ -303,13 +304,7 @@ def _write(obj: DocumentObject, bindings: Sequence[Binding]) -> None:
 
 def _workshop_bindings(obj: DocumentObject) -> list[Binding]:
     """Liaisons de l'atelier actuellement posées sur ``obj`` (texte = celui enregistré)."""
-    current = member_expressions(obj)
-    recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    return [
-        Binding(obj.Name, prop, current[prop])
-        for prop, text in recorded.items()
-        if prop in current and same_binding(current[prop], text)
-    ]
+    return [Binding(obj.Name, prop, text) for prop, text in _atelier_expressions(obj).items()]
 
 
 def workshop_expressions(obj: DocumentObject) -> dict[str, str]:

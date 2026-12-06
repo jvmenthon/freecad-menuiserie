@@ -407,3 +407,10 @@ def test_disposition_des_aretes_d_une_face() -> None:
     assert dessus == {"top": "Z+Y+", "left": "Z+X-", "right": "Z+X+", "bottom": "Z+Y-"}
     avant = {side: neighbour for side, neighbour, _ in face_sides("Y-")}
     assert avant == {"top": "Z+", "left": "X-", "right": "X+", "bottom": "Z-"}
+
+
+def test_demi_rond_a_la_section_du_quart_de_rond_b_egal_a() -> None:
+    """Documenté (mineur c4) : le demi-rond d'une arête est un quart de rond de rayon A, la cote B
+    est ignorée ; l'arête opposée n'est pas ajoutée."""
+    bullnose, rounded = FAMILIES[EdgeFamily.BULLNOSE], FAMILIES[EdgeFamily.ROUND]
+    assert bullnose.section(6.0, 2.0) == bullnose.section(6.0, 99.0) == rounded.section(6.0, 6.0)

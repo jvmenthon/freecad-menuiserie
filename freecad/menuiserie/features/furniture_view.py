@@ -30,11 +30,11 @@ from freecad.menuiserie.features.distance import distances_of, is_distance
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_bindings import (
-    common_furniture,
     members_of,
     notice_messages,
     read_members,
 )
+from freecad.menuiserie.features.furniture_scope import common_furniture
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error

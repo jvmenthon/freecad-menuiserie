@@ -215,7 +215,7 @@ Familles (paramètres A, B en mm ; la section est contenue dans le carré A × B
 | Quart de rond | carré moins quart de disque (rayon A) | rayon | 0 = A (ellipse si B ≠ A) |
 | Arête cassée | quart de rond, préréglé | 1 mm | — |
 | Gorge | quart de disque concave | rayon | B = A |
-| Demi-rond | deux quarts de rond sur les deux arêtes d'un chant | rayon max = épaisseur / 2 | — |
+| Demi-rond | un quart de rond de rayon A **par arête** (section de « Quart de rond » avec B = A) ; le chant entier est arrondi en choisissant ses deux arêtes (l'atelier n'ajoute pas l'arête opposée) | rayon max = épaisseur / 2 | — |
 | Bec-de-corbin | quart de rond puis épaulement droit | rayon | largeur de l'épaulement |
 | Doucine | deux arcs tangents en S (cavet puis quart de rond) | largeur | hauteur |
 

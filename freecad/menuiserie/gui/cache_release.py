@@ -17,6 +17,7 @@ from typing import Any
 
 import FreeCAD as App
 
+from freecad.menuiserie.features.joint_material import reset_material_warnings
 from freecad.menuiserie.features.joints.plan_cache import reset_plan_cache
 from freecad.menuiserie.features.machined_cache import reset_machined_cache
 
@@ -30,9 +31,11 @@ def is_last_document(closing: str, open_names: Collection[str]) -> bool:
 
 
 def release_caches() -> None:
-    """Vide le cache des pièces usinées et celui des plans d'assemblage."""
+    """Vide le cache des pièces usinées, celui des plans d'assemblage et la mémoire des
+    avertissements de matière manquante."""
     reset_machined_cache()
     reset_plan_cache()
+    reset_material_warnings()
 
 
 class CacheRelease:

@@ -21,6 +21,7 @@ def release() -> Iterator[types.SimpleNamespace]:
     with imported_with_stubs("freecad.menuiserie.gui.cache_release", stubs) as module:
         module.reset_machined_cache = MagicMock()
         module.reset_plan_cache = MagicMock()
+        module.reset_material_warnings = MagicMock()
         yield types.SimpleNamespace(module=module, app=module.App)
 
 
@@ -42,6 +43,7 @@ def test_caches_vides_a_la_fermeture_du_dernier_document(release: Any) -> None:
     release.module.CacheRelease().slotDeletedDocument(types.SimpleNamespace(Name="A"))
     release.module.reset_machined_cache.assert_called_once_with()
     release.module.reset_plan_cache.assert_called_once_with()
+    release.module.reset_material_warnings.assert_called_once_with()
 
 
 def test_caches_gardes_tant_qu_un_autre_document_est_ouvert(release: Any) -> None:
@@ -75,6 +77,7 @@ def test_atelier_quitte_sans_document_ouvert_vide_les_caches(release: Any) -> No
     watcher.uninstall()
     release.module.reset_machined_cache.assert_called_once_with()
     release.module.reset_plan_cache.assert_called_once_with()
+    release.module.reset_material_warnings.assert_called_once_with()
 
 
 def test_atelier_quitte_avec_un_document_ouvert_garde_les_caches(release: Any) -> None:
