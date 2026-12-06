@@ -27,8 +27,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final, Generic, ParamSpec
 
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.i18n import report_error
+from freecad.menuiserie.features.i18n import report_error, translated
 
 __all__ = [
     "DISTANCES",
@@ -44,6 +45,10 @@ __all__ = [
 ]
 
 P = ParamSpec("P")
+
+_RESTORE_FAILED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Réouverture du document : {name} a échoué ({kind} : {error})."
+)
 
 
 class Hook(Generic[P]):
@@ -85,7 +90,17 @@ class Hook(Generic[P]):
                 handler(*args, **kwargs)
             except Exception as error:  # pylint: disable=broad-exception-caught  # restauration
                 name = getattr(handler, "__qualname__", repr(handler))
-                report_error(f"restauration : {name} a échoué ({type(error).__name__} : {error})")
+                report_error(
+                    translated(
+                        _RESTORE_FAILED,
+                        {"name": name, "kind": type(error).__name__, "error": str(error)},
+                    )
+                )
+
+
+def _isolated_hook() -> Hook[[DocumentObject]]:
+    """Crochet de réouverture : un inscrit qui échoue n'empêche pas les suivants."""
+    return Hook(isolated=True)
 
 
 @dataclass(frozen=True)
@@ -95,7 +110,7 @@ class ProxyHooks:
     par l'interface). Chaque fonction reçoit l'objet FreeCAD
     (et le nom de la propriété pour ``changed``)."""
 
-    restored: Hook[[DocumentObject]] = field(default_factory=lambda: Hook(isolated=True))
+    restored: Hook[[DocumentObject]] = field(default_factory=_isolated_hook)
     changed: Hook[[DocumentObject, str]] = field(default_factory=Hook)
     executed: Hook[[DocumentObject]] = field(default_factory=Hook)
     removed: Hook[[DocumentObject]] = field(default_factory=Hook)
