@@ -1,29 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Membres d'un ensemble et objets que ses liaisons peuvent citer (mineur M5, revue de la PR #303 ;
-``members_of`` est ré-exporté par ``furniture_bindings``)."""
+"""Membres d'un ensemble et ensemble commun à deux objets (``members_of`` est ré-exporté par
+``furniture_bindings``)."""
 
 from __future__ import annotations
 
-from freecad.menuiserie.features.distance import distances_of
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import ancestors, furniture_of
 
-__all__ = ["cited_names", "common_furniture", "members_of"]
-
-
-def cited_names(obj: DocumentObject) -> frozenset[str] | None:
-    """``Name`` des pièces et Distances que les liaisons de l'ensemble de ``obj`` peuvent citer :
-    ses membres (sous-ensembles compris) et les Distances de l'ensemble et de ses parents.
-    ``None`` si ``obj`` n'est pas membre (orphelin : toute citation ``X.Thickness`` compte, comme
-    avant). Une formule de l'utilisateur qui cite une autre pièce n'est ainsi pas prise pour une
-    liaison de l'atelier (mineur M5)."""
-    furniture = furniture_of(obj)
-    if furniture is None:
-        return None
-    scope = [furniture, *ancestors(furniture)]
-    names = {o.Name for o in furniture.Document.Objects if furniture in ancestors(o)}
-    names.update(d.Name for item in scope for d in distances_of(item))
-    return frozenset(names)
+__all__ = ["common_furniture", "members_of"]
 
 
 def members_of(furniture: DocumentObject) -> list[DocumentObject]:

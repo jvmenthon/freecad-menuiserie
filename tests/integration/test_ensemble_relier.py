@@ -160,28 +160,3 @@ def test_retrait_d_une_piece_de_l_ensemble(document: Any) -> None:
     assert_side_by_side(remaining)
     assert stale_or_invalid(document) == []
     assert spans(remaining)[-1][2] == pytest.approx(1162)
-
-
-# --- M5 : une formule qui cite une autre pièce n'est pas une liaison de l'atelier -----------
-
-
-def test_formule_citant_une_autre_piece_gardee_par_relier(document: Any) -> None:
-    """L'utilisateur remplace, dans une liaison de l'atelier, l'épaisseur d'un membre par celle
-    d'une pièce qui n'est pas dans l'ensemble : « Relier les pièces » garde sa formule."""
-    parts, furniture = two_dividers(document)
-    outsider = api.make_wood_part(300, 500, 18, "chene", mark="X", doc=document)
-    document.recompute()
-    member_names = {part.Name for part in parts.values()}
-    target, prop, text = next(
-        (part, name, expression)
-        for part in parts.values()
-        for name, expression in part.ExpressionEngine
-        if any(f"{other}.Thickness" in expression for other in member_names - {part.Name})
-    )
-    cited = next(other for other in member_names - {target.Name} if f"{other}.Thickness" in text)
-    user_formula = text.replace(f"{cited}.Thickness", f"{outsider.Name}.Thickness")
-    target.setExpression(prop, user_formula)
-    document.recompute()
-    api.rebind_furniture(furniture)
-    assert dict(target.ExpressionEngine)[prop] == user_formula
-    assert stale_or_invalid(document) == []

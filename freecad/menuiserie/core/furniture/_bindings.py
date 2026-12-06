@@ -130,41 +130,33 @@ def is_driven(member: Member, prop: str) -> bool:
     return any(prop == name or prop.startswith(name + ".") for name in member.driven)
 
 
-def same_binding(current: str, recorded: str | None, names: Collection[str] | None = None) -> bool:
+def same_binding(current: str, recorded: str | None) -> bool:
     """Vrai si l'expression ``current`` est la liaison enregistrée ``recorded``, aux objets
     visés près : FreeCAD réécrit ``<<Bureau>>`` au renommage de l'ensemble, une copie du
     document garde le libellé de l'original (« Relier les pièces » vise alors la copie) et
     réécrit ``WoodPart001.Thickness`` vers la pièce copiée.
 
-    ``names`` : ``Name`` des pièces et Distances que l'ensemble peut citer (ses membres et leurs
-    copies). Seuls ceux-là sont normalisés dans ``current`` : une formule de l'utilisateur qui
-    cite une autre pièce (``Autre.Thickness``) n'est pas prise pour la liaison de l'atelier
-    (mineur M5). Sans ``names``, tout identifiant ``X.Thickness`` ou ``X.Value`` l'est."""
+    Tout identifiant ``X.Thickness`` ou ``X.Value`` est normalisé, pas seulement ceux des pièces de
+    l'ensemble : une pièce qui vient d'en sortir (ou dont l'ensemble est supprimé) n'en est plus
+    membre, mais les liaisons des voisines la citent encore (mineur M5, voir
+    ``docs/corrections-mineures.md``)."""
     if recorded is None:
         return False
-    return _normalized(current, names) == _normalized(recorded)
+    return _normalized(current) == _normalized(recorded)
 
 
-def _normalized(text: str, names: Collection[str] | None = None) -> str:
-    def piece(found: re.Match[str]) -> str:
-        return "<<>>" if names is None or found.group(0) in names else found.group(0)
-
-    return _PIECE_NAME.sub(piece, _REFERENCE.sub("<<>>", text))
+def _normalized(text: str) -> str:
+    return _PIECE_NAME.sub("<<>>", _REFERENCE.sub("<<>>", text))
 
 
-def driven_properties(
-    current: Mapping[str, str],
-    recorded: Mapping[str, str],
-    names: Collection[str] | None = None,
-) -> frozenset[str]:
+def driven_properties(current: Mapping[str, str], recorded: Mapping[str, str]) -> frozenset[str]:
     """Propriétés dont l'expression actuelle n'est pas celle que l'atelier a posée
-    (``FurnitureBindings``, au libellé visé près : :func:`same_binding`, avec ``names``) : formules
-    de l'utilisateur, ou liaisons réécrites autrement (cas sûr).
+    (``FurnitureBindings``, au libellé visé près : XX réécrites autrement (cas sûr).
 
     Une liaison effacée par l'utilisateur (propriété enregistrée sans expression actuelle)
     n'est pas pilotée : « Relier les pièces » la remet."""
     return frozenset(
-        prop for prop, text in current.items() if not same_binding(text, recorded.get(prop), names)
+        prop for prop, text in current.items() if not same_binding(text, recorded.get(prop))
     )
 
 

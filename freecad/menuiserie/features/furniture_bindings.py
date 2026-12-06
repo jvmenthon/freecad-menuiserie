@@ -48,10 +48,7 @@ from freecad.menuiserie.features.furniture_container import (
     set_member_expression,
     std_part_of,
 )
-from freecad.menuiserie.features.furniture_scope import (
-    cited_names,
-    members_of,
-)
+from freecad.menuiserie.features.furniture_scope import members_of
 from freecad.menuiserie.features.i18n import (
     report_warning,
     templated_message,
@@ -163,8 +160,7 @@ def _recorded(obj: DocumentObject) -> dict[str, str]:
 
 def _driven(obj: DocumentObject, entering: bool) -> frozenset[str]:
     recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    names = None if entering else cited_names(obj)
-    driven = driven_properties(member_expressions(obj), recorded, names)
+    driven = driven_properties(member_expressions(obj), recorded)
     return driven | {"Placement"} if _assembly_constrained(obj) else driven
 
 
@@ -272,22 +268,9 @@ def _bindings(
     return list(bindings), [*rule_notices, *notices]
 
 
-def _atelier_expressions(obj: DocumentObject) -> dict[str, str]:
-    """Expressions de ``obj`` qui sont des liaisons de l'atelier (texte = celui enregistré, aux
-    pièces de l'ensemble près), par propriété ; les autres sont des formules de l'utilisateur."""
-    current = member_expressions(obj)
-    recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    names = cited_names(obj)
-    return {
-        prop: current[prop]
-        for prop, text in recorded.items()
-        if prop in current and same_binding(current[prop], text, names)
-    }
-
-
 def remove_bindings(obj: DocumentObject) -> None:
     """Retire de ``obj`` les seules liaisons de l'atelier (texte = celui enregistré)."""
-    for prop in _atelier_expressions(obj):
+    for prop in workshop_expressions(obj):
         set_member_expression(obj, prop, None)
 
 
@@ -304,7 +287,13 @@ def _write(obj: DocumentObject, bindings: Sequence[Binding]) -> None:
 
 def _workshop_bindings(obj: DocumentObject) -> list[Binding]:
     """Liaisons de l'atelier actuellement posées sur ``obj`` (texte = celui enregistré)."""
-    return [Binding(obj.Name, prop, text) for prop, text in _atelier_expressions(obj).items()]
+    current = member_expressions(obj)
+    recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
+    return [
+        Binding(obj.Name, prop, current[prop])
+        for prop, text in recorded.items()
+        if prop in current and same_binding(current[prop], text)
+    ]
 
 
 def workshop_expressions(obj: DocumentObject) -> dict[str, str]:

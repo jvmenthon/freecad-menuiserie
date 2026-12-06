@@ -318,30 +318,6 @@ def test_liaison_reconnue_aux_pieces_copiees_pres() -> None:
     assert not same_binding("<<Bureau>>.Width - Thickness - WoodPart002.Thickness", recorded)
 
 
-def test_formule_citant_une_autre_piece_n_est_pas_une_liaison_de_l_atelier() -> None:
-    """Mineur M5 : seuls les ``Name`` des pièces de l'ensemble sont normalisés."""
-    recorded = "<<Bureau>>.Width - WoodPart001.Thickness"
-    members = {"WoodPart005"}  # copie du document : la pièce copiée
-    assert same_binding("<<Bureau001>>.Width - WoodPart005.Thickness", recorded, members)
-    assert not same_binding("<<Bureau>>.Width - Autre.Thickness", recorded, members)
-    assert same_binding("<<Bureau>>.Width - Autre.Thickness", recorded)  # sans noms : comme avant
-    assert driven_properties(
-        {"Width": "<<Bureau>>.Width - Autre.Thickness"}, {"Width": recorded}, members
-    ) == frozenset({"Width"})
-    assert (
-        driven_properties(
-            {"Width": "<<Bureau>>.Width - WoodPart005.Thickness"}, {"Width": recorded}, members
-        )
-        == frozenset()
-    )
-
-
-def test_distance_citee_par_son_name_reste_reconnue() -> None:
-    recorded = "<<Bureau>>.Width - Distance.Value"
-    assert same_binding("<<Bureau>>.Width - Distance002.Value", recorded, {"Distance002"})
-    assert not same_binding("<<Bureau>>.Width - Distance002.Value", recorded, {"WoodPart001"})
-
-
 @pytest.mark.parametrize(
     ("current", "recorded"),
     [
