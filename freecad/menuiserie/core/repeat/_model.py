@@ -132,6 +132,48 @@ def bounded(name: str, value: object, axis: RepeatAxis | None = None) -> float:
     return number
 
 
+@dataclass(frozen=True)
+class Clamped:
+    """Valeur ramenée aux bornes par :func:`clamp_grid` : ``field`` (nom du champ, axe compris),
+    valeur gardée par le document et valeur retenue (mm)."""
+
+    field: str
+    old: float
+    new: float
+
+
+def clamp_grid(
+    grid: tuple[AxisRepeat, ...], spacing: SpacingMode
+) -> tuple[tuple[AxisRepeat, ...], tuple[Clamped, ...]]:
+    """Lignes de ``grid`` dont le pas et la longueur utilisés par ``spacing`` sont ramenés dans
+    ``MIN_DIMENSION_MM`` à ``MAX_DIMENSION_MM``, et la liste de ce qui a été ramené. Sert à relire
+    un document enregistré avant ces bornes (pas de 0,05 mm, longueur de 30 000 mm) sans le
+    refuser. Une valeur nulle, négative ou non finie reste telle quelle : :class:`RepeatParams`
+    la refuse."""
+    lines: list[AxisRepeat] = []
+    found: list[Clamped] = []
+    for line in grid:
+        step = _clamped("step", line.step, line.axis, spacing is not SpacingMode.COUNT_ON_SPAN)
+        span = _clamped("span", line.span, line.axis, spacing is not SpacingMode.COUNT_AND_STEP)
+        found.extend(item for item in (step, span) if item is not None)
+        lines.append(
+            replace(
+                line,
+                step=line.step if step is None else step.new,
+                span=line.span if span is None else span.new,
+            )
+        )
+    return tuple(lines), tuple(found)
+
+
+def _clamped(name: str, value: float, axis: RepeatAxis, used: bool) -> Clamped | None:
+    number = to_finite_float(value)
+    if not used or number is None or number <= 0.0:
+        return None
+    kept = min(max(number, MIN_DIMENSION_MM), MAX_DIMENSION_MM)
+    return None if kept == number else Clamped(field_name(name, axis), number, kept)
+
+
 def _check_count(count: object) -> None:
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_COPIES:
         raise RepeatError(

@@ -31,6 +31,7 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import ClassVar, Final
 
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     Cell,
@@ -39,6 +40,7 @@ from freecad.menuiserie.core.repeat import (
     ResolvedGrid,
     SpacingMode,
     axis_index,
+    clamp_grid,
 )
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import (
@@ -49,7 +51,7 @@ from freecad.menuiserie.features.freecad_types import (
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_container import member_expressions, std_part_of
 from freecad.menuiserie.features.hooks import REPEATS
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat_kind import REPEAT_TYPE, is_copy, is_repeat
 from freecad.menuiserie.features.repeat_props import (
     CELL_PROPERTY,
@@ -69,6 +71,12 @@ from freecad.menuiserie.features.repeat_stop_props import (
     DEDUCT_PROPERTY,
     GAP_PROPERTY,
     STOP_PROPERTIES,
+)
+
+_CLAMPED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Répétition « {repeat} » : valeur enregistrée hors des bornes actuelles (0,1 à 20 000 mm), "
+    "ramenée à la borne : {fields}.",
 )
 
 __all__ = [
@@ -275,12 +283,21 @@ def stored_lines(repeat: DocumentObject) -> tuple[AxisRepeat, ...]:
     return tuple(lines)
 
 
-def stored_params(repeat: DocumentObject) -> RepeatParams:
+def stored_params(repeat: DocumentObject, spacing: SpacingMode | None = None) -> RepeatParams:
     """Réglage de la répétition, tel que l'écrit :func:`write_params` (``RepeatError`` si les
-    valeurs gardées sont refusées par le noyau)."""
+    valeurs gardées sont refusées par le noyau). ``spacing`` remplace le mode de saisie gardé.
+
+    Un document enregistré avant les bornes du pas et de la longueur (0,1 à 20 000 mm) est relu
+    sans refus : une valeur utilisée par le mode de saisie hors bornes est ramenée à la borne,
+    avec un avertissement dans la vue rapport (le document n'est pas modifié ici)."""
+    mode = SpacingMode(str(repeat.Spacing)) if spacing is None else spacing
+    grid, clamped = clamp_grid(stored_lines(repeat), mode)
+    if clamped:
+        fields = ", ".join(f"{item.field} {item.old:g} → {item.new:g} mm" for item in clamped)
+        report_warning(translated(_CLAMPED, {"repeat": repeat.Label, "fields": fields}))
     return RepeatParams(
-        spacing=SpacingMode(str(repeat.Spacing)),
-        grid=stored_lines(repeat),
+        spacing=mode,
+        grid=grid,
         copy_joints=bool(repeat.CopyJoints),
         follow_resize=bool(repeat.FollowResize),
         deduct_thickness=bool(getattr(repeat, DEDUCT_PROPERTY, True)),

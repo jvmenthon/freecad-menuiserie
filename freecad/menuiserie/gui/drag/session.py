@@ -99,14 +99,13 @@ __all__ = ["DragSession", "PanelContext"]
 
 _RESIZE_ERRORS: Final = (RuntimeError, ValueError, TypeError, AttributeError, ReferenceError)
 _VIEW_ERRORS: Final = (*_RESIZE_ERRORS, App.Base.FreeCADError)  # erreurs levées par FreeCAD
-_GONE_ERRORS: Final = (ReferenceError, RuntimeError, App.Base.FreeCADError)  # pièce disparue
 _NOT_SETTLED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le panneau n'a pas été figé avant le geste : {error}"
 )
 _ABORT_FAILED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Glissement annulé : la pièce a disparu pendant le geste, la transaction est abandonnée "
-    "({error}).",
+    "Glissement annulé avec une erreur (pièce disparue ou à moitié détruite) : la transaction est "
+    "abandonnée ({error}).",
 )
 
 
@@ -322,13 +321,14 @@ class DragSession:
 
     def abort(self) -> None:
         """Annule le glissement en cours, quel que soit son état (erreur, atelier quitté). Ne lève
-        jamais : appelée par un gestionnaire d'erreur, hors de la boucle Qt. Une pièce disparue
-        pendant le geste (``ReferenceError``, ``RuntimeError``) est signalée dans la vue rapport ;
-        la transaction est abandonnée et l'état quitté malgré tout (:meth:`Gesture.escape`)."""
+        jamais : appelée par un gestionnaire d'erreur, hors de la boucle Qt. Toute exception de la
+        restauration (pièce disparue : ``ReferenceError``, ``RuntimeError`` ; pièce à moitié
+        détruite : ``ValueError``, ``AttributeError``…) est consignée dans la vue rapport ; la
+        transaction est abandonnée et l'état quitté malgré tout (:meth:`Gesture.escape`)."""
         if self.dragging:
             try:
                 self.state.escape(self)
-            except _GONE_ERRORS as error:
+            except Exception as error:  # pylint: disable=broad-exception-caught  # ne lève jamais
                 report_warning(translated(_ABORT_FAILED, {"error": str(error)}))
 
     # --- Rayon et cibles ----------------------------------------------------------------
