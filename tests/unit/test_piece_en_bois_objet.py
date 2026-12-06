@@ -735,3 +735,25 @@ def test_api_reset_refuse_un_objet_qui_n_est_pas_une_piece_en_bois(modules: Any)
 def test_viewprovider_absent_sans_interface(modules: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(modules.api_wood.App, "GuiUp", False, raising=False)
     modules.api_wood._show_shaped([FakePart()])  # sans interface (freecadcmd) : aucun ViewProvider
+
+
+# --- Création : la source n'est lue qu'une fois (audit du 2026-12-06, p5) -------------------
+
+
+def test_create_shaped_part_lit_la_source_une_seule_fois(
+    modules: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create = modules.create
+    reads: list[object] = []
+
+    def read(source: object, _thickness: float) -> str:
+        reads.append(source)
+        return "lecture"
+
+    monkeypatch.setattr(create, "read_source", read)
+    monkeypatch.setattr(create, "picked_solid", lambda *_args: None)
+    monkeypatch.setattr(create, "_material_of", lambda _id: "matériau")
+    monkeypatch.setattr(create, "_refuse_converted", lambda _reading: None)
+    monkeypatch.setattr(create, "_created", lambda reading, *_rest: [("pièce", reading)])
+    assert create.create_shaped_part("source") == ("pièce", "lecture")
+    assert reads == ["source"]

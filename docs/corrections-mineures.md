@@ -28,7 +28,6 @@ contournable), **mineur** (confort, docs, dette de test).
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | p1 | mineur | `freecad/menuiserie/features/shaped_create.py` (`reframe`), `api.reset_shaped_axes` | La garde « Placement piloté par une expression » n'existe que dans le panneau : par l'API, un membre d'ensemble change de repère puis l'expression remet son `Placement`, et la forme bouge. | Déplacer la garde dans `reframe` (`ValueError` traduite), le panneau la réutilise. |
-| p5 | mineur | `features/shaped_create.py` (`create_shaped_part`) | La source est lue deux fois (booléennes, `isValid`). | Passer la lecture déjà faite à une fonction interne commune. |
 | p6 | mineur | `features/shaped_sources.py` | Une esquisse dans un corps encore sans solide est ramenée au corps et refusée (« corps sans protrusion ») ; cas non testé. | Retomber sur la lecture de profil si le corps n'a pas de solide, ou au moins tester et documenter. |
 | p7 | mineur | `features/joints/base.py` | L'avertissement de matière manquante (E3) est réémis à chaque recalcul de l'assemblage. | N'avertir que si le ratio change, ou exposer l'état dans une propriété masquée. |
 | p8 | mineur | `docs/specs/piece-en-bois.md` (F2) | Seule la case « Cotes fixes » est grisée ; les options « fixe » des bords restent actives (elles choisissent le côté suivi). | Aligner la formulation de F2 sur ce comportement. |
@@ -44,7 +43,6 @@ contournable), **mineur** (confort, docs, dette de test).
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | b1 | mineur | spec § 7, `features/joints/base.py` | L'avertissement « épaulement très aigu » au-delà de 45° n'est pas implémenté ; B8 prévoit « Biais : 10° », le code affiche une phrase plus longue. | Ajouter l'avertissement dans la vue rapport ; aligner le texte ou la spec. |
-| b2 | mineur | `core/furniture/_model.py` | `NoticeKind.NOT_SQUARE` n'est plus produit depuis AB-d (toute pièce non d'équerre suit par translation) ; `Follow.NOT_SQUARE`, lui, l'est encore pour un sous-ensemble qui n'est pas d'équerre (vérifié le 2026-12-06). La spécification J4 (F2, P4) et `ensembles-epaisseurs-fixes` (E8) citent encore la notice `NotSquare`. | Retirer `NoticeKind.NOT_SQUARE` (et ses gabarits) en même temps que ces lignes de spécification, à la prochaine évolution du modèle d'ensemble ; garder `Follow.NOT_SQUARE`. |
 | b3 | mineur | `tests/unit/test_assemblage_biais.py` | Chemins refusés sans test : `NO_WALL` en biais, invitée qui entre par un chant (`OVERLAPPING`), `TOO_SMALL` (polyèdre vide), rainure-languette en biais composé. | Ajouter les cas. |
 
 ## Relecture de fin de jalon « Profils d'arête » (issue #5, ADR 0029), 2026-11-01

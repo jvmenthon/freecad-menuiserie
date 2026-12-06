@@ -195,22 +195,19 @@ def test_liaison() -> None:
 
 
 def test_avertissement() -> None:
-    notice = Notice(NoticeKind.NOT_SQUARE, {"member": "Voile"})
-    assert notice.message == (
-        "« Voile » n'est pas d'équerre avec l'ensemble : il ne suit pas ses cotes."
-    )
+    notice = Notice(NoticeKind.OUTSIDE_BOX, {"member": "Voile"})
+    assert notice.message == "« Voile » dépasserait de l'ensemble avec ces cotes."
     assert "{member}" in notice.template
-    assert hash(notice) == hash(Notice(NoticeKind.NOT_SQUARE, {"member": "Voile"}))
+    assert hash(notice) == hash(Notice(NoticeKind.OUTSIDE_BOX, {"member": "Voile"}))
     assert [kind.value for kind in NoticeKind] == [
         "UserFormula",
-        "NotSquare",
         "ThicknessKept",
         "OutsideBox",
         "GapSplit",
         "DrawnSize",
     ]
     with pytest.raises(ValueError, match=r"Notice\.kind"):
-        Notice("NotSquare", {})  # type: ignore[arg-type]
+        Notice("NotSquare", {})  # type: ignore[arg-type]  # retirée (b2) : plus un genre valide
 
 
 # --- F12 : façade -------------------------------------------------------------------------

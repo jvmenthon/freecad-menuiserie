@@ -4,7 +4,7 @@
 Lecture seule : pour chaque membre, son mode, ce qu'il fait quand une cote change (colonne
 « Suit »), ses six distances aux bords, ses options « fixe » et les faces pilotées par une
 formule de l'utilisateur ; puis les avertissements des liaisons (``UserFormula``,
-``NotSquare``, ``ThicknessKept``), traduits. Rien n'est écrit dans le document.
+``ThicknessKept``), traduits. Rien n'est écrit dans le document.
 """
 
 from __future__ import annotations
