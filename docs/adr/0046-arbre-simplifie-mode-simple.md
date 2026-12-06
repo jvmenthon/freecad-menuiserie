@@ -159,8 +159,9 @@ ou ne sont pas montrés, au choix du lot 1.
 
 ## Panneau lié à l'atelier actif (audit du 2026-12-06, J1 et S10 ; décision de jv : masquer)
 
-Le dock n'est pas permanent : il suit l'atelier actif, conformément à l'ADR 0007 § 3 (« rien de
-global laissé quand on change d'atelier »). L'exception « observateurs posés tant que le panneau
+Le dock n'est pas permanent : il suit l'atelier actif, conformément à l'ADR 0007 § 3 (« pas d'observateur
+global permanent (`App`/`Gui`) hors de la durée d'une opération de l'atelier, et toujours retiré
+ensuite »). L'exception « observateurs posés tant que le panneau
 est visible » reste vraie, mais le panneau n'est plus visible hors de l'atelier.
 
 - **`Deactivated`** (hook `_hooks`, `structure_panel.suspend`) : le dock est **masqué** sans appeler

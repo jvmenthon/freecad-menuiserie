@@ -1,6 +1,6 @@
 # ADR 0081 — Graphe d'import de `features/` acyclique et registre de crochets
 
-- Statut : **proposé** (audit du 2026-12-06, points F2, F3, F10 ; mineurs p3, p4)
+- Statut : **proposé** (audit du 2026-12-06, points F2, F3, F10 ; mineurs p3, p4 ; revue de la PR #303 : R2, m7)
 - Date : 2026-12-06
 - ADR liés : [0007](0007-compatibilite-avec-les-autres-ateliers.md) (pas d'observateur dans `features/`), [0078](0078-repetition-vide-supprimee.md)
 
@@ -18,7 +18,7 @@ chargement, et `pylint` ne voyait pas les dépendances réelles.
    `ProxyHooks` regroupe, par type d'objet (`PARTS`, `SHAPED_PARTS`, `FURNITURE`, `REPEATS`,
    `DISTANCES`, `JOINTS`), les crochets `restored`, `changed`, `executed`, `removed` et `released`.
    Un crochet sans inscrit ne fait rien ; `priority` ordonne les inscrits. Le module n'importe que
-   `freecad_types`.
+   `freecad_types` et `i18n` (journal).
 2. **Les inscriptions se font à l'import de `features/`**, pas à l'initialisation de l'interface :
    `features/__init__.py` importe `furniture_hooks`, `repeat_hooks`, `machined_hooks` et
    `shaped_hooks` quand FreeCAD est disponible. Un document se restaure ainsi dans `freecadcmd` sans
@@ -35,6 +35,19 @@ chargement, et `pylint` ne voyait pas les dépendances réelles.
    blanche `DEFERRED_ALLOWED` de ce test (chaque entrée porte sa raison ; vide à l'écriture de
    cet ADR). Les imports de `FreeCAD`, `TechDraw` et autres modules externes différés ne sont pas
    concernés.
+
+6. **Exception documentée à « pas d'état global » (CONTRIBUTING).** `PARTS`, `FURNITURE`, etc. sont
+   des instances de module : un registre par type d'objet est le point d'extension voulu (au moins
+   deux inscrits par crochet, vérifié par `test_le_paquet_inscrit_les_regles_dans_chaque_crochet`).
+   Ils sont écrits une seule fois, à l'import de `features/` (racine de composition), puis seulement
+   lus : ce ne sont pas les observateurs globaux permanents que l'ADR 0007 § 3 interdit dans `App`
+   / `Gui` (rien n'y est branché sur le document, le proxy appelle simplement ses crochets).
+   Pour les tests : `hooks.reset_registries()` vide les registres et `hooks.isolated_registries()`
+   (gestionnaire de contexte) sauvegarde puis rend les inscrits.
+7. **Restauration tolérante** (revue de la PR #303, sécurité m7) : les crochets `restored` sont
+   *isolés* (`Hook(isolated=True)`) : un inscrit qui lève (`Exception`) n'empêche pas les suivants
+   (ni `make_label_unique`) et l'erreur est consignée dans la vue rapport ; les autres crochets
+   laissent remonter la première exception, comme l'enchaînement d'appels d'avant.
 
 ## Conséquences
 

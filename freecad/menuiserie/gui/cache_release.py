@@ -4,7 +4,8 @@
 Le cache des pièces usinées (formes OCC) et celui des plans d'assemblage sont bornés mais ne se
 vidaient que dans les tests : fermer un document ne libérait rien. Un observateur, posé à
 l'activation de l'atelier et retiré à sa désactivation (ADR 0007), les vide quand le dernier
-document se ferme. Tant qu'un autre document est ouvert, les caches restent (leurs clés
+document se ferme (ou quand l'atelier est quitté sans document ouvert : un document fermé depuis
+un autre atelier n'est pas vu). Tant qu'un autre document est ouvert, les caches restent (leurs clés
 portent la forme, pas le document : la copie d'un document reste valable dans un autre).
 """
 
@@ -53,10 +54,14 @@ class CacheRelease:
             self._installed = True
 
     def uninstall(self) -> None:
-        """Retire l'observateur (sans effet s'il ne l'est pas)."""
+        """Retire l'observateur (sans effet s'il ne l'est pas). Si aucun document n'est ouvert à
+        cet instant, les caches sont vidés : un dernier document fermé depuis un autre atelier
+        n'a pas été vu (revue de la PR #303, sécurité m6)."""
         if self._installed:
             self._installed = False
             App.removeDocumentObserver(self)
+            if not App.listDocuments():
+                release_caches()
 
     def slotDeletedDocument(self, doc: Any) -> None:
         """Document fermé : si c'était le dernier, les caches sont vidés."""

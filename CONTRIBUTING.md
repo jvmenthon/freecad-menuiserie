@@ -63,9 +63,12 @@ Vérifié par l'architecte (dans la spécification) et par le reviewer (dans la 
 | Familles interchangeables (assemblages, profils de chant, finitions) | **Strategy** + registre : une classe par variante derrière une interface commune, pas de chaînes de `if type == …` | `core/` |
 | Squelette commun de plusieurs objets | **Template Method** (classe de base qui fixe l'ordre, sous-classes qui fournissent les étapes) — seulement si au moins deux variantes existent | `features/` |
 | Réaction aux événements du document | **Observer** (`DocumentObserver`, `onChanged`) plutôt que des appels croisés | `gui/` |
+| Découpler un proxy de base des règles de haut niveau (ensemble, répétition) | **Observer** : registre de crochets `features/hooks.py` (`PARTS`, `FURNITURE`…) ; les modules `*_hooks` s'y inscrivent, racine de composition `features/__init__.py` (ADR 0081) | `features/` |
 | Données métier | objets **valeur** immuables (`dataclass(frozen=True)`), validés à la construction | `core/` |
 
-Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables ;
+Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables
+(exception documentée : les registres de crochets de `features/hooks.py`, écrits une fois à l'import
+et réinitialisables par `reset_registries` / `isolated_registries`, ADR 0081) ;
 composition plutôt qu'héritage ; dépendances dirigées `gui → features → core`, jamais l'inverse ;
 pas de pattern « pour le principe » : un pattern se justifie par au moins deux usages ou un
 point d'extension prévu par la feuille de route.

@@ -66,3 +66,27 @@ def test_une_erreur_est_ecrite_sans_etre_relancee(release: Any) -> None:
     release.app.listDocuments.side_effect = RuntimeError("boum")
     release.module.CacheRelease().slotDeletedDocument(types.SimpleNamespace(Name="A"))
     release.app.Console.PrintError.assert_called_once()
+
+
+def test_atelier_quitte_sans_document_ouvert_vide_les_caches(release: Any) -> None:
+    release.app.listDocuments.return_value = {}
+    watcher = release.module.CacheRelease()
+    watcher.install()
+    watcher.uninstall()
+    release.module.reset_machined_cache.assert_called_once_with()
+    release.module.reset_plan_cache.assert_called_once_with()
+
+
+def test_atelier_quitte_avec_un_document_ouvert_garde_les_caches(release: Any) -> None:
+    release.app.listDocuments.return_value = {"A": object()}
+    watcher = release.module.CacheRelease()
+    watcher.install()
+    watcher.uninstall()
+    release.module.reset_machined_cache.assert_not_called()
+    release.module.reset_plan_cache.assert_not_called()
+
+
+def test_retrait_sans_pose_ne_vide_rien(release: Any) -> None:
+    release.app.listDocuments.return_value = {}
+    release.module.CacheRelease().uninstall()
+    release.module.reset_machined_cache.assert_not_called()
