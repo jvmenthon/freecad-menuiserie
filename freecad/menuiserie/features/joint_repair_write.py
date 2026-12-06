@@ -34,7 +34,8 @@ from freecad.menuiserie.features.joint_repair_repeat import (
     uncheck_follow_of,
     update_repeats,
 )
-from freecad.menuiserie.features.joints.frames import direction_in_frame_of, touch_framed_joints
+from freecad.menuiserie.features.joints.frames import direction_in_frame_of
+from freecad.menuiserie.features.joints.touch import touch_framed_joints
 from freecad.menuiserie.features.thickness_common import (
     PLACEMENT,
     SIZE_PROPS,

@@ -45,11 +45,12 @@ from freecad.menuiserie.features.freecad_types import (
     Document,
     DocumentObject,
     StatelessProxy,
-    proxy_is,
 )
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_container import member_expressions, std_part_of
+from freecad.menuiserie.features.hooks import REPEATS
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.repeat_kind import REPEAT_TYPE, is_copy, is_repeat
 from freecad.menuiserie.features.repeat_props import (
     CELL_PROPERTY,
     CELL_SPEC,
@@ -108,7 +109,7 @@ class Repeat(StatelessProxy):
     ``Reverse`` par leurs expressions.
     """
 
-    TYPE: ClassVar[str] = "Menuiserie::Repeat"
+    TYPE: ClassVar[str] = REPEAT_TYPE
     VERSION: ClassVar[int] = MODEL_VERSION
 
     def __init__(self, obj: DocumentObject) -> None:
@@ -119,37 +120,24 @@ class Repeat(StatelessProxy):
             schema.apply_editor_modes(obj, specs)
 
     def onDocumentRestored(self, obj: DocumentObject) -> None:
-        """Version et types contrôlés, propriétés manquantes recréées (ADR 0003)."""
+        """Version et types contrôlés, propriétés manquantes recréées (ADR 0003), puis crochets
+        ``REPEATS.restored`` (butée sur une pièce usinée : elle vise la brute)."""
         schema.restore_schema(obj, REPEAT_PROPERTIES, self.VERSION, NOUN, CHOICES)
         # Lignes 2 et 3, butées : absentes d'un document plus ancien (même version du modèle).
         ensure_lines(obj)
-        from freecad.menuiserie.features.repeat_stop_raw import restore_raw_stops
-
-        restore_raw_stops(obj)  # butée sur une pièce usinée : cycle, elle vise la brute
+        REPEATS.restored.run(obj)
 
     def execute(self, obj: DocumentObject) -> None:
-        """Recalcul : la longueur d'une ligne qui a une butée suit la butée (ADR 0047) ; sans
-        forme, la répétition n'écrit que sa longueur et son pas calculés, ses propres sorties."""
-        from freecad.menuiserie.features.repeat_stop import follow_stops
-
-        follow_stops(obj)
+        """Recalcul (crochets ``REPEATS.executed``) : la longueur d'une ligne qui a une butée suit
+        la butée (ADR 0047) ; sans forme, la répétition n'écrit que sa longueur et son pas
+        calculés, ses propres sorties."""
+        REPEATS.executed.run(obj)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
-        """Répétition supprimée (``removeObject``, interface comprise) : ses copies sont
-        supprimées dans la même transaction (une seule annulation les fait revenir)."""
-        from freecad.menuiserie.features.repeat_links import repeat_removed
-
-        repeat_removed(obj)
-
-
-def is_repeat(obj: object) -> bool:
-    """Vrai si ``obj`` est une répétition de l'atelier (faux pour un objet supprimé)."""
-    return proxy_is(obj, Repeat)
-
-
-def is_copy(obj: DocumentObject) -> bool:
-    """Vrai si ``obj`` est une copie liée à une répétition."""
-    return all(name in obj.PropertiesList for name in COPY_PROPERTY_NAMES) and is_repeat(obj.Repeat)
+        """Répétition supprimée (``removeObject``, interface comprise) : crochets
+        ``REPEATS.removed``, qui suppriment ses copies dans la même transaction (une seule
+        annulation les fait revenir)."""
+        REPEATS.removed.run(obj)
 
 
 def is_inner_copy(obj: DocumentObject) -> bool:

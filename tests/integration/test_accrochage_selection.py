@@ -23,6 +23,7 @@ App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 api = importlib.import_module("freecad.menuiserie.api")
 picked = importlib.import_module("freecad.menuiserie.features.picked")
+picked_furniture = importlib.import_module("freecad.menuiserie.features.picked_furniture")
 placement_module = importlib.import_module("freecad.menuiserie.features.placement")
 geometry = importlib.import_module("freecad.menuiserie.features.snap_geometry")
 targets = importlib.import_module("freecad.menuiserie.features.snap_targets")
@@ -371,7 +372,7 @@ def test_face_inclinee_les_boutons_restent_coherents(document: Any) -> None:
 
 def test_ensemble_candidat_et_tablette_qui_suit(bureau: Bureau) -> None:
     left, right = inner_faces(bureau)
-    assert picked.furniture_candidate(left) == bureau.furniture
+    assert picked_furniture.furniture_candidate(left) == bureau.furniture
     obj, session, _reading = snapped(bureau.doc, left, right)
     assert session.furniture == bureau.furniture
     api.add_to_furniture(session.furniture, [obj])
@@ -382,7 +383,7 @@ def test_ensemble_candidat_et_tablette_qui_suit(bureau: Bureau) -> None:
 
 def test_pas_d_ensemble_pour_une_piece_libre(document: Any, block: Any) -> None:
     element = pick(block, find_face(block, (0, 0, 1), 52))
-    assert picked.furniture_candidate(element) is None
+    assert picked_furniture.furniture_candidate(element) is None
 
 
 def test_vecteur_de_norme_nulle_leve_value_error() -> None:

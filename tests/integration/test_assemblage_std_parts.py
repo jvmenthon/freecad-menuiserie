@@ -15,7 +15,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 touch_framed_joints = importlib.import_module(
-    "freecad.menuiserie.features.joints.frames"
+    "freecad.menuiserie.features.joints.touch"
 ).touch_framed_joints
 drag = importlib.import_module("freecad.menuiserie.features.part_drag")
 drag_joints = importlib.import_module("freecad.menuiserie.features.drag_joints")

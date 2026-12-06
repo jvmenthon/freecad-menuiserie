@@ -18,7 +18,7 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 library = importlib.import_module("freecad.menuiserie.features.library")
-restore = importlib.import_module("freecad.menuiserie.features.wood_part_restore")
+restore = importlib.import_module("freecad.menuiserie.features.wood_material_restore")
 schema = importlib.import_module("freecad.menuiserie.features.wood_part_schema")
 materials = importlib.import_module("freecad.menuiserie.core.materials")
 
