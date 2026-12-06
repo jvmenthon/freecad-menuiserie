@@ -45,16 +45,13 @@ jobs:
     name: Intégration FreeCAD ${{ matrix.freecad }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # La ligne « latest » (dernière version de conda-forge) prévient d'une rupture d'API de
-    # FreeCAD avant sa sortie dans la version minimale ; son échec ne bloque pas la PR.
-    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       matrix:
-        freecad: ["1.1"]  # version minimale prise en charge (ADR 0023)
-        include:
-          - freecad: latest
-            experimental: true
+        # Version minimale prise en charge (ADR 0023). Ajouter ici la prochaine version stable
+        # (1.2) dès sa publication sur conda-forge : la dernière version de conda-forge est
+        # aujourd'hui une version de développement hebdomadaire, qui plante en cours de suite.
+        freecad: ["1.1"]
     defaults:
       run:
         shell: bash -el {0}
@@ -66,7 +63,7 @@ jobs:
         with:
           environment-name: freecad
           create-args: >-
-            freecad${{ matrix.freecad != 'latest' && format('={0}.*', matrix.freecad) || '' }}
+            freecad=${{ matrix.freecad }}.*
             pytest
             pytest-cov
           condarc: |

@@ -66,3 +66,20 @@ def test_le_provider_est_pose_une_seule_fois(views: Any) -> None:
         "freecad.menuiserie.gui.view_providers.wood_part",
         "freecad.menuiserie.gui.view_providers.wood_part",
     ]
+
+
+def test_module_hors_de_la_liste_fermee_refuse(views: Any) -> None:
+    views.module.App.GuiUp = True
+    with pytest.raises(ValueError, match="inconnu"):
+        views.module.attach(part(types.SimpleNamespace(Proxy=None)), "os", "FakeProvider")
+    assert FakeProvider.created == [] and views.asked == []
+
+
+def test_liste_fermee_couvre_les_modules_de_view_providers() -> None:
+    """Chaque module de la liste existe dans ``gui/view_providers`` (refus sinon à l'exécution)."""
+    from pathlib import Path  # pylint: disable=import-outside-toplevel
+
+    with pytest.MonkeyPatch.context() as monkeypatch, simulated_freecad(monkeypatch):
+        module = importlib.import_module("freecad.menuiserie._api._views")
+        folder = Path(str(module.__file__)).resolve().parents[1] / "gui" / "view_providers"
+        assert all((folder / f"{name}.py").is_file() for name in module._MODULES)  # pylint: disable=protected-access

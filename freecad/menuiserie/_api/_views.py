@@ -18,6 +18,20 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 __all__ = ["attach"]
 
 _VIEW_PROVIDERS: Final = "freecad.menuiserie.gui.view_providers"
+# Modules de ViewProviders que l'api peut poser : liste fermée, aucun nom venu d'un document.
+_MODULES: Final = frozenset(
+    {
+        "cutlist",
+        "distance",
+        "edge_profile",
+        "furniture",
+        "joint",
+        "machined_part",
+        "repeat",
+        "shaped_part",
+        "wood_part",
+    }
+)
 
 
 def attach(obj: DocumentObject, module: str, provider: str) -> None:
@@ -28,6 +42,10 @@ def attach(obj: DocumentObject, module: str, provider: str) -> None:
     view_object = getattr(obj, "ViewObject", None)
     if view_object is None:
         return
+    if module not in _MODULES:
+        raise ValueError(f"module de ViewProvider inconnu : {module!r}")
+    # Nom de module pris dans la liste fermée _MODULES ci-dessus, jamais dans un document.
+    # nosemgrep: python.lang.security.audit.non-literal-import
     provider_class = getattr(importlib.import_module(f"{_VIEW_PROVIDERS}.{module}"), provider)
     if not isinstance(getattr(view_object, "Proxy", None), provider_class):
         provider_class(view_object)
