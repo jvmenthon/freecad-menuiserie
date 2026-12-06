@@ -7,11 +7,15 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.features.joints.frames import touch_framed_joints
 from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, Cadre, api
 
+pytestmark = pytest.mark.integration
+
 App = pytest.importorskip("FreeCAD")
+touch_framed_joints = pytest.importorskip(
+    "freecad.menuiserie.features.joints.frames"
+).touch_framed_joints
 drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
 drag_joints = pytest.importorskip("freecad.menuiserie.features.drag_joints")
 geometry = pytest.importorskip("freecad.menuiserie.core.geometry")

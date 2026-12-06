@@ -3,7 +3,7 @@ name: Projet GitHub
 # Lecture et modification manuelles du Project « Freecad - menuiserie ».
 # Déclenché à la main (Actions > Projet GitHub > Run workflow) ou par un outil
 # autorisé à lancer un workflow_dispatch. Nécessite le secret PROJECT_TOKEN
-# (jeton personnel avec le scope « project »).
+# (jeton personnel avec le scope « project ») de l'Environment « projet », réservé à main.
 
 on:
   workflow_dispatch:
@@ -41,6 +41,11 @@ jobs:
   projet:
     name: ${{ inputs.action }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Environment « projet » : à protéger dans GitHub (Settings > Environments) en n'autorisant
+    # que la branche main ; PROJECT_TOKEN y est un secret d'environnement, pas de dépôt. Une
+    # branche modifiée ne peut alors pas lire le jeton.
+    environment: projet
     steps:
       - name: Vérifier le secret
         env:

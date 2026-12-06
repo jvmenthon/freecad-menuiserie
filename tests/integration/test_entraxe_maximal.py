@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.features.joints import base as joints_base
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_assemblages_persistance import by_name
 from tests.integration.types_assemblages import BISCUIT, DOWELS, LOOSE_TENON, Scenario, build
@@ -19,6 +18,7 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 api = pytest.importorskip("freecad.menuiserie.api")
+joints_base = pytest.importorskip("freecad.menuiserie.features.joints.base")
 
 SCENARIOS = (DOWELS, LOOSE_TENON, BISCUIT)
 IDS = [scenario.name for scenario in SCENARIOS]
@@ -26,7 +26,7 @@ DEFAULTS = {"make_dowels": 128.0, "make_loose_tenons": 150.0, "make_biscuits": 1
 
 
 def counted(joint: Any) -> int:
-    return int(joints_base.resolved_for(joint).count)  # type: ignore[attr-defined]
+    return int(joints_base.resolved_for(joint).count)
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=IDS)

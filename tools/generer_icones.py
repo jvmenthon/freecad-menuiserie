@@ -5,13 +5,14 @@ Chaque icône est dessinée par une fonction de ce module avec le moteur voisin
 ``tools/icones_svg.py`` (volumes projetés en isométrie, style commun) ; :data:`ICONES` relie
 chaque fichier à sa fonction.
 
-Usage : ``python tools/generer_icones.py [dossier_de_sortie]``
+Usage : ``python tools/generer_icones.py [dossier_de_sortie]`` (``--help`` affiche l'aide ; une
+option inconnue est refusée).
 """
 
 from __future__ import annotations
 
+import argparse
 import math
-import sys
 from pathlib import Path
 
 from icones_ensembles import (
@@ -484,6 +485,20 @@ def generer(dossier: Path = ICONS_DIR) -> list[Path]:
     return ecrits
 
 
-if __name__ == "__main__":
-    for chemin in generer(Path(sys.argv[1]) if len(sys.argv) > 1 else ICONS_DIR):
+def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée : dossier de sortie facultatif, options inconnues refusées."""
+    parser = argparse.ArgumentParser(description="Génère les icônes SVG de l'atelier.")
+    parser.add_argument(
+        "dossier",
+        nargs="?",
+        type=Path,
+        default=ICONS_DIR,
+        help="dossier de sortie (par défaut : resources/icons de l'atelier)",
+    )
+    for chemin in generer(parser.parse_args(argv).dossier):
         print(chemin)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

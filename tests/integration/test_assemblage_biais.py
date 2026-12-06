@@ -14,7 +14,6 @@ from freecad.menuiserie.core.geometry import Box, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
-from freecad.menuiserie.features.joints import feasible
 from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import wood
@@ -24,6 +23,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 api = pytest.importorskip("freecad.menuiserie.api")
+feasible = pytest.importorskip("freecad.menuiserie.features.joints.feasible")
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)

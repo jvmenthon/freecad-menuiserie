@@ -27,6 +27,7 @@ jobs:
     # Les PR venant d'un fork n'ont pas le droit d'écrire : pas de captures pour elles.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -46,7 +47,7 @@ jobs:
               - conda-forge
             channel_priority: strict
       - name: Serveur X virtuel
-        run: sudo apt-get install -y --no-install-recommends xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
       - name: Captures dans FreeCAD
         # Pas de « exit » explicite : dans ce shell de connexion (bash -l), il exécute
         # ~/.bash_logout, dont le code de retour remplace celui du script.
@@ -86,9 +87,14 @@ jobs:
     needs: captures
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
+    # Un seul push à la fois sur la branche partagée « captures » (sinon rejet non fast-forward).
+    concurrency:
+      group: captures-publier
+      cancel-in-progress: false
     # Aucune extraction du dépôt ni du code de la PR ici : seules les images de l'artefact sont lues.
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -103,7 +109,25 @@ jobs:
         run: |
           dossier="pr-$PR/${SHA:0:7}"
           depot="$RUNNER_TEMP/branche-captures"
-          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          url="https://github.com/${GITHUB_REPOSITORY}.git"
+          # Jeton transmis par l'environnement de git (ni dans l'URL, ni dans .git/config, ni dans
+          # la liste des processus).
+          entete="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::${entete#AUTHORIZATION: basic }"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="$entete"
+          # L'artefact vient d'une PR : seuls de vrais PNG de taille raisonnable sont publiés.
+          nombre=0
+          for image in "$RUNNER_TEMP"/captures/*.png; do
+            [ -f "$image" ] && [ ! -L "$image" ] || { echo "::error::$image n'est pas un fichier"; exit 1; }
+            [ "$(stat -c %s "$image")" -le 5242880 ] || { echo "::error::$image dépasse 5 Mio"; exit 1; }
+            [ "$(head -c 8 "$image" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+              || { echo "::error::$image n'est pas un PNG"; exit 1; }
+            nombre=$((nombre + 1))
+          done
+          [ "$nombre" -ge 1 ] && [ "$nombre" -le 40 ] \
+            || { echo "::error::nombre de captures inattendu : $nombre"; exit 1; }
           if git ls-remote --exit-code --heads "$url" captures > /dev/null; then
             git clone --quiet --depth 1 --branch captures "$url" "$depot"
           else
@@ -116,7 +140,12 @@ jobs:
           git -C "$depot" -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "captures : PR #$PR, ${SHA:0:7}"
-          git -C "$depot" push --quiet origin captures
+          # Reprise si une autre publication a avancé la branche entre-temps.
+          for essai in 1 2 3; do
+            git -C "$depot" push --quiet origin captures && break
+            [ "$essai" -lt 3 ] || { echo "::error::push de la branche captures refusé"; exit 1; }
+            git -C "$depot" pull --quiet --rebase origin captures
+          done
           base="https://github.com/${GITHUB_REPOSITORY}/blob/captures/$dossier"
           corps="$RUNNER_TEMP/commentaire.md"
           {
@@ -159,7 +188,7 @@ jobs:
             echo "_Scène produite par \`tools/captures_interface.py\`, mise à jour à chaque push._"
           } > "$corps"
           existant=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- captures-interface -->")) | .id' | head -n 1)
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- captures-interface -->"))) | .id' | head -n 1)
           if [ -n "$existant" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existant" \
               -F body=@"$corps" > /dev/null
