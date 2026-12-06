@@ -71,6 +71,18 @@ def test_le_saut_documente_de_techdraw_reste_permis(tmp_path: Path) -> None:
     assert resultat.returncode in CLEAN_EXIT_CODES, resultat.stdout
 
 
+@pytest.mark.parametrize("reason", controle_skips.ALLOWED_REASONS)
+def test_chaque_saut_documente_est_permis(reason: str) -> None:
+    assert not controle_skips.is_forbidden(f"Skipped: {reason}")
+
+
+@pytest.mark.parametrize(
+    "reason", ["assemblage non valide dans cette disposition d'angle", "FreeCAD absent"]
+)
+def test_un_autre_saut_reste_interdit(reason: str) -> None:
+    assert controle_skips.is_forbidden(f"Skipped: {reason}")
+
+
 def test_un_test_vert_reste_vert_quand_la_ci_l_exige(tmp_path: Path) -> None:
     assert _run(tmp_path, PASSING_TEST, enforce="1").returncode == 0
 

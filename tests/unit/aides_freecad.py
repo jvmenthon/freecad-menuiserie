@@ -34,6 +34,7 @@ def simulated_freecad(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     freecad: Any = Stub("FreeCAD")
     freecad.Qt = types.SimpleNamespace(translate=lambda _context, text: text)
     freecad.Console = types.SimpleNamespace(PrintWarning=report.append)
+    freecad.getActiveTransaction = lambda: None  # aucune transaction d'application ouverte
     before = set(sys.modules)
     monkeypatch.setitem(sys.modules, "FreeCAD", freecad)
     monkeypatch.setitem(sys.modules, "Part", Stub("Part"))
@@ -48,6 +49,13 @@ def simulated_freecad(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
         features = sys.modules.get("freecad.menuiserie")
         if features is not None and hasattr(features, "features"):
             delattr(features, "features")
+
+
+def open_caller_transaction(opened: bool = True) -> None:
+    """Simule la transaction d'application d'un appelant (macro) : ``App.getActiveTransaction()``
+    la voit même encore vide. À appeler dans le bloc de ``simulated_freecad``."""
+    freecad: Any = sys.modules["FreeCAD"]
+    freecad.getActiveTransaction = lambda: ("Macro", 1) if opened else None
 
 
 @contextmanager

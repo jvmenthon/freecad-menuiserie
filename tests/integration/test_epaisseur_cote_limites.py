@@ -260,8 +260,9 @@ JOINT_MAKERS = {
     "tenon": api.make_mortise_tenon,
     "tourillons": api.make_dowels,
     "feuillure": api.make_rabbet,
-    "mi-bois": api.make_half_lap,
 }
+# Pas de mi-bois : il exige deux pièces de même épaisseur et à fleur (ADR 0034, H1) ; cet angle
+# a des épaisseurs différentes, l'assemblage y est refusé (``NOT_FLUSH``) quel que soit le côté.
 
 
 def _joined(doc: Any, maker: Any) -> tuple[Any, Any, Any]:
@@ -270,8 +271,7 @@ def _joined(doc: Any, maker: Any) -> tuple[Any, Any, Any]:
     doc.recompute()
     joint = maker(host, guest)
     doc.recompute()
-    if not holds(doc, joint):
-        pytest.skip("assemblage non valide dans cette disposition d'angle")
+    assert holds(doc, joint)
     return host, guest, joint
 
 

@@ -19,7 +19,9 @@ transaction la voyait coupée en deux.
    (patron *Context Manager*). Il ouvre la transaction, la valide à la sortie normale et
    l'abandonne sur toute `BaseException` avant de la relancer ; un échec de l'abandon va dans la
    vue rapport sans masquer l'erreur d'origine. `own=None` ouvre seulement si
-   `doc.HasPendingTransaction` est faux ; `True` / `False` forcent. `own_for(transaction)` traduit le
+   l'application n'a aucune transaction active (`App.getActiveTransaction()`, qui voit aussi une
+   transaction de macro encore vide, contrairement à `doc.HasPendingTransaction`, vrai à tort pour
+   la transaction implicite d'un script : FreeCAD la valide alors, comme avant) ; `True` / `False` forcent. `own_for(transaction)` traduit le
    paramètre public `transaction: bool = True`.
 2. Les fonctions publiques qui ouvraient toujours leur transaction (`make_cut_list`,
    `number_marks`, `make_overall_drawing`, `make_part_drawings`, `make_exploded_drawing`) reçoivent
@@ -31,6 +33,6 @@ transaction la voyait coupée en deux.
 ## Conséquences
 
 - Une macro garde sa transaction ; une seule entrée d'annulation pour tout ce qu'elle écrit.
-- Une transaction commencée vide (non détectée par `HasPendingTransaction`) reste coupée par un
-  appel sans `transaction=False` : l'appelant qui l'a ouverte passe `transaction=False`.
+- Une macro qui a ouvert sa transaction (`doc.openTransaction`) est reconnue même avant sa première
+  modification ; `transaction=False` reste possible pour la forcer.
 - `drawing_transaction` est supprimé (usage interne).

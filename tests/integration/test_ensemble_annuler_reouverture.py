@@ -28,6 +28,7 @@ api = importlib.import_module("freecad.menuiserie.api")
 drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
 container = importlib.import_module("freecad.menuiserie.features.furniture_container")
 furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
+geometry_vec = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
 
 Reopen = Callable[[Any], Any]
 CREATE = "Créer l'ensemble"
@@ -144,8 +145,12 @@ def test_annuler_et_retablir_un_geste(
 
 def test_reouverture_d_un_sous_ensemble_deplace_et_tourne(document: Any, rouvrir: Reopen) -> None:
     furniture, sub, std = desk_with_drawer(document)
-    assert api.move_furniture(sub, (0.0, 0.0, 30.0))
-    assert api.rotate_furniture(sub, (0.0, 0.0, 90.0))
+    # Un sous-ensemble relié à son parent se déplace et se tourne à la souris : l'API refuse de
+    # tourner un Std Part piloté par la liaison (``rotate_furniture`` renvoie faux).
+    memento = drag.begin_furniture_drag(sub)
+    assert drag.move_furniture_by(memento, geometry_vec(0, 0, 30))
+    assert drag.rotate_furniture_by(memento, 2, 90)
+    drag.end_furniture_drag(memento)
     document.recompute()
     assert stale_or_invalid(document) == []
     placement, shape = App.Placement(std.Placement), geometry(document)

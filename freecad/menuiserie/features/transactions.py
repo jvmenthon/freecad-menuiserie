@@ -41,9 +41,11 @@ def in_transaction(doc: Document, title: str, *, own: bool | None = None) -> Ite
     (puis l'erreur relancée) sur toute ``BaseException``.
 
     ``own`` vrai : ouverte ici ; faux : c'est celle de l'appelant, qui la valide, rien n'est
-    ouvert, validé ni abandonné ; ``None`` : ouverte ici seulement si aucune transaction n'est en
-    cours (``HasPendingTransaction``), script et macro gardent la leur."""
-    mine = (not doc.HasPendingTransaction) if own is None else own
+    ouvert, validé ni abandonné ; ``None`` : ouverte ici seulement si l'application n'a aucune
+    transaction active (``App.getActiveTransaction()``), une macro garde la sienne même encore
+    vide (``Document.HasPendingTransaction`` ne la voit qu'après la première modification, et
+    voit à tort une transaction implicite de script)."""
+    mine = (App.getActiveTransaction() is None) if own is None else own
     if not mine:
         yield
         return

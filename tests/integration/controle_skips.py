@@ -3,8 +3,11 @@
 
 Sans FreeCAD, la suite saute proprement (``importorskip("FreeCAD")``). Dans le job FreeCAD de la
 CI, ``MENUISERIE_REFUSER_SKIPS=1`` transforme tout test ou module sauté en échec : un import
-cassé ne doit pas faire passer la CI au vert avec zéro test exécuté. Seul le saut documenté de
-TechDraw (non importable dans ``freecadcmd``) reste permis.
+cassé ne doit pas faire passer la CI au vert avec zéro test exécuté. Seuls les sauts documentés
+de ``ALLOWED_REASONS`` restent permis, chacun avec sa raison : TechDraw (non importable dans
+``freecadcmd``) et le dessin du PDF (exige l'interface, absente en ligne de
+commande). Toute autre raison est un échec : ajouter une exception ici, avec sa justification, ou
+ne pas engendrer le cas.
 """
 
 from __future__ import annotations
@@ -16,7 +19,10 @@ from typing import Any
 import pytest
 
 ENV_VAR = "MENUISERIE_REFUSER_SKIPS"
-ALLOWED_REASONS = ("TechDraw non importable",)
+ALLOWED_REASONS = (
+    "TechDraw non importable",  # le module n'existe pas dans freecadcmd
+    "le dessin du PDF exige l'interface",  # test_liste_de_debit_pdf : couvert par tests/gui
+)
 FAILURE_MESSAGE = "saut interdit dans la CI (variable " + ENV_VAR + ") : "
 
 

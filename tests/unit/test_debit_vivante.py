@@ -15,6 +15,7 @@ import pytest
 
 from tests.unit.aides_debit_document import Obj, World, group, link, simulated_world
 from tests.unit.aides_debit_feuille import FakeFeature, FakeSheet, SheetDoc
+from tests.unit.aides_freecad import open_caller_transaction
 
 
 @pytest.fixture
@@ -144,7 +145,7 @@ def test_transaction_de_l_appelant_jamais_coupee(
     """F1/F6 : en transaction d'une macro (en cours) ou ``transaction=False``, rien n'est ouvert,
     validé ni abandonné : l'appelant garde sa transaction."""
     doc = SheetDoc(part(world, "WoodPart", "M1"))
-    doc.HasPendingTransaction = pending
+    open_caller_transaction(pending)
     world.features.cutlist_object.ensure_cut_list(doc, transaction=transaction)
     assert not any(entry in ("commit", "abort") or entry.startswith("open") for entry in doc.log)
 
@@ -157,7 +158,7 @@ def test_echec_sans_transaction_propre_n_abandonne_pas_celle_de_l_appelant(
 
     monkeypatch.setattr(world.features.cutlist_sheet, "_fill", boom)
     doc = SheetDoc(part(world, "WoodPart", "M1"))
-    doc.HasPendingTransaction = True
+    open_caller_transaction()
     with pytest.raises(RuntimeError):
         world.features.cutlist_object.ensure_cut_list(doc)
     assert "abort" not in doc.log
@@ -311,10 +312,10 @@ def test_reperes_existants_gardes_et_sautes_prefixe_et_portee(world: World) -> N
 
 def test_numerotation_dans_la_transaction_de_l_appelant(world: World) -> None:
     doc = SheetDoc(part(world, "A", length=800))
-    doc.HasPendingTransaction = True
+    open_caller_transaction()
     assert numbered(world, doc) == {"A": "M1"}
     assert doc.log == ["recompute"]
-    doc.HasPendingTransaction = False
+    open_caller_transaction(False)
     assert numbered(world, SheetDoc(part(world, "B", length=800)), transaction=False) == {"B": "M1"}
 
 

@@ -406,10 +406,12 @@ def test_profil_de_version_1_migre_sans_perte(document: Any, board: Any, rouvrir
 
 def test_profil_sur_l_arete_d_un_assemblage_avertit(cadre: Cadre) -> None:
     """Le montant M1 reçoit la mortaise de T1 par sa face arrière (y = 60) : un gros chanfrein
-    sur l'arête dessus-arrière (``Z+Y+``) coupe la zone de la mortaise (ADR 0029, B3)."""
+    sur l'arête dessus-arrière (``Z+Y+``) coupe la zone de la mortaise (ADR 0029, B3). Un profil
+    occupe au plus la moitié de chaque face de M1 (30 mm sur le dessus, 11 mm sur la face arrière :
+    22 / 2) ; 10 mm entame la mortaise (z de 7,5 à 14,5 mm, face arrière en y = 60)."""
     joint = cadre.assemble_pair("M1", "T1")
     blank = cadre.parts["M1"]
-    profile, warnings = api.add_edge_profile(blank, ["Z+Y+"], "Chamfer", 12.0, 12.0)
+    profile, warnings = api.add_edge_profile(blank, ["Z+Y+"], "Chamfer", 10.0, 10.0)
     assert len(warnings) == 1
     assert profile.Label in warnings[0]
     assert joint.Label in warnings[0]
@@ -421,14 +423,14 @@ def test_profil_sur_l_arete_d_un_assemblage_avertit(cadre: Cadre) -> None:
 
 
 def test_profil_loin_de_l_assemblage_n_avertit_pas(cadre: Cadre) -> None:
-    """Même chanfrein sur l'arête dessus-avant (``Z+Y-``) : la mortaise (y de 20 à 60) n'est
-    pas touchée."""
+    """Même chanfrein (10 mm) sur l'arête dessus-avant (``Z+Y-``) : la mortaise (y de 20 à 60)
+    n'est pas touchée."""
     cadre.assemble_pair("M1", "T1")
-    _profile, warnings = api.add_edge_profile(cadre.parts["M1"], ["Z+Y-"], "Chamfer", 12.0, 12.0)
+    _profile, warnings = api.add_edge_profile(cadre.parts["M1"], ["Z+Y-"], "Chamfer", 10.0, 10.0)
     assert warnings == ()
 
 
 def test_avertissement_du_profil_dans_la_vue_rapport(cadre: Cadre, vue_rapport: Any) -> None:
     cadre.assemble_pair("M1", "T1")
-    api.add_edge_profile(cadre.parts["M1"], ["Z+Y+"], "Chamfer", 12.0, 12.0)
+    api.add_edge_profile(cadre.parts["M1"], ["Z+Y+"], "Chamfer", 10.0, 10.0)
     assert any("touche l'assemblage" in text for text in vue_rapport.de_niveau("Warning"))

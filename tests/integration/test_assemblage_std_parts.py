@@ -20,6 +20,7 @@ touch_framed_joints = importlib.import_module(
 drag = importlib.import_module("freecad.menuiserie.features.part_drag")
 drag_joints = importlib.import_module("freecad.menuiserie.features.drag_joints")
 geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+quoted_value = importlib.import_module("freecad.menuiserie.core.text").quoted_value
 snap = importlib.import_module("freecad.menuiserie.core.snap")
 
 SHIFT = 100.0
@@ -76,15 +77,19 @@ def test_piece_libre_et_piece_de_std_part(cadre: Cadre) -> None:
 
 
 def test_refus_corps_et_autre_conteneur(cadre: Cadre) -> None:
-    """Corps PartDesign : même conteneur seulement (ADR 0054)."""
-    body = cadre.doc.addObject("PartDesign::Body", "Corps")
+    """Conteneur qui n'est pas un Std Part : même conteneur seulement (ADR 0054). FreeCAD 1.1
+    refuse une pièce de bois dans un corps PartDesign (``addObject`` : « object is not
+    allowed ») : le conteneur de test est un groupe géométrique de l'extension Python, d'un type
+    autre que ``App::Part`` comme le corps."""
+    holder = cadre.doc.addObject("App::FeaturePython", "Conteneur")
+    holder.addExtension("App::GeoFeatureGroupExtensionPython")
     t1 = cadre.parts["T1"]
-    body.addObject(t1)
-    assert t1.getParentGeoFeatureGroup() == body
+    holder.addObject(t1)
+    assert t1.getParentGeoFeatureGroup() == holder
+    assert cadre.parts["M1"].getParentGeoFeatureGroup() is None
     before = len(cadre.doc.Objects)
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ValueError, match="même conteneur"):
         api.make_mortise_tenon(cadre.parts["M1"], t1)
-    assert str(raised.value)
     assert len(cadre.doc.Objects) == before
 
 
@@ -151,16 +156,20 @@ def test_glisser_loin_propose_puis_annule(document: Any) -> None:
     drag.move_part(memento, geometry.Vec3(1000, 0, 0))
     with pytest.raises(drag.DragCancelledError):
         drag.end_drag(memento, choose)
-    assert choose.asked == [["« " + joint.Label + " »"]]
+    # Le libellé cité est borné (``quoted_value``) : il vient d'un fichier.
+    assert choose.asked == [[f"« {quoted_value(joint.Label)} »"]]
     assert guest.Placement == start
 
 
 def test_rotation_qui_defait_est_annulee(document: Any) -> None:
+    # Quart de tour autour de X (horizontal, centre fixe) : le montant dressé se couche et son
+    # tenon quitte la traverse. Autour de Y du Std Part tourné (vertical), il resterait en place.
     _host, guest, joint = _tilted_pair(document)
     start = App.Placement(guest.Placement)
     choose = Chooser(False)
-    assert not drag_joints.rotate_checked(guest, snap.Turn.Y, choose=choose)
-    assert choose.asked == [["« " + joint.Label + " »"]]
+    assert not drag_joints.rotate_checked(guest, snap.Turn.X, choose=choose)
+    # Le libellé cité est borné (``quoted_value``) : il vient d'un fichier.
+    assert choose.asked == [[f"« {quoted_value(joint.Label)} »"]]
     assert guest.Placement == start
     document.recompute()
     assert not objet_casse(joint)
