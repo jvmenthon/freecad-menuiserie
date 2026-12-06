@@ -136,6 +136,14 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 1. **Face** : une des 6 faces du repère local de la pièce, désignée par un code (`"Z+"`, `"Y-"`…),
    comme les arêtes des profils (ADR 0029). Jamais de numéro de face : le choix survit aux
    changements de cotes, aux rotations, aux assemblages et aux copies.
+   Les codes sont ceux **de la pièce**, pas du monde : une rotation de la pièce (même 180°)
+   change son `Placement`, pas son repère local ; l'usinage tourne avec elle et reste au même
+   endroit de la matière, comme sur une vraie planche retournée. Les noms affichés le disent :
+   « Parement (Z+) », « Contre-parement (Z−) », « Chant 1 / 2 (Y±) », « Bout 1 / 2 (X±) »,
+   jamais « dessus » ou « avant » au sens du monde. Seul cas où le repère local change : les
+   quarts de tour du repère d'une pièce en bois (`SourceAxes`, ADR 0020) ; la commande qui les
+   fait convertit alors les codes de face et les cotes de ses usinages dans la même transaction,
+   pour qu'ils restent sur la même matière.
 2. **Axes de la face** : `u` et `v` dans le plan de la face, fixés par une table (ex. face `Z+` :
    u = longueur, v = largeur), dessinés dans l'aperçu.
 3. **Cote ancrée** sur chaque axe : une **référence** (début, centre, fin) et un **décalage**.
