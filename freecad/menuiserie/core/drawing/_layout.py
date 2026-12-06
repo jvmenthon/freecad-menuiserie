@@ -162,7 +162,7 @@ def overall_layout(
     iso: bool = True,
     band: float = 0.0,
 ) -> OverallLayout:
-    """Mise en page du plan d'un ouvrage de ``dimensions`` (largeur, profondeur, hauteur : X, Y,
+    """Mise en page du plan d'un ensemble de ``dimensions`` (largeur, profondeur, hauteur : X, Y,
     Z) sur ``page`` : la plus grande échelle normalisée où les quatre vues et leurs cotes tiennent.
     ``reserve`` (plan de pièce, voir :func:`notes_band`) : les vues restent toutes au-dessus du
     cartouche et de ``reserve`` millimètres de plus, pour laisser libre la place du tableau des
@@ -273,11 +273,11 @@ def notes_layout(page: PageSize, lines: Sequence[str], size: float) -> tuple[lis
     return wrapped, Spot(left + block / 2, spot.y)
 
 
-EXPLODE_FACTOR: Final = 0.6  # écartement d'une pièce : part de sa distance au centre de l'ouvrage
+EXPLODE_FACTOR: Final = 0.6  # écartement d'une pièce : part de sa distance au centre de l'ensemble
 
 
 def exploded_offset(center: Sequence[float], part_center: Sequence[float]) -> tuple[float, ...]:
-    """Déplacement d'une pièce dans la vue éclatée : elle s'éloigne du centre de l'ouvrage de
+    """Déplacement d'une pièce dans la vue éclatée : elle s'éloigne du centre de l'ensemble de
     ``EXPLODE_FACTOR`` fois sa distance à ce centre, sur chaque axe."""
     return tuple(EXPLODE_FACTOR * (p - c) for p, c in zip(part_center, center, strict=True))
 

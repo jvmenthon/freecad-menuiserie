@@ -127,9 +127,9 @@ def _add_view(
 def _add_section(
     page: DocumentObject, key: str, base: DocumentObject, center: Any, spot: Spot
 ) -> DocumentObject:
-    """Coupe de ``base`` par le plan qui passe par ``center`` (milieu de l'ouvrage), repérée
+    """Coupe de ``base`` par le plan qui passe par ``center`` (milieu de l'ensemble), repérée
     « A-A » ou « B-B » sur la vue de face. La coupe ne suit pas un changement de taille de
-    l'ouvrage : relancer la commande la replace au milieu."""
+    l'ensemble : relancer la commande la replace au milieu."""
     section = page.Document.addObject(SECTION_TYPE, f"{PAGE_NAME}{key}")
     page.addView(section)
     section.BaseView = base
@@ -177,7 +177,7 @@ def add_overall_views(
     settle: Settle | None = None,
 ) -> list[str]:
     """Pose sur ``page`` la face, les coupes verticale et horizontale par le centre de
-    l'ouvrage, la perspective, les cotes hors tout et, sur la face, les cotes de détail et les
+    l'ensemble, la perspective, les cotes hors tout et, sur la face, les cotes de détail et les
     angles ; ``frame`` : (centre, cotes largeur, hauteur, profondeur en mm réels, détails de la
     face). Renvoie les noms des objets posés."""
     doc = page.Document
@@ -234,7 +234,7 @@ def add_front_details(
 ) -> Chained:
     """Pose sur la face ``front`` les chaînes de cotes de détail (au-dessus, à gauche, juste
     hors des traits de coupe) et l'angle des pièces en biais ; ``frame`` : (centre de
-    l'ouvrage, demi-taille de la face sur la feuille, échelle). Rien si TechDraw ne sait pas
+    l'ensemble, demi-taille de la face sur la feuille, échelle). Rien si TechDraw ne sait pas
     coter entre deux points."""
     make = getattr(techdraw(), "makeDistanceDim", None)
     center, half, scale = frame
@@ -395,6 +395,6 @@ def add_part_views(
 
 
 def add_exploded_view(page: DocumentObject, exploded: DocumentObject, spot: Spot) -> list[str]:
-    """Pose sur ``page`` la perspective de ``exploded`` (la forme éclatée de l'ouvrage) ;
+    """Pose sur ``page`` la perspective de ``exploded`` (la forme éclatée de l'ensemble) ;
     renvoie le nom de la vue."""
     return [_add_view(page, "Exploded", [exploded], spot).Name]

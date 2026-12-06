@@ -55,13 +55,15 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
     # Commandes enregistrées par l'atelier, regroupées par thème : une barre d'outils par
     # thème, séparés par un trait dans le menu. Le titre est la chaîne source (contexte
-    # « Workbench »), passée telle quelle à FreeCAD : il la traduit lui-même et s'en sert, non
-    # traduite, comme clé de l'état enregistré de la barre.
+    # « Workbench »), passée telle quelle à FreeCAD : il la traduit lui-même. Hypothèse non
+    # vérifiée (aucun fichier de traduction à ce jour) : FreeCAD garde l'état enregistré de la
+    # barre sous la chaîne source ; à essayer dans FreeCAD 1.1 dès la première traduction
+    # (recette ``docs/recette/barres-d-outils-scenarios-manuels.md``).
     themes: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Pièces"),
             (
-                "Menuiserie_WoodPart",  # pièce en bois
+                "Menuiserie_WoodPart",  # pièce de bois
                 "Menuiserie_ShapedPart",  # pièce à forme libre (PD-d)
                 "Menuiserie_SetDistance",  # distance entre deux pièces (DI-b)
                 "Menuiserie_EdgeFinish",  # finition des chants (#5)

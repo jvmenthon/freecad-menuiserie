@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.drawing import document_scope, is_page, techdraw_available
+from freecad.menuiserie.features.drawing_title import TITLE
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui import drawing_pdf
@@ -65,7 +66,7 @@ class DrawingCommand(_PlanCommand):
         "cartouche rempli. Dessine les objets sélectionnés, sinon tous les ensembles et pièces "
         "du document.",
     )
-    TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
+    TRANSACTION = TITLE
 
     def Activated(self) -> None:
         """Portée lue (sélection, sinon tout le document), puis panneau ouvert."""

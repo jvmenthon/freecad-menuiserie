@@ -66,8 +66,8 @@ TOO_MANY_PAGES: Final = QT_TRANSLATE_NOOP(
 class ExportState:
     """État des plans du document : page de chaque pièce (par nom de brute, la même pour des
     pièces identiques), groupe de pièces identiques de chaque brute, pages qui ne sont pas des
-    plans de pièce rattachés (ouvrage, vue éclatée, pages d'autres origines) et plans de
-    l'ouvrage déjà faits."""
+    plans de pièce rattachés (ensemble, vue éclatée, pages d'autres origines) et plans de
+    l'ensemble déjà faits."""
 
     page_of: dict[str, DocumentObject] = field(default_factory=dict)
     group_of: dict[str, int] = field(default_factory=dict)

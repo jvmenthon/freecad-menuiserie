@@ -135,7 +135,7 @@ class ExportPdfTaskPanel(PartDrawingsTaskPanel):
         layout.addWidget(self.open_pdf)
 
     def _fill(self) -> None:
-        """Plans de l'ouvrage (à créer s'il n'y en a pas), autres pages, puis l'arbre des
+        """Plans de l'ensemble (à créer s'il n'y en a pas), autres pages, puis l'arbre des
         ensembles avec l'état du plan de chaque pièce ; la sélection d'avant est cochée."""
         for kind, title in ((PlanKind.OVERALL, OVERALL_TITLE), (PlanKind.EXPLODED, EXPLODED_TITLE)):
             if kind not in self.plans.kinds:

@@ -20,7 +20,7 @@ from freecad.menuiserie.core.drawing import MAX_FIELD_LENGTH, PAGE_FORMATS, Orie
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features import drawing_settings
 from freecad.menuiserie.features.drawing import drawing_sources, find_overall_drawing
-from freecad.menuiserie.features.drawing_title import STORED
+from freecad.menuiserie.features.drawing_title import STORED, TITLE
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui import drawing_pdf
@@ -30,7 +30,6 @@ from freecad.menuiserie.gui.task_panels.base import ok_cancel_buttons
 __all__ = ["FORM_NAME", "DrawingTaskPanel"]
 
 FORM_NAME: Final = "MenuiserieDrawingPanel"
-_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 _SCOPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dessine : {labels}")
 _FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Format")
 _ORIENTATION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sens")
@@ -64,7 +63,7 @@ class DrawingTaskPanel:
         self.page: DocumentObject | None = None
         self.form = QtGui.QWidget()
         self.form.setObjectName(FORM_NAME)
-        self.form.setWindowTitle(translated(_TITLE))
+        self.form.setWindowTitle(translated(TITLE))
         layout = QtGui.QFormLayout(self.form)
         layout.addRow(QtGui.QLabel(_scope_text(self.objects)))
         self.page_format = QtGui.QComboBox()
@@ -102,7 +101,7 @@ class DrawingTaskPanel:
 
     def options(self) -> api.DrawingOptions:
         """Choix du panneau ; un titre laissé vide (même vidé après coup) reprend le nom de
-        l'ouvrage."""
+        l'ensemble."""
         return api.DrawingOptions(
             page_format=self.page_format.currentText(),
             orientation=Orientation(self.orientation.currentData()),

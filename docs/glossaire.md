@@ -25,5 +25,6 @@ Remarques :
   vaut pour les deux.
 - « ouvrage » ne subsiste que comme intitulé du cartouche des plans (gabarits de page, en français
   fixe) ; les textes de l'interface disent « ensemble ».
-- Un test (`tests/unit/test_glossaire.py`) vérifie que les textes traduisibles n'emploient plus
-  « ouvrage » ni « meuble » pour désigner un ensemble.
+- Un test (`tests/unit/test_glossaire.py`) vérifie que les textes traduisibles (`QT_TRANSLATE_NOOP`,
+  `translate`, `translated`) n'emploient plus « ouvrage », « meuble », « joint » ni
+  « nomenclature » hors des exceptions de ce tableau.

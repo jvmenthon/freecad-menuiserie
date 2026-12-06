@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Vue éclatée de l'ouvrage (issue #153, demande de jv du 2026-11-13) : une page TechDraw.
+"""Vue éclatée de l'ensemble (issue #153, demande de jv du 2026-11-13) : une page TechDraw.
 
-Chaque pièce dessinée s'écarte du centre de l'ouvrage (``exploded_offset``) ; les formes écartées
+Chaque pièce dessinée s'écarte du centre de l'ensemble (``exploded_offset``) ; les formes écartées
 sont réunies dans un seul objet ``Part::Feature`` masqué, que la page projette en perspective.
 Cet objet est une photographie : il ne suit pas le modèle, relancer la commande le refait (comme
 la page, laissée telle quelle si le menuisier l'a modifiée à la main).
@@ -58,7 +58,7 @@ _PARTS_TOOLTIP: Final = QT_TRANSLATE_NOOP(
 
 
 def _exploded_shape(sources: Sequence[DocumentObject]) -> Any:
-    """Formes globales des ``sources`` écartées du centre de l'ouvrage, en un composé. Un lien
+    """Formes globales des ``sources`` écartées du centre de l'ensemble, en un composé. Un lien
     (copie d'un meuble, Std Part) ou un Std Part donne une forme par pièce : chacun de ses
     solides s'écarte à part."""
     center = global_box(sources).Center

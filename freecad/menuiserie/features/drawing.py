@@ -36,7 +36,7 @@ from freecad.menuiserie.features.drawing_details import front_details, global_sh
 from freecad.menuiserie.features.drawing_dims import overall_band_mm
 from freecad.menuiserie.features.drawing_scope import NOTHING, document_scope, drawing_sources
 from freecad.menuiserie.features.drawing_settings import DrawingOptions
-from freecad.menuiserie.features.drawing_title import STORED, fill_title_block
+from freecad.menuiserie.features.drawing_title import STORED, TITLE, fill_title_block
 from freecad.menuiserie.features.drawing_views import (
     PAGE_NAME,
     VIEW_TYPE,
@@ -80,13 +80,12 @@ __all__ = [
 MARKER: Final = "MenuiserieDrawing"
 OWNED: Final = "MenuiserieDrawingViews"  # noms des vues et cotes posées par l'atelier
 EXTENT_TYPE: Final = "TechDraw::DrawViewDimExtent"  # cotes hors tout (d'étendue)
-KIND: Final = "MenuiserieDrawingKind"  # « part » : plan de pièce ; absent ou vide : de l'ouvrage
+KIND: Final = "MenuiserieDrawingKind"  # « part » : plan de pièce ; absent ou vide : de l'ensemble
 PART_KIND: Final = "part"
 PAGE_TYPE: Final = "TechDraw::DrawPage"
 TEMPLATE_TYPE: Final = "TechDraw::DrawSVGTemplate"
 MAX_TEMPLATES: Final = 2000  # plafond du balayage du dossier de gabarits de TechDraw
 
-TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 _MARKER_TOOLTIP: Final = QT_TRANSLATE_NOOP(
     "App::Property", "Page de plan construite par l'atelier Menuiserie."
 )
@@ -192,7 +191,7 @@ def _front_view(page: DocumentObject) -> DocumentObject | None:
 def find_overall_drawing(
     doc: Document, sources: Sequence[DocumentObject], kind: str = ""
 ) -> DocumentObject | None:
-    """Page de plan de l'atelier du genre ``kind`` (« » : de l'ouvrage, ``PART_KIND`` : de
+    """Page de plan de l'atelier du genre ``kind`` (« » : de l'ensemble, ``PART_KIND`` : de
     pièce) qui dessine exactement ``sources`` et que le menuisier n'a pas modifiée ; ``None`` s'il
     n'y en a pas."""
     wanted = sorted(obj.Name for obj in sources)

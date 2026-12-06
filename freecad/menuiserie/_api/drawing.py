@@ -29,7 +29,7 @@ def make_overall_drawing(
 ) -> DocumentObject:
     """Crée ou refait le **plan de l'ensemble** de ``objects`` (ensembles, pièces, Std Part) et
     renvoie sa page, une ``TechDraw::DrawPage`` ordinaire : face, coupe verticale (A-A) et
-    coupe horizontale (B-B) au milieu de l'ouvrage, perspective, à la même échelle normalisée,
+    coupe horizontale (B-B) au milieu de l'ensemble, perspective, à la même échelle normalisée,
     cotes hors tout (largeur, profondeur, hauteur) qui suivent le modèle, gabarit de l'atelier
     (cartouche en français) et cartouche rempli (ouvrage, matériau,
     échelle, date, auteur ; client et numéro de devis facultatifs).
@@ -74,7 +74,7 @@ def make_exploded_drawing(
     transaction: bool = True,
 ) -> DocumentObject:
     """Crée ou refait la **vue éclatée** de ``objects`` (ensembles, pièces) et renvoie sa page :
-    une perspective où chaque pièce s'écarte du centre de l'ouvrage, à la plus grande échelle
+    une perspective où chaque pièce s'écarte du centre de l'ensemble, à la plus grande échelle
     normalisée qui tient au-dessus du cartouche. La forme éclatée est un ``Part::Feature``
     masqué, photographie du modèle refaite à chaque relance. Une seule transaction « Vue
     éclatée » (``transaction=False`` : celle de l'appelant, qui la
