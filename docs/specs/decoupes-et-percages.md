@@ -168,6 +168,10 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 4. **Orientation** dans la face (lumières, encoches, rainures) : le long de u ou de v ; angle
    libre reporté.
 5. **Découpe libre** : l'esquisse est dans le repère de la face (u, v) ; elle est liée, pas copiée.
+   Ses cotes se saisissent dans Sketcher (contraintes de distance, rayon, angle, expressions) ;
+   les contraintes **nommées** de l'esquisse apparaissent aussi en champs dans le panneau de
+   l'usinage et se modifient sans rouvrir Sketcher (jv, 2026-12-07). L'atelier ne change que la
+   valeur de ces contraintes, jamais le dessin.
 6. **Pièces en bois de forme libre** (`ShapedPart`) : les 6 faces de la boîte d'encombrement
    d'abord (comme ADR 0020 § 7, avertissement si l'usinage tombe hors matière) ; faces
    **natives** désignées par `PropertyLinkSub` avec carte d'éléments obligatoire, comme les arêtes
