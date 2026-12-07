@@ -55,6 +55,22 @@ avertissement « usinage hors matière » des pièces en bois.
 Ce qui manque : **un usinage qui n'appartient qu'à une pièce**, posé sur une face, coté depuis ses
 bords, qui suit les cotes de la pièce, répétable en série, visible sur le plan.
 
+## 2 bis. Une seule règle pour l'utilisateur
+
+jv (2026-12-07) : utiliser PartDesign dans certains cas et pas dans d'autres serait source de
+confusion. Règle retenue, visible partout (aide, infobulles, messages) :
+
+- **On usine toujours avec l'atelier** (Percer, Découper, poignées du contour), sur **toute**
+  pièce : pièce de bois, pièce en bois, pièce assemblée. L'atelier ne crée jamais d'opération
+  PartDesign (Poche, Perçage, Protrusion) et n'en demande jamais.
+- **PartDesign n'est qu'une source de forme brute**, comme aujourd'hui (« pièce en bois »,
+  ADR 0020) : pour une forme de départ qu'on ne sait pas faire avec un contour (pièce tournée,
+  galbée en 3D). Les usinages se posent ensuite par-dessus avec les mêmes commandes.
+- La forme « Esquisse » (lot U-f) utilise Sketcher comme simple dessin d'un contour, sans corps
+  ni opération PartDesign ; elle est rangée avec les autres formes, sous les mêmes commandes.
+- Un message l'explique si l'utilisateur sélectionne un corps PartDesign et lance Percer :
+  « Convertissez d'abord ce corps en pièce en bois, puis percez-la. » (bouton Convertir).
+
 ## 3. Cas d'usage
 
 | N° | Cas | Usinage |
