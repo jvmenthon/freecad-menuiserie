@@ -92,7 +92,7 @@ class DistanceTaskPanel(TransactionTaskPanel):
 
     def __init__(self, move: DistanceMove) -> None:
         part = move.moving_part
-        watcher = DeletionWatcher(part, lambda: task_control.close_dialog(part.Document))
+        watcher = DeletionWatcher(part, partial(task_control.close_dialog, part.Document))
         super().__init__(part.Document, creating=True, watcher=watcher)
         self._move = move
         self._guard = UpdateGuard()

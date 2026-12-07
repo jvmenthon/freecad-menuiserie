@@ -102,7 +102,7 @@ class AlignTaskPanel(TransactionTaskPanel):
 
     def __init__(self, align: FaceAlign) -> None:
         part = align.moving_part
-        watcher = DeletionWatcher(part, lambda: task_control.close_dialog(part.Document))
+        watcher = DeletionWatcher(part, partial(task_control.close_dialog, part.Document))
         super().__init__(part.Document, creating=True, watcher=watcher)
         self._align = align
         self._guard = UpdateGuard()

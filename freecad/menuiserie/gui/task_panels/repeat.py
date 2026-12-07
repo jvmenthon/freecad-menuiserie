@@ -107,7 +107,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         watcher = (
             None
             if repeat is None
-            else DeletionWatcher(repeat, lambda: task_control.close_dialog(doc))
+            else DeletionWatcher(repeat, partial(task_control.close_dialog, doc))
         )
         super().__init__(doc, creating=repeat is None, watcher=watcher)
         self._guard = UpdateGuard()

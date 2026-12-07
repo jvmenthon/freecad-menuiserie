@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
+from functools import partial
 from typing import Any, Final, Protocol
 from weakref import WeakMethod
 
@@ -285,7 +286,7 @@ class ObjectTaskPanel(TransactionTaskPanel):
     panneau se ferme aussi quand ``obj`` est supprimé."""
 
     def __init__(self, obj: DocumentObject, *, creating: bool) -> None:
-        watcher = DeletionWatcher(obj, lambda: task_control.close_dialog(obj.Document))
+        watcher = DeletionWatcher(obj, partial(task_control.close_dialog, obj.Document))
         super().__init__(obj.Document, creating=creating, watcher=watcher)
         self.obj = obj
 

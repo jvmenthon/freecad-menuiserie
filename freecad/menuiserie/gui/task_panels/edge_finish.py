@@ -90,7 +90,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         watcher = (
             None
             if profile is None
-            else DeletionWatcher(profile, lambda: task_control.close_dialog(document))
+            else DeletionWatcher(profile, partial(task_control.close_dialog, document))
         )
         super().__init__(document, creating=profile is None, watcher=watcher)
         self.profile = profile  # profil modifié (double-clic), ``None`` en création
