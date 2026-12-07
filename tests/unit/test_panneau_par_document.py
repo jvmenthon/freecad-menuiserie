@@ -131,8 +131,26 @@ def test_document_sans_interface_ignore_par_dialog_open(setup: Any) -> None:
     assert module.active_task_dialog(docs["B"]) == ("tâche", "B")
 
 
-@pytest.mark.parametrize("version", [[], ["26"], ["", "3"]])
-def test_version_courte_ou_vide(version: list[str]) -> None:
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [([], False), (["26"], False), (["", "3"], False), (["26", "2"], False), (["26", "4"], True)],
+)
+def test_version_courte_ou_vide(version: list[str], expected: bool) -> None:
     stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock()}
     with imported_with_stubs("freecad.menuiserie.gui.task_control", stubs) as module:
-        assert module.per_document_dialogs(version) is (version == ["26"])
+        assert module.per_document_dialogs(version) is expected
+
+
+def test_fin_d_edition_d_un_objet_detruit() -> None:
+    """``unsetEdit`` d'une pièce déjà détruite : document inconnu, fermeture sans erreur."""
+    stubs = {name: MagicMock() for name in ("FreeCAD", "FreeCADGui", "PySide", "Part", "pivy")}
+    with imported_with_stubs("freecad.menuiserie.gui.view_providers.wood_part", stubs) as module:
+
+        class Detruit:
+            @property
+            def Object(self) -> Any:  # nom imposé par FreeCAD
+                raise ReferenceError("objet détruit")
+
+        assert module._document_of(Detruit()) is None
+        vivant = SimpleNamespace(Object=SimpleNamespace(Document="doc"))
+        assert module._document_of(vivant) == "doc"

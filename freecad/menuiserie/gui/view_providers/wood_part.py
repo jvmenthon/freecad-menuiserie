@@ -80,7 +80,7 @@ class PanelEditing(StatelessProxy):
 
     def unsetEdit(self, vobj: ViewObject, mode: int) -> bool | None:
         """Fin du mode 0 : le panneau est fermé."""
-        return end_panel_edit(mode, vobj.Object.Document)
+        return end_panel_edit(mode, _document_of(vobj))
 
     def doubleClicked(self, vobj: ViewObject) -> bool:
         """Double-clic : mode d'édition 0 ; refusé si un panneau de tâche est déjà ouvert."""
@@ -172,7 +172,15 @@ def _repeat_of_copy(obj: DocumentObject) -> DocumentObject | None:
     return blank.Repeat if is_copy(blank) else None
 
 
-def end_panel_edit(mode: int, doc: Document | None = None) -> bool | None:
+def _document_of(vobj: ViewObject) -> Document | None:
+    """Document de l'objet de ``vobj`` (``None`` s'il est déjà détruit)."""
+    try:
+        return vobj.Object.Document
+    except (AttributeError, ReferenceError, RuntimeError):
+        return None
+
+
+def end_panel_edit(mode: int, doc: Document | None) -> bool | None:
     """Fin du mode d'édition 0 (``unsetEdit``) : le panneau de la pièce est fermé ; les autres
     modes restent à FreeCAD (``None``)."""
     if mode != 0:

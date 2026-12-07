@@ -350,7 +350,7 @@ def start_editing(
     return True
 
 
-def finish_editing(doc: Document | None = None) -> None:
+def finish_editing(doc: Document | None) -> None:
     """Fin de l'édition (``unsetEdit``) : le panneau du document ``doc`` est fermé."""
     task_control.close_dialog(doc)
 

@@ -26,7 +26,7 @@ __all__ = [
     "show_dialog",
 ]
 
-FIRST_PER_DOCUMENT_MAJOR = 26  # FreeCAD 26.3 : panneau de tâche par document
+FIRST_PER_DOCUMENT = (26, 3)  # FreeCAD 26.3 : panneau de tâche par document
 
 
 def per_document_dialogs(version: list[str] | None = None) -> bool:
@@ -34,7 +34,9 @@ def per_document_dialogs(version: list[str] | None = None) -> bool:
     par document. Une version illisible compte comme ancienne (appels sans argument, sûrs)."""
     numbers = version if version is not None else App.Version()
     try:
-        return int(numbers[0]) >= FIRST_PER_DOCUMENT_MAJOR
+        major = int(numbers[0])
+        minor = int(numbers[1]) if len(numbers) > 1 and numbers[1] else 0
+        return (major, minor) >= FIRST_PER_DOCUMENT
     except (IndexError, ValueError):
         return False
 
