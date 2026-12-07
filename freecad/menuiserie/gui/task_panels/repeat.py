@@ -15,7 +15,6 @@ from operator import attrgetter
 from typing import Final
 
 import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -40,6 +39,7 @@ from freecad.menuiserie.features.repeat_copies import resolve_for, source_extent
 from freecad.menuiserie.features.repeat_coplanar import axis_indices
 from freecad.menuiserie.features.repeat_joints import hand_joints_warning, not_copied_warning
 from freecad.menuiserie.features.repeat_stop import Stop, Stops, bounded_params, stored_stops
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     DeletionWatcher,
@@ -104,7 +104,11 @@ class RepeatTaskPanel(TransactionTaskPanel):
         sources: Sequence[DocumentObject],
         repeat: DocumentObject | None = None,
     ) -> None:
-        watcher = None if repeat is None else DeletionWatcher(repeat, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if repeat is None
+            else DeletionWatcher(repeat, lambda: task_control.close_dialog(doc))
+        )
         super().__init__(doc, creating=repeat is None, watcher=watcher)
         self._guard = UpdateGuard()
         self._repeat_name: str | None = None if repeat is None else repeat.Name

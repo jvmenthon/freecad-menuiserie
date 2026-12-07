@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Panneaux de tâche de FreeCAD, d'une version à l'autre (ADR 0082).
+
+Jusqu'à FreeCAD 1.1, un seul panneau de tâche est ouvert pour toute l'application. Depuis
+FreeCAD 26.3, chaque document a le sien : ``task_control.dialog_open()`` ne voit que celui du
+document actif et ``Gui.Control.closeDialog()`` ferme celui du document actif, qui n'est pas
+forcément celui du panneau. L'atelier garde la règle de 1.1, « un seul panneau à la fois » :
+:func:`dialog_open` regarde tous les documents ouverts, et un panneau se ferme dans son propre
+document (:func:`close_dialog`, :func:`show_dialog`, :func:`active_task_dialog`).
+
+Module sans état, réutilisable par un autre atelier.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+__all__ = [
+    "active_task_dialog",
+    "close_dialog",
+    "dialog_open",
+    "per_document_dialogs",
+    "show_dialog",
+]
+
+FIRST_PER_DOCUMENT_MAJOR = 26  # FreeCAD 26.3 : panneau de tâche par document
+
+
+def per_document_dialogs(version: list[str] | None = None) -> bool:
+    """Vrai si FreeCAD (ou ``version``, au format de ``App.Version()``) a un panneau de tâche
+    par document."""
+    major = (version if version is not None else App.Version())[0]
+    try:
+        return int(major) >= FIRST_PER_DOCUMENT_MAJOR
+    except ValueError:
+        return False
+
+
+def _gui_document(doc: Any) -> Any:
+    """Document de l'interface de ``doc`` (``None`` s'il est fermé ou absent)."""
+    if doc is None:
+        return None
+    try:
+        return Gui.getDocument(doc.Name)
+    except (AttributeError, NameError, ReferenceError, RuntimeError):
+        return None
+
+
+def dialog_open() -> bool:
+    """Vrai si un panneau de tâche (de l'atelier ou d'un autre) est ouvert dans un document."""
+    if not per_document_dialogs():
+        return bool(Gui.Control.activeDialog())
+    if Gui.Control.activeDialog():
+        return True
+    for doc in App.listDocuments().values():
+        gui_doc = _gui_document(doc)
+        if gui_doc is not None and Gui.Control.activeDialog(gui_doc):
+            return True
+    return False
+
+
+def show_dialog(panel: Any, doc: Any) -> None:
+    """Affiche ``panel`` dans le document ``doc``."""
+    gui_doc = _gui_document(doc) if per_document_dialogs() else None
+    if gui_doc is None:
+        Gui.Control.showDialog(panel)
+    else:
+        Gui.Control.showDialog(panel, gui_doc)
+
+
+def close_dialog(doc: Any = None) -> None:
+    """Ferme le panneau de tâche du document ``doc`` (du document actif sans ``doc``)."""
+    gui_doc = _gui_document(doc) if per_document_dialogs() else None
+    if gui_doc is None:
+        Gui.Control.closeDialog()
+    else:
+        Gui.Control.closeDialog(gui_doc)
+
+
+def active_task_dialog(doc: Any) -> Any:
+    """Boîte de tâche C++ du panneau ouvert dans ``doc``."""
+    gui_doc = _gui_document(doc) if per_document_dialogs() else None
+    if gui_doc is None:
+        return Gui.Control.activeTaskDialog()
+    return Gui.Control.activeTaskDialog(gui_doc)

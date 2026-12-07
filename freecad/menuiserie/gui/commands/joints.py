@@ -35,7 +35,7 @@ from freecad.menuiserie.features.joints.base import placed_blank
 from freecad.menuiserie.features.joints.feasible import feasible_joint
 from freecad.menuiserie.features.machined_part import blank_of, is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
-from freecad.menuiserie.gui import joint_choice, near_gap, slide_room
+from freecad.menuiserie.gui import joint_choice, near_gap, slide_room, task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.task_panels.base import aborted_on_error
@@ -71,7 +71,7 @@ class JointCommand(TransactionCommand):
         sélectionnées."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_parts() is not None
         )
 
@@ -279,7 +279,7 @@ class SinglePartCommand(JointCommand):
         """Active si aucun panneau n'est ouvert et qu'une seule pièce est sélectionnée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_part() is not None
         )
 

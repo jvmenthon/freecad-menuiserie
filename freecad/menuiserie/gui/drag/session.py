@@ -48,6 +48,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_container import carried_furniture
 from freecad.menuiserie.features.part_drag import raw_part
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.drag.copying import (
     Copying,
@@ -155,7 +156,7 @@ class DragSession:
         try:
             if self._panel_open() and self.panel is not None:
                 obj = self.panel.part
-            elif Gui.Control.activeDialog():
+            elif task_control.dialog_open():
                 return None
             else:
                 selection = Gui.Selection.getSelection()

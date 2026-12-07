@@ -20,6 +20,7 @@ from freecad.menuiserie.features.closing import anchor_blank, default_front_turn
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.library import get_library
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import frame_view
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
@@ -78,7 +79,7 @@ class CloseCarcassCommand(TransactionCommand):
         rectangulaire sélectionnée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and bool(len(get_library()))
             and selected_anchor() is not None
         )

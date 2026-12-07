@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore
 
+from freecad.menuiserie.gui import task_control
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.qtest.aides import (
     activer_faulthandler,
@@ -29,6 +30,7 @@ from tests.qtest.aides import (
     formulaire,
     lancer,
     panneau_ouvert,
+    passer_a,
     preparer,
     selectionner,
     taper,
@@ -56,9 +58,10 @@ def setUpModule() -> None:
 
 
 def fermer_tous_les_documents() -> None:
-    if panneau_ouvert():
-        Gui.Control.activeTaskDialog().reject()
-    for nom in list(App.listDocuments()):
+    for nom, doc in list(App.listDocuments().items()):
+        tache = task_control.active_task_dialog(doc)
+        if tache is not None:
+            tache.reject()
         App.closeDocument(nom)
     traiter_les_evenements()
 
@@ -93,6 +96,9 @@ class DocumentFermeOuChange(unittest.TestCase):
         self.assertTrue(panneau_ouvert(), "panneau fermé par le changement de document")
         for commande in (PIECE_EN_BOIS, QUEUE_D_ARONDE):
             self.assertFalse(Gui.Command.get(commande).isActive(), f"{commande} active")
+        # FreeCAD 26.3 : le panneau appartient à son document, il réapparaît en y revenant.
+        passer_a(doc)
+        self.assertTrue(panneau_ouvert(), "panneau perdu au retour dans son document")
         taper(enfant(form, "Angle"), "15")
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())

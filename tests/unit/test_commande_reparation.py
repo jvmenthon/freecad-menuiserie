@@ -122,7 +122,7 @@ def test_observateur_ecoute_ce_que_dit_la_specification() -> None:
     assert 'hasattr(Gui, "addDocumentObserver")' in text
     assert 'hasattr(Gui, "removeDocumentObserver")' in text
     # report : minuterie Qt, conditions revérifiées en tête de rappel
-    for condition in ("activeDialog()", "getActiveTransaction()", "Recomputing", "getInEdit()"):
+    for condition in ("dialog_open()", "getActiveTransaction()", "Recomputing", "getInEdit()"):
         assert condition in text, condition
     assert "QTimer.singleShot" in text
 

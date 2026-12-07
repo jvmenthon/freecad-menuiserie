@@ -18,6 +18,7 @@ from freecad.menuiserie.features.perpendicular import perpendicular_start
 from freecad.menuiserie.features.placement import add_to_container
 from freecad.menuiserie.features.snap_targets import new_session, read_targets
 from freecad.menuiserie.features.wood_part import dimensions_of
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import frame_view
 from freecad.menuiserie.gui.selection import picked_elements, view_direction
 from freecad.menuiserie.gui.task_panels.base import aborted_on_error
@@ -56,7 +57,7 @@ class CreateWoodPartCommand:
         """Active s'il y a un document, au moins un matériau et aucun panneau de tâche."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and bool(len(get_library()))
         )
 

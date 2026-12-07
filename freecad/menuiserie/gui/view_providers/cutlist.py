@@ -13,9 +13,8 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.view_providers.no_geometry import NoGeometryView
 
 ViewObject = Any
@@ -33,7 +32,7 @@ class ViewProviderCutList(NoGeometryView, StatelessProxy):
         commande « Aperçu de la liste de débit » ; un refus de l'api est signalé de même.
         Refusé si un panneau de tâche est ouvert (sa transaction serait validée par le
         recalcul de l'aperçu)."""
-        if Gui.Control.activeDialog():
+        if task_control.dialog_open():
             return False
         from freecad.menuiserie.gui.commands.base import report_refusal
         from freecad.menuiserie.gui.commands.cutlist import show_cut_list_preview

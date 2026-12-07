@@ -27,6 +27,7 @@ from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM
 from freecad.menuiserie.features.document_snapshot import snapshot_of
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.display_layers import DISPLAY, object_alive
 from freecad.menuiserie.gui.error_frames import release_last_error_frames
 from freecad.menuiserie.gui.task_panels import active
@@ -50,6 +51,7 @@ class Panel(Protocol):
     """Ce que FreeCAD et :func:`show_panel` attendent d'un panneau."""
 
     form: Widget
+    doc: Document
 
     def watch_document(self, edited: DocumentObject | None = None) -> None:
         """Surveillance du document une fois le panneau affiché."""
@@ -204,7 +206,7 @@ class TransactionTaskPanel:
         ``edited`` : objet mis en mode édition par le double-clic (la pièce usinée pour sa
         brute), mémorisé ici car il peut perdre son lien vers ``obj`` avant la fermeture."""
         self._edited_name = edited.Name if edited is not None else None
-        dialog = Gui.Control.activeTaskDialog()
+        dialog = task_control.active_task_dialog(self.doc)
         dialog.setDocumentName(self.doc.Name)
         dialog.setAutoCloseOnDeletedDocument(True)
         dialog.setAutoCloseOnTransactionChange(True)
@@ -283,7 +285,7 @@ class ObjectTaskPanel(TransactionTaskPanel):
     panneau se ferme aussi quand ``obj`` est supprimé."""
 
     def __init__(self, obj: DocumentObject, *, creating: bool) -> None:
-        watcher = DeletionWatcher(obj, Gui.Control.closeDialog)
+        watcher = DeletionWatcher(obj, lambda: task_control.close_dialog(obj.Document))
         super().__init__(obj.Document, creating=creating, watcher=watcher)
         self.obj = obj
 
@@ -325,7 +327,7 @@ def show_panel(build: Callable[[], Panel], edited: DocumentObject | None = None)
     release_last_error_frames()
     with aborted_on_error(App.getActiveTransaction()):
         panel = build()
-        Gui.Control.showDialog(panel)
+        task_control.show_dialog(panel, panel.doc)
         panel.watch_document(edited)
 
 
@@ -340,16 +342,16 @@ def start_editing(
 ) -> bool:
     """Ouvre le panneau construit par ``build`` dans la transaction ``transaction`` (gabarit
     traduisible) ; faux si un autre panneau de tâche est déjà ouvert."""
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open():
         return False
     doc.openTransaction(translated(transaction))
     show_panel(build, edited)
     return True
 
 
-def finish_editing() -> None:
-    """Fin de l'édition (``unsetEdit``) : le panneau est fermé."""
-    Gui.Control.closeDialog()
+def finish_editing(doc: Document | None = None) -> None:
+    """Fin de l'édition (``unsetEdit``) : le panneau du document ``doc`` est fermé."""
+    task_control.close_dialog(doc)
 
 
 def close_transaction(transaction: tuple[str, int] | None, *, abort: bool) -> None:
@@ -464,4 +466,4 @@ def _close(doc: Document) -> None:
     """Recalcule le document, quitte le mode édition et ferme le panneau."""
     doc.recompute()
     Gui.getDocument(doc.Name).resetEdit()
-    Gui.Control.closeDialog()
+    task_control.close_dialog(doc)
