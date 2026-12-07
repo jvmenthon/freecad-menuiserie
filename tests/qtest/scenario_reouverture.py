@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from freecad.menuiserie.gui import task_control
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
@@ -50,8 +51,9 @@ def setUpModule() -> None:
 
 def fermer_le_document_actif() -> None:
     """Le document rouvert n'est pas celui du début : on ferme celui qui est actif."""
-    if Gui.Control.activeDialog():
-        Gui.Control.activeTaskDialog().reject()
+    tache = task_control.active_task_dialog(App.ActiveDocument)
+    if tache is not None:
+        tache.reject()
     Gui.Selection.clearSelection()
     if App.ActiveDocument is not None:
         App.closeDocument(App.ActiveDocument.Name)

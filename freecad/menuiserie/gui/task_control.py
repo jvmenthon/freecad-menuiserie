@@ -31,11 +31,11 @@ FIRST_PER_DOCUMENT_MAJOR = 26  # FreeCAD 26.3 : panneau de tâche par document
 
 def per_document_dialogs(version: list[str] | None = None) -> bool:
     """Vrai si FreeCAD (ou ``version``, au format de ``App.Version()``) a un panneau de tâche
-    par document."""
-    major = (version if version is not None else App.Version())[0]
+    par document. Une version illisible compte comme ancienne (appels sans argument, sûrs)."""
+    numbers = version if version is not None else App.Version()
     try:
-        return int(major) >= FIRST_PER_DOCUMENT_MAJOR
-    except ValueError:
+        return int(numbers[0]) >= FIRST_PER_DOCUMENT_MAJOR
+    except (IndexError, ValueError):
         return False
 
 
@@ -63,26 +63,33 @@ def dialog_open() -> bool:
 
 
 def show_dialog(panel: Any, doc: Any) -> None:
-    """Affiche ``panel`` dans le document ``doc``."""
-    gui_doc = _gui_document(doc) if per_document_dialogs() else None
-    if gui_doc is None:
+    """Affiche ``panel`` dans le document ``doc`` ; erreur si ``doc`` n'a plus d'interface
+    (FreeCAD 26.3 l'afficherait dans un autre document)."""
+    if not per_document_dialogs():
         Gui.Control.showDialog(panel)
-    else:
-        Gui.Control.showDialog(panel, gui_doc)
+        return
+    gui_doc = _gui_document(doc)
+    if gui_doc is None:
+        raise RuntimeError(f"document sans interface : {getattr(doc, 'Name', doc)!r}")
+    Gui.Control.showDialog(panel, gui_doc)
 
 
 def close_dialog(doc: Any = None) -> None:
-    """Ferme le panneau de tâche du document ``doc`` (du document actif sans ``doc``)."""
-    gui_doc = _gui_document(doc) if per_document_dialogs() else None
-    if gui_doc is None:
+    """Ferme le panneau de tâche du document ``doc`` (du document actif sans ``doc``). Sous
+    FreeCAD 26.3, rien si ``doc`` est déjà fermé : son panneau est parti avec lui, et celui du
+    document actif n'est pas le sien."""
+    if not per_document_dialogs() or doc is None:
         Gui.Control.closeDialog()
-    else:
+        return
+    gui_doc = _gui_document(doc)
+    if gui_doc is not None:
         Gui.Control.closeDialog(gui_doc)
 
 
 def active_task_dialog(doc: Any) -> Any:
-    """Boîte de tâche C++ du panneau ouvert dans ``doc``."""
-    gui_doc = _gui_document(doc) if per_document_dialogs() else None
-    if gui_doc is None:
+    """Boîte de tâche C++ du panneau ouvert dans ``doc`` (``None`` sans panneau, ou sous
+    FreeCAD 26.3 si ``doc`` n'a plus d'interface)."""
+    if not per_document_dialogs():
         return Gui.Control.activeTaskDialog()
-    return Gui.Control.activeTaskDialog(gui_doc)
+    gui_doc = _gui_document(doc)
+    return None if gui_doc is None else Gui.Control.activeTaskDialog(gui_doc)

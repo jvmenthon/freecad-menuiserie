@@ -104,3 +104,35 @@ def test_freecad_1_1_sans_argument_document(setup: Any) -> None:
     module.close_dialog(docs["A"])
     assert module.dialog_open() is False
     assert control.calls == [("close", None)]
+
+
+@pytest.mark.parametrize("setup", [V263], indirect=True)
+def test_document_ferme_ne_ferme_pas_le_panneau_du_document_actif(setup: Any) -> None:
+    module, control, docs = setup
+    module.show_dialog("tâche native B", docs["B"])
+    module.Gui.getDocument.side_effect = RuntimeError("document fermé")
+    module.close_dialog(docs["A"])
+    assert control.dialogs == {"B": "tâche native B"}
+    assert module.active_task_dialog(docs["A"]) is None
+    with pytest.raises(RuntimeError, match="sans interface"):
+        module.show_dialog("panneau", docs["A"])
+
+
+@pytest.mark.parametrize("setup", [V263], indirect=True)
+def test_document_sans_interface_ignore_par_dialog_open(setup: Any) -> None:
+    module, control, docs = setup
+    control.active = None
+    module.Gui.getDocument.side_effect = lambda name: (
+        None if name == "A" else SimpleNamespace(name=name)
+    )
+    assert module.dialog_open() is False
+    module.show_dialog("panneau", docs["B"])
+    assert module.dialog_open() is True
+    assert module.active_task_dialog(docs["B"]) == ("tâche", "B")
+
+
+@pytest.mark.parametrize("version", [[], ["26"], ["", "3"]])
+def test_version_courte_ou_vide(version: list[str]) -> None:
+    stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock()}
+    with imported_with_stubs("freecad.menuiserie.gui.task_control", stubs) as module:
+        assert module.per_document_dialogs(version) is (version == ["26"])

@@ -17,6 +17,7 @@ from typing import Any
 
 import FreeCAD as App
 
+from freecad.menuiserie.gui import task_control
 from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
@@ -147,7 +148,6 @@ def affichage(doc: Any) -> dict[str, tuple[object, ...]]:
 def controler_le_document(test: unittest.TestCase, doc: Any) -> None:
     """Contrôles communs de fin de scénario : aucun objet en erreur ni à recalculer, formes
     valides, aucune transaction restée ouverte, aucun panneau ouvert."""
-    import FreeCADGui as Gui
 
     for obj in doc.Objects:
         with test.subTest(objet=obj.Label):
@@ -157,4 +157,4 @@ def controler_le_document(test: unittest.TestCase, doc: Any) -> None:
                 test.assertTrue(obj.Shape.isValid())
     test.assertFalse(doc.RecomputesFrozen)
     test.assertFalse(doc.HasPendingTransaction)
-    test.assertFalse(Gui.Control.activeDialog())
+    test.assertFalse(task_control.dialog_open())

@@ -36,5 +36,12 @@ et un `closeDialog()` lancé quand B est actif fermerait le panneau de B, pas ce
   (FreeCAD) ; le panneau reste le seul ouvert.
 - Les transactions et le registre de la tâche en cours (`task_panels/active.py`) restent
   uniques : rien à changer.
+- Sous 26.3, un document fermé emporte son panneau : `close_dialog` ne fait alors rien (le
+  panneau du document actif n'est pas le sien) ; `show_dialog` refuse un document sans interface.
+- Les scripts de vérification mono-document (`tests/gui/`, `tools/captures_interface.py`)
+  gardent `Gui.Control` sans argument : avec un seul document ouvert, c'est le même panneau.
+- FreeCAD 26.3 n'importe à la réouverture d'un fichier que les modules de proxy déjà chargés ou
+  situés dans un dossier de modules de FreeCAD (`Mod/`, extensions) : l'atelier s'installe donc
+  dans `Mod/` ou par le gestionnaire d'extensions (README).
 - Autoriser un panneau par document (vraie édition multi-documents) reste possible plus tard,
   dans un ADR à part : transactions et registre par document.
