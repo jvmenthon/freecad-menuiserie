@@ -54,6 +54,15 @@ PROPOSED_DEPTH_MM: Final = 10.0  # profondeur proposée en quittant « Déboucha
 _MINUS: Final = chr(0x2212)  # signe moins typographique des codes de face (Z-, Y-, X-)
 
 
+def _compact(combo: QtGui.QComboBox) -> None:
+    """Liste dont la largeur ne suit pas son plus long libellé (le panneau tient dans la zone
+    des tâches)."""
+    combo.setSizeAdjustPolicy(
+        QtGui.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+    )
+    combo.setMinimumContentsLength(8)
+
+
 def face_text(face: str) -> str:
     """Nom d'une face avec son code du repère de la pièce : « Parement (Z+) »."""
     names = {member.value: translated(name) for member, name in FACE_NAMES.items()}
@@ -69,19 +78,23 @@ class PositionBox:
         self.box = QtGui.QGroupBox(translated(_POSITION))
         self.box.setObjectName("positionBox")
         grid = QtGui.QGridLayout(self.box)
+        grid.setColumnStretch(1, 1)
         self.face = QtGui.QComboBox()
         self.face.setObjectName("face")
         self.face.setToolTip(translated(_FACE_TIP))
+        _compact(self.face)
         for member in FACE_ORDER:
             self.face.addItem(face_text(member.value), member.value)
         connect(self.face, "currentIndexChanged(int)", changed)
-        grid.addWidget(self.face, 0, 0, 1, 4)
+        grid.addWidget(self.face, 0, 0, 1, 3)
         self.rows: dict[str, tuple[Widget, Widget, Widget, Widget]] = {}
         self.bindings: list[Any] = []
-        for line, (axis, label) in enumerate((("U", _ALONG_U), ("V", _ALONG_V)), start=1):
+        for index, (axis, label) in enumerate((("U", _ALONG_U), ("V", _ALONG_V))):
+            line = 1 + 2 * index  # un libellé (avec ⌖), puis la référence et le décalage
             caption = QtGui.QLabel(translated(label))
             reference = QtGui.QComboBox()
             reference.setObjectName(f"reference_{axis}")
+            _compact(reference)
             for value, text in ANCHOR_CHOICES:
                 reference.addItem(translated(text), value)
             offset = quantity(f"offset_{axis}", "mm", -MAX_OFFSET_MM, MAX_OFFSET_MM)
@@ -91,8 +104,10 @@ class PositionBox:
             if bind is not None:
                 self.bindings.append(bind(offset, f"{axis}Offset"))
             ref = reference_button(f"ref_{axis}")
-            for column, widget in enumerate((caption, reference, offset, ref)):
-                grid.addWidget(widget, line, column)
+            grid.addWidget(caption, line, 0, 1, 2)
+            grid.addWidget(ref, line, 2)
+            grid.addWidget(reference, line + 1, 0)
+            grid.addWidget(offset, line + 1, 1, 1, 2)
             self.rows[axis] = (caption, reference, offset, ref)
 
     def read(self) -> dict[str, Any]:
@@ -127,16 +142,17 @@ class DepthBox:
         changed = weak_callback(on_change)
         self.box = QtGui.QGroupBox(translated(_DEPTH))
         self.box.setObjectName("depthBox")
-        row = QtGui.QHBoxLayout(self.box)
+        grid = QtGui.QGridLayout(self.box)
         self.through = QtGui.QRadioButton(translated(_THROUGH))
         self.through.setObjectName("through")
         self.through.setToolTip(translated(_THROUGH_TIP))
-        self.deep = QtGui.QRadioButton()
+        self.deep = QtGui.QRadioButton(translated(_DEPTH))
         self.deep.setObjectName("deep")
         self.depth = quantity("depth", "mm", 0.0, MAX_SIZE_MM)
         self.binding = bind(self.depth, "Depth") if bind is not None else None
-        for widget in (self.through, self.deep, self.depth):
-            row.addWidget(widget)
+        grid.addWidget(self.through, 0, 0)
+        grid.addWidget(self.deep, 0, 1)
+        grid.addWidget(self.depth, 1, 0, 1, 2)
         self._changed = changed
         connect(self.through, "clicked()", self._through_chosen)
         connect(self.deep, "clicked()", self._depth_chosen)

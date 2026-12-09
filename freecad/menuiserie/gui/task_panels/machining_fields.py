@@ -109,6 +109,7 @@ class FieldRow:
         self.label.setObjectName(f"label_{field.prop}")
         self.hint = QtGui.QLabel()
         self.hint.setEnabled(False)
+        self.hint.setWordWrap(True)
         self.ref = reference_button(f"ref_{field.prop}") if field.referable else None
         self._corners: dict[str, Any] = {}
         self.editor = self._editor(field, weak_callback(on_change))
@@ -136,7 +137,7 @@ class FieldRow:
             editor.setSizeAdjustPolicy(
                 QtGui.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
-            editor.setMinimumContentsLength(8)
+            editor.setMinimumContentsLength(6)
             connect(editor, "currentIndexChanged(int)", changed)
         elif kind is FieldKind.POINTS:
             editor = _PointsEdit(changed)
@@ -163,12 +164,14 @@ class FieldRow:
         self.label.setText(
             "" if field.kind is FieldKind.FLAG else translated(field.label) + _caption(field)
         )
-        self.hint.setText(f"({translated(field.hint)})" if field.hint else "")
+        tip = translated(field.hint) if field.hint else ""
+        self.hint.setText(f"({tip})" if tip else "")
         if field.kind is FieldKind.FLAG:
             self.editor.setText(translated(field.label))
         if field.kind is FieldKind.CHOICE:
             self._fill_choices(field)
-        self.editor.setToolTip(translated(field.hint) if field.hint else "")
+        self.editor.setToolTip(tip)
+        self.label.setToolTip(tip)
 
     def _fill_choices(self, field: Field) -> None:
         """Choix de la liste ; la sélection courante est gardée si elle existe encore."""
@@ -182,8 +185,29 @@ class FieldRow:
         combo.blockSignals(False)
 
     def widgets(self) -> tuple[Widget, ...]:
-        """Widgets de la ligne, dans l'ordre des colonnes (libellé, champ, précision, ⌖)."""
+        """Widgets de la ligne : libellé, champ, précision (sous le champ) et ⌖."""
         return (self.label, self.editor, self.hint, *(() if self.ref is None else (self.ref,)))
+
+    def place(self, layout: QtGui.QGridLayout, line: int) -> int:
+        """Ligne posée dans ``layout`` à partir de ``line`` (libellé, champ, ⌖ ; la précision
+        dessous) et rendue visible ; renvoie la ligne libre suivante. Une case occupe la largeur
+        du libellé et du champ."""
+        if self.kind is FieldKind.FLAG:
+            layout.addWidget(self.editor, line, 0, 1, 2)
+        else:
+            layout.addWidget(self.label, line, 0)
+            layout.addWidget(self.editor, line, 1)
+            self.label.setVisible(True)
+        self.editor.setVisible(True)
+        if self.ref is not None:
+            layout.addWidget(self.ref, line, 2)
+            self.ref.setVisible(True)
+        line += 1
+        if self.hint.text():
+            layout.addWidget(self.hint, line, 1, 1, 2)
+            self.hint.setVisible(True)
+            line += 1
+        return line
 
     def read(self) -> Any:
         """Valeur saisie : nombre, booléen, texte d'un choix, liste de sommets ou de coins."""
@@ -238,17 +262,17 @@ class FieldRows:
         self.rows: dict[str, FieldRow] = {}
 
     def show(self, fields: tuple[Field, ...]) -> None:
-        """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment."""
+        """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment ; une
+        précision se lit sous son champ (le panneau tient dans la zone des tâches)."""
         for row in self.rows.values():
             for widget in row.widgets():
                 self._layout.removeWidget(widget)
                 widget.setVisible(False)
-        for index, field in enumerate(fields):
+        line = 0
+        for field in fields:
             row = self._row(field)
             row.relabel(field)
-            for column, widget in enumerate(row.widgets()):
-                self._layout.addWidget(widget, index, column)
-                widget.setVisible(True)
+            line = row.place(self._layout, line)
 
     def _row(self, field: Field) -> FieldRow:
         """Ligne du champ, créée à la première demande."""

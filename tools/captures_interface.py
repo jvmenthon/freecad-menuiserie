@@ -11,8 +11,8 @@ panneau « Fermer le caisson » ouvert sur une planche de 600 x 400 x 18 mm, ape
 assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 mm
 (``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance), et
 les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 mm) et « Découper »
-(``panneau-decouper.png`` : triangle à 40 mm du début) ouverts sur une planche de 600 x 400 x 18 mm,
-aperçu visible.
+(``panneau-decouper.png`` : triangle de 160 x 80 mm à 100 mm du début) ouverts sur une planche
+de 600 x 400 x 18 mm, aperçu visible.
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -339,10 +339,24 @@ def capturer_reparer_les_assemblages(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def regler_le_triangle(formulaire, qt_widgets) -> None:
+    """Forme « Triangle » de 160 x 80 mm posée à 100 mm du début de u (elle reste entièrement sur
+    la planche : le centre de sa boîte est la position, un triangle à 0 mm du début serait coupé
+    par le bord en une encoche rectangulaire) ; v reste centré. La position est appliquée en
+    dernier : changer la référence relit tous les champs."""
+    formulaire.findChild(qt_widgets.QToolButton, "shape_triangle").click()
+    for propriete, valeur in (("ShapeLength", 160.0), ("ShapeWidth", 80.0)):
+        formulaire.findChild(qt_widgets.QWidget, f"field_{propriete}").setProperty(
+            "rawValue", valeur
+        )
+    formulaire.findChild(qt_widgets.QWidget, "offset_U").setProperty("rawValue", 100.0)
+    formulaire.findChild(qt_widgets.QComboBox, "reference_U").setCurrentIndex(0)
+
+
 def capturer_percer_et_decouper(dossier: Path) -> None:
     """Document « Usinages » : une planche de 600 x 400 x 18 mm sélectionnée, « Percer » lancée
     avec le préréglage système 32 (``panneau-percer.png``), puis « Découper » avec un triangle de
-    160 x 80 mm à 40 mm du début (``panneau-decouper.png``) ; fenêtre complète avec le panneau et
+    160 x 80 mm à 100 mm du début (``panneau-decouper.png``) ; fenêtre complète avec le panneau et
     l'aperçu. Chaque panneau est refermé par « Annuler »."""
     from PySide import QtWidgets
 
@@ -370,8 +384,7 @@ def capturer_percer_et_decouper(dossier: Path) -> None:
         if commande == "Menuiserie_Drill":
             formulaire.findChild(QtWidgets.QPushButton, "system32").click()
         else:
-            formulaire.findChild(QtWidgets.QToolButton, "shape_triangle").click()
-            formulaire.findChild(QtWidgets.QComboBox, "reference_U").setCurrentIndex(0)
+            regler_le_triangle(formulaire, QtWidgets)
         Gui.updateGui()
         vue.fitAll()
         fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / fichier))

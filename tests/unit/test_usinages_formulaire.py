@@ -56,6 +56,15 @@ def test_valeurs_de_depart_des_deux_commandes() -> None:
     assert mode_of(lumiere) is Mode.CUT
 
 
+def test_une_lumiere_neuve_est_centree_sur_u_et_v() -> None:
+    lumiere = default_values(Mode.CUT)
+    assert (lumiere["UReference"], lumiere["UOffset"]) == ("center", 0.0)
+    assert (lumiere["VReference"], lumiere["VOffset"]) == ("center", 0.0)
+    for forme in ("rectangle", "triangle", "points"):
+        valeurs = with_shape(lumiere, forme)
+        assert (valeurs["UReference"], valeurs["VReference"]) == ("center", "center")
+
+
 def test_les_valeurs_de_depart_ne_partagent_rien() -> None:
     first, second = default_values(Mode.CUT), default_values(Mode.CUT)
     first["ShapePoints"].append((1.0, 2.0, 0.0))

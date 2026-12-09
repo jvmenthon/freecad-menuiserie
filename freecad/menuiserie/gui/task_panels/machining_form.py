@@ -71,8 +71,19 @@ _SOON: Final = QT_TRANSLATE_NOOP("Menuiserie", "Bientôt disponible.")
 _LEGEND: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "⌖ : cliquez une face d'une autre pièce pour vous y référer (bientôt)."
 )
-_PER_ROW: Final = 5  # vignettes par ligne (maquette A)
+_COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
+_THUMB_HEIGHT: Final = ICON_SIZE + 22
 _ERROR_STYLE: Final = "color: #c0392b;"
+
+
+def _place_thumb(grid: QtGui.QGridLayout, button: Widget, index: int, shaped: int) -> None:
+    """Vignette ``index`` dans la grille : les formes sur ``_COLUMNS`` colonnes, puis les vignettes
+    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
+    if index < shaped:
+        grid.addWidget(button, index // _COLUMNS, index % _COLUMNS)
+        return
+    half = _COLUMNS // 2
+    grid.addWidget(button, -(-shaped // _COLUMNS), (index - shaped) * half, 1, half)
 
 
 class MachiningForm:
@@ -100,6 +111,8 @@ class MachiningForm:
         self.widget.setWindowTitle(translated(TITLES[mode]))
         self.widget.setWindowIcon(QtGui.QIcon(icon_path(ICONS[mode])))
         layout = QtGui.QVBoxLayout(self.widget)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(4)
         changed = weak_callback(self.changed)
         self._type_row(layout)
         self._shapes = self._shape_box(layout)
@@ -140,19 +153,15 @@ class MachiningForm:
         """Vignettes de forme (« Forme ») ; esquisse et empreinte sont grisées (lots à venir)."""
         box = QtGui.QGroupBox(translated(_SHAPE))
         grid = QtGui.QGridLayout(box)
+        grid.setContentsMargins(4, 4, 4, 4)
+        grid.setSpacing(4)
         group = QtGui.QButtonGroup(box)
         later = (
             (SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),
             (FOOTPRINT, QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")),
         )
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
-            button = QtGui.QToolButton()
-            button.setObjectName(f"shape_{kind}")
-            button.setCheckable(True)
-            button.setIcon(shape_icon(kind))
-            button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
-            button.setText(translated(text))
-            button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button = self._thumb(kind, text)
             if kind in (SKETCH, FOOTPRINT):
                 button.setEnabled(False)
                 button.setToolTip(translated(_SOON))
@@ -160,15 +169,30 @@ class MachiningForm:
                 group.addButton(button)
                 self._shape_buttons[kind] = button
                 connect(button, "clicked()", weak_callback(self._shape_chosen))
-            grid.addWidget(button, index // _PER_ROW, index % _PER_ROW)
+            _place_thumb(grid, button, index, len(SHAPE_CHOICES))
         layout.addWidget(box)
         return box
+
+    @staticmethod
+    def _thumb(kind: str, text: str) -> QtGui.QToolButton:
+        """Vignette d'une forme : dessin et nom dessous, largeur donnée par la grille."""
+        button = QtGui.QToolButton()
+        button.setObjectName(f"shape_{kind}")
+        button.setCheckable(True)
+        button.setIcon(shape_icon(kind))
+        button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
+        button.setText(translated(text))
+        button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        button.setSizePolicy(QtGui.QSizePolicy.Policy.Expanding, QtGui.QSizePolicy.Policy.Fixed)
+        button.setFixedHeight(_THUMB_HEIGHT)
+        return button
 
     def _grid_box(
         self, layout: QtGui.QVBoxLayout, title: str, changed: Callback, bind: Binder | None
     ) -> tuple[QtGui.QGroupBox, FieldRows]:
         box = QtGui.QGroupBox(translated(title))
         grid = QtGui.QGridLayout(box)
+        grid.setContentsMargins(6, 4, 6, 4)
         grid.setColumnStretch(1, 1)
         layout.addWidget(box)
         return box, FieldRows(grid, changed, bind)
