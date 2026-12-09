@@ -148,6 +148,10 @@ MACHINING_WORDS: Final[Mapping[ToolingKind, tuple[str, str]]] = MappingProxyType
             QT_TRANSLATE_NOOP("Menuiserie", "coin traité"),
             QT_TRANSLATE_NOOP("Menuiserie", "coins traités"),
         ),
+        ToolingKind.FOOTPRINT: (
+            QT_TRANSLATE_NOOP("Menuiserie", "empreinte"),
+            QT_TRANSLATE_NOOP("Menuiserie", "empreintes"),
+        ),
     }
 )
 _REMARK_SEPARATOR: Final = " ; "

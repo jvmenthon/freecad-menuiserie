@@ -9,7 +9,9 @@ débouchant, centré sur la face ``Z+``). Convention figée : « 0 = valeur par 
 pour ``Depth``, ``CounterboreDiameter``, ``CounterboreDepth``, ``CountersinkDiameter`` et
 ``StepU`` / ``StepV`` (0 : série répartie entre les marges). ``Version`` 2 ajoute les références à
 une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthLink``,
-``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; un usinage de version 1 les reçoit vides.
+``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; ``Version`` 3 ajoute l'empreinte de pièces
+traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ; un
+usinage d'une version plus ancienne reçoit les propriétés manquantes vides.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from freecad.menuiserie.features.part_machining_cutout_schema import (
     INT,
     default_spec,
 )
+from freecad.menuiserie.features.part_machining_footprint_schema import FOOTPRINT_PROPERTIES
 from freecad.menuiserie.features.part_machining_reference_schema import REFERENCE_PROPERTIES
 from freecad.menuiserie.features.schema import (
     ANGLE,
@@ -37,7 +40,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 2
+MODEL_VERSION: Final = 3
 
 PROPERTIES: Final = (
     PropertySpec(
@@ -243,6 +246,7 @@ PROPERTIES: Final = (
         ),
     ),
     *REFERENCE_PROPERTIES,
+    *FOOTPRINT_PROPERTIES,
     version_spec(
         QT_TRANSLATE_NOOP(
             "App::Property",

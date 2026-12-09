@@ -4,9 +4,10 @@
 Python pur, sans FreeCAD et sans rien connaître de ``WoodPart`` : ce paquet prend les cotes de la
 pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`, :class:`Cutout`) et
 rend les solides du plan d'usinage (``PlanSolid`` : cylindres et cônes pour les perçages, contours
-plans extrudés pour les découpes) dans le repère local de la pièce (X = longueur, Y = largeur, Z =
-épaisseur). Il ne dépend que de ``core/geometry``, ``core/_polyhedron``, ``core/_extrusion`` et
-``core/i18n``, pour être réutilisable dans un autre atelier.
+plans extrudés pour les découpes, polyèdres pour l'empreinte de pièces traversantes) dans le
+repère local de la pièce (X = longueur, Y = largeur, Z = épaisseur). Il ne dépend que de
+``core/geometry``, ``core/_polyhedron``, ``core/_extrusion`` et ``core/i18n``, pour être
+réutilisable dans un autre atelier.
 
 C'est une façade : elle ré-exporte l'interface publique des sous-modules, sans logique.
 """
@@ -41,6 +42,18 @@ from freecad.menuiserie.core.machining._faces import (
     FaceFrame,
     PartSize,
     face_frame,
+)
+from freecad.menuiserie.core.machining._footprint import (
+    DEFAULT_GAP_MM,
+    FOOTPRINT_FAMILY,
+    MAX_GAP_MM,
+    MAX_THROUGH_PARTS,
+    Footprint,
+    FootprintPlan,
+    check_through_count,
+    facing_face,
+    footprint_plan,
+    through_centre,
 )
 from freecad.menuiserie.core.machining._form import (
     ANCHOR_CHOICES,
@@ -109,6 +122,7 @@ from freecad.menuiserie.core.machining._properties import (
     description_from_values,
     description_solids,
     is_drilling_family,
+    is_footprint_family,
     values_from_description,
 )
 from freecad.menuiserie.core.machining._reference import (
@@ -164,22 +178,26 @@ __all__ = [
     "COUNTERBORE_DEPTH_MM",
     "DEFAULT_COUNTERSINK_DEG",
     "DEFAULT_DIAMETER_MM",
+    "DEFAULT_GAP_MM",
     "DIAMETER_TOO_LARGE",
     "DRILL_POINT_DEG",
     "FACE_FRAMES",
     "FACE_NAMES",
     "FACE_ORDER",
     "FAMILY_CHOICES",
+    "FOOTPRINT_FAMILY",
     "GROOVE_DEPTH_MM",
     "HOLE_FAMILIES",
     "MAX_ANGLE_DEG",
     "MAX_COUNTERSINK_DEG",
     "MAX_DIAMETER_MM",
+    "MAX_GAP_MM",
     "MAX_OFFSET_MM",
     "MAX_POINTS",
     "MAX_SERIES_ELEMENTS",
     "MAX_SIDES",
     "MAX_SIZE_MM",
+    "MAX_THROUGH_PARTS",
     "MIN_ANGLE_DEG",
     "MIN_COUNTERSINK_DEG",
     "MIN_COUNTERSINK_GAP_MM",
@@ -219,6 +237,8 @@ __all__ = [
     "FaceFrame",
     "Field",
     "FieldKind",
+    "Footprint",
+    "FootprintPlan",
     "GrooveParams",
     "HoleFamily",
     "HoleParams",
@@ -244,6 +264,7 @@ __all__ = [
     "ToolingKind",
     "Vertex",
     "anchored_on",
+    "check_through_count",
     "check_values",
     "corner_flags",
     "corners_from_flags",
@@ -257,10 +278,13 @@ __all__ = [
     "element_count",
     "face_frame",
     "face_of_normal",
+    "facing_face",
+    "footprint_plan",
     "format_points",
     "format_spans",
     "hole_family",
     "is_drilling_family",
+    "is_footprint_family",
     "machining_text",
     "mode_of",
     "normalized",
@@ -277,6 +301,7 @@ __all__ = [
     "spans_on_face",
     "system32",
     "system32_values",
+    "through_centre",
     "tip_height",
     "tooling_kind",
     "uses_depth",

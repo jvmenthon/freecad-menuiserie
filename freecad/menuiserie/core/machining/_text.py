@@ -18,6 +18,7 @@ from freecad.menuiserie.core.machining._anchor import Anchored
 from freecad.menuiserie.core.machining._cutout_params import CornerKind, Cutout, CutoutFamily
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
+from freecad.menuiserie.core.machining._footprint import Footprint
 from freecad.menuiserie.core.machining._holes import COUNTERBORE_DEPTH_MM, HoleFamily
 from freecad.menuiserie.core.machining._series import Series, SeriesKind
 from freecad.menuiserie.core.machining._shapes import ArcMode, ShapeKind, ShapeParams
@@ -135,6 +136,9 @@ _SIDES: Final = QT_TRANSLATE_NOOP("Menuiserie", "{sides} côtés")
 _FLATS: Final = QT_TRANSLATE_NOOP("Menuiserie", "sur plats {size}")
 _CHORD: Final = QT_TRANSLATE_NOOP("Menuiserie", "corde {chord}, flèche {sagitta}")
 _POINTS: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} points")
+_FOOTPRINT: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte de {names}, jeu {gap}")
+_FOOTPRINT_ALONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte, jeu {gap}")
+_AND: Final = QT_TRANSLATE_NOOP("Menuiserie", "{head} et {last}")
 _TIMES: Final = " \u00d7 "
 _DIAMETER: Final = "\u00d8"
 
@@ -323,6 +327,28 @@ def _corner_text(description: Cutout, _size: PartSize | None, translate: Transla
     return _counted(f"{noun} {sizes}", count)
 
 
+def _names_text(names: tuple[str, ...], translate: Translate) -> str:
+    """« A », « A et B » ou « A, B et C »."""
+    if len(names) < 2:
+        return "".join(names)
+    return _fill(_AND, translate, head=", ".join(names[:-1]), last=names[-1])
+
+
+def _footprint_text(description: Footprint, translate: Translate) -> str:
+    """« empreinte de Montant gauche, jeu 0,5 » ; « prof. 10 (Parement) » si elle est borgne :
+    la face ne compte que pour la mesurer."""
+    gap = _mm(description.gap)
+    if description.through:
+        names = _names_text(description.through, translate)
+        head = _fill(_FOOTPRINT, translate, names=names, gap=gap)
+    else:
+        head = _fill(_FOOTPRINT_ALONE, translate, gap=gap)
+    if description.depth == 0.0:
+        return head
+    depth = _fill(_DEPTH, translate, depth=_mm(description.depth))
+    return f"{head}, {depth} ({translate(FACE_NAMES[description.face])})"
+
+
 _CUTOUT_TEXTS: Final = {
     CutoutFamily.OPENING: _opening_text,
     CutoutFamily.EDGE_CUT: _opening_text,
@@ -333,12 +359,16 @@ _CUTOUT_TEXTS: Final = {
 
 
 def machining_text(
-    description: Drilling | Cutout, translate: Translate = str, size: PartSize | None = None
+    description: Drilling | Cutout | Footprint,
+    translate: Translate = str,
+    size: PartSize | None = None,
 ) -> str:
     """L'usinage en mots de menuisier, face nommée à la fin : « 4 trous Ø 5 prof. 12, pas 32
     (Parement) ». ``translate`` traduit chaque mot (gabarit français marqué pour lupdate) ;
     ``size`` : cotes de la pièce, pour écrire la position d'un perçage seul et le pas d'une
     série répartie entre deux marges."""
+    if isinstance(description, Footprint):
+        return _footprint_text(description, translate)
     if isinstance(description, Drilling):
         body = _drilling_text(description, size, translate)
     else:

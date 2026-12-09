@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from freecad.menuiserie import ICONS_DIR
-from tests.unit.aides import ROOT, imported_modules
+from tests.unit.aides import ROOT, hard_coded_labels, imported_modules
 from tests.unit.test_commandes_assemblages import (
     commands_of,
     init_gui_themes,
@@ -33,6 +33,7 @@ MODULES = (
     PANELS / "machining_pick.py",
     PANELS / "machining_reference.py",
     PANELS / "machining_thumbs.py",
+    PANELS / "error_label.py",
     GUI / "view_providers" / "part_machining.py",
 )
 DRILL, CUTOUT = "Menuiserie_Drill", "Menuiserie_Cutout"
@@ -67,7 +68,7 @@ def test_deux_commandes_et_leurs_textes() -> None:
 def test_commandes_enregistrees_dans_une_rubrique_usinages() -> None:
     assert registered_commands(COMMANDS) == sorted([DRILL, CUTOUT])
     themes = init_gui_themes()
-    assert themes["Usinages"] == (DRILL, CUTOUT)
+    assert themes["Usinages"] == (DRILL, CUTOUT, "Menuiserie_Footprint")
     names = list(themes)
     assert names.index("Assemblages") < names.index("Usinages") < names.index("Quincaillerie")
     assert "machining.register()" in (PACKAGE / "init_gui.py").read_text(encoding="utf-8")
@@ -163,20 +164,9 @@ def test_noms_d_objets_du_panneau() -> None:
 def test_chaine_visible_traduisible() -> None:
     """Chaque libellé du panneau passe par ``translated`` ou ``QT_TRANSLATE_NOOP`` : pas de
     ``setText`` ni de titre en français écrit en dur."""
-    for path in MODULES:
-        for node in ast.walk(tree(path)):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in {"setText", "setToolTip", "setWindowTitle", "addItem"}
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-            ):
-                assert node.args[0].value == "" or not node.args[0].value[:1].isalpha(), (
-                    path.name,
-                    node.args[0].value,
-                )
+    assert {path.name: hard_coded_labels(path) for path in MODULES} == {
+        path.name: [] for path in MODULES
+    }
 
 
 def test_dependances_gui_vers_features_vers_core() -> None:

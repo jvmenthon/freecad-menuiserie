@@ -278,7 +278,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     names = (blank.Name, post.Name, cutout.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[2])
-    assert restored.Version == 2
+    assert restored.Version == 3
     assert restored.PositionLinkU[0] == doc.getObject(names[1])
     assert restored.PositionLinkU[1] == ["Z+"]
     assert restored.WidthLink[0] == doc.getObject(names[1])
@@ -302,7 +302,7 @@ def test_usinage_de_version_1_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 2
+    assert restored.Version == 3
     assert all(name in restored.PropertiesList for name in REFERENCE_PROPERTIES)
     assert restored.PositionLinkU is None and restored.LengthGap.Value == 0.0
     doc.recompute()

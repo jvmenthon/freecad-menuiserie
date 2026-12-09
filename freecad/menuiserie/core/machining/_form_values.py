@@ -18,6 +18,7 @@ from freecad.menuiserie.core.machining._cutout_params import Corner, Cutout, Cut
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import Face, PartSize
+from freecad.menuiserie.core.machining._footprint import Footprint
 from freecad.menuiserie.core.machining._form import Mode
 from freecad.menuiserie.core.machining._form_layout import series_axis, uses_position
 from freecad.menuiserie.core.machining._presets import system32
@@ -54,6 +55,9 @@ Point = tuple[float, float, float]  # (u, v, rayon)
 GROOVE_DEPTH_MM: Final = 8.0  # profondeur d'une rainure arrêtée neuve (spécification § 4.2)
 DEFAULT_POINTS: Final[tuple[Point, ...]] = ((0.0, 0.0, 0.0), (100.0, 0.0, 0.0), (50.0, 60.0, 0.0))
 SYSTEM32_COUNT: Final = 5
+_NOT_IN_FORM: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Une empreinte se règle avec la commande « Empreinte », pas ici."
+)
 _BAD_POINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Ligne {line} des points : écrivez « u ; v » ou « u ; v ; rayon » (en mm)."
 )
@@ -116,9 +120,13 @@ def system32_values(values: Values, count: int = SYSTEM32_COUNT) -> Values:
     return {**values, **values_from_description(preset)}
 
 
-def description_of(values: Values) -> Description:
-    """Description du calcul d'après ``values`` ; ``MachiningError`` si une valeur est refusée."""
-    return description_from_values(normalized(values))
+def description_of(values: Values) -> Drilling | Cutout:
+    """Description du calcul d'après ``values`` ; ``MachiningError`` si une valeur est refusée ou
+    si ``values`` décrit une empreinte (elle a sa propre commande)."""
+    description = description_from_values(normalized(values))
+    if isinstance(description, Footprint):
+        raise MachiningError(_NOT_IN_FORM, {})
+    return description
 
 
 def check_values(values: Values, size: PartSize) -> None:

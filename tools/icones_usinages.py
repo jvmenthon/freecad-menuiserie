@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Dessins des icônes des usinages d'une pièce (ADR 0083) : commandes « Percer » et « Découper »,
-aussi icônes de l'objet Usinage dans l'arbre. Reliés à leur fichier par :data:`ICONES` dans
-``tools/generer_icones.py`` (même moteur ``tools/icones_svg.py``). Dessins choisis par jv le
-2026-12-09 (Percer B, Découper H)."""
+"""Dessins des icônes des usinages d'une pièce (ADR 0083) : commandes « Percer », « Découper » et
+« Empreinte », aussi icônes de l'objet Usinage dans l'arbre. Reliés à leur fichier par
+:data:`ICONES` dans ``tools/generer_icones.py`` (même moteur ``tools/icones_svg.py``). Dessins
+choisis par jv le 2026-12-09 (Percer B, Découper H, Empreinte G)."""
 
 from __future__ import annotations
 
@@ -62,4 +62,17 @@ def decouper() -> str:
     ]
     ic.trou(oblong)
     _contour(ic, oblong)
+    return ic.svg()
+
+
+def empreinte() -> str:
+    """Un montant de hêtre traverse une étagère de chêne ; le passage, à la forme du montant, est
+    cerné d'orange."""
+    ic = Icone("Empreinte : un montant traverse une étagère, passage à sa forme")
+    ic.boite((36, 18, -30), (16, 16, 30), "hetre")
+    _planche(ic)
+    passage = [(35, 17, 12), (53, 17, 12), (53, 35, 12), (35, 35, 12)]
+    ic.trou(passage)
+    ic.boite((36, 18, 12), (16, 16, 44), "hetre")
+    _contour(ic, passage)
     return ic.svg()

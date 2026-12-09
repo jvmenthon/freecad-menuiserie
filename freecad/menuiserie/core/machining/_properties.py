@@ -35,6 +35,11 @@ from freecad.menuiserie.core.machining._cutout_params import (
 from freecad.menuiserie.core.machining._cutouts import cutout_solids
 from freecad.menuiserie.core.machining._drilling import Drilling, drilling_solids
 from freecad.menuiserie.core.machining._faces import Face, PartSize
+from freecad.menuiserie.core.machining._footprint import (
+    DEFAULT_GAP_MM,
+    FOOTPRINT_FAMILY,
+    Footprint,
+)
 from freecad.menuiserie.core.machining._holes import HoleFamily, HoleParams
 from freecad.menuiserie.core.machining._reference import REFERENCE_DEFAULTS
 from freecad.menuiserie.core.machining._series import (
@@ -59,12 +64,16 @@ __all__ = [
     "description_from_values",
     "description_solids",
     "is_drilling_family",
+    "is_footprint_family",
     "values_from_description",
 ]
 
-Description = Drilling | Cutout
+Description = Drilling | Cutout | Footprint
 
-PROPERTY_FAMILIES: Final = tuple(family.value for family in (*HoleFamily, *CutoutFamily))
+PROPERTY_FAMILIES: Final = (
+    *(family.value for family in (*HoleFamily, *CutoutFamily)),
+    FOOTPRINT_FAMILY,  # lot U-i : ajoutée à la fin, jamais renommée
+)
 _DRILLING_FAMILIES: Final = frozenset(family.value for family in HoleFamily)
 
 
@@ -170,6 +179,11 @@ def is_drilling_family(family: str) -> bool:
     return family in _DRILLING_FAMILIES
 
 
+def is_footprint_family(family: str) -> bool:
+    """Vrai si ``family`` (valeur de ``Family``) est l'empreinte d'une pièce traversante."""
+    return family == FOOTPRINT_FAMILY
+
+
 def _read(cls: Callable[..., Any], fields: tuple[_Field, ...], values: Mapping[str, Any]) -> Any:
     """Instance de ``cls`` dont chaque champ est lu dans sa propriété."""
     return cls(**{field.attr: field.decode(values[field.prop]) for field in fields})
@@ -210,6 +224,10 @@ def description_from_values(values: Mapping[str, Any]) -> Description:
     une énumération a une valeur inconnue (document d'une version plus récente), ``MachiningError``
     si une valeur est hors bornes (``core/machining``)."""
     family = str(values["Family"])
+    if is_footprint_family(family):
+        return Footprint(
+            Face(values["Face"]), float(values["Depth"]), float(values["FootprintGap"])
+        )
     face, u, v = Face(values["Face"]), _anchored(values, "U"), _anchored(values, "V")
     if is_drilling_family(family):
         params = _read(HoleParams, _HOLE, values)
@@ -229,7 +247,7 @@ def description_from_values(values: Mapping[str, Any]) -> Description:
     )
 
 
-def _common_values(description: Description) -> dict[str, Any]:
+def _common_values(description: Drilling | Cutout) -> dict[str, Any]:
     """Valeurs des propriétés communes aux perçages et aux découpes : famille, face, cotes
     ancrées, série."""
     series = description.series
@@ -250,6 +268,13 @@ def _common_values(description: Description) -> dict[str, Any]:
 def values_from_description(description: Description) -> dict[str, Any]:
     """Valeurs des propriétés qui décrivent ``description`` (les propriétés des autres familles
     n'y figurent pas : elles gardent leur valeur)."""
+    if isinstance(description, Footprint):
+        return {
+            "Family": FOOTPRINT_FAMILY,
+            "Face": description.face.value,
+            "Depth": description.depth,
+            "FootprintGap": description.gap,
+        }
     values = _common_values(description)
     if isinstance(description, Drilling):
         return {**values, **_write(description.params, _HOLE)}
@@ -269,13 +294,17 @@ def values_from_description(description: Description) -> dict[str, Any]:
 PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
     **values_from_description(Cutout()),
     **values_from_description(Drilling()),
+    "FootprintGap": DEFAULT_GAP_MM,
     **REFERENCE_DEFAULTS,
 }
 
 
 def description_solids(size: PartSize, description: Description) -> tuple[PlanSolid, ...]:
     """Solides à retirer d'une pièce de cotes ``size`` pour ``description``, dans son repère
-    local (``MachiningError`` si l'usinage est impossible)."""
+    local (``MachiningError`` si l'usinage est impossible). Une empreinte n'en a pas ici : ses
+    solides dépendent de la position des pièces traversantes (:func:`footprint_plan`)."""
+    if isinstance(description, Footprint):
+        return ()
     if isinstance(description, Drilling):
         return drilling_solids(size, description)
     return cutout_solids(size, description)

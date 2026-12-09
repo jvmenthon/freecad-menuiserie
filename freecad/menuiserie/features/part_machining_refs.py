@@ -46,6 +46,7 @@ __all__ = [
     "apply_references",
     "check_reference_target",
     "clear_reference",
+    "forms_loop",
     "has_references",
     "parse_cache",
     "reference_of",
@@ -194,15 +195,22 @@ def _target_box(target: DocumentObject) -> PlacedBox:
     raise _LostError(translated(_DELETED))
 
 
-def _forms_loop(target: DocumentObject, machining: DocumentObject) -> bool:
-    """Vrai si ``target`` dépend de l'usinage ou de sa pièce usinée (expression, lien) : s'y
-    référer ferait une boucle."""
+def forms_loop(
+    target: DocumentObject, blank: DocumentObject | None, machining: DocumentObject | None = None
+) -> bool:
+    """Vrai si ``target`` dépend de la pièce usinée de ``blank`` ou de l'usinage ``machining``
+    (expression, lien) : s'y référer, ou le faire traverser, ferait une boucle."""
     from freecad.menuiserie.features.machined_part import machined_part_of
 
-    blank = machining.Part
     machined = None if blank is None else machined_part_of(blank)
-    names = {machining.Name, *(() if machined is None else (machined.Name,))}
+    names = {item.Name for item in (machining, machined) if item is not None}
     return any(item.Name in names for item in target.OutListRecursive)
+
+
+def _forms_loop(target: DocumentObject, machining: DocumentObject) -> bool:
+    """Vrai si ``target`` dépend de l'usinage ou de sa pièce usinée : s'y référer ferait une
+    boucle."""
+    return forms_loop(target, machining.Part, machining)
 
 
 def _spans(

@@ -195,10 +195,9 @@ et les faces de son enveloppe (ADR 0008, 0049). Trois usages, tous dans ce jalon
    3 maquettes et 3 icônes avant le code. En interne, même objet `PartMachining` (famille
    `footprint`) et même liste de la pièce usinée. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
    côté) qui suit le montant s'il bouge, grossit ou penche ; le montant n'est pas touché.
-   Calcul : intersection du solide de la brute référencée (sa boîte, ou sa forme pour une pièce
-   en bois), grossi du jeu, avec la boîte de la pièce usinée, dans le repère local. Pièces qui
-   ne se touchent plus : avertissement, découpe vide. Cible : une pièce seulement, pas un
-   ensemble.
+   Calcul : intersection de la **boîte** de la brute référencée, grossie du jeu, avec la boîte
+   de la pièce usinée, dans le repère local (choix du lot U-i, voir plus bas). Pièces qui ne se
+   touchent plus : avertissement, découpe vide. Cible : une pièce seulement, pas un ensemble.
 
 Règles :
 
@@ -293,6 +292,59 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
    vrillée) ; contour qui se recoupe refusé (message, dernière forme valide gardée) ; pièce
    en bois de forme libre : on modifie son esquisse dans Sketcher, pas de poignées (lot U-f).
 
+**Choix du lot U-i** (développeur, 2026-12-09, à contester) :
+
+- **Propriétés** (`PartMachining` `Version` 3, ajoutées à la migration depuis la version 2, vides ;
+  famille `footprint` ajoutée à la fin de `Family`) : `ThroughParts`, `FootprintGap`, `ThroughCount`
+  et, déjà là, `Face` et `Depth` (0 : débouchant).
+- **`ThroughParts` = `App::PropertyLinkListGlobal`** (liste, pas `LinkSubGlobal`) : une empreinte a
+  plusieurs pièces traversantes (jv) et la désignation se fait toujours par la pièce entière, jamais
+  par une face (aucun code de face à porter, donc pas de sous-élément). Globale, comme les
+  références du lot U-b2 : une pièce rangée dans un autre Std Part reste liable. Les liens vont à
+  la **brute** ; jamais à la pièce usinée de la traversante (sinon boucle quand deux pièces
+  s'empreintent : A découpée pour B et B pour A ne forme aucun cycle, vérifié en intégration).
+- **`FootprintGap`** (`App::PropertyDistance`, 0,5 mm, de 0 à 20 mm) : jeu tout autour, sur les six
+  faces de la boîte. **`ThroughCount`** (masquée, lecture seule) : nombre de pièces posées par
+  l'API ; FreeCAD retire de la liste une pièce supprimée, ce nombre seul dit qu'elle manquait.
+- **Calcul du jeu : boîte de la brute grossie, pas offset de forme.** La découpe est, pour chaque
+  pièce traversante, un polyèdre convexe en Python pur (`core/machining/_footprint.py`) : la boîte de
+  la pièce à découper (limitée en profondeur si l'empreinte est borgne, dépassant de 0,01 mm hors
+  des faces comme les perçages) coupée par les six plans de la boîte de la traversante grossie du
+  jeu. C'est exact pour une pièce brute rectangulaire (l'offset d'une boîte à angles vifs est une
+  boîte plus grande), il suit tout placement (rotation, biais), il entre dans la chaîne des
+  `PlanSolid` (clé du cache de formes, aucune forme OCC en entrée) et il n'a aucune booléenne
+  supplémentaire à rendre robuste. Limite : une pièce en bois dessinée (forme libre) est lue par sa
+  boîte d'encombrement, pas par sa forme réelle ; son contour réel (offset 2D de l'empreinte
+  projetée) reste à faire avec le lot U-f (faces natives).
+- **Pièces qui se touchent** : la boîte **sans jeu** de la traversante doit recouvrir la pièce
+  d'une épaisseur d'au moins 0,01 mm ; un simple contact, ou une pièce rendue voisine par le jeu
+  seul, ne découpe rien. Sinon : avertissement « ne se touchent plus », pas d'erreur.
+- **Profondeur** : 0 débouchant ; sinon mesurée depuis `Face`, que l'API choisit à la création du
+  côté de la première pièce traversante (la face dont l'axe est celui où son centre dépasse le plus
+  de la boîte de la pièce, `Z+` si le centre est dedans) ; plus profonde que l'épaisseur traversée :
+  débouchant. Le panneau ne montre pas la face.
+- **Refus** : la pièce découpée elle-même (brute ou usinée), un ensemble ou tout ce qui n'est pas une
+  pièce de bois, une pièce d'un autre document, une pièce qui dépend de la pièce usinée ou de
+  l'usinage (`OutListRecursive`), zéro ou plus de vingt pièces traversantes, jeu hors de 0 à 20 mm,
+  profondeur négative. Une boucle apparue plus tard (expression ajoutée après coup) : la pièce est
+  ignorée et avertie.
+- **Avertissements** (vue rapport, jamais une erreur) : pièce qui ne touche plus, pièce perdue
+  (supprimée : `ThroughCount` > liste ; cotes illisibles), pièce en boucle.
+- **Plan de pièce et débit** : « empreinte de Montant gauche, jeu 0,5 » (« A, B et C » pour
+  plusieurs ; « prof. 10 (Parement) » si elle est borgne) ; le résumé du débit compte une
+  empreinte par pièce traversante (« 2 empreintes »).
+- **Panneau** (maquette F) : trois étapes numérotées dans un seul panneau ; « Pièces traversantes »
+  (le terme retenu par jv, la maquette disait « Pièce qui passe »). Une pastille ✕ par pièce
+  traversante la retire (la maquette montrait ✓). Avec une seule pièce sélectionnée, l'usinage est
+  créé au premier clic sur une pièce dans la vue 3D, « OK » grisé avant. Le choix de la face de la
+  profondeur n'est pas dans le panneau.
+- **Commande** : `Menuiserie_Footprint`, rubrique Usinages, active avec au moins une pièce de bois
+  sélectionnée ; double-clic sur une empreinte : ce panneau. La vignette grisée « Empreinte » du
+  panneau « Découper » est retirée (elle faisait doublon).
+- **Limite connue** : comme pour les références (§ 5 bis), déplacer le Std Part d'une pièce
+  traversante rangée ailleurs que la pièce découpée ne relance pas le calcul tout seul ; un recalcul
+  forcé (Ctrl + Maj + R) le rattrape.
+
 ## 6. Modèle (ADR 0083)
 
 - **Objet `PartMachining`** (`Part::FeaturePython`, type `Menuiserie::PartMachining`, nom affiché
@@ -320,8 +372,9 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
 
 ## 7. Interface
 
-Deux commandes dans une rubrique « Usinages » de la barre et du menu : **Percer** et **Découper**
-(icônes à choisir, 3 propositions). Parcours :
+Trois commandes dans une rubrique « Usinages » de la barre et du menu : **Percer**, **Découper** et
+**Empreinte** (lot U-i : l'empreinte d'une autre pièce a sa propre commande, § 5 bis ; icônes choisies
+par jv). Parcours :
 
 1. sélectionner une face de la pièce dans la vue 3D (ou la pièce : face `Z+` par défaut) ; la
    face cliquée est traduite en code local par sa normale dans le repère de la pièce (face non
@@ -394,7 +447,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
 | **U-b2** (fait) | références à une pièce ou un ensemble : position et taille (§ 5 bis) | U-b, U-c |
-| **U-i** | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) | U-c |
+| **U-i** (fait) | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) | U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |

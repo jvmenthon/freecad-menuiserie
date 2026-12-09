@@ -12,7 +12,8 @@ assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 m
 (``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance), et
 les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 mm) et « Découper »
 (``panneau-decouper.png`` : triangle de 160 x 80 mm à 100 mm du début) ouverts sur une planche
-de 600 x 400 x 18 mm, aperçu visible.
+de 600 x 400 x 18 mm, aperçu visible, et le panneau « Empreinte » (``panneau-empreinte.png`` : un
+montant de 45 x 45 mm qui traverse une étagère de 600 x 400 x 18 mm, trou de 46 x 46 mm).
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -392,6 +393,42 @@ def capturer_percer_et_decouper(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def capturer_empreinte(dossier: Path) -> None:
+    """Document « Empreinte » : une étagère de 600 x 400 x 18 mm et un montant de 45 x 45 x 700 mm
+    qui la traverse ; les deux pièces sélectionnées, « Empreinte » lancée (``panneau-empreinte.png``
+    : les trois étapes, jeu de 0,5 mm, débouchant, trou de 46 x 46 mm visible) ; fenêtre complète
+    avec le panneau et l'aperçu. Le panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+
+    doc = App.newDocument("Empreinte")
+    etagere = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Etagere", doc=doc)
+    etagere.Label = "Étagère 2"
+    montant = api.make_wood_part(45.0, 45.0, 700.0, "chene", mark="Montant", doc=doc)
+    montant.Label = "Montant gauche"
+    montant.Placement.Base = App.Vector(277.5, 177.5, -300.0)
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(etagere)
+    Gui.Selection.addSelection(montant)
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_Footprint").run()
+    Gui.updateGui()
+    volet = volet_des_taches(fenetre)
+    if volet.findChild(QtWidgets.QWidget, "FootprintTaskPanel") is None:
+        raise RuntimeError("panneau « Empreinte » non ouvert")
+    Gui.updateGui()
+    vue.fitAll()
+    fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / "panneau-empreinte.png"))
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
 def construire_gros_plan() -> None:
     """Document « Texture » : deux planches quadrillées, fil en long puis en travers."""
     from freecad.menuiserie import api
@@ -646,6 +683,7 @@ def main() -> None:
             capturer_fermer_le_caisson(dossier)
             capturer_reparer_les_assemblages(dossier)
             capturer_percer_et_decouper(dossier)
+            capturer_empreinte(dossier)
             construire_gros_plan()
             capturer_gros_plan(dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

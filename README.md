@@ -159,6 +159,22 @@ la vue rapport et la pièce est calculée sans lui. Depuis un script : `api.make
 api.Drilling(...))` et `api.make_cutout(piece, api.Cutout(...))` (une transaction annulable chacun),
 `api.set_machining` et `api.remove_machining`.
 
+### Empreinte d'une pièce traversante
+
+Pour qu'un montant, un tube ou une traverse passe à travers une étagère, sélectionnez **la pièce à
+découper puis la ou les pièces traversantes** (ou la seule pièce à découper), puis **Empreinte**
+(rubrique *Usinages*). Le panneau a trois étapes numérotées : ① la pièce à découper, ② les pièces
+traversantes (avec une seule pièce sélectionnée, cliquez la pièce traversante dans la vue 3D ;
+Ctrl + clic en ajoute une autre, la pastille ✕ la retire), ③ les réglages : le **jeu** tout autour
+(0,5 mm par défaut) et la profondeur (**Débouchant**, ou une profondeur mesurée depuis la face du
+côté de la pièce traversante). Le trou prend la forme de la pièce traversante, jeu compris (un
+montant de 45 x 45 donne un trou de 46 x 46), même penchée ; il **suit** la pièce traversante quand
+elle bouge ou change de cotes, et elle n'est pas touchée. Deux pièces qui ne se touchent plus, ou une
+pièce traversante supprimée : un avertissement dans la vue rapport, jamais une erreur. Une pièce
+traversante qui dépend de la pièce découpée, ou la pièce découpée elle-même, est refusée. Le plan
+de la pièce écrit « empreinte de Montant gauche, jeu 0,5 » et le débit compte les empreintes. Depuis
+un script : `api.make_footprint(etagere, [montant], gap=0.5, depth=0)` et `api.set_footprint`.
+
 ## Définir une distance
 
 Sélectionnez **deux éléments** (face, arête ou sommet) de **deux objets différents**, dans la vue

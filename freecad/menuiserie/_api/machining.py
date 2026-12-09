@@ -7,16 +7,26 @@ Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Final
 
 import FreeCAD as App
 
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.machining import Cutout, Description, Drilling, Face, Slot
+from freecad.menuiserie.core.machining import (
+    DEFAULT_GAP_MM,
+    Cutout,
+    Description,
+    Drilling,
+    Face,
+    Footprint,
+    Slot,
+)
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machined_part import machined_part_of
+from freecad.menuiserie.features.part_machining import is_footprint
 from freecad.menuiserie.features.part_machining_create import (
     check_creation,
     check_update,
@@ -26,6 +36,13 @@ from freecad.menuiserie.features.part_machining_create import (
 )
 from freecad.menuiserie.features.part_machining_create import (
     remove_machining as _remove_machining,
+)
+from freecad.menuiserie.features.part_machining_footprint import (
+    FOOTPRINT_LABEL,
+    check_through_parts,
+    set_through_parts,
+    suggested_face,
+    through_parts_of,
 )
 from freecad.menuiserie.features.part_machining_refs import (
     MachiningReference,
@@ -42,14 +59,21 @@ __all__ = [
     "machinings_of",
     "make_cutout",
     "make_drilling",
+    "make_footprint",
     "remove_machining",
+    "set_footprint",
     "set_machining",
     "set_machining_reference",
+    "through_parts",
 ]
 
 _DRILL_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Percer")
 _CUT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Découper")
 _EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
+_FOOTPRINT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")
+_NOT_A_FOOTPRINT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "« {label} » n'est pas une empreinte : set_footprint ne règle que les empreintes."
+)
 _REFERENCE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Référence de l'usinage")
 _REMOVE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Supprimer l'usinage")
 _NOT_A_DRILLING: Final = QT_TRANSLATE_NOOP(
@@ -92,6 +116,81 @@ def make_cutout(
     if not isinstance(chosen, Cutout):
         raise TypeError(translated(_NOT_A_CUTOUT, {"type": type(chosen).__name__}))
     return _make(part, chosen, _CUT_TRANSACTION, transaction)
+
+
+def make_footprint(
+    part: DocumentObject,
+    through_parts: Iterable[DocumentObject],
+    gap: float = DEFAULT_GAP_MM,
+    depth: float = 0.0,
+    *,
+    transaction: bool = True,
+) -> DocumentObject:
+    """Découpe dans la pièce de bois ``part`` (brute ou usinée) l'empreinte des pièces
+    ``through_parts`` (spécification § 5 bis) : crée un objet « Usinage » de famille
+    ``footprint``, l'ajoute à ``Machinings`` de sa pièce usinée (créée si besoin) et recalcule le
+    document. La découpe est l'intersection de la boîte de chaque pièce traversante, grossie de
+    ``gap`` mm sur ses six faces, avec la pièce ; elle suit leur position et leurs cotes. ``depth``
+    (0 : débouchant) borne la profondeur, mesurée depuis la face de ``part`` du côté de la première
+    pièce traversante. Les pièces traversantes ne sont pas touchées ; une pièce usinée est lue par
+    sa brute. Renvoie l'usinage.
+
+    ``TypeError`` ou ``ValueError`` traduites, avant toute création, si ``part`` ou une pièce
+    traversante n'est pas une pièce de bois (un ensemble n'est pas permis), si une pièce traversante
+    est ``part`` elle-même, vient d'un autre document ou dépend de ``part`` usinée (boucle), s'il y
+    en a moins d'une ou plus de vingt, si ``gap`` n'est pas de 0 à 20 mm, si ``depth`` est négative
+    ou si ``part`` porte déjà 500 usinages. Transaction « Empreinte » ; avec ``transaction=False``
+    c'est à l'appelant de l'ouvrir et de la valider."""
+    blanks = check_through_parts(part, through_parts)
+    face = suggested_face(part, blanks[0])
+    description = Footprint(face, depth, gap)
+    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    with undoable(doc, _FOOTPRINT_TRANSACTION, own=transaction):
+        machining = create_machining(part, description)
+        machining.Label = translated(FOOTPRINT_LABEL)
+        set_through_parts(machining, blanks)
+        _show(machining)
+    return machining
+
+
+def set_footprint(
+    machining: DocumentObject,
+    *,
+    through_parts: Iterable[DocumentObject] | None = None,
+    gap: float | None = None,
+    depth: float | None = None,
+    transaction: bool = True,
+) -> None:
+    """Règle l'empreinte ``machining`` : pièces traversantes remplacées par ``through_parts``,
+    ``gap`` et ``depth`` si donnés (les autres réglages restent). Mêmes refus que
+    :func:`make_footprint`, avant toute écriture ; ``TypeError`` si ``machining`` n'est pas une
+    empreinte. Même transaction que :func:`set_machining`."""
+    if not is_footprint(machining):
+        raise TypeError(translated(_NOT_A_FOOTPRINT, {"label": machining.Label}))
+    blanks = (
+        None
+        if through_parts is None
+        else check_through_parts(machining.Part, through_parts, machining)
+    )
+    current = through_parts_of(machining)
+    values = Footprint(
+        Face(machining.Face),
+        machining.Depth.Value if depth is None else depth,
+        machining.FootprintGap.Value if gap is None else gap,
+    )
+    if blanks is not None and blanks != current:
+        values = Footprint(suggested_face(machining.Part, blanks[0]), values.depth, values.gap)
+    check_update(machining, values)  # refus avant d'ouvrir la transaction
+    with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
+        update_machining(machining, values)
+        if blanks is not None:
+            set_through_parts(machining, blanks)
+
+
+def through_parts(machining: DocumentObject) -> list[DocumentObject]:
+    """Pièces brutes traversantes de l'empreinte ``machining`` qui existent encore, dans l'ordre
+    de la liste (vide pour un usinage qui n'est pas une empreinte)."""
+    return through_parts_of(machining) if is_footprint(machining) else []
 
 
 def _make(

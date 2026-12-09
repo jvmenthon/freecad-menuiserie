@@ -2,8 +2,8 @@
 """Usinages de la pièce seule (perçages, découpes) pour le tableau des usinages du plan de pièce.
 
 Un usinage de l'objet « Usinage » (ADR 0083) n'est pas un assemblage : il n'a ni plan de formes
-à mesurer ni autre pièce, sa description (:class:`Drilling` ou :class:`Cutout`) dit tout. La
-ligne est donc écrite d'après elle, en mots de menuisier, sur sa face nommée : un trou lamé ou
+à mesurer ni autre pièce, sa description (``Drilling``, ``Cutout`` ou ``Footprint``) dit tout.
+La ligne est donc écrite d'après elle, en mots de menuisier, sur sa face nommée : un trou lamé ou
 fraisé (plusieurs formes) et une série font une seule ligne.
 """
 
@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from freecad.menuiserie.core.drawing._joint_notes import NoteLine
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.machining import Cutout, Drilling, PartSize, machining_text
+from freecad.menuiserie.core.machining import Description, PartSize, machining_text
 
 __all__ = ["tooling_line"]
 
@@ -23,7 +23,7 @@ _PLAIN = QT_TRANSLATE_NOOP("Menuiserie", "{text}")
 
 def tooling_line(
     label: str,
-    description: Drilling | Cutout,
+    description: Description,
     size: PartSize,
     translate: Callable[[str], str] = str,
 ) -> NoteLine:

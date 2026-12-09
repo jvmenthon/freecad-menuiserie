@@ -24,7 +24,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
-    Description,
+    Cutout,
     Drilling,
     Mode,
     Slot,
@@ -172,7 +172,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
     def _write(self, values: dict[str, Any]) -> None:
         """``values`` écrites dans chaque usinage du panneau, par l'API."""
         with translated_errors():
-            description: Description = description_of(values)
+            description: Drilling | Cutout = description_of(values)
         for obj in self.machinings():
             api.set_machining(obj, description, transaction=False)
             self._write_gaps(obj, values)

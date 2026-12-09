@@ -64,8 +64,7 @@ class FakeFurniture:
         return self.std_part
 
 
-@pytest.fixture
-def refs(
+def install_refs(
     workbench: SimpleNamespace,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[SimpleNamespace]:
@@ -81,6 +80,15 @@ def refs(
     machined = SimpleNamespace(Name="Machined")
     monkeypatch.setattr(workbench.machined_part, "machined_part_of", lambda _blank: machined)
     yield SimpleNamespace(module=module, machined=machined, workbench=workbench)
+
+
+@pytest.fixture
+def refs(
+    workbench: SimpleNamespace,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[SimpleNamespace]:
+    """Module des références et doublures de pièces (:func:`install_refs`)."""
+    yield from install_refs(workbench, monkeypatch)
 
 
 def usinage(refs: SimpleNamespace, host: FakePart, **values: Any) -> Any:

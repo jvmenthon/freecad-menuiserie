@@ -14,6 +14,7 @@ propriétés sont écrits dans les documents ; ils ne changent jamais.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any, ClassVar, Final
 
 import FreeCAD as App
@@ -25,16 +26,23 @@ from freecad.menuiserie.core.machining import (
     PROPERTY_CHOICES,
     PROPERTY_DEFAULTS,
     Description,
+    Footprint,
     PartSize,
     description_from_values,
     description_solids,
     is_drilling_family,
+    is_footprint_family,
     values_from_description,
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.part_machining_footprint import (
+    read_footprint,
+    report_footprint,
+    through_labels,
+)
 from freecad.menuiserie.features.part_machining_refs import (
     apply_references,
     has_references,
@@ -57,6 +65,7 @@ __all__ = [
     "description_of_machining",
     "effective_values",
     "is_drilling",
+    "is_footprint",
     "is_part_machining",
     "machining_solids",
     "read_values",
@@ -104,6 +113,7 @@ class PartMachining(StatelessProxy):
         remember_references(obj, resolution)
         try:
             machining_solids(obj)
+            _report_footprint(obj)
         except ValueError as error:
             label = quoted_value(obj.Label)
             report_warning(translated(_IGNORED, {"label": label, "message": str(error)}))
@@ -116,8 +126,13 @@ def is_part_machining(obj: object) -> bool:
 
 
 def is_drilling(obj: DocumentObject) -> bool:
-    """Vrai si l'usinage ``obj`` est un perçage, faux si c'est une découpe."""
+    """Vrai si l'usinage ``obj`` est un perçage, faux si c'est une découpe ou une empreinte."""
     return is_drilling_family(obj.Family)
+
+
+def is_footprint(obj: DocumentObject) -> bool:
+    """Vrai si l'usinage ``obj`` est l'empreinte de pièces traversantes."""
+    return is_footprint_family(obj.Family)
 
 
 def _plain(value: Any) -> Any:
@@ -174,7 +189,10 @@ def description_of_machining(obj: DocumentObject) -> Description:
     si une valeur est refusée."""
     values = effective_values(obj)
     with translated_errors():
-        return description_from_values(values)
+        description = description_from_values(values)
+    if isinstance(description, Footprint):
+        return replace(description, through=through_labels(obj))
+    return description
 
 
 def referenced_description(obj: DocumentObject, description: Description) -> Description:
@@ -191,16 +209,33 @@ def referenced_description(obj: DocumentObject, description: Description) -> Des
         return description_from_values(apply_references(obj, values, size))
 
 
+def _part_size(part: DocumentObject) -> PartSize:
+    """Cotes de la pièce de bois ``part`` ; ``ValueError`` traduite si elles sont invalides."""
+    with translated_errors():
+        dimensions = dimensions_of(part)
+        return PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+
+
+def _report_footprint(obj: DocumentObject) -> None:
+    """Empreinte : une pièce traversante perdue, en boucle ou qui ne touche plus la pièce
+    avertit (jamais une erreur)."""
+    description = description_of_machining(obj)
+    if isinstance(description, Footprint):
+        report_footprint(obj, read_footprint(obj, _part_size(obj.Part), description))
+
+
 def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
     """Solides que l'usinage ``obj`` retire de sa pièce, dans le repère local de celle-ci.
     ``ValueError`` traduite si la pièce manque ou si l'usinage est impossible (valeur refusée,
-    entièrement hors de la pièce)."""
+    entièrement hors de la pièce). Une empreinte dont aucune pièce traversante ne touche plus la
+    pièce n'a aucun solide : ce n'est pas une impossibilité (avertissement de ``execute``)."""
     part = obj.Part
     if part is None:
         raise ValueError(translated(_NO_PART))
-    with translated_errors():
-        dimensions = dimensions_of(part)
-        size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+    size = _part_size(part)
     values = effective_values(obj, size)
     with translated_errors():
-        return description_solids(size, description_from_values(values))
+        description = description_from_values(values)
+        if isinstance(description, Footprint):
+            return read_footprint(obj, size, description).plan.solids
+        return description_solids(size, description)

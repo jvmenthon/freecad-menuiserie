@@ -55,6 +55,14 @@ def test_pluriels_et_ordre_des_genres_independants_de_l_ordre_donne() -> None:
     assert machinings_remark(line, str) == "usinages : 4 trous, 1 encoche, 2 rainures"  # type: ignore[arg-type]
 
 
+def test_empreintes_comptees_en_dernier_dans_le_resume() -> None:
+    """Lot U-i : une empreinte par pièce traversante, après les coins traités."""
+    line = first_line(MachiningCount(ToolingKind.FOOTPRINT, 2), MachiningCount(ToolingKind.HOLE, 1))
+    assert machinings_remark(line, str) == "usinages : 1 trou, 2 empreintes"  # type: ignore[arg-type]
+    single = first_line(MachiningCount(ToolingKind.FOOTPRINT, 1))
+    assert machinings_remark(single, str) == "usinages : 1 empreinte"  # type: ignore[arg-type]
+
+
 def test_sans_usinage_pas_de_mention() -> None:
     line = first_line()
     assert machinings_remark(line, str) == ""  # type: ignore[arg-type]

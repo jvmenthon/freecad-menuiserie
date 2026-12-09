@@ -86,6 +86,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             (
                 "Menuiserie_Drill",  # percer (ADR 0083, U-d)
                 "Menuiserie_Cutout",  # découper
+                "Menuiserie_Footprint",  # empreinte d'une pièce traversante (U-i)
             ),
         ),
         (
@@ -179,6 +180,9 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         from freecad.menuiserie.gui.commands import machining  # percer et découper (U-d)
 
         machining.register()
+        from freecad.menuiserie.gui.commands import footprint  # empreinte (U-i)
+
+        footprint.register()
         from freecad.menuiserie.gui.commands import repeat  # répétition de pièces (R-c)
 
         repeat.register()

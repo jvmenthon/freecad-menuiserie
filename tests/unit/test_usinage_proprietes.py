@@ -170,8 +170,9 @@ def test_familles_figees_dans_l_ordre() -> None:
         "edge_cut",
         "groove",
         "corner",
+        "footprint",
     )
-    assert [is_drilling_family(family) for family in PROPERTY_FAMILIES] == [True] * 3 + [False] * 5
+    assert [is_drilling_family(family) for family in PROPERTY_FAMILIES] == [True] * 3 + [False] * 6
 
 
 def test_enumerations_figees() -> None:

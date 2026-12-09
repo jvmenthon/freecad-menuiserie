@@ -156,7 +156,7 @@ jobs:
               echo "![Panneau « Réparer les assemblages »]($base/panneau-reparer-les-assemblages.png?raw=true)"
               echo
             fi
-            for panneau in percer decouper; do
+            for panneau in percer decouper empreinte; do
               if [ -f "$RUNNER_TEMP/captures/panneau-$panneau.png" ]; then
                 echo "![Panneau « $panneau »]($base/panneau-$panneau.png?raw=true)"
                 echo

@@ -65,13 +65,18 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    local. Entrée : cotes de la pièce et description de l'usinage, sans dépendance à `WoodPart`,
    pour être réutilisable dans un autre atelier.
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
-   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 2
+   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 3
    (1 : sans références ; 2 : `PositionLinkU`, `PositionLinkV`, `LengthLink`, `WidthLink`
-   en `App::PropertyLinkSubGlobal`, `LengthGap`, `WidthGap`, `ReferenceCache`, ajoutées vides à la
-   migration, lot U-b2),
+   en `App::PropertyLinkSubGlobal`, `LengthGap`, `WidthGap`, `ReferenceCache`, lot U-b2 ; 3 :
+   `ThroughParts` en `App::PropertyLinkListGlobal`, `FootprintGap`, `ThroughCount` et la famille
+   `footprint`, lot U-i ; chaque version ajoute ses propriétés vides à la migration),
    noms de propriétés et valeurs d'énumération jamais renommés. Convention figée : « 0 = valeur par
    défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
    de persistance, jamais changé).
+   **Empreinte** (lot U-i) : la famille `footprint` est un usinage comme un autre, calculé en
+   polyèdres `PlanSolid` à partir de la boîte et du `Placement` global des brutes traversantes
+   (jamais de leur pièce usinée : aucune boucle) grossie du jeu ; la forme réelle d'une pièce en
+   bois dessinée n'est pas suivie.
 
 7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
    la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des

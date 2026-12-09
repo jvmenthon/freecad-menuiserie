@@ -14,14 +14,16 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translate_text, translated
 from freecad.menuiserie.features.part_machining import LABEL
 from freecad.menuiserie.features.part_machining_create import described_machinings
+from freecad.menuiserie.features.part_machining_footprint import FOOTPRINT_LABEL
 
 __all__ = ["tooling_notes"]
 
 
 def _named(label: str) -> str:
     """Libellé d'un usinage s'il a été changé, vide pour le nom par défaut (« Usinage »,
-    « Usinage001 ») qui n'apprend rien."""
-    return "" if label.rstrip("0123456789") in (translated(LABEL), LABEL) else label
+    « Empreinte », « Usinage001 ») qui n'apprend rien."""
+    defaults = (LABEL, translated(LABEL), FOOTPRINT_LABEL, translated(FOOTPRINT_LABEL))
+    return "" if label.rstrip("0123456789") in defaults else label
 
 
 def tooling_notes(blank: DocumentObject, size: tuple[float, float, float]) -> list[NoteLine]:

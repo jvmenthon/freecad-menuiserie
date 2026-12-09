@@ -94,6 +94,14 @@ face (codes du repère local de la pièce : ``Face.Z_POS`` est le parement) ::
     make_drilling(planche, system32(Face.Y_POS, count=8))  # ligne système 32
     lumiere = make_cutout(planche, Cutout())  # lumière 100 x 50 débouchante, centrée
 
+Empreinte d'une ou de plusieurs pièces traversantes (jeu 0,5 mm tout autour par défaut, profondeur
+0 : débouchant) ; elle suit les pièces traversantes, qui ne sont pas touchées ::
+
+    from freecad.menuiserie.api import make_footprint, set_footprint
+
+    empreinte = make_footprint(etagere, [montant_gauche], gap=0.5)
+    set_footprint(empreinte, through_parts=[montant_gauche, montant_droit], gap=1.0)
+
 Liste de débit (J2) ::
 
     from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
@@ -183,9 +191,12 @@ from freecad.menuiserie._api.machining import (
     machinings_of,
     make_cutout,
     make_drilling,
+    make_footprint,
     remove_machining,
+    set_footprint,
     set_machining,
     set_machining_reference,
+    through_parts,
 )
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
@@ -208,6 +219,7 @@ from freecad.menuiserie.core.machining import (
     CutoutFamily,
     Drilling,
     Face,
+    Footprint,
     GrooveParams,
     HoleFamily,
     HoleParams,
@@ -276,6 +288,7 @@ __all__ = [
     "DrawingOptions",
     "Drilling",
     "Face",
+    "Footprint",
     "GrooveParams",
     "HoleFamily",
     "HoleParams",
@@ -338,6 +351,7 @@ __all__ = [
     "make_drilling",
     "make_exploded_drawing",
     "make_foot",
+    "make_footprint",
     "make_furniture",
     "make_half_lap",
     "make_loose_tenons",
@@ -369,12 +383,14 @@ __all__ = [
     "set_distance",
     "set_edge_distance",
     "set_edge_profile",
+    "set_footprint",
     "set_furniture_material",
     "set_machining",
     "set_machining_reference",
     "set_member_options",
     "slide_shortfall",
     "system32",
+    "through_parts",
     "unlock_and_resize",
     "unlock_and_set_thickness",
 ]

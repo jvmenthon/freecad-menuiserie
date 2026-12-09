@@ -44,10 +44,10 @@ def selected_parts() -> list[DocumentObject]:
 
 
 class MachiningCommand(TransactionCommand):
-    """Base de « Percer » et « Découper » : le mode choisit le panneau (Template Method sur
-    ``TransactionCommand``)."""
+    """Base de « Percer », « Découper » et « Empreinte » : le mode choisit le panneau (Template
+    Method sur ``TransactionCommand`` : une sous-classe peut redéfinir :meth:`open_panel`)."""
 
-    MODE: ClassVar[Mode]
+    MODE: ClassVar[Mode]  # sans objet pour une sous-classe qui redéfinit ``open_panel``
     PREREQUISITE = hints.MACHINING
 
     def IsActive(self) -> bool:
@@ -65,11 +65,15 @@ class MachiningCommand(TransactionCommand):
         parts = selected_parts()
         if not parts:
             return
-        parts[0].Document.openTransaction(translated(CREATE_TRANSACTIONS[self.MODE]))
+        parts[0].Document.openTransaction(translated(self.TRANSACTION))
         try:
-            show_panel(self.MODE, parts)
+            self.open_panel(parts)
         except (TypeError, ValueError) as error:  # transaction déjà abandonnée par show_panel
             report_refusal(str(error))
+
+    def open_panel(self, parts: list[DocumentObject]) -> None:
+        """Panneau du mode de la commande, ouvert sur ``parts``."""
+        show_panel(self.MODE, parts)
 
 
 class DrillCommand(MachiningCommand):

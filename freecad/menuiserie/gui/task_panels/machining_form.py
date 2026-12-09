@@ -37,6 +37,7 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
+from freecad.menuiserie.gui.task_panels.error_label import error_label
 from freecad.menuiserie.gui.task_panels.machining_fields import (
     Binder,
     Callback,
@@ -45,12 +46,7 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
 )
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
-from freecad.menuiserie.gui.task_panels.machining_thumbs import (
-    FOOTPRINT,
-    ICON_SIZE,
-    SKETCH,
-    shape_icon,
-)
+from freecad.menuiserie.gui.task_panels.machining_thumbs import ICON_SIZE, SKETCH, shape_icon
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
@@ -78,7 +74,6 @@ _LEGEND: Final = QT_TRANSLATE_NOOP(
 )
 _COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 _THUMB_HEIGHT: Final = ICON_SIZE + 22
-_ERROR_STYLE: Final = "color: #c0392b;"
 
 
 def _place_thumb(grid: QtGui.QGridLayout, button: Widget, index: int, shaped: int) -> None:
@@ -136,11 +131,7 @@ class MachiningForm:
         legend.setWordWrap(True)
         legend.setEnabled(False)
         layout.addWidget(legend)
-        self.message = QtGui.QLabel()
-        self.message.setObjectName("messageLabel")
-        self.message.setWordWrap(True)
-        self.message.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        self.message.setStyleSheet(_ERROR_STYLE)
+        self.message = error_label()
         layout.addWidget(self.message)
         layout.addStretch(1)
         self.load(self._values)
@@ -159,19 +150,17 @@ class MachiningForm:
         layout.addLayout(row)
 
     def _shape_box(self, layout: QtGui.QVBoxLayout) -> QtGui.QGroupBox:
-        """Vignettes de forme (« Forme ») ; esquisse et empreinte sont grisées (lots à venir)."""
+        """Vignettes de forme (« Forme ») ; l'esquisse est grisée (lot à venir). L'empreinte d'une
+        autre pièce a sa propre commande « Empreinte »."""
         box = QtGui.QGroupBox(translated(_SHAPE))
         grid = QtGui.QGridLayout(box)
         grid.setContentsMargins(4, 4, 4, 4)
         grid.setSpacing(4)
         group = QtGui.QButtonGroup(box)
-        later = (
-            (SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),
-            (FOOTPRINT, QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")),
-        )
+        later = ((SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),)
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
             button = self._thumb(kind, text)
-            if kind in (SKETCH, FOOTPRINT):
+            if kind == SKETCH:
                 button.setEnabled(False)
                 button.setToolTip(translated(_SOON))
             else:

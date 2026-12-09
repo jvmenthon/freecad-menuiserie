@@ -13,14 +13,12 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import ShapeKind
 
-__all__ = ["FOOTPRINT", "ICON_SIZE", "SKETCH", "shape_icon"]
+__all__ = ["ICON_SIZE", "SKETCH", "shape_icon"]
 
 ICON_SIZE: Final = 32
-SKETCH: Final = "sketch"  # vignettes des lots à venir : esquisse (U-f), empreinte (U-i)
-FOOTPRINT: Final = "footprint"
+SKETCH: Final = "sketch"  # vignette du lot à venir : esquisse (U-f)
 _EDGE: Final = "#2a5f8f"
 _FILL: Final = "#cfe3f5"
-_ORANGE: Final = "#d9822b"
 
 
 def _polygon(path: QtGui.QPainterPath, points: list[tuple[float, float]]) -> None:
@@ -74,10 +72,6 @@ def _sketch(path: QtGui.QPainterPath) -> None:
     path.closeSubpath()
 
 
-def _footprint(path: QtGui.QPainterPath) -> None:
-    path.addRect(QtCore.QRectF(11, 5, 10, 22))
-
-
 _DRAWINGS: Final[dict[str, Callable[[QtGui.QPainterPath], None]]] = {
     ShapeKind.RECTANGLE.value: _rectangle,
     ShapeKind.ROUND.value: _round,
@@ -88,19 +82,18 @@ _DRAWINGS: Final[dict[str, Callable[[QtGui.QPainterPath], None]]] = {
     ShapeKind.SECTOR.value: _sector,
     ShapeKind.POINTS.value: _points,
     SKETCH: _sketch,
-    FOOTPRINT: _footprint,
 }
 
 
 def shape_icon(kind: str) -> QtGui.QIcon:
-    """Vignette de la forme ``kind`` (valeur de ``ShapeKind``, ``SKETCH`` ou ``FOOTPRINT``)."""
+    """Vignette de la forme ``kind`` (valeur de ``ShapeKind`` ou ``SKETCH``)."""
     pixmap = QtGui.QPixmap(ICON_SIZE, ICON_SIZE)
     pixmap.fill(QtCore.Qt.GlobalColor.transparent)
     path = QtGui.QPainterPath()
     _DRAWINGS[kind](path)
     painter = QtGui.QPainter(pixmap)
     painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    painter.setPen(QtGui.QPen(QtGui.QColor(_ORANGE if kind == FOOTPRINT else _EDGE), 1.5))
+    painter.setPen(QtGui.QPen(QtGui.QColor(_EDGE), 1.5))
     painter.setBrush(QtGui.QColor(_FILL))
     painter.drawPath(path)
     painter.end()
