@@ -103,7 +103,7 @@ def _points(solid: PlanSolid) -> list[Vec3]:
     if isinstance(solid, Box):
         return [solid.min, solid.max]
     if isinstance(solid, Cylinder | Cone):
-        radius = solid.radius if isinstance(solid, Cylinder) else solid.widest_radius
+        radius = solid.widest_radius
         index, sign = solid.axis.index, solid.axis.sign
         start = [solid.base.x, solid.base.y, solid.base.z]
         end = list(start)
@@ -212,7 +212,7 @@ def _hole(
         _triple(high),
         face,
         depth,
-        2.0 * (solid.widest_radius if isinstance(solid, Cone) else solid.radius),
+        2.0 * solid.widest_radius,
         (entry.x, entry.y),
     )
 

@@ -201,6 +201,11 @@ class Cylinder:
         if self.radius <= 0 or self.height <= 0:
             raise ValueError("rayon et hauteur du cylindre doivent être > 0")
 
+    @property
+    def widest_radius(self) -> float:
+        """Le rayon (même interface que :attr:`~._polyhedron.Cone.widest_radius`)."""
+        return self.radius
+
 
 @dataclass(frozen=True)
 class Prism:

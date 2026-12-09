@@ -66,7 +66,9 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    pour être réutilisable dans un autre atelier.
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
    `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 1,
-   noms de propriétés et valeurs d'énumération jamais renommés.
+   noms de propriétés et valeurs d'énumération jamais renommés. Convention figée : « 0 = valeur par
+   défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
+   de persistance, jamais changé).
 
 7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
    la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des

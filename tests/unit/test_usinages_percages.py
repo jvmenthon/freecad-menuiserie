@@ -162,7 +162,7 @@ def test_profondeur_egale_a_l_epaisseur_acceptee_et_au_dela_refusee() -> None:
 
 
 def test_profondeur_negative_refusee_et_zero_est_debouchant() -> None:
-    with pytest.raises(MachiningError, match="supérieure à 0"):
+    with pytest.raises(MachiningError, match="négative"):
         HoleParams(depth=-1.0)
     assert HoleParams(depth=0.0).through
 

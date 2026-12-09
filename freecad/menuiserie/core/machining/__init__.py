@@ -12,9 +12,15 @@ C'est une façade : elle ré-exporte l'interface publique des sous-modules, sans
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.machining._anchor import Anchor, Anchored
+from freecad.menuiserie.core.machining._anchor import MAX_OFFSET_MM, Anchor, Anchored
 from freecad.menuiserie.core.machining._drilling import OVERRUN_MM, Drilling, drilling_solids
-from freecad.menuiserie.core.machining._errors import MachiningError
+from freecad.menuiserie.core.machining._errors import (
+    DIAMETER_TOO_LARGE,
+    OFFSET_TOO_LARGE,
+    OUTSIDE_PART,
+    WIDENING_NEGATIVE,
+    MachiningError,
+)
 from freecad.menuiserie.core.machining._faces import (
     FACE_FRAMES,
     Face,
@@ -24,10 +30,14 @@ from freecad.menuiserie.core.machining._faces import (
 )
 from freecad.menuiserie.core.machining._holes import (
     COUNTERBORE_DEPTH_MM,
+    DEFAULT_COUNTERSINK_DEG,
+    DEFAULT_DIAMETER_MM,
     DRILL_POINT_DEG,
     HOLE_FAMILIES,
     MAX_COUNTERSINK_DEG,
+    MAX_DIAMETER_MM,
     MIN_COUNTERSINK_DEG,
+    MIN_COUNTERSINK_GAP_MM,
     MIN_DIAMETER_MM,
     HoleFamily,
     HoleParams,
@@ -55,19 +65,28 @@ from freecad.menuiserie.core.machining._series import (
 
 __all__ = [
     "COUNTERBORE_DEPTH_MM",
+    "DEFAULT_COUNTERSINK_DEG",
+    "DEFAULT_DIAMETER_MM",
+    "DIAMETER_TOO_LARGE",
     "DRILL_POINT_DEG",
     "FACE_FRAMES",
     "HOLE_FAMILIES",
     "MAX_COUNTERSINK_DEG",
+    "MAX_DIAMETER_MM",
+    "MAX_OFFSET_MM",
     "MAX_SERIES_ELEMENTS",
     "MIN_COUNTERSINK_DEG",
+    "MIN_COUNTERSINK_GAP_MM",
     "MIN_DIAMETER_MM",
     "MIN_WEB_MM",
+    "OFFSET_TOO_LARGE",
+    "OUTSIDE_PART",
     "OVERRUN_MM",
     "SYSTEM32_DEPTH_MM",
     "SYSTEM32_DIAMETER_MM",
     "SYSTEM32_FIRST_MM",
     "SYSTEM32_STEP_MM",
+    "WIDENING_NEGATIVE",
     "Anchor",
     "Anchored",
     "Drilling",

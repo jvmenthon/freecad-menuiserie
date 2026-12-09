@@ -34,7 +34,8 @@ OVERRUN_MM: Final = CONTACT_TOLERANCE_MM  # 0,01 mm hors des faces d'entrée et 
 @dataclass(frozen=True)
 class Drilling:
     """Un perçage (série comprise) : famille, face, cotes ancrées du premier élément sur u et v,
-    paramètres et série. Valeurs par défaut : trou Ø 8 débouchant, centré sur la face ``Z+``."""
+    paramètres et série (les paramètres de lamage et de fraisure sont ignorés pour la famille
+    ``HOLE``). Valeurs par défaut : trou Ø 8 débouchant, centré sur la face ``Z+``."""
 
     family: HoleFamily = HoleFamily.HOLE
     face: Face = Face.Z_POS
@@ -47,6 +48,8 @@ class Drilling:
 def _lengthened(segment: Segment, through: float) -> Segment:
     """``segment`` prolongé de :data:`OVERRUN_MM` hors de la face où il débouche (entrée à la
     profondeur 0, sortie à ``through``), sans changer la pente d'un cône."""
+    # ``segment.length`` > 0 : épaisseur > 0, profondeurs > 0, pointe > 0 et fraisure d'au moins
+    # 0,1 mm de plus que le trou (voir ``_holes``), donc la division est sûre.
     slope = (segment.end_radius - segment.start_radius) / segment.length
     start, end = segment.start, segment.end
     start_radius, end_radius = segment.start_radius, segment.end_radius

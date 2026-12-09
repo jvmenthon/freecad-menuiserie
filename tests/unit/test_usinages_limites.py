@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import pytest
 
 from freecad.menuiserie.core.machining import (
+    MAX_DIAMETER_MM,
+    MAX_OFFSET_MM,
     OVERRUN_MM,
     Anchor,
     Anchored,
@@ -225,22 +228,86 @@ def test_repartition_avec_marges_depassant_la_face_refusee() -> None:
         series_points(series, (Anchored(), Anchored()), (200.0, 50.0), 8.0)
 
 
-def test_pas_enorme_ne_plante_pas() -> None:
-    series = Series(SeriesKind.LINE, SeriesDirection.U, Spacing(1000, 1e308))
-    description = Drilling(series=series)
-    try:
-        solids = drilling_solids(PLATE, description)
-    except MachiningError:
-        return
-    assert all(math.isfinite(c.base.x) for c in cylinders(solids))
+def test_pas_enorme_refuse() -> None:
+    with pytest.raises(MachiningError, match="10000 mm"):
+        Spacing(1000, 1e308)
 
 
-def test_piece_enorme_et_decalage_enorme() -> None:
+def test_piece_enorme_et_decalage_au_maximum() -> None:
     big = PartSize(1e9, 1e9, 1e6)
-    (hole,) = cylinders(drilling_solids(big, Drilling(u=Anchored(Anchor.START, 1e8))))
-    assert hole.base.x == 1e8
-    with pytest.raises(MachiningError):
-        drilling_solids(PLATE, Drilling(u=Anchored(Anchor.START, 1e300)))
+    (hole,) = cylinders(drilling_solids(big, Drilling(u=Anchored(Anchor.START, MAX_OFFSET_MM))))
+    assert hole.base.x == MAX_OFFSET_MM
+
+
+def test_decalage_ancre_au_dessus_du_maximum_refuse() -> None:
+    for offset in (MAX_OFFSET_MM + 1, -MAX_OFFSET_MM - 1, 1e300):
+        with pytest.raises(MachiningError, match="dépasser"):
+            Anchored(Anchor.START, offset)
+    Anchored(Anchor.END, -MAX_OFFSET_MM)
+
+
+@pytest.mark.parametrize("field", ["step", "margin_start", "margin_end"])
+def test_pas_et_marges_au_dessus_du_maximum_refuses(field: str) -> None:
+    Spacing(2, **{field: MAX_OFFSET_MM})
+    with pytest.raises(MachiningError, match="dépasser"):
+        Spacing(2, **{field: MAX_OFFSET_MM + 0.5})
+
+
+@pytest.mark.parametrize("count", [True, 2.0, 2.5, "3", None])
+def test_nombre_d_elements_doit_etre_un_entier(count: object) -> None:
+    with pytest.raises(MachiningError, match="au moins 1"):
+        Spacing(count)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"diameter": MAX_DIAMETER_MM + 0.1},
+        {"counterbore_diameter": MAX_DIAMETER_MM + 0.1},
+        {"countersink_diameter": MAX_DIAMETER_MM + 0.1},
+    ],
+)
+def test_diametre_au_dessus_du_maximum_refuse(params: dict[str, Any]) -> None:
+    with pytest.raises(MachiningError, match="ne peut pas dépasser"):
+        HoleParams(**params)
+
+
+def test_diametre_au_maximum_accepte() -> None:
+    thick = PartSize(1000.0, 1000.0, 100.0)
+    (hole,) = cylinders(drilling_solids(thick, Drilling(params=HoleParams(MAX_DIAMETER_MM))))
+    assert hole.radius == MAX_DIAMETER_MM / 2
+
+
+@pytest.mark.parametrize("family", [HoleFamily.COUNTERBORE, HoleFamily.COUNTERSINK])
+def test_diametre_resolu_par_defaut_au_dessus_du_maximum_refuse(family: HoleFamily) -> None:
+    thick = PartSize(1000.0, 1000.0, 100.0)
+    description = Drilling(family=family, params=HoleParams(110.0, 0.0))
+    with pytest.raises(MachiningError, match="ne peut pas dépasser"):
+        drilling_solids(thick, description)
+
+
+def test_diametre_de_lamage_ou_de_fraisure_negatif_message_dedie() -> None:
+    with pytest.raises(MachiningError, match="positif ou nul"):
+        HoleParams(counterbore_diameter=-1.0)
+    with pytest.raises(MachiningError, match="positif ou nul"):
+        HoleParams(countersink_diameter=-1.0)
+
+
+def test_fraisure_a_peine_plus_large_que_le_trou_refusee() -> None:
+    thick = PartSize(600.0, 400.0, 50.0)
+    params = HoleParams(8.0, 0.0, countersink_diameter=8.05)
+    with pytest.raises(MachiningError, match=r"au moins 0\.1 mm"):
+        drilling_solids(thick, Drilling(family=HoleFamily.COUNTERSINK, params=params))
+    ok = HoleParams(8.0, 0.0, countersink_diameter=8.1)
+    assert cones(drilling_solids(thick, Drilling(family=HoleFamily.COUNTERSINK, params=ok)))
+
+
+def test_angle_de_fraisure_verifie_avant_la_profondeur() -> None:
+    description = Drilling(
+        family=HoleFamily.COUNTERSINK, params=HoleParams(8.0, 100.0, countersink_angle=5.0)
+    )
+    with pytest.raises(MachiningError, match="angle"):
+        drilling_solids(PLATE, description)
 
 
 def test_serie_tout_hors_de_la_face_refusee_sur_une_face_de_bout() -> None:

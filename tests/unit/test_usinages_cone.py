@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core._polyhedron import Cone
+from freecad.menuiserie.core._polyhedron import Cone, SlantedCylinder
 from freecad.menuiserie.core.drawing import MachiningKind, machinings
-from freecad.menuiserie.core.geometry import Axis, RigidTransform, Vec3
+from freecad.menuiserie.core.geometry import Axis, Cylinder, RigidTransform, Vec3
 from tests.unit.aides_freecad import simulated_freecad
 
 SIZE = (100.0, 80.0, 22.0)
@@ -85,3 +85,8 @@ def test_plan_de_piece_traite_le_cone_comme_un_percage() -> None:
 def test_plan_de_piece_cone_hors_matiere_ignore() -> None:
     outside = Cone(Vec3(500.0, 40.0, 22.0), Axis.Z_NEG, 5.0, 2.5, 2.5)
     assert machinings([("Fraisure", outside, MachiningKind.HOLE)], SIZE) == []
+
+
+def test_widest_radius_du_cylindre_et_du_cylindre_en_biais() -> None:
+    assert Cylinder(Vec3(0, 0, 0), Axis.of(2, 1), 3.0, 5.0).widest_radius == 3.0
+    assert SlantedCylinder(Vec3(0, 0, 0), Vec3(0, 0, 1), 2.0, 5.0).widest_radius == 2.0

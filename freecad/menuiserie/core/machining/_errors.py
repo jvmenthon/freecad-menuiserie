@@ -2,7 +2,7 @@
 """Erreurs et messages traduisibles des usinages d'une pièce (spécification § 10).
 
 Chaque message est un gabarit français marqué pour la traduction ; ``features/`` le traduit avec
-``translate(CONTEXT, error.template).format(**error.params)`` (voir :mod:`..i18n`).
+``translate("Menuiserie", error.template).format(**error.params)`` (voir :mod:`..i18n`).
 """
 
 from __future__ import annotations
@@ -20,15 +20,18 @@ __all__ = [
     "COUNTERSINK_DIAMETER",
     "DEPTH_NEGATIVE",
     "DEPTH_TOO_LARGE",
+    "DIAMETER_TOO_LARGE",
     "DIAMETER_TOO_SMALL",
     "INVALID_SIZE",
     "NOT_FINITE",
+    "OFFSET_TOO_LARGE",
     "OUTSIDE_PART",
     "SERIES_COUNT",
     "SERIES_MARGIN",
     "SERIES_STEP",
     "SERIES_TOO_LARGE",
     "TIP_TOO_LONG",
+    "WIDENING_NEGATIVE",
     "MachiningError",
     "mm_text",
     "require_finite",
@@ -39,7 +42,17 @@ DIAMETER_TOO_SMALL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le diamètre doit être d'au moins {minimum} mm."
 )
 DEPTH_NEGATIVE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "La profondeur doit être supérieure à 0 (0 : débouchant)."
+    "Menuiserie", "La profondeur ne peut pas être négative (0 : débouchant)."
+)
+WIDENING_NEGATIVE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Le diamètre du lamage ou de la fraisure doit être positif ou nul (0 : valeur par défaut).",
+)
+DIAMETER_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Le diamètre ({diameter} mm) ne peut pas dépasser {maximum} mm."
+)
+OFFSET_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les décalages, marges et pas ne peuvent pas dépasser {maximum} mm."
 )
 DEPTH_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "La profondeur ({depth} mm) dépasse l'épaisseur traversée ({through} mm)."
@@ -56,7 +69,8 @@ COUNTERBORE_DEPTH: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "La profondeur du lamage doit être inférieure à celle du trou ({depth} mm)."
 )
 COUNTERSINK_DIAMETER: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Le diamètre de la fraisure doit dépasser celui du trou ({diameter} mm)."
+    "Menuiserie",
+    "Le diamètre de la fraisure doit dépasser celui du trou ({diameter} mm) d'au moins {gap} mm.",
 )
 COUNTERSINK_ANGLE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "L'angle de la fraisure doit être compris entre {minimum}° et {maximum}°."
@@ -92,7 +106,8 @@ class MachiningError(TemplatedError):
 
 def mm_text(value: float) -> str:
     """Cote en mm pour un message : sans zéros inutiles (``8``, ``12.5``)."""
-    return f"{value:.4g}"
+    text = f"{value:.4g}"
+    return f"{value:.0f}" if "e" in text and abs(value) < 1e15 else text
 
 
 def require_finite(*values: float) -> None:

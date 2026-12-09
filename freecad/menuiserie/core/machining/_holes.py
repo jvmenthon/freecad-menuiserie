@@ -16,15 +16,33 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Final, Protocol
 
-import freecad.menuiserie.core.machining._errors as errors
-from freecad.menuiserie.core.machining._errors import MachiningError, mm_text, require_finite
+from freecad.menuiserie.core.machining._errors import (
+    COUNTERBORE_DEPTH,
+    COUNTERBORE_DIAMETER,
+    COUNTERSINK_ANGLE,
+    COUNTERSINK_DEPTH,
+    COUNTERSINK_DIAMETER,
+    DEPTH_NEGATIVE,
+    DEPTH_TOO_LARGE,
+    DIAMETER_TOO_LARGE,
+    DIAMETER_TOO_SMALL,
+    TIP_TOO_LONG,
+    WIDENING_NEGATIVE,
+    MachiningError,
+    mm_text,
+    require_finite,
+)
 
 __all__ = [
     "COUNTERBORE_DEPTH_MM",
+    "DEFAULT_COUNTERSINK_DEG",
+    "DEFAULT_DIAMETER_MM",
     "DRILL_POINT_DEG",
     "HOLE_FAMILIES",
     "MAX_COUNTERSINK_DEG",
+    "MAX_DIAMETER_MM",
     "MIN_COUNTERSINK_DEG",
+    "MIN_COUNTERSINK_GAP_MM",
     "MIN_DIAMETER_MM",
     "HoleFamily",
     "HoleParams",
@@ -35,12 +53,15 @@ __all__ = [
 ]
 
 MIN_DIAMETER_MM: Final = 1.0  # spécification § 10
+MAX_DIAMETER_MM: Final = 200.0  # diamètre du trou, du lamage et de la fraisure (spéc. § 10)
 DEFAULT_DIAMETER_MM: Final = 8.0
 DRILL_POINT_DEG: Final = 118.0  # angle de pointe d'un foret
 COUNTERBORE_DEPTH_MM: Final = 3.0  # profondeur du lamage par défaut
 DEFAULT_COUNTERSINK_DEG: Final = 90.0
 MIN_COUNTERSINK_DEG: Final = 10.0
 MAX_COUNTERSINK_DEG: Final = 170.0
+MIN_COUNTERSINK_GAP_MM: Final = 0.1  # écart minimal fraisure - trou (sinon cône dégénéré)
+_GAP_TOLERANCE_MM: Final = 1e-9
 _WIDENING: Final = 2.0  # lamage et fraisure par défaut : 2 x le diamètre du trou
 
 
@@ -52,6 +73,15 @@ class HoleFamily(str, Enum):
     COUNTERSINK = "countersink"  # trou fraisé
 
 
+def _require_diameter_allowed(diameter: float) -> None:
+    """``MachiningError`` si ``diameter`` dépasse :data:`MAX_DIAMETER_MM`."""
+    if diameter > MAX_DIAMETER_MM:
+        raise MachiningError(
+            DIAMETER_TOO_LARGE,
+            {"diameter": mm_text(diameter), "maximum": mm_text(MAX_DIAMETER_MM)},
+        )
+
+
 @dataclass(frozen=True)
 class HoleParams:
     """Paramètres d'un perçage ; chaque famille lit ceux qui la concernent.
@@ -59,7 +89,8 @@ class HoleParams:
     ``depth`` : profondeur du trou, 0 = **débouchant** (suit l'épaisseur traversée) ; ``pointed``
     : fond en pointe de foret (118°) au lieu d'un fond plat ; ``counterbore_diameter`` et
     ``counterbore_depth``, ``countersink_diameter`` : 0 = valeur par défaut (2 x le diamètre du
-    trou, 3 mm de lamage).
+    trou, 3 mm de lamage). Les paramètres de lamage et de fraisure sont ignorés par la famille
+    ``HOLE``. Convention persistée : 0 = valeur par défaut ou débouchant.
     """
 
     diameter: float = DEFAULT_DIAMETER_MM
@@ -80,11 +111,13 @@ class HoleParams:
             self.countersink_angle,
         )
         if self.diameter < MIN_DIAMETER_MM:
-            raise MachiningError(errors.DIAMETER_TOO_SMALL, {"minimum": mm_text(MIN_DIAMETER_MM)})
+            raise MachiningError(DIAMETER_TOO_SMALL, {"minimum": mm_text(MIN_DIAMETER_MM)})
         if min(self.depth, self.counterbore_depth) < 0:
-            raise MachiningError(errors.DEPTH_NEGATIVE, {})
+            raise MachiningError(DEPTH_NEGATIVE, {})
         if min(self.counterbore_diameter, self.countersink_diameter) < 0:
-            raise MachiningError(errors.DIAMETER_TOO_SMALL, {"minimum": mm_text(MIN_DIAMETER_MM)})
+            raise MachiningError(WIDENING_NEGATIVE, {})
+        for diameter in (self.diameter, self.counterbore_diameter, self.countersink_diameter):
+            _require_diameter_allowed(diameter)
 
     @property
     def through(self) -> bool:
@@ -135,7 +168,7 @@ def _hole_segments(params: HoleParams, through: float) -> tuple[tuple[Segment, .
     depth = params.depth
     if depth > through:
         raise MachiningError(
-            errors.DEPTH_TOO_LARGE, {"depth": mm_text(depth), "through": mm_text(through)}
+            DEPTH_TOO_LARGE, {"depth": mm_text(depth), "through": mm_text(through)}
         )
     shaft = Segment(0.0, depth, radius, radius)
     if not params.pointed:
@@ -143,7 +176,7 @@ def _hole_segments(params: HoleParams, through: float) -> tuple[tuple[Segment, .
     tip = tip_height(params.diameter)
     if depth + tip >= through:
         raise MachiningError(
-            errors.TIP_TOO_LONG,
+            TIP_TOO_LONG,
             {"depth": mm_text(depth), "tip": mm_text(tip), "through": mm_text(through)},
         )
     return (shaft, Segment(depth, tip, radius, 0.0)), depth
@@ -159,56 +192,82 @@ class _Plain:
         return _hole_segments(params, through)[0]
 
 
-class _Counterbore:
-    family = HoleFamily.COUNTERBORE
+class _Widened:
+    """Base du lamage et de la fraisure : un élargissement du trou à l'entrée de la face."""
 
-    @staticmethod
-    def _diameter(params: HoleParams) -> float:
-        return params.counterbore_diameter or _WIDENING * params.diameter
+    family: HoleFamily
+    _min_excess = 0.0  # écart minimal (mm) entre l'élargissement et le trou
+
+    def _explicit(self, params: HoleParams) -> float:
+        """Diamètre demandé (0 : valeur par défaut)."""
+        raise NotImplementedError
+
+    def _error(self, params: HoleParams) -> MachiningError:
+        """Erreur d'un élargissement qui ne dépasse pas assez le trou."""
+        raise NotImplementedError
+
+    def _diameter(self, params: HoleParams) -> float:
+        """Diamètre résolu, borné par :data:`MAX_DIAMETER_MM` (le défaut double le trou)."""
+        diameter = self._explicit(params) or _WIDENING * params.diameter
+        _require_diameter_allowed(diameter)
+        return diameter
 
     def footprint(self, params: HoleParams) -> float:
         return max(params.diameter, self._diameter(params))
 
+    def _checked_diameter(self, params: HoleParams) -> float:
+        """Diamètre résolu, ``MachiningError`` s'il ne dépasse pas assez celui du trou."""
+        diameter = self._diameter(params)
+        excess = diameter - params.diameter
+        if excess <= 0 or excess < self._min_excess - _GAP_TOLERANCE_MM:
+            raise self._error(params)
+        return diameter
+
+
+class _Counterbore(_Widened):
+    family = HoleFamily.COUNTERBORE
+
+    def _explicit(self, params: HoleParams) -> float:
+        return params.counterbore_diameter
+
+    def _error(self, params: HoleParams) -> MachiningError:
+        return MachiningError(COUNTERBORE_DIAMETER, {"diameter": mm_text(params.diameter)})
+
     def segments(self, params: HoleParams, through: float) -> tuple[Segment, ...]:
         hole, shaft = _hole_segments(params, through)
-        diameter = self._diameter(params)
-        if diameter <= params.diameter:
-            raise MachiningError(
-                errors.COUNTERBORE_DIAMETER, {"diameter": mm_text(params.diameter)}
-            )
+        diameter = self._checked_diameter(params)
         depth = params.counterbore_depth or COUNTERBORE_DEPTH_MM
         if depth >= shaft:
-            raise MachiningError(errors.COUNTERBORE_DEPTH, {"depth": mm_text(shaft)})
+            raise MachiningError(COUNTERBORE_DEPTH, {"depth": mm_text(shaft)})
         return (*hole, Segment(0.0, depth, diameter / 2, diameter / 2))
 
 
-class _Countersink:
+class _Countersink(_Widened):
     family = HoleFamily.COUNTERSINK
+    _min_excess = MIN_COUNTERSINK_GAP_MM
 
-    @staticmethod
-    def _diameter(params: HoleParams) -> float:
-        return params.countersink_diameter or _WIDENING * params.diameter
+    def _explicit(self, params: HoleParams) -> float:
+        return params.countersink_diameter
 
-    def footprint(self, params: HoleParams) -> float:
-        return max(params.diameter, self._diameter(params))
+    def _error(self, params: HoleParams) -> MachiningError:
+        return MachiningError(
+            COUNTERSINK_DIAMETER,
+            {"diameter": mm_text(params.diameter), "gap": mm_text(MIN_COUNTERSINK_GAP_MM)},
+        )
 
     def segments(self, params: HoleParams, through: float) -> tuple[Segment, ...]:
-        hole, shaft = _hole_segments(params, through)
-        diameter = self._diameter(params)
         angle = params.countersink_angle
         if not MIN_COUNTERSINK_DEG <= angle <= MAX_COUNTERSINK_DEG:
             raise MachiningError(
-                errors.COUNTERSINK_ANGLE,
+                COUNTERSINK_ANGLE,
                 {"minimum": mm_text(MIN_COUNTERSINK_DEG), "maximum": mm_text(MAX_COUNTERSINK_DEG)},
             )
-        if diameter <= params.diameter:
-            raise MachiningError(
-                errors.COUNTERSINK_DIAMETER, {"diameter": mm_text(params.diameter)}
-            )
+        hole, shaft = _hole_segments(params, through)
+        diameter = self._checked_diameter(params)
         depth = (diameter - params.diameter) / 2 / math.tan(math.radians(angle / 2))
         if depth >= shaft:
             raise MachiningError(
-                errors.COUNTERSINK_DEPTH, {"cone": mm_text(depth), "depth": mm_text(shaft)}
+                COUNTERSINK_DEPTH, {"cone": mm_text(depth), "depth": mm_text(shaft)}
             )
         return (*hole, Segment(0.0, depth, diameter / 2, params.diameter / 2))
 

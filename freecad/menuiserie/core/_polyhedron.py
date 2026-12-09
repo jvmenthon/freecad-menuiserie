@@ -55,6 +55,11 @@ class SlantedCylinder:
         if self.radius <= 0 or self.height <= 0 or abs(norm(self.direction) - 1.0) > 1e-6:
             raise ValueError("cylindre : rayon, hauteur > 0 et direction unitaire attendus")
 
+    @property
+    def widest_radius(self) -> float:
+        """Le rayon (même interface que :attr:`Cone.widest_radius`)."""
+        return self.radius
+
     def moved(self, transform: RigidTransform) -> SlantedCylinder:
         """Même cylindre exprimé dans un autre repère (toute rotation)."""
         return SlantedCylinder(
@@ -80,7 +85,9 @@ class Cone:
 
     def __post_init__(self) -> None:
         values = (
-            *(c for c in (self.base.x, self.base.y, self.base.z)),
+            self.base.x,
+            self.base.y,
+            self.base.z,
             self.base_radius,
             self.top_radius,
             self.height,

@@ -104,7 +104,7 @@ def test_systeme_32_preset() -> None:
 
 
 def test_systeme_32_depuis_le_chant_de_fin_le_long_de_v() -> None:
-    description = system32(Face.X_POS, 3, along=SeriesDirection.V, from_end=True)
+    description = system32(Face.X_POS, 3, along=SeriesDirection.V, start=Anchor.END)
     # face X+ : u = Y, v = Z ; le long de Z (70 mm) le troisième trou (z = -31) est entièrement
     # hors de la face : écarté, le deuxième (z = 1) est en partie hors : gardé
     assert description.v == Anchored(Anchor.END, 37.0)

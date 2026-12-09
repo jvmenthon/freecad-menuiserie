@@ -338,7 +338,9 @@ sont proposées à jv avant tout code d'interface.
 - Chemins figés : `freecad.menuiserie.features.part_machining.PartMachining` et le view provider
   correspondant ; proxy sans état ; `Version` = 1 ; noms des propriétés jamais renommés.
 - Bornes : 500 usinages par pièce, 1 000 éléments par série (temps de calcul des booléennes),
-  diamètre ≥ 1 mm, profondeur > 0 et ≤ épaisseur traversée.
+  diamètre ≥ 1 mm et ≤ 200 mm (trou, lamage, fraisure, y compris la valeur par défaut
+  résolue), décalages, marges et pas ≤ 10 000 mm, écart minimal de 0,1 mm entre fraisure et
+  trou, profondeur > 0 et ≤ épaisseur traversée.
 - Messages traduisibles (`QT_TRANSLATE_NOOP`), textes courts.
 - Tests : unitaires (`core/machining`), intégration FreeCAD 1.1 (forme, réouverture, migration
   `MachinedPart` v2 → v3), QTest du panneau (ADR 0059), captures en CI.

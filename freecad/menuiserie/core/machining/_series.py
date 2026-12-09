@@ -22,8 +22,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Final
 
-from freecad.menuiserie.core.machining._anchor import Anchor, Anchored
+from freecad.menuiserie.core.machining._anchor import MAX_OFFSET_MM, Anchor, Anchored
 from freecad.menuiserie.core.machining._errors import (
+    OFFSET_TOO_LARGE,
     SERIES_COUNT,
     SERIES_MARGIN,
     SERIES_STEP,
@@ -74,10 +75,16 @@ class Spacing:
 
     def __post_init__(self) -> None:
         require_finite(self.step, self.margin_start, self.margin_end)
-        if not 1 <= self.count <= MAX_SERIES_ELEMENTS:
+        if (
+            not isinstance(self.count, int)
+            or isinstance(self.count, bool)
+            or not 1 <= self.count <= MAX_SERIES_ELEMENTS
+        ):
             raise MachiningError(SERIES_COUNT, {"maximum": str(MAX_SERIES_ELEMENTS)})
         if min(self.step, self.margin_start, self.margin_end) < 0:
             raise MachiningError(SERIES_MARGIN, {})
+        if max(self.step, self.margin_start, self.margin_end) > MAX_OFFSET_MM:
+            raise MachiningError(OFFSET_TOO_LARGE, {"maximum": mm_text(MAX_OFFSET_MM)})
 
 
 @dataclass(frozen=True)
