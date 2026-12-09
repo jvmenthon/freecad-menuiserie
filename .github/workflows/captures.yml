@@ -156,6 +156,12 @@ jobs:
               echo "![Panneau « Réparer les assemblages »]($base/panneau-reparer-les-assemblages.png?raw=true)"
               echo
             fi
+            for panneau in percer decouper; do
+              if [ -f "$RUNNER_TEMP/captures/panneau-$panneau.png" ]; then
+                echo "![Panneau « $panneau »]($base/panneau-$panneau.png?raw=true)"
+                echo
+              fi
+            done
             echo "_Scène produite par \`tools/captures_interface.py\`, mise à jour à chaque push._"
           } > "$corps"
           existant=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \

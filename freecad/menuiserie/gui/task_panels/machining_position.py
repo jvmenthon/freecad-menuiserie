@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Rubriques « Position sur la face » et « Profondeur » du panneau « Percer » et « Découper »
+(spécification § 5 et § 7, maquette A) : la face, la cote ancrée sur chaque axe (du début, centre,
+de la fin + décalage, expressions permises) et la profondeur ou « Débouchant ».
+
+Noms d'objets Qt pour les vérifications d'interface : ``face``, ``reference_U`` et ``offset_U``
+(``V`` de même), ``through``, ``deep``, ``depth``.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+from PySide import QtGui
+
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining import (
+    ANCHOR_CHOICES,
+    FACE_NAMES,
+    FACE_ORDER,
+    MAX_OFFSET_MM,
+    MAX_SIZE_MM,
+)
+from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
+from freecad.menuiserie.gui.task_panels.machining_fields import (
+    Binder,
+    Callback,
+    quantity,
+    reference_button,
+)
+
+__all__ = ["PROPOSED_DEPTH_MM", "DepthBox", "PositionBox", "face_text"]
+
+_POSITION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Position sur la face")
+_FACE_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Face du repère de la pièce (pas du monde) : l'usinage reste au même endroit de la matière "
+    "si la pièce tourne.",
+)
+_ALONG_U: Final = QT_TRANSLATE_NOOP("Menuiserie", "Le long (u)")
+_ALONG_V: Final = QT_TRANSLATE_NOOP("Menuiserie", "En travers (v)")
+_OFFSET_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Distance depuis la référence choisie ; depuis le centre, positive dans le sens de l'axe. "
+    "Accepte une expression (=).",
+)
+_DEPTH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Profondeur")
+_THROUGH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Débouchant")
+_THROUGH_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Traverse la pièce de part en part, quelle que soit son épaisseur."
+)
+PROPOSED_DEPTH_MM: Final = 10.0  # profondeur proposée en quittant « Débouchant »
+_MINUS: Final = chr(0x2212)  # signe moins typographique des codes de face (Z-, Y-, X-)
+
+
+def face_text(face: str) -> str:
+    """Nom d'une face avec son code du repère de la pièce : « Parement (Z+) »."""
+    names = {member.value: translated(name) for member, name in FACE_NAMES.items()}
+    return f"{names[face]} ({face.replace('-', _MINUS)})"
+
+
+class PositionBox:
+    """Face et cotes ancrées sur u et v. ``on_change`` est rappelé à chaque saisie finie ;
+    ``bind`` lie les décalages aux propriétés de l'usinage (expressions)."""
+
+    def __init__(self, on_change: Callback, bind: Binder | None = None) -> None:
+        changed = weak_callback(on_change)
+        self.box = QtGui.QGroupBox(translated(_POSITION))
+        self.box.setObjectName("positionBox")
+        grid = QtGui.QGridLayout(self.box)
+        self.face = QtGui.QComboBox()
+        self.face.setObjectName("face")
+        self.face.setToolTip(translated(_FACE_TIP))
+        for member in FACE_ORDER:
+            self.face.addItem(face_text(member.value), member.value)
+        connect(self.face, "currentIndexChanged(int)", changed)
+        grid.addWidget(self.face, 0, 0, 1, 4)
+        self.rows: dict[str, tuple[Widget, Widget, Widget, Widget]] = {}
+        self.bindings: list[Any] = []
+        for line, (axis, label) in enumerate((("U", _ALONG_U), ("V", _ALONG_V)), start=1):
+            caption = QtGui.QLabel(translated(label))
+            reference = QtGui.QComboBox()
+            reference.setObjectName(f"reference_{axis}")
+            for value, text in ANCHOR_CHOICES:
+                reference.addItem(translated(text), value)
+            offset = quantity(f"offset_{axis}", "mm", -MAX_OFFSET_MM, MAX_OFFSET_MM)
+            offset.setToolTip(translated(_OFFSET_TIP))
+            connect(reference, "currentIndexChanged(int)", changed)
+            connect(offset, "valueChanged(double)", changed)
+            if bind is not None:
+                self.bindings.append(bind(offset, f"{axis}Offset"))
+            ref = reference_button(f"ref_{axis}")
+            for column, widget in enumerate((caption, reference, offset, ref)):
+                grid.addWidget(widget, line, column)
+            self.rows[axis] = (caption, reference, offset, ref)
+
+    def read(self) -> dict[str, Any]:
+        """Face et cotes ancrées saisies, sous les noms des propriétés de l'usinage."""
+        values: dict[str, Any] = {"Face": str(self.face.currentData())}
+        for axis, (_caption, reference, offset, _ref) in self.rows.items():
+            values[f"{axis}Reference"] = str(reference.currentData())
+            values[f"{axis}Offset"] = float(offset.property("rawValue"))
+        return values
+
+    def write(self, values: dict[str, Any]) -> None:
+        """Champs remplis d'après ``values`` ; signaux à bloquer par l'appelant (garde)."""
+        self.face.setCurrentIndex(max(self.face.findData(values["Face"]), 0))
+        for axis, (_caption, reference, offset, _ref) in self.rows.items():
+            reference.setCurrentIndex(max(reference.findData(values[f"{axis}Reference"]), 0))
+            offset.setProperty("rawValue", float(values[f"{axis}Offset"]))
+
+    def show_axes(self, used_u: bool, used_v: bool) -> None:
+        """Seuls les axes dont la cote sert sont montrés ; aucun : la rubrique est masquée (le
+        coin et l'encoche de coin n'ont pas de position)."""
+        for axis, used in (("U", used_u), ("V", used_v)):
+            for widget in self.rows[axis]:
+                widget.setVisible(used)
+        self.box.setVisible(used_u or used_v)
+        self.face.setVisible(True)
+
+
+class DepthBox:
+    """Profondeur : « Débouchant » ou une profondeur en mm (0 = débouchant dans l'objet)."""
+
+    def __init__(self, on_change: Callback, bind: Binder | None = None) -> None:
+        changed = weak_callback(on_change)
+        self.box = QtGui.QGroupBox(translated(_DEPTH))
+        self.box.setObjectName("depthBox")
+        row = QtGui.QHBoxLayout(self.box)
+        self.through = QtGui.QRadioButton(translated(_THROUGH))
+        self.through.setObjectName("through")
+        self.through.setToolTip(translated(_THROUGH_TIP))
+        self.deep = QtGui.QRadioButton()
+        self.deep.setObjectName("deep")
+        self.depth = quantity("depth", "mm", 0.0, MAX_SIZE_MM)
+        self.binding = bind(self.depth, "Depth") if bind is not None else None
+        for widget in (self.through, self.deep, self.depth):
+            row.addWidget(widget)
+        self._changed = changed
+        connect(self.through, "clicked()", self._through_chosen)
+        connect(self.deep, "clicked()", self._depth_chosen)
+        connect(self.depth, "valueChanged(double)", changed)
+
+    def _through_chosen(self) -> None:
+        self.depth.setEnabled(False)
+        self._changed()
+
+    def _depth_chosen(self) -> None:
+        """« Profondeur » choisie : le champ s'active, avec une profondeur proposée s'il est à 0
+        (0 voudrait dire « débouchant »)."""
+        self.depth.setEnabled(True)
+        if float(self.depth.property("rawValue")) <= 0.0:
+            self.depth.setProperty("rawValue", PROPOSED_DEPTH_MM)
+        self._changed()
+
+    def read(self) -> float:
+        """Profondeur saisie en mm ; 0 si « Débouchant » est choisi."""
+        return 0.0 if self.through.isChecked() else float(self.depth.property("rawValue"))
+
+    def write(self, depth: float) -> None:
+        """Choix rempli d'après ``depth`` (0 : « Débouchant »), signaux bloqués par l'appelant."""
+        is_through = depth <= 0.0
+        self.through.setChecked(is_through)
+        self.deep.setChecked(not is_through)
+        self.depth.setProperty("rawValue", PROPOSED_DEPTH_MM if is_through else depth)
+        self.depth.setEnabled(not is_through)

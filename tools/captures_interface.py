@@ -9,7 +9,10 @@ document (``feuille-de-debit.png``, commande « Liste de débit » lancée sans 
 panneau « Fermer le caisson » ouvert sur une planche de 600 x 400 x 18 mm, aperçu visible
 (``panneau-fermer-le-caisson.png`` et ``vue-fermer-le-caisson.png``), et le panneau « Réparer les
 assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 mm
-(``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance).
+(``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance), et
+les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 mm) et « Découper »
+(``panneau-decouper.png`` : triangle à 40 mm du début) ouverts sur une planche de 600 x 400 x 18 mm,
+aperçu visible.
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -336,6 +339,46 @@ def capturer_reparer_les_assemblages(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def capturer_percer_et_decouper(dossier: Path) -> None:
+    """Document « Usinages » : une planche de 600 x 400 x 18 mm sélectionnée, « Percer » lancée
+    avec le préréglage système 32 (``panneau-percer.png``), puis « Découper » avec un triangle de
+    160 x 80 mm à 40 mm du début (``panneau-decouper.png``) ; fenêtre complète avec le panneau et
+    l'aperçu. Chaque panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+
+    doc = App.newDocument("Usinages")
+    planche = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Plateau", doc=doc)
+    planche.Label = "Plateau"
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    for commande, fichier in (
+        ("Menuiserie_Drill", "panneau-percer.png"),
+        ("Menuiserie_Cutout", "panneau-decouper.png"),
+    ):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(planche)
+        Gui.updateGui()
+        Gui.Command.get(commande).run()
+        Gui.updateGui()
+        volet = volet_des_taches(fenetre)
+        formulaire = volet.findChild(QtWidgets.QWidget, "MachiningTaskPanel")
+        if commande == "Menuiserie_Drill":
+            formulaire.findChild(QtWidgets.QPushButton, "system32").click()
+        else:
+            formulaire.findChild(QtWidgets.QToolButton, "shape_triangle").click()
+            formulaire.findChild(QtWidgets.QComboBox, "reference_U").setCurrentIndex(0)
+        Gui.updateGui()
+        vue.fitAll()
+        fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / fichier))
+        Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
 def construire_gros_plan() -> None:
     """Document « Texture » : deux planches quadrillées, fil en long puis en travers."""
     from freecad.menuiserie import api
@@ -589,6 +632,7 @@ def main() -> None:
                 (dossier / "ERREUR-PLANS").write_text(traceback.format_exc(), encoding="utf-8")
             capturer_fermer_le_caisson(dossier)
             capturer_reparer_les_assemblages(dossier)
+            capturer_percer_et_decouper(dossier)
             construire_gros_plan()
             capturer_gros_plan(dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

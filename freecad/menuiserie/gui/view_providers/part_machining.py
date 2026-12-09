@@ -1,25 +1,41 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Affichage d'un usinage de pièce (perçage, découpe) : icône dans l'arbre, sous sa pièce usinée
+"""Affichage d'un usinage de pièce (perçage, découpe) : icône dans l'arbre (celle de « Percer »
+ou de « Découper » selon sa famille), réglage dans le panneau de tâche au double-clic
 (spécification « Découpes et perçages », ADR 0083).
 
 Contrat de persistance (ADR 0003) : le chemin de ce module et le nom de la classe sont écrits
 dans les documents (``GuiDocument.xml``) ; ils ne changent jamais. L'usinage n'a pas de forme :
-rien à afficher dans la vue 3D, la pièce usinée montre le résultat. Le panneau de réglage au
-double-clic vient avec les commandes Percer et Découper (lot U-d) ; en attendant, l'éditeur de
-propriétés de FreeCAD sert.
+rien à afficher dans la vue 3D, la pièce usinée montre le résultat.
 """
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Any, Final
 
-from freecad.menuiserie.features.freecad_types import StatelessProxy
+from freecad.menuiserie import icon_path
+from freecad.menuiserie.core.machining import is_drilling_family
 from freecad.menuiserie.gui.view_providers.no_geometry import NoGeometryView
+from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
-ICON: Final = "Menuiserie_Other.svg"  # provisoire : icônes Percer et Découper au lot U-d
+ViewObject = Any
+
+DRILL_ICON: Final = "Menuiserie_Drill.svg"
+CUT_ICON: Final = "Menuiserie_Cutout.svg"
+ICON: Final = DRILL_ICON  # repli de ``NoGeometryView`` ; ``getIcon`` choisit selon la famille
 
 
-class ViewProviderPartMachining(NoGeometryView, StatelessProxy):
+class ViewProviderPartMachining(NoGeometryView, PanelEditing):
     """ViewProvider de l'usinage d'une pièce. Chemin de module figé (ADR 0003), sans état."""
 
     ICON = ICON
+
+    def getIcon(self) -> str:
+        """Icône de l'arbre : « Percer » pour un perçage, « Découper » pour une découpe."""
+        family = str(getattr(self.vobj.Object, "Family", ""))
+        return icon_path(DRILL_ICON if is_drilling_family(family) else CUT_ICON)
+
+    def open_panel(self, vobj: ViewObject) -> bool | None:
+        """Mode 0 (double-clic) : réglage de l'usinage dans son panneau de tâche."""
+        from freecad.menuiserie.gui.task_panels.machining import start_editing
+
+        return start_editing(vobj.Object)

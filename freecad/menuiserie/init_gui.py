@@ -82,6 +82,13 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
+            QT_TRANSLATE_NOOP("Workbench", "Usinages"),
+            (
+                "Menuiserie_Drill",  # percer (ADR 0083, U-d)
+                "Menuiserie_Cutout",  # découper
+            ),
+        ),
+        (
             QT_TRANSLATE_NOOP("Workbench", "Quincaillerie"),
             (
                 "Menuiserie_Foot",
@@ -169,6 +176,9 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         from freecad.menuiserie.gui.commands import edge_finish  # finition des chants (#5)
 
         edge_finish.register()
+        from freecad.menuiserie.gui.commands import machining  # percer et découper (U-d)
+
+        machining.register()
         from freecad.menuiserie.gui.commands import repeat  # répétition de pièces (R-c)
 
         repeat.register()

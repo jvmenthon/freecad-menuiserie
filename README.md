@@ -131,7 +131,17 @@ Pour un **Onglet**, dessinez les deux pièces à leur longueur hors tout (de poi
 longue), qui se chevauchent au coin : la coupe passe par le coin extérieur et le coin intérieur
 (45° pour deux largeurs égales) et le panneau affiche les angles de coupe.
 
-## Percer et découper une pièce (script)
+## Percer et découper une pièce
+
+Sélectionnez une ou plusieurs pièces de bois (brutes ou usinées), puis **Percer** (trou, trou lamé,
+trou fraisé) ou **Découper** (lumière à l'une des huit formes, encoche, découpe de bord, rainure
+arrêtée, coin), dans la barre d'outils et le menu *Usinages*. Un seul panneau règle le type, la
+forme (vignettes), les cotes, la face (Parement, Contre-parement, Chant 1 et 2, Bout 1 et 2), la
+position (du début, centre ou fin de la face, expressions permises), la profondeur ou
+« Débouchant » et la série (ligne, grille, préréglage système 32), avec un aperçu en direct dans
+la vue 3D ; une cote refusée s'affiche dans le panneau et grise **OK**. **OK** valide en une seule
+entrée d'annulation, **Annuler** ne change rien. Un double-clic sur un usinage rouvre son panneau.
+Le bouton ⌖ (se référer à une autre pièce) est présent mais grisé : il vient avec les références.
 
 Un perçage ou une découpe d'une pièce seule (trou, trou lamé ou fraisé, lumière, encoche, rainure
 arrêtée, coin) est un objet **Usinage**, rangé sous la pièce usinée de sa pièce dans l'arbre ; une
@@ -140,8 +150,7 @@ la pièce (`Face.Z_POS` : parement ; `Face.Y_POS` : chant ; `Face.X_POS` : bout)
 une cote ancrée au début, au centre ou à la fin de la face (« à 50 mm de la fin » reste à 50 mm
 quand la pièce s'allonge) ; un décalage accepte une expression FreeCAD. Profondeur 0 : débouchant.
 Un usinage impossible (entièrement hors de la pièce après un changement de cotes) est signalé dans
-la vue rapport et la pièce est calculée sans lui. Les commandes **Percer** et **Découper** et leur
-panneau viennent dans une prochaine version ; en attendant : `api.make_drilling(piece,
+la vue rapport et la pièce est calculée sans lui. Depuis un script : `api.make_drilling(piece,
 api.Drilling(...))` et `api.make_cutout(piece, api.Cutout(...))` (une transaction annulable chacun),
 `api.set_machining` et `api.remove_machining`.
 

@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Formulaire du panneau « Percer » et « Découper » (spécification § 7, maquette A de jv) : le
+type, les vignettes de forme, les cotes, la position sur la face, la profondeur, la série et le
+rappel du bouton ⌖.
+
+Le formulaire ne touche jamais le document : il lit et écrit le dictionnaire à plat des propriétés
+de l'usinage (``core/machining``, module ``_form_values``) et prévient le panneau
+(``on_change``) à chaque saisie finie. Noms d'objets Qt pour les vérifications
+d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plus ceux de
+:mod:`.machining_fields` et :mod:`.machining_position`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, Final
+
+from PySide import QtCore, QtGui
+
+from freecad.menuiserie import icon_path
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining import (
+    FAMILY_CHOICES,
+    SHAPE_CHOICES,
+    Field,
+    Mode,
+    dimension_fields,
+    normalized,
+    series_fields,
+    shape_family,
+    system32_values,
+    uses_depth,
+    uses_position,
+    with_family,
+    with_shape,
+)
+from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
+from freecad.menuiserie.gui.task_panels.machining_fields import (
+    Binder,
+    Callback,
+    FieldRows,
+    weak_method,
+)
+from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
+from freecad.menuiserie.gui.task_panels.machining_thumbs import (
+    FOOTPRINT,
+    ICON_SIZE,
+    SKETCH,
+    shape_icon,
+)
+
+__all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
+
+FORM_NAME: Final = "MachiningTaskPanel"
+TITLES: Final = {
+    Mode.DRILL: QT_TRANSLATE_NOOP("Menuiserie", "Percer"),
+    Mode.CUT: QT_TRANSLATE_NOOP("Menuiserie", "Découper"),
+}
+ICONS: Final = {Mode.DRILL: "Menuiserie_Drill.svg", Mode.CUT: "Menuiserie_Cutout.svg"}
+_TYPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Type")
+_SHAPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Forme")
+_DIMENSIONS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Cotes")
+_SERIES: Final = QT_TRANSLATE_NOOP("Menuiserie", "Série")
+_SYSTEM32: Final = QT_TRANSLATE_NOOP("Menuiserie", "Système 32")
+_SYSTEM32_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Ligne de trous Ø 5 borgnes de 12 mm au pas de 32 mm, le premier à 37 mm du chant.",
+)
+_SOON: Final = QT_TRANSLATE_NOOP("Menuiserie", "Bientôt disponible.")
+_LEGEND: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "⌖ : cliquez une face d'une autre pièce pour vous y référer (bientôt)."
+)
+_PER_ROW: Final = 5  # vignettes par ligne (maquette A)
+_ERROR_STYLE: Final = "color: #c0392b;"
+
+
+class MachiningForm:
+    """Widgets du panneau. ``values`` (dictionnaire des propriétés de l'usinage) remplit le
+    formulaire ; ``on_change`` est rappelé avec les valeurs saisies, cohérentes, à chaque saisie
+    finie. ``bind`` lie les champs de cote aux propriétés de l'usinage (expressions)."""
+
+    def __init__(
+        self,
+        mode: Mode,
+        values: dict[str, Any],
+        on_change: Callable[[dict[str, Any]], None],
+        bind: Binder | None = None,
+    ) -> None:
+        bind = None if bind is None else weak_method(bind)
+        self.mode = mode
+        self._on_change = weak_method(on_change)
+        self._values = normalized(values)
+        self._busy = False
+        self._shape_buttons: dict[str, Widget] = {}
+        self._dimension_fields: tuple[Field, ...] = ()
+        self._series_fields: tuple[Field, ...] = ()
+        self.widget = QtGui.QWidget()
+        self.widget.setObjectName(FORM_NAME)
+        self.widget.setWindowTitle(translated(TITLES[mode]))
+        self.widget.setWindowIcon(QtGui.QIcon(icon_path(ICONS[mode])))
+        layout = QtGui.QVBoxLayout(self.widget)
+        changed = weak_callback(self.changed)
+        self._type_row(layout)
+        self._shapes = self._shape_box(layout)
+        self._dimensions, self._dimension_rows = self._grid_box(layout, _DIMENSIONS, changed, bind)
+        self.position = PositionBox(changed, bind)
+        layout.addWidget(self.position.box)
+        self.depth = DepthBox(changed, bind)
+        layout.addWidget(self.depth.box)
+        self._series, self._series_rows = self._grid_box(layout, _SERIES, changed, bind)
+        self._system32 = self._preset_button(layout)
+        legend = QtGui.QLabel(translated(_LEGEND))
+        legend.setWordWrap(True)
+        legend.setEnabled(False)
+        layout.addWidget(legend)
+        self.message = QtGui.QLabel()
+        self.message.setObjectName("messageLabel")
+        self.message.setWordWrap(True)
+        self.message.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.message.setStyleSheet(_ERROR_STYLE)
+        layout.addWidget(self.message)
+        layout.addStretch(1)
+        self.load(self._values)
+
+    # --- Construction ---------------------------------------------------------------------
+
+    def _type_row(self, layout: QtGui.QVBoxLayout) -> None:
+        row = QtGui.QHBoxLayout()
+        row.addWidget(QtGui.QLabel(translated(_TYPE)))
+        self.family = QtGui.QComboBox()
+        self.family.setObjectName("family")
+        for value, text in FAMILY_CHOICES[self.mode]:
+            self.family.addItem(translated(text), value)
+        connect(self.family, "currentIndexChanged(int)", weak_callback(self._family_chosen))
+        row.addWidget(self.family, 1)
+        layout.addLayout(row)
+
+    def _shape_box(self, layout: QtGui.QVBoxLayout) -> QtGui.QGroupBox:
+        """Vignettes de forme (« Forme ») ; esquisse et empreinte sont grisées (lots à venir)."""
+        box = QtGui.QGroupBox(translated(_SHAPE))
+        grid = QtGui.QGridLayout(box)
+        group = QtGui.QButtonGroup(box)
+        later = (
+            (SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),
+            (FOOTPRINT, QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")),
+        )
+        for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
+            button = QtGui.QToolButton()
+            button.setObjectName(f"shape_{kind}")
+            button.setCheckable(True)
+            button.setIcon(shape_icon(kind))
+            button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
+            button.setText(translated(text))
+            button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            if kind in (SKETCH, FOOTPRINT):
+                button.setEnabled(False)
+                button.setToolTip(translated(_SOON))
+            else:
+                group.addButton(button)
+                self._shape_buttons[kind] = button
+                connect(button, "clicked()", weak_callback(self._shape_chosen))
+            grid.addWidget(button, index // _PER_ROW, index % _PER_ROW)
+        layout.addWidget(box)
+        return box
+
+    def _grid_box(
+        self, layout: QtGui.QVBoxLayout, title: str, changed: Callback, bind: Binder | None
+    ) -> tuple[QtGui.QGroupBox, FieldRows]:
+        box = QtGui.QGroupBox(translated(title))
+        grid = QtGui.QGridLayout(box)
+        grid.setColumnStretch(1, 1)
+        layout.addWidget(box)
+        return box, FieldRows(grid, changed, bind)
+
+    def _preset_button(self, layout: QtGui.QVBoxLayout) -> Widget:
+        button = QtGui.QPushButton(translated(_SYSTEM32))
+        button.setObjectName("system32")
+        button.setToolTip(translated(_SYSTEM32_TIP))
+        connect(button, "clicked()", weak_callback(self._system32_chosen))
+        layout.addWidget(button)
+        return button
+
+    # --- Valeurs --------------------------------------------------------------------------
+
+    def values(self) -> dict[str, Any]:
+        """Valeurs saisies (cohérentes) ; ``MachiningError`` si des points sont illisibles."""
+        values = dict(self._values)
+        values["Family"] = str(self.family.currentData())
+        for kind, button in self._shape_buttons.items():
+            if button.isChecked():
+                values["ShapeKind"] = kind
+        values.update(self._dimension_rows.read(self._dimension_fields))
+        values.update(self.position.read())
+        if uses_depth(values):
+            values["Depth"] = self.depth.read()
+        values.update(self._series_rows.read(self._series_fields))
+        return normalized(values)
+
+    def load(self, values: dict[str, Any]) -> None:
+        """Formulaire rempli d'après ``values`` : champs montrés selon la famille, la forme et la
+        série, sans prévenir le panneau."""
+        self._values = normalized(values)
+        shown = self._values
+        self._busy = True
+        try:
+            self.family.setCurrentIndex(max(self.family.findData(shown["Family"]), 0))
+            self._shapes.setVisible(shape_family(shown))
+            for kind, button in self._shape_buttons.items():
+                button.setChecked(kind == shown["ShapeKind"])
+            self._dimension_fields = dimension_fields(shown)
+            self._dimension_rows.show(self._dimension_fields)
+            self._dimension_rows.write(shown, self._dimension_fields)
+            self._series_fields = series_fields(shown)
+            self._series_rows.show(self._series_fields)
+            self._series_rows.write(shown, self._series_fields)
+            self.position.write(shown)
+            self.position.show_axes(*uses_position(shown))
+            self.depth.box.setVisible(uses_depth(shown))
+            self.depth.write(float(shown["Depth"]))
+            self._series.setVisible(bool(self._series_fields))
+            self._system32.setVisible(self.mode is Mode.DRILL)
+            self._update_margins()
+        finally:
+            self._busy = False
+
+    def _update_margins(self) -> None:
+        """Les marges ne servent que si les éléments sont répartis (pas nul)."""
+        for axis in ("U", "V"):
+            step = self._series_rows.rows.get(f"Step{axis}")
+            spread = step is None or float(step.read()) == 0.0
+            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
+                row = self._series_rows.rows.get(name)
+                if row is not None:
+                    row.editor.setEnabled(spread)
+
+    def show_message(self, text: str) -> None:
+        """Refus ou avertissement affiché sous le formulaire (vide : masqué)."""
+        self.message.setText(text)
+        self.message.setVisible(bool(text))
+
+    # --- Saisies --------------------------------------------------------------------------
+
+    def changed(self) -> None:
+        """Une saisie est finie : le formulaire est réorganisé si la famille de champs change, puis
+        le panneau est prévenu. Des points illisibles sont signalés sans rien appliquer."""
+        if self._busy:
+            return
+        try:
+            values = self.values()
+        except ValueError as error:
+            self.show_message(str(error))
+            return
+        self._follow(values)
+
+    def _follow(self, values: dict[str, Any]) -> None:
+        """Valeurs saisies : le formulaire est rechargé si ses champs changent, puis annoncées."""
+        before = (self._dimension_fields, self._series_fields, uses_position(self._values))
+        after = (dimension_fields(values), series_fields(values), uses_position(values))
+        if before != after:
+            self.load(values)
+        else:
+            self._values = values
+            self._update_margins()
+        self._on_change(values)
+
+    def _family_chosen(self, *_index: object) -> None:
+        if self._busy:
+            return
+        values = with_family(self._safe_values(), str(self.family.currentData()))
+        self.load(values)
+        self._on_change(values)
+
+    def _shape_chosen(self) -> None:
+        values = with_shape(self._safe_values(), self._checked_shape())
+        self.load(values)
+        self._on_change(values)
+
+    def _system32_chosen(self) -> None:
+        values = system32_values(self._safe_values())
+        self.load(values)
+        self._on_change(values)
+
+    def _checked_shape(self) -> str:
+        return next(
+            (kind for kind, button in self._shape_buttons.items() if button.isChecked()),
+            str(self._values["ShapeKind"]),
+        )
+
+    def _safe_values(self) -> dict[str, Any]:
+        """Valeurs saisies, ou les dernières valides si une saisie (points) est illisible."""
+        try:
+            return self.values()
+        except ValueError:
+            return dict(self._values)

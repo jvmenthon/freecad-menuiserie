@@ -109,6 +109,7 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | `scenario_autres_ateliers` | Passage par l'atelier Part avec un panneau ouvert, commandes de Part, vue TechDraw de la pièce usinée, retour dans l'atelier. |
 | `scenario_activation_des_commandes` | Boutons actifs pour 0, 1, 2 et 3 pièces sélectionnées, avec un panneau ouvert, et pour des faces, un ensemble, un membre ; ligne « Prérequis » des infobulles. |
 | `scenario_reparer_assemblages` | Réparer les assemblages (ADR 0074, RA-e) : commande grisée avec son prérequis, retour dans l'atelier après la modification du corps, panneau proposé, OK en une entrée d'annulation, Annuler/Rétablir sans proposition, Annuler mémorisé, règle de boucle à choisir (OK inactif jusque-là). |
+| `scenario_usinages` | « Percer » et « Découper » (ADR 0083, U-d) : commandes grisées sans pièce, trou par défaut puis diamètre et profondeur retapés, OK en une entrée d'annulation, Annuler sans trace, triangle sur sa vignette et position ancrée, position hors de la pièce refusée (message, OK grisé), double-clic sur l'usinage (panneau prérempli, OK, Annuler), série et système 32, trou lamé et rainure arrêtée, deux pièces en une transaction. |
 | `scenario_deux_documents` | L'angle à queue d'aronde construit dans deux documents en alternance, puis comparés. |
 
 Chaque scénario finit par les contrôles communs : aucun objet « Invalid » ni « Touched », formes

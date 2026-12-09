@@ -46,7 +46,9 @@ ASSEMBLAGES = frozenset(
     )
 )
 UNE_PIECE = frozenset({"Menuiserie_Foot", "Menuiserie_ShelfPins", "Menuiserie_CloseCarcass"})
-DES_PIECES = frozenset({"Menuiserie_Furniture", "Menuiserie_Repeat"})
+DES_PIECES = frozenset(
+    {"Menuiserie_Furniture", "Menuiserie_Repeat", "Menuiserie_Drill", "Menuiserie_Cutout"}
+)
 SANS_SELECTION = frozenset(
     {
         "Menuiserie_WoodPart",

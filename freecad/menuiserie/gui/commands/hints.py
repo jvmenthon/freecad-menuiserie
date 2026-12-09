@@ -69,3 +69,6 @@ REPAIR_JOINTS: Final = QT_TRANSLATE_NOOP(
     "une pièce en bois dont le dessin a changé depuis ses assemblages (dans la sélection, ou dans "
     "le document si aucune pièce n'est sélectionnée).",
 )
+MACHINING: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "une ou plusieurs pièces de bois sélectionnées (brutes ou usinées)."
+)

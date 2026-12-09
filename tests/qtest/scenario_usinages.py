@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Scénario QTest « usinages » : « Percer » et « Découper » (ADR 0083, lot U-d, maquette A de jv).
+
+Une planche de 600 x 400 x 18 mm. « Percer » : trou Ø 8 par défaut, diamètre retapé, profondeur,
+OK (une entrée d'annulation, la planche perd de la matière), Ctrl+Z. « Découper » : lumière par
+défaut, forme triangle choisie sur sa vignette, cotes retapées, position refusée (hors de la
+planche : message et OK grisé), Annuler (rien ne reste). Double-clic sur l'usinage : le panneau
+revient prérempli, une cote changée est écrite à « OK ». Série et système 32. Le même panneau
+sert deux familles : perçage lamé, rainure arrêtée.
+"""
+
+from __future__ import annotations
+
+import unittest
+from functools import partial
+from typing import Any, ClassVar
+
+import FreeCADGui as Gui
+
+from tests.qtest.aides import (
+    Etapes,
+    activer_faulthandler,
+    attendre,
+    bouton_annuler,
+    bouton_ok,
+    choisir,
+    cliquer,
+    enfant,
+    fermer,
+    formulaire,
+    lancer,
+    panneau_ouvert,
+    preparer,
+    selectionner,
+    taper,
+)
+from tests.qtest.angle_a_queues import controler_le_document
+from tests.qtest.pieces import du_type, piece, retablir_tout, volume
+
+PERCER = "Menuiserie_Drill"
+DECOUPER = "Menuiserie_Cutout"
+PANNEAU = "MachiningTaskPanel"
+TYPE_USINAGE = "Menuiserie::PartMachining"
+TYPE_PIECE_USINEE = "Menuiserie::MachinedPart"
+LUMIERE, ENCOCHE, BORD, RAINURE, COIN = range(5)  # rangs de la liste « Type » de Découper
+TROU, LAME, FRAISE = range(3)  # rangs de la liste « Type » de Percer
+COTES = (600.0, 400.0, 18.0)
+
+
+def setUpModule() -> None:
+    unittest.addModuleCleanup(activer_faulthandler())
+
+
+class Usinages(Etapes):
+    """Étapes jouées dans l'ordre sur la même planche."""
+
+    doc: ClassVar[Any]
+    planche: ClassVar[Any]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.doc = preparer("ScenarioUsinages")
+        cls.addClassCleanup(fermer, cls.doc)
+        cls.planche = piece(cls.doc, COTES, repere="P")
+        cls.doc.recompute()
+
+    def usinages(self) -> list[Any]:
+        return du_type(self.doc, TYPE_USINAGE)
+
+    def matiere(self) -> float:
+        usinee = [p for p in du_type(self.doc, TYPE_PIECE_USINEE) if p.Base == self.planche]
+        return volume(usinee[0]) if usinee else volume(self.planche)
+
+    @staticmethod
+    def grisee(action: Any) -> bool:
+        return not action.isEnabled()
+
+    def ouvrir(self, commande: str) -> Any:
+        selectionner(self.planche)
+        lancer(commande)
+        return formulaire(PANNEAU)
+
+    def champ(self, form: Any, propriete: str) -> Any:
+        return enfant(form, f"field_{propriete}")
+
+    def test_1_les_commandes_demandent_une_piece(self) -> None:
+        selectionner()
+        for commande in (PERCER, DECOUPER):
+            action = Gui.Command.get(commande).getAction()[0]
+            attendre(partial(self.grisee, action))
+            self.assertFalse(action.isEnabled(), commande)
+
+    def test_2_percer_un_trou(self) -> None:
+        pleine = self.matiere()
+        form = self.ouvrir(PERCER)
+        self.assertEqual(len(self.usinages()), 1, "aperçu : l'usinage existe dès l'ouverture")
+        self.assertLess(self.matiere(), pleine, "aperçu : trou visible")
+        self.assertTrue(enfant(form, "through").isChecked())
+        taper(self.champ(form, "Diameter"), "10 mm")
+        self.assertAlmostEqual(self.usinages()[0].Diameter.Value, 10.0)
+        cliquer(enfant(form, "deep"))
+        taper(enfant(form, "depth"), "12 mm")
+        self.assertAlmostEqual(self.usinages()[0].Depth.Value, 12.0)
+        self.assertTrue(enfant(form, "messageLabel").isHidden())
+        cliquer(bouton_ok())
+        self.assertFalse(panneau_ouvert())
+        self.assertEqual(len(self.usinages()), 1)
+        self.assertLess(self.matiere(), pleine)
+        controler_le_document(self, self.doc)
+
+    def test_3_une_seule_entree_d_annulation(self) -> None:
+        lancer("Std_Undo")
+        self.assertEqual(self.usinages(), [], "un seul Ctrl+Z défait le perçage")
+        self.assertAlmostEqual(self.matiere(), volume(self.planche))
+        retablir_tout(self.doc)
+        self.assertEqual(len(self.usinages()), 1)
+
+    def test_4_annuler_ne_laisse_rien(self) -> None:
+        avant, matiere = len(self.doc.Objects), self.matiere()
+        form = self.ouvrir(DECOUPER)
+        cliquer(enfant(form, "shape_triangle"))
+        taper(self.champ(form, "ShapeLength"), "160 mm")
+        self.assertEqual(self.usinages()[-1].ShapeKind, "triangle")
+        cliquer(bouton_annuler())
+        self.assertFalse(panneau_ouvert())
+        self.assertEqual(len(self.doc.Objects), avant)
+        self.assertAlmostEqual(self.matiere(), matiere)
+        controler_le_document(self, self.doc)
+
+    def test_5_decouper_un_triangle(self) -> None:
+        matiere = self.matiere()
+        form = self.ouvrir(DECOUPER)
+        cliquer(enfant(form, "shape_triangle"))
+        taper(self.champ(form, "ShapeLength"), "160 mm")
+        taper(self.champ(form, "ShapeWidth"), "80 mm")
+        choisir(enfant(form, "reference_U"), 0)  # du début
+        taper(enfant(form, "offset_U"), "40 mm")
+        cliquer(bouton_ok())
+        decoupe = self.usinages()[-1]
+        self.assertEqual((decoupe.ShapeKind, decoupe.UReference), ("triangle", "start"))
+        self.assertAlmostEqual(decoupe.UOffset.Value, 40.0)
+        self.assertLess(self.matiere(), matiere)
+        controler_le_document(self, self.doc)
+
+    def test_6_position_hors_de_la_piece_refusee(self) -> None:
+        matiere = self.matiere()
+        form = self.ouvrir(PERCER)
+        choisir(enfant(form, "reference_U"), 0)
+        taper(enfant(form, "offset_U"), "5000 mm")
+        message = enfant(form, "messageLabel")
+        self.assertTrue(attendre(lambda: not message.isHidden()), "refus non affiché")
+        self.assertTrue(message.text())
+        cliquer(bouton_ok(), meme_grise=True)  # grisé : ne valide pas
+        self.assertTrue(panneau_ouvert())
+        taper(enfant(form, "offset_U"), "50 mm")
+        self.assertTrue(message.isHidden(), message.text())
+        cliquer(bouton_annuler())
+        self.assertAlmostEqual(self.matiere(), matiere)
+
+    def test_7_double_clic_rouvre_le_panneau(self) -> None:
+        usinage = self.usinages()[-1]  # le triangle
+        selectionner()
+        Gui.ActiveDocument.setEdit(usinage, 0)
+        form = formulaire(PANNEAU)
+        self.assertAlmostEqual(float(self.champ(form, "ShapeLength").property("rawValue")), 160.0)
+        taper(self.champ(form, "ShapeLength"), "120 mm")
+        cliquer(bouton_ok())
+        self.assertAlmostEqual(usinage.ShapeLength.Value, 120.0)
+        self.assertFalse(panneau_ouvert())
+        controler_le_document(self, self.doc)
+
+    def test_8_double_clic_puis_annuler(self) -> None:
+        usinage = self.usinages()[-1]
+        Gui.ActiveDocument.setEdit(usinage, 0)
+        form = formulaire(PANNEAU)
+        taper(self.champ(form, "ShapeLength"), "200 mm")
+        cliquer(bouton_annuler())
+        self.assertAlmostEqual(usinage.ShapeLength.Value, 120.0)
+
+    def test_9_serie_en_ligne_et_systeme_32(self) -> None:
+        form = self.ouvrir(PERCER)
+        cliquer(enfant(form, "system32"))
+        usinage = self.usinages()[-1]
+        self.assertEqual(usinage.SeriesKind, "line")
+        self.assertAlmostEqual(usinage.StepU.Value, 32.0)
+        self.assertAlmostEqual(usinage.Diameter.Value, 5.0)
+        taper(self.champ(form, "CountU"), "8")
+        self.assertEqual(usinage.CountU, 8)
+        cliquer(bouton_ok())
+        controler_le_document(self, self.doc)
+
+    def test_10_lame_et_rainure(self) -> None:
+        form = self.ouvrir(PERCER)
+        choisir(enfant(form, "family"), LAME)
+        taper(self.champ(form, "CounterboreDiameter"), "16 mm")
+        self.assertEqual(self.usinages()[-1].Family, "counterbore")
+        cliquer(bouton_annuler())
+        form = self.ouvrir(DECOUPER)
+        choisir(enfant(form, "family"), RAINURE)
+        self.assertEqual(self.usinages()[-1].Family, "groove")
+        self.assertAlmostEqual(self.usinages()[-1].Depth.Value, 8.0)
+        cliquer(bouton_ok())
+        controler_le_document(self, self.doc)
+
+    def test_11_plusieurs_pieces_une_seule_transaction(self) -> None:
+        autre = piece(self.doc, COTES, (0.0, 600.0, 0.0), repere="Q")
+        self.doc.recompute()
+        avant = len(self.usinages())
+        selectionner(self.planche, autre)
+        lancer(PERCER)
+        self.assertEqual(len(self.usinages()), avant + 2, "un usinage par pièce")
+        cliquer(bouton_ok())
+        lancer("Std_Undo")
+        self.assertEqual(len(self.usinages()), avant, "un seul Ctrl+Z défait les deux")
+        retablir_tout(self.doc)
+
+
+if __name__ == "__main__":
+    unittest.main()

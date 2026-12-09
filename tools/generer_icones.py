@@ -44,6 +44,7 @@ from icones_repetition import (
     repetition,
 )
 from icones_svg import Icone, angles, document, etiquette, feuille
+from icones_usinages import decouper, percer
 
 ICONS_DIR = Path(__file__).resolve().parents[1] / "freecad" / "menuiserie" / "resources" / "icons"
 
@@ -470,6 +471,9 @@ ICONES = {
     "Menuiserie_RepeatObject.svg": repetition,
     # Réparer les assemblages (ADR 0074, RA-e)
     "Menuiserie_RepairJoints.svg": reparer_les_assemblages,
+    # Usinages d'une pièce : Percer et Découper, aussi icônes de l'objet Usinage (ADR 0083, U-d)
+    "Menuiserie_Drill.svg": percer,
+    "Menuiserie_Cutout.svg": decouper,
 }
 
 
