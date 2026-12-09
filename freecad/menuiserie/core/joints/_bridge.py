@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 
+from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
 from freecad.menuiserie.core.contact import Contact, Overlap
 from freecad.menuiserie.core.geometry import (
@@ -67,7 +68,7 @@ class Bridge:
         return moved(solid, self.to_guest)
 
     def _carry(self, solid: PlanSolid) -> PlanSolid:
-        if isinstance(solid, Polyhedron | SlantedCylinder | Cone):
+        if isinstance(solid, Polyhedron | SlantedCylinder | Cone | Extrusion):
             return solid.moved(self.to_guest)
         return self.back(solid)
 

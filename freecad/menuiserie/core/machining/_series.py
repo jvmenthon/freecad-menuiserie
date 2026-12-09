@@ -146,14 +146,16 @@ def series_points(
     series: Series,
     anchors: tuple[Anchored, Anchored],
     extents: tuple[float, float],
-    footprint: float,
+    footprint: float | tuple[float, float],
 ) -> tuple[tuple[float, float], ...]:
     """Centres (u, v) des éléments : colonne par colonne dans chaque ligne, ligne après ligne.
 
-    ``extents``  étendue de la face sur u et v ; ``footprint``  plus grand diamètre d'un élément
-    (l'entraxe doit laisser :data:`MIN_WEB_MM` de matière entre deux éléments).
+    ``extents``  étendue de la face sur u et v ; ``footprint``  plus grand diamètre d'un élément,
+    ou son encombrement sur u et sur v (l'entraxe doit laisser :data:`MIN_WEB_MM` de matière
+    entre deux éléments).
     """
     spacing_u, spacing_v = series.spacings
-    columns = _axis_positions(anchors[0], spacing_u, extents[0], footprint)
-    rows = _axis_positions(anchors[1], spacing_v, extents[1], footprint)
+    sizes = (footprint, footprint) if isinstance(footprint, float | int) else footprint
+    columns = _axis_positions(anchors[0], spacing_u, extents[0], sizes[0])
+    rows = _axis_positions(anchors[1], spacing_v, extents[1], sizes[1])
     return tuple((u, v) for v in rows for u in columns)

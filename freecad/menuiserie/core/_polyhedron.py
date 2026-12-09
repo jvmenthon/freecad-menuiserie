@@ -20,6 +20,7 @@ from functools import cached_property
 from itertools import combinations, pairwise
 from typing import Final
 
+from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
     Axis,
@@ -326,6 +327,7 @@ def clipped_box(box: Box, frame: RigidTransform, planes: tuple[Plane, ...]) -> P
     return None if polyhedron.thickness() < CONTACT_TOLERANCE_MM else polyhedron
 
 
-PlanSolid = Solid | Polyhedron | SlantedCylinder | Cone
-"""Solide d'un plan d'usinage : forme d'équerre (boîte, cylindre, cône, prisme) ou polyèdre en
-biais."""
+PlanSolid = Solid | Polyhedron | SlantedCylinder | Cone | Extrusion
+"""Solide d'un plan d'usinage : forme d'équerre (boîte, cylindre, cône, prisme), polyèdre en biais
+ou contour plan (segments et arcs) extrudé (:class:`~._extrusion.Extrusion`, découpes d'une
+pièce)."""

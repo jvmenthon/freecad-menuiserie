@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Usinages d'une pièce seule : perçages, cotes ancrées, séries (ADR 0083, lot U-a).
+"""Usinages d'une pièce seule : perçages, découpes, cotes ancrées, séries (ADR 0083, lots U-a, U-b).
 
 Python pur, sans FreeCAD et sans rien connaître de ``WoodPart`` : ce paquet prend les cotes de la
-pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`) et rend les solides du
-plan d'usinage (``PlanSolid``) dans le repère local de la pièce (X = longueur, Y = largeur, Z =
-épaisseur). Il ne dépend que de ``core/geometry``, ``core/_polyhedron`` et ``core/i18n``, pour
-être réutilisable dans un autre atelier.
+pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`, :class:`Cutout`) et
+rend les solides du plan d'usinage (``PlanSolid`` : cylindres et cônes pour les perçages, contours
+plans extrudés pour les découpes) dans le repère local de la pièce (X = longueur, Y = largeur, Z =
+épaisseur). Il ne dépend que de ``core/geometry``, ``core/_polyhedron``, ``core/_extrusion`` et
+``core/i18n``, pour être réutilisable dans un autre atelier.
 
 C'est une façade : elle ré-exporte l'interface publique des sous-modules, sans logique.
 """
@@ -13,11 +14,24 @@ C'est une façade : elle ré-exporte l'interface publique des sous-modules, sans
 from __future__ import annotations
 
 from freecad.menuiserie.core.machining._anchor import MAX_OFFSET_MM, Anchor, Anchored
+from freecad.menuiserie.core.machining._cutout_params import (
+    Corner,
+    CornerKind,
+    CornerParams,
+    Cutout,
+    CutoutFamily,
+    GrooveParams,
+    NotchParams,
+    NotchSide,
+)
+from freecad.menuiserie.core.machining._cutouts import cutout_solids
 from freecad.menuiserie.core.machining._drilling import OVERRUN_MM, Drilling, drilling_solids
 from freecad.menuiserie.core.machining._errors import (
+    CONTOUR_INVALID,
     DIAMETER_TOO_LARGE,
     OFFSET_TOO_LARGE,
     OUTSIDE_PART,
+    SERIES_UNSUPPORTED,
     WIDENING_NEGATIVE,
     MachiningError,
 )
@@ -62,8 +76,29 @@ from freecad.menuiserie.core.machining._series import (
     Spacing,
     series_points,
 )
+from freecad.menuiserie.core.machining._shapes import (
+    MAX_ANGLE_DEG,
+    MAX_POINTS,
+    MAX_SIDES,
+    MAX_SIZE_MM,
+    MIN_ANGLE_DEG,
+    MIN_POINTS,
+    MIN_RADIUS_MM,
+    MIN_SIDES,
+    MIN_SIZE_MM,
+    SHAPES,
+    ArcMode,
+    ShapeAnchor,
+    ShapeKind,
+    ShapeParams,
+    ShapeStrategy,
+    Vertex,
+    shape,
+    shape_section,
+)
 
 __all__ = [
+    "CONTOUR_INVALID",
     "COUNTERBORE_DEPTH_MM",
     "DEFAULT_COUNTERSINK_DEG",
     "DEFAULT_DIAMETER_MM",
@@ -71,17 +106,28 @@ __all__ = [
     "DRILL_POINT_DEG",
     "FACE_FRAMES",
     "HOLE_FAMILIES",
+    "MAX_ANGLE_DEG",
     "MAX_COUNTERSINK_DEG",
     "MAX_DIAMETER_MM",
     "MAX_OFFSET_MM",
+    "MAX_POINTS",
     "MAX_SERIES_ELEMENTS",
+    "MAX_SIDES",
+    "MAX_SIZE_MM",
+    "MIN_ANGLE_DEG",
     "MIN_COUNTERSINK_DEG",
     "MIN_COUNTERSINK_GAP_MM",
     "MIN_DIAMETER_MM",
+    "MIN_POINTS",
+    "MIN_RADIUS_MM",
+    "MIN_SIDES",
+    "MIN_SIZE_MM",
     "MIN_WEB_MM",
     "OFFSET_TOO_LARGE",
     "OUTSIDE_PART",
     "OVERRUN_MM",
+    "SERIES_UNSUPPORTED",
+    "SHAPES",
     "SYSTEM32_DEPTH_MM",
     "SYSTEM32_DIAMETER_MM",
     "SYSTEM32_FIRST_MM",
@@ -89,23 +135,40 @@ __all__ = [
     "WIDENING_NEGATIVE",
     "Anchor",
     "Anchored",
+    "ArcMode",
+    "Corner",
+    "CornerKind",
+    "CornerParams",
+    "Cutout",
+    "CutoutFamily",
     "Drilling",
     "Face",
     "FaceFrame",
+    "GrooveParams",
     "HoleFamily",
     "HoleParams",
     "HoleStrategy",
     "MachiningError",
+    "NotchParams",
+    "NotchSide",
     "PartSize",
     "Segment",
     "Series",
     "SeriesDirection",
     "SeriesKind",
+    "ShapeAnchor",
+    "ShapeKind",
+    "ShapeParams",
+    "ShapeStrategy",
     "Spacing",
+    "Vertex",
+    "cutout_solids",
     "drilling_solids",
     "face_frame",
     "hole_family",
     "series_points",
+    "shape",
+    "shape_section",
     "system32",
     "tip_height",
 ]

@@ -9,7 +9,7 @@ d'exception OCC (spécification J3, § 4.8).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Final
 
 import FreeCAD as App
@@ -66,27 +66,12 @@ def _vector(x: float, y: float, z: float) -> Any:
 
 
 def solid_shape(solid: PlanSolid) -> Any:
-    """Solide ``Part`` d'une boîte, d'un cylindre, d'un cône, d'un prisme ou d'un polyèdre, dans
-    le repère où ils sont exprimés."""
-    if isinstance(solid, Polyhedron):
-        return _polyhedron_shape(solid)
-    if isinstance(solid, Box):
-        low = solid.min
-        return Part.makeBox(
-            solid.size(0), solid.size(1), solid.size(2), _vector(low.x, low.y, low.z)
-        )
-    if isinstance(solid, Prism):
-        return _prism_shape(solid)
-    if isinstance(solid, SlantedCylinder):
-        return Part.makeCylinder(
-            solid.radius,
-            solid.height,
-            _vector(solid.base.x, solid.base.y, solid.base.z),
-            _vector(solid.direction.x, solid.direction.y, solid.direction.z),
-        )
-    if isinstance(solid, Cone):
-        return _cone_shape(solid)
-    return _cylinder_shape(solid)
+    """Solide ``Part`` d'une boîte, d'un cylindre, d'un cône, d'un prisme, d'un polyèdre ou d'un
+    contour plan extrudé (segments et arcs), dans le repère où ils sont exprimés."""
+    for kind, build in _BUILDERS:
+        if isinstance(solid, kind):
+            return build(solid)
+    raise TypeError(f"solide inconnu : {type(solid).__name__}")
 
 
 def _matrix(transform: RigidTransform) -> Any:
@@ -160,6 +145,32 @@ def _cone_shape(cone: Cone) -> Any:
         _vector(base.x, base.y, base.z),
         _vector(unit.x, unit.y, unit.z),
     )
+
+
+def _box_solid_shape(box: Box) -> Any:
+    low = box.min
+    return Part.makeBox(box.size(0), box.size(1), box.size(2), _vector(low.x, low.y, low.z))
+
+
+def _slanted_shape(solid: SlantedCylinder) -> Any:
+    return Part.makeCylinder(
+        solid.radius,
+        solid.height,
+        _vector(solid.base.x, solid.base.y, solid.base.z),
+        _vector(solid.direction.x, solid.direction.y, solid.direction.z),
+    )
+
+
+# Un constructeur par genre de solide.
+_BUILDERS: Final[tuple[tuple[type, Callable[[Any], Any]], ...]] = (
+    (Polyhedron, _polyhedron_shape),
+    (Box, _box_solid_shape),
+    (Prism, _prism_shape),
+    (SlantedCylinder, _slanted_shape),
+    (Cone, _cone_shape),
+    (Cylinder, _cylinder_shape),
+    (Extrusion, extrusion_shape),
+)
 
 
 def box_shape(dimensions: Dimensions) -> Any:

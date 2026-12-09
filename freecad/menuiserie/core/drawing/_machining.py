@@ -18,9 +18,10 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Final
 
-from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
+from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, SlantedCylinder
 from freecad.menuiserie.core.drawing._names import NAMES
-from freecad.menuiserie.core.geometry import Box, Cylinder, Prism, Vec3
+from freecad.menuiserie.core.drawing._solid_points import solid_points
+from freecad.menuiserie.core.geometry import Cylinder, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 
 __all__ = [
@@ -96,42 +97,6 @@ class Machining:
             self.high[1] - self.low[1],
             self.high[2] - self.low[2],
         )
-
-
-def _points(solid: PlanSolid) -> list[Vec3]:
-    """Points dont l'encombrement est celui de ``solid`` (majoré pour un cylindre en biais)."""
-    if isinstance(solid, Box):
-        return [solid.min, solid.max]
-    if isinstance(solid, Cylinder | Cone):
-        radius = solid.widest_radius
-        index, sign = solid.axis.index, solid.axis.sign
-        start = [solid.base.x, solid.base.y, solid.base.z]
-        end = list(start)
-        end[index] += sign * solid.height
-        corners = []
-        for point in (start, end):
-            for delta in (-radius, radius):
-                moved = [value + delta for value in point]
-                moved[index] = point[index]
-                corners.append(Vec3(*moved))
-        return corners
-    if isinstance(solid, Prism):
-        shift = solid.extrusion
-        return [
-            *solid.points,
-            *(Vec3(p.x + shift.x, p.y + shift.y, p.z + shift.z) for p in solid.points),
-        ]
-    if isinstance(solid, SlantedCylinder):
-        d, h, r = solid.direction, solid.height, solid.radius
-        tip = Vec3(solid.base.x + d.x * h, solid.base.y + d.y * h, solid.base.z + d.z * h)
-        return [
-            Vec3(p.x + sx * r, p.y + sy * r, p.z + sz * r)
-            for p in (solid.base, tip)
-            for sx, sy, sz in ((-1, -1, -1), (1, 1, 1))
-        ]
-    if isinstance(solid, Polyhedron):
-        return list(solid.vertices())
-    return []
 
 
 def _face(
@@ -220,7 +185,7 @@ def _hole(
 def _one(
     label: str, solid: PlanSolid, kind: MachiningKind, size: Sequence[float]
 ) -> Machining | None:
-    points = _points(solid)
+    points = solid_points(solid)
     if not points:
         return None
     raw_low = [min(getattr(p, a) for p in points) for a in "xyz"]

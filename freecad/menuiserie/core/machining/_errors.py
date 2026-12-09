@@ -13,6 +13,10 @@ from typing import Final
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 
 __all__ = [
+    "ANGLE_RANGE",
+    "CONTOUR_INVALID",
+    "CORNER_NONE",
+    "CORNER_OVERLAP",
     "COUNTERBORE_DEPTH",
     "COUNTERBORE_DIAMETER",
     "COUNTERSINK_ANGLE",
@@ -22,14 +26,24 @@ __all__ = [
     "DEPTH_TOO_LARGE",
     "DIAMETER_TOO_LARGE",
     "DIAMETER_TOO_SMALL",
+    "DISTANCE_NEGATIVE",
+    "GROOVE_LENGTH",
     "INVALID_SIZE",
     "NOT_FINITE",
+    "OBLONG_PROPORTION",
     "OFFSET_TOO_LARGE",
     "OUTSIDE_PART",
+    "POINTS_COUNT",
+    "RADIUS_TOO_LARGE",
+    "RADIUS_TOO_SMALL",
     "SERIES_COUNT",
     "SERIES_MARGIN",
     "SERIES_STEP",
     "SERIES_TOO_LARGE",
+    "SERIES_UNSUPPORTED",
+    "SHAPE_TOO_LARGE",
+    "SHAPE_TOO_SMALL",
+    "SIDES_RANGE",
     "TIP_TOO_LONG",
     "WIDENING_NEGATIVE",
     "MachiningError",
@@ -90,13 +104,56 @@ SERIES_MARGIN: Final = QT_TRANSLATE_NOOP(
 )
 SERIES_STEP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "L'entraxe ({step} mm) doit être d'au moins {minimum} mm (diamètre du perçage + 2 mm).",
+    "L'entraxe ({step} mm) doit être d'au moins {minimum} mm (taille de l'usinage + 2 mm).",
 )
 OUTSIDE_PART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "L'usinage est entièrement hors de la pièce : rien n'est usiné."
 )
 INVALID_SIZE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Les cotes de la pièce doivent être finies et supérieures à 0."
+)
+SHAPE_TOO_SMALL: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les cotes de la forme doivent être d'au moins {minimum} mm."
+)
+SHAPE_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les cotes de la forme ne peuvent pas dépasser {maximum} mm."
+)
+RADIUS_TOO_SMALL: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Un rayon d'angle vaut 0 (angle vif) ou au moins {minimum} mm."
+)
+RADIUS_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Le rayon d'angle ({radius} mm) est trop grand pour les côtés voisins."
+)
+SIDES_RANGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Un polygone régulier compte de {minimum} à {maximum} côtés."
+)
+ANGLE_RANGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "L'angle doit être compris entre {minimum}° et {maximum}°."
+)
+OBLONG_PROPORTION: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Un oblong est au moins aussi long que large."
+)
+POINTS_COUNT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Un contour par points compte de {minimum} à {maximum} points."
+)
+CONTOUR_INVALID: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Le contour est impossible (points confondus ou alignés, côtés qui se recoupent).",
+)
+GROOVE_LENGTH: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Les distances aux bouts ({start} et {end} mm) ne laissent pas de longueur à la rainure.",
+)
+CORNER_NONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Choisissez au moins un coin.")
+CORNER_OVERLAP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les coins se recoupent ou dépassent la face : réduisez leurs cotes."
+)
+DISTANCE_NEGATIVE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Une distance ne peut pas être négative (0 : rainure filante)."
+)
+SERIES_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cette découpe ne se répète que le long de son bord ou perpendiculairement à sa rainure.",
 )
 
 
