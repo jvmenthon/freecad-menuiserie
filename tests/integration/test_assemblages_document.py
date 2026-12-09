@@ -106,7 +106,7 @@ def test_proprietes_de_la_piece_usinee(
     assert obj.getGroupOfProperty(name) == group
     assert obj.getDocumentationOfProperty(name)
     assert obj.getEditorMode(name) == mode
-    assert obj.Version == 2
+    assert obj.Version == 3
 
 
 @pytest.mark.parametrize(("name", "type_id", "group", "mode", "default"), JOINT_PROPERTIES)

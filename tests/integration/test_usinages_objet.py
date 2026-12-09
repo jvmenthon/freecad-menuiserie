@@ -238,10 +238,11 @@ def test_supprimer_la_piece_usinee_avec_ses_usinages(document: Any, board: Any) 
     machined = machined_of(blank)
     refused = delete_machined_part(machined, lambda _name, _labels: False)
     assert refused is False and machined_of(blank) is not None  # refus : rien ne change
+    names = (blank.Name, machined.Name)
     delete_machined_part(machined, lambda _name, labels: len(labels) == 1)
-    assert machined_of(blank) is None
     assert machinings(document) == []
-    assert document.getObject(blank.Name) is None  # la pièce part avec ses usinages
+    # la pièce part avec ses usinages : ne plus toucher aux objets supprimés
+    assert all(document.getObject(name) is None for name in names)
 
 
 def test_annuler_et_retablir(document: Any, board: Any) -> None:
