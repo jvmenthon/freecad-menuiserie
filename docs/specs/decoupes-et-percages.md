@@ -112,7 +112,7 @@ l'épaisseur traversée quand elle change.
 | **Rainure arrêtée** | largeur, profondeur, distance aux deux bouts (0 = filante), bouts droits ou ronds | 8 × 8, filante |
 | **Coin** | pan coupé (2 distances) ou arrondi (rayon), sur les coins choisis | arrondi 20 mm |
 | **Découpe de bord** | une **forme** du § 4.3 qui mord sur un bord (pignon, demi-lune, arc) | débouchant |
-| **Empreinte d'une pièce** | autre pièce, jeu, profondeur ou débouchant (§ 5 bis) | jeu 0,5 mm |
+| **Empreinte d'une pièce** | autre pièce, jeu, profondeur ou débouchant (§ 5 bis) ; **commande dédiée** « Empreinte » (jv, 2026-12-09) | jeu 0,5 mm |
 | **Découpe libre** | esquisse fermée posée sur la face, profondeur ou débouchant | débouchant |
 
 Rayon d'angle intérieur : il représente la fraise ; il vaut 0 pour une découpe à la scie. Une
@@ -190,7 +190,10 @@ et les faces de son enveloppe (ADR 0008, 0049). Trois usages, tous dans ce jalon
    large que le montant + 1 mm).
 3. **Empreinte** : la découpe prend la forme de l'autre pièce là où elle traverse (ou entre
    dans) la pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en
-   biais. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
+   biais. **Commande dédiée** « Empreinte » (jv, 2026-12-09) : sélectionner la pièce à découper
+   puis la pièce qui passe, lancer la commande ; petit panneau (jeu, débouchant ou profondeur),
+   3 maquettes et 3 icônes avant le code. En interne, même objet `PartMachining` (famille
+   `footprint`) et même liste de la pièce usinée. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
    côté) qui suit le montant s'il bouge, grossit ou penche ; le montant n'est pas touché.
    Calcul : intersection du solide de la brute référencée (sa boîte, ou sa forme pour une pièce
    en bois), grossi du jeu, avec la boîte de la pièce usinée, dans le repère local. Pièces qui
@@ -346,7 +349,8 @@ sont proposées à jv avant tout code d'interface.
 |---|---|---|
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
-| **U-b2** | références à une pièce ou un ensemble : position et taille ; empreinte d'une pièce (§ 5 bis) | U-b, U-c |
+| **U-b2** | références à une pièce ou un ensemble : position et taille (§ 5 bis) | U-b, U-c |
+| **U-i** | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) | U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
@@ -372,6 +376,16 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q7 CNC | pas traité ici | hors jalon |
 | Q8 profils sur une découpe | pas maintenant, **mais possible plus tard avec les commandes de profil existantes** | contrainte d'architecture : les arêtes créées par un usinage doivent pouvoir être désignées de façon stable par un `EdgeProfile` (carte d'éléments de la pièce usinée, ADR 0056) ; aucun choix de ce jalon ne doit l'empêcher |
 | Q9 contour en 3D | pas sur les chants pour le moment | § 5 ter : grandes faces seulement |
+
+**Empreinte** : commande dédiée (jv, 2026-12-09), lot U-i.
+
+**Précisions du lot U-a** (retenues par l'architecte, à contester si besoin) : la profondeur d'un
+trou est celle du fût, la pointe 118° s'ajoute dessous et est ignorée si le trou débouche ; entraxe
+d'une série ≥ plus grand diamètre + 2 mm ; système 32 borgne de 12 mm de profondeur, ligne à
+37 mm du début sur l'autre axe ; lamage et fraisure moins profonds que le trou, angle de fraisure
+entre 10° et 170° ; axes u et v toujours dans le sens positif des axes locaux (X± : u = Y, v = Z ;
+Y± : u = X, v = Z ; Z± : u = X, v = Y), « début » désigne donc le même bout sur une face et sa
+contre-face.
 
 **Maquette du panneau : A** (jv, 2026-12-09) : panneau unique à vignettes de formes, bouton de référence à côté de chaque cote. Contour réel pour les assemblages : lot U-h après le jalon (jv, 2026-12-09).
 
