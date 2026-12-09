@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Final
 
-from freecad.menuiserie.core._polyhedron import PlanSolid, Polyhedron, SlantedCylinder
+from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
 from freecad.menuiserie.core.drawing._names import NAMES
 from freecad.menuiserie.core.geometry import Box, Cylinder, Prism, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -102,14 +102,15 @@ def _points(solid: PlanSolid) -> list[Vec3]:
     """Points dont l'encombrement est celui de ``solid`` (majoré pour un cylindre en biais)."""
     if isinstance(solid, Box):
         return [solid.min, solid.max]
-    if isinstance(solid, Cylinder):
+    if isinstance(solid, Cylinder | Cone):
+        radius = solid.radius if isinstance(solid, Cylinder) else solid.widest_radius
         index, sign = solid.axis.index, solid.axis.sign
         start = [solid.base.x, solid.base.y, solid.base.z]
         end = list(start)
         end[index] += sign * solid.height
         corners = []
         for point in (start, end):
-            for delta in (-solid.radius, solid.radius):
+            for delta in (-radius, radius):
                 moved = [value + delta for value in point]
                 moved[index] = point[index]
                 corners.append(Vec3(*moved))
@@ -153,9 +154,9 @@ def _clipped(value: float, limit: float) -> float:
     return min(max(value, 0.0), limit)
 
 
-def _axis(solid: Cylinder | SlantedCylinder) -> tuple[Vec3, Vec3]:
-    """Début et fin de l'axe d'un perçage (cylindre droit ou en biais)."""
-    if isinstance(solid, Cylinder):
+def _axis(solid: Cylinder | SlantedCylinder | Cone) -> tuple[Vec3, Vec3]:
+    """Début et fin de l'axe d'un perçage (cylindre droit ou en biais, cône droit)."""
+    if isinstance(solid, Cylinder | Cone):
         end = [solid.base.x, solid.base.y, solid.base.z]
         end[solid.axis.index] += solid.axis.sign * solid.height
         return solid.base, Vec3(*end)
@@ -186,7 +187,7 @@ def _inside(start: Vec3, end: Vec3, size: Sequence[float]) -> tuple[Vec3, Vec3] 
 
 def _hole(
     label: str,
-    solid: Cylinder | SlantedCylinder,
+    solid: Cylinder | SlantedCylinder | Cone,
     low: Sequence[float],
     high: Sequence[float],
     size: Sequence[float],
@@ -211,7 +212,7 @@ def _hole(
         _triple(high),
         face,
         depth,
-        2.0 * solid.radius,
+        2.0 * (solid.widest_radius if isinstance(solid, Cone) else solid.radius),
         (entry.x, entry.y),
     )
 
@@ -231,7 +232,7 @@ def _one(
     extent = [high[i] - low[i] for i in range(3)]
     if min(extent) <= _TOLERANCE_MM:
         return None  # rien n'entre dans la pièce
-    if isinstance(solid, (Cylinder, SlantedCylinder)):
+    if isinstance(solid, (Cylinder, SlantedCylinder, Cone)):
         return _hole(label, solid, low, high, size)
     face = _face(low, high, size)
     depth = extent[face[0]] if face is not None else min(extent)

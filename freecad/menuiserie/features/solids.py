@@ -16,7 +16,7 @@ import FreeCAD as App
 import Part
 
 from freecad.menuiserie.core._extrusion import Extrusion
-from freecad.menuiserie.core._polyhedron import PlanSolid, Polyhedron, SlantedCylinder
+from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
 from freecad.menuiserie.core.geometry import Box, Cylinder, Prism, RigidTransform
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.part_model import Dimensions
@@ -66,8 +66,8 @@ def _vector(x: float, y: float, z: float) -> Any:
 
 
 def solid_shape(solid: PlanSolid) -> Any:
-    """Solide ``Part`` d'une boîte, d'un cylindre, d'un prisme ou d'un polyèdre, dans le repère
-    où ils sont exprimés."""
+    """Solide ``Part`` d'une boîte, d'un cylindre, d'un cône, d'un prisme ou d'un polyèdre, dans
+    le repère où ils sont exprimés."""
     if isinstance(solid, Polyhedron):
         return _polyhedron_shape(solid)
     if isinstance(solid, Box):
@@ -84,6 +84,8 @@ def solid_shape(solid: PlanSolid) -> Any:
             _vector(solid.base.x, solid.base.y, solid.base.z),
             _vector(solid.direction.x, solid.direction.y, solid.direction.z),
         )
+    if isinstance(solid, Cone):
+        return _cone_shape(solid)
     return _cylinder_shape(solid)
 
 
@@ -141,6 +143,20 @@ def _cylinder_shape(cylinder: Cylinder) -> Any:
     return Part.makeCylinder(
         cylinder.radius,
         cylinder.height,
+        _vector(base.x, base.y, base.z),
+        _vector(unit.x, unit.y, unit.z),
+    )
+
+
+def _cone_shape(cone: Cone) -> Any:
+    """Tronc de cône (pointe de foret, fraisure) : ``Part.makeCone`` du rayon de la base à celui
+    du sommet, le long de l'axe signé."""
+    base = cone.base
+    unit = cone.axis.unit()
+    return Part.makeCone(
+        cone.base_radius,
+        cone.top_radius,
+        cone.height,
         _vector(base.x, base.y, base.z),
         _vector(unit.x, unit.y, unit.z),
     )
