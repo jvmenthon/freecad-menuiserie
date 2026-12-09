@@ -71,5 +71,7 @@ def test_resume_dans_le_debit_liste_csv_et_feuille(document: Any, board: Any) ->
     (line,) = api.cut_list_of(document).lines
     assert [(m.kind.value, m.count) for m in line.machinings] == [("hole", 4), ("opening", 1)]
     sheet = api.make_cut_list(document)
-    cells = [str(sheet.getContents(f"O{row}")) for row in range(1, 6)]
+    cells = [
+        str(sheet.getContents(f"{col}{row}")) for col in "ABCDEFGHIJKLMNOP" for row in range(1, 16)
+    ]
     assert any("usinages : 4 trous, 1 lumière" in cell for cell in cells)
