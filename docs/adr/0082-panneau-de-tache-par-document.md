@@ -1,6 +1,6 @@
 # ADR 0082 — Un seul panneau de tâche à la fois, même avec FreeCAD 26.3
 
-- Statut : **proposé** (compatibilité FreeCAD 26.3, demande de jv du 2026-12-07)
+- Statut : **accepté** (jv, 2026-12-09 : « Ok pour l'adr 82 » ; compatibilité FreeCAD 26.3)
 - Date : 2026-12-07
 - ADR liés : [0023](0023-freecad-1-1-minimum.md) (version minimale), [0046](0046-arbre-simplifie-mode-simple.md)
   (tâche en cours)
