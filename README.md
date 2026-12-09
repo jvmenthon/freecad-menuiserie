@@ -167,8 +167,9 @@ découper puis la ou les pièces traversantes** (ou la seule pièce à découper
 traversantes (avec une seule pièce sélectionnée, cliquez la pièce traversante dans la vue 3D ;
 Ctrl + clic en ajoute une autre, la pastille ✕ la retire), ③ les réglages : le **jeu** tout autour
 (0,5 mm par défaut) et la profondeur (**Débouchant**, ou une profondeur mesurée depuis la face du
-côté de la pièce traversante). Le trou prend la forme de la pièce traversante, jeu compris (un
-montant de 45 x 45 donne un trou de 46 x 46), même penchée ; il **suit** la pièce traversante quand
+côté de la pièce traversante). Le trou prend la **forme réelle** de la pièce traversante, jeu compris (un
+montant de 45 x 45 donne un trou de 46 x 46 ; une pièce penchée, tournée, ronde ou profilée laisse
+son empreinte exacte, jamais sa boîte d'encombrement) ; il **suit** la pièce traversante quand
 elle bouge ou change de cotes, et elle n'est pas touchée. Deux pièces qui ne se touchent plus, ou une
 pièce traversante supprimée : un avertissement dans la vue rapport, jamais une erreur. Une pièce
 traversante qui dépend de la pièce découpée, ou la pièce découpée elle-même, est refusée. Le plan

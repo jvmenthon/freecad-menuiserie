@@ -10,6 +10,7 @@ d'exception OCC (spécification J3, § 4.8).
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final, NamedTuple
 
 import FreeCAD as App
@@ -26,10 +27,13 @@ from freecad.menuiserie.features.i18n import translated
 
 __all__ = [
     "ExtraTools",
+    "MachiningSolid",
+    "NativeSolid",
     "box_shape",
     "grown_shape",
     "inserts_shape",
     "machined_shape",
+    "offset_solid",
     "rigid_transform",
     "solid_shape",
 ]
@@ -57,6 +61,20 @@ _TOO_MANY_TOOLS: Final = QT_TRANSLATE_NOOP(
 )
 
 
+@dataclass
+class NativeSolid:
+    """Solide FreeCAD **déjà calculé**, dans le repère local de la pièce usinée : outil d'un usinage
+    qui ne se décrit pas en ``PlanSolid`` (empreinte de la forme réelle d'une pièce traversante,
+    contour d'une esquisse). Jamais hachable (``eq`` sans ``frozen``) : la forme usinée n'est alors
+    pas mise en cache. La forme est copiée à la conversion (:func:`solid_shape`), jamais partagée ;
+    l'étiquetage de l'ADR 0056 se fait comme pour les autres outils."""
+
+    shape: Any
+
+
+MachiningSolid = PlanSolid | NativeSolid
+
+
 def rigid_transform(placement: Any) -> RigidTransform:
     """Transformation de ``core`` équivalente au ``Placement`` FreeCAD ``placement``."""
     values = placement.toMatrix().A
@@ -67,7 +85,7 @@ def _vector(x: float, y: float, z: float) -> Any:
     return App.Vector(x, y, z)
 
 
-def solid_shape(solid: PlanSolid) -> Any:
+def solid_shape(solid: PlanSolid | NativeSolid) -> Any:
     """Solide ``Part`` d'une boîte, d'un cylindre, d'un cône, d'un prisme, d'un polyèdre ou d'un
     contour plan extrudé (segments et arcs), dans le repère où ils sont exprimés."""
     for kind, build in _BUILDERS:
@@ -172,7 +190,24 @@ _BUILDERS: Final[tuple[tuple[type, Callable[[Any], Any]], ...]] = (
     (Cone, _cone_shape),
     (Cylinder, _cylinder_shape),
     (Extrusion, extrusion_shape),
+    (NativeSolid, lambda solid: solid.shape.copy()),
 )
+
+
+def offset_solid(shape: Any, margin: float) -> Any | None:
+    """``shape`` épaissie de ``margin`` mm : jonction « intersection » (angles vifs), puis, si le
+    noyau géométrique échoue ou ne rend pas de solide, jonction « arc » ; ``None`` si les deux
+    échouent (l'appelant se replie sur la boîte et avertit). ``margin`` nulle : ``shape``."""
+    if margin == 0:
+        return shape
+    for join in (_SHARP_JOIN, 0):
+        try:
+            grown = shape.makeOffsetShape(margin, _OFFSET_TOLERANCE, False, False, 0, join)
+        except Part.OCCError:
+            continue
+        if not grown.isNull() and grown.Solids and grown.isValid():
+            return grown
+    return None
 
 
 def box_shape(dimensions: Dimensions) -> Any:
@@ -197,7 +232,7 @@ class ExtraTools(NamedTuple):
 
     trims: Sequence[PlanSolid] = ()
     profiles: Sequence[Extrusion] = ()
-    machinings: Sequence[PlanSolid] = ()
+    machinings: Sequence[MachiningSolid] = ()
 
 
 def machined_shape(
@@ -206,7 +241,7 @@ def machined_shape(
     cuts: Sequence[PlanSolid],
     trims: Sequence[PlanSolid] = (),
     edge_cuts: Sequence[Extrusion] = (),
-    machinings: Sequence[PlanSolid] = (),
+    machinings: Sequence[MachiningSolid] = (),
 ) -> Any:
     """Forme de base de la pièce (sa boîte pour une pièce de bois, sa forme dessinée pour une
     pièce en bois, dans son repère) moins ``trims`` (pièce raccourcie au contact, ADR 0016) et

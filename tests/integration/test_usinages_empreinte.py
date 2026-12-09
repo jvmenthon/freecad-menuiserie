@@ -6,16 +6,19 @@ annulation, réouverture et migration de l'usinage de la version 2 à la version
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
 from tests.etat_objets import objet_casse
+from tests.integration.test_piece_en_bois import imported
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
+Part = pytest.importorskip("Part")
 api = pytest.importorskip("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
@@ -140,6 +143,84 @@ def test_une_piece_usinee_est_lue_par_sa_brute(document: Any, board: Any) -> Non
     api.make_footprint(blank, [machined_of(post)])
     footprint = machined_of(blank).Machinings[0]
     assert api.through_parts(footprint) == [post]  # la brute, jamais la pièce usinée
+
+
+# --- forme réelle de la pièce traversante ------------------------------------------------------
+
+
+def turned_post(document: Any, centre: tuple[float, float], degrees: float) -> Any:
+    """Montant de 45 x 45 x 700 tourné de ``degrees`` autour de Z, dont l'axe passe par ``centre``
+    et qui traverse la planche (z de -300 à 400)."""
+    post = api.make_wood_part(POST, POST, 700.0, "chene", mark="T", doc=document)
+    rotation = App.Rotation(App.Vector(0.0, 0.0, 1.0), degrees)
+    shift = rotation.multVec(App.Vector(POST / 2, POST / 2, 0.0))
+    post.Placement = App.Placement(
+        App.Vector(centre[0] - shift.x, centre[1] - shift.y, -300.0), rotation
+    )
+    document.recompute()
+    return post
+
+
+def test_piece_traversante_tournee_de_30_degres_laisse_une_empreinte_en_biais(
+    document: Any, board: Any
+) -> None:
+    """Le volume enlevé est celui de la pièce traversante agrandie du jeu (``common`` avec la
+    planche), jamais celui de sa boîte d'encombrement, plus grande."""
+    blank, post = board(document), turned_post(document, (300.0, 100.0), 30.0)
+    api.make_footprint(blank, [post])
+    assert removed(blank) == pytest.approx(46.0 * 46.0 * THICKNESS, rel=1e-4)
+    assert is_hole(blank, 300.0) and is_hole(blank, 300.0 + 20.0, 100.0 + 20.0 * 0.58)
+    # coin de la boîte d'encombrement (31 mm du centre sur x et y) : hors du montant tourné
+    assert not is_hole(blank, 330.0, 130.0) and not is_hole(blank, 270.0, 70.0)
+    assert not_broken(document)
+
+
+def test_volume_enleve_egal_au_common_de_la_forme_agrandie_et_de_la_planche(
+    document: Any, board: Any
+) -> None:
+    blank, post = board(document), turned_post(document, (300.0, 100.0), 30.0)
+    api.make_footprint(blank, [post], gap=2.0)
+    grown = post.Shape.makeOffsetShape(2.0, 1e-6, False, False, 0, 2)
+    slab = machined_of(blank).Base.Shape  # la brute : sa boîte
+    assert removed(blank) == pytest.approx(slab.common(grown).Volume, rel=1e-4)
+
+
+def test_cylindre_dessine_traversant_laisse_un_trou_rond(document: Any, board: Any) -> None:
+    blank = board(document)
+    cylinder = document.addObject("Part::Cylinder", "Tige")
+    cylinder.Radius, cylinder.Height = 20.0, 700.0
+    cylinder.Placement.Base = App.Vector(300.0, 100.0, -300.0)
+    document.recompute()
+    rod = api.make_shaped_part(cylinder, mark="R")
+    api.make_footprint(blank, [rod])
+    assert removed(blank) == pytest.approx(math.pi * 20.5**2 * THICKNESS, rel=1e-3)
+    assert is_hole(blank, 300.0) and is_hole(blank, 300.0 + 20.0)  # dans le rond de 20,5 mm
+    assert not is_hole(blank, 300.0 + 21.0)
+    assert not is_hole(blank, 300.0 + 18.0, 100.0 + 18.0)  # le carré d'encombrement : plein
+    assert not_broken(document)
+
+
+def test_empreinte_borgne_d_une_piece_tournee_limitee_a_la_couche(
+    document: Any, board: Any
+) -> None:
+    blank, post = board(document), turned_post(document, (300.0, 100.0), 30.0)
+    api.make_footprint(blank, [post], depth=5.0)
+    assert removed(blank) == pytest.approx(46.0 * 46.0 * 5.0, rel=1e-4)
+
+
+def test_piece_dont_seule_la_boite_touche_ne_decoupe_rien_et_avertit(
+    document: Any, board: Any
+) -> None:
+    """Pièce en L (jambage à x = -100, bras à z = 300) dont la boîte d'encombrement recouvre la
+    planche sans que sa forme la touche : « se touchent encore » se juge sur la forme."""
+    blank = board(document)
+    leg = Part.makeBox(40.0, 40.0, 700.0, App.Vector(-100.0, 60.0, -300.0))
+    arm = Part.makeBox(300.0, 40.0, 40.0, App.Vector(-100.0, 60.0, 300.0))
+    shaped = api.make_shaped_part(imported(document, leg.fuse(arm), name="Elle"), mark="L")
+    footprint = api.make_footprint(blank, [shaped])
+    assert removed(blank) == 0.0
+    assert footprint.Family == "footprint"
+    assert not_broken(document)
 
 
 # --- pièce qui ne touche plus, pièce supprimée ------------------------------------------------

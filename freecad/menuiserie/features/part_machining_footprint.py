@@ -2,11 +2,12 @@
 """Empreinte de pièces traversantes : lecture du document, contrôles, avertissements
 (spécification § 5 bis point 3, ADR 0083, lot U-i).
 
-Le calcul est pur (``core/machining/_footprint``) ; ce module lit les cotes et les ``Placement``
-globaux des pièces. Les pièces traversantes sont les **brutes** (jamais la pièce usinée d'une pièce
-traversante : si deux pièces s'empreintent l'une l'autre, ce serait une boucle) ; une pièce
-traversante n'est lue que par sa boîte, grossie du jeu (la forme réelle d'une pièce en bois
-dessinée n'est pas suivie : sa boîte d'encombrement fait foi, voir la spécification).
+Ce module lit les cotes et les ``Placement`` globaux des pièces. Les pièces traversantes sont les
+**brutes** (jamais la pièce usinée d'une pièce traversante : si deux pièces s'empreintent l'une
+l'autre, ce serait une boucle). L'empreinte suit la **forme réelle** de la pièce traversante
+(``part_machining_footprint_shape``) : pièce en biais, tournée, ronde ou profilée. Le calcul pur
+sur les boîtes (``core/machining/_footprint``) ne sert que de repli : pièce sans forme lisible, ou
+forme qui ne s'agrandit pas (avertissement).
 
 Une pièce traversante perdue (supprimée, cotes illisibles, boucle apparue après coup) ou qui ne
 touche plus la pièce n'est jamais une erreur : l'usinage avertit dans la vue rapport et la pièce
@@ -24,11 +25,11 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     Face,
     Footprint,
-    FootprintPlan,
     PartSize,
     PlacedBox,
     check_through_count,
     facing_face,
+    footprint_limits,
     footprint_plan,
     through_centre,
 )
@@ -39,8 +40,9 @@ from freecad.menuiserie.features.part_machining_footprint_schema import (
     THROUGH_COUNT,
     THROUGH_PARTS,
 )
+from freecad.menuiserie.features.part_machining_footprint_shape import Outcome, shape_footprint
 from freecad.menuiserie.features.part_machining_refs import forms_loop
-from freecad.menuiserie.features.solids import rigid_transform
+from freecad.menuiserie.features.solids import MachiningSolid, rigid_transform
 
 __all__ = [
     "FOOTPRINT_LABEL",
@@ -86,6 +88,11 @@ _LOOP: Final = QT_TRANSLATE_NOOP(
     "Dans l'empreinte « {label} », « {through} » dépend de la pièce découpée : elle est ignorée "
     "(boucle).",
 )
+_APPROXIMATED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Dans l'empreinte « {label} », la forme de « {through} » n'a pas pu être agrandie : sa boîte "
+    "agrandie est découpée à la place.",
+)
 _APART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Dans l'empreinte « {label} », « {through} » et « {part} » ne se touchent plus : rien n'est "
@@ -95,13 +102,14 @@ _APART: Final = QT_TRANSLATE_NOOP(
 
 @dataclass(frozen=True)
 class FootprintReading:
-    """Empreinte lue à l'instant : ``plan`` (solides et pièces qui ne touchent pas, par rang dans
-    ``read``), libellés des pièces lues, de celles qui ne touchent pas et de celles ignorées pour
-    boucle, nombre de pièces perdues."""
+    """Empreinte lue à l'instant : ``solids`` (un par pièce traversante qui touche la pièce),
+    libellés des pièces lues, de celles qui ne touchent pas, de celles prises par leur boîte faute
+    d'avoir pu agrandir leur forme et de celles ignorées pour boucle, nombre de pièces perdues."""
 
-    plan: FootprintPlan
+    solids: tuple[MachiningSolid, ...]
     read: tuple[str, ...]
     apart: tuple[str, ...]
+    approximated: tuple[str, ...]
     looped: tuple[str, ...]
     lost: int
 
@@ -178,23 +186,37 @@ def _readable(
 
 def read_footprint(obj: DocumentObject, size: PartSize, footprint: Footprint) -> FootprintReading:
     """Empreinte de l'usinage ``obj`` calculée sur la pièce de cotes ``size`` (celle de
-    ``obj.Part``) : solides des pièces traversantes qui la touchent, et ce qui est perdu."""
+    ``obj.Part``) : solides des pièces traversantes qui la touchent (forme réelle, ou boîte en
+    repli), et ce qui est perdu."""
     host = obj.Part
     found, looped, lost = _readable(obj, host)
-    plan = footprint_plan(
-        size,
-        footprint,
-        [placed for _blank, placed in found],
-        rigid_transform(host.getGlobalPlacement()),
-    )
+    limits = footprint_limits(size, footprint)
+    host_world = rigid_transform(host.getGlobalPlacement())
+    solids: list[MachiningSolid] = []
+    apart: list[str] = []
+    approximated: list[str] = []
+    for blank, placed in found:
+        result = shape_footprint(blank, host, limits, footprint.gap)
+        if result.solid is not None:
+            solids.append(result.solid)
+            continue
+        if result.outcome is Outcome.APART:
+            apart.append(str(blank.Label))
+            continue
+        boxed = footprint_plan(size, footprint, [placed], host_world)  # repli : la boîte
+        solids.extend(boxed.solids)
+        apart.extend(str(blank.Label) for _rank in boxed.apart)
+        if result.outcome is Outcome.APPROXIMATED and boxed.solids:
+            approximated.append(str(blank.Label))
     labels = tuple(str(blank.Label) for blank, _placed in found)
-    apart = tuple(labels[rank] for rank in plan.apart)
-    return FootprintReading(plan, labels, apart, tuple(looped), lost)
+    return FootprintReading(
+        tuple(solids), labels, tuple(apart), tuple(approximated), tuple(looped), lost
+    )
 
 
 def report_footprint(obj: DocumentObject, reading: FootprintReading) -> None:
-    """Un avertissement dans la vue rapport par pièce perdue, ignorée pour boucle ou qui ne
-    touche plus la pièce."""
+    """Un avertissement dans la vue rapport par pièce perdue, ignorée pour boucle, prise par sa
+    boîte ou qui ne touche plus la pièce."""
     label = quoted_value(obj.Label)
     if reading.lost:
         report_warning(
@@ -204,6 +226,8 @@ def report_footprint(obj: DocumentObject, reading: FootprintReading) -> None:
         )
     for name in reading.looped:
         report_warning(translated(_LOOP, {"label": label, "through": quoted_value(name)}))
+    for name in reading.approximated:
+        report_warning(translated(_APPROXIMATED, {"label": label, "through": quoted_value(name)}))
     for name in reading.apart:
         params = {
             "label": label,

@@ -20,7 +20,6 @@ from typing import Any, ClassVar, Final
 import FreeCAD as App
 import Part
 
-from freecad.menuiserie.core._polyhedron import PlanSolid
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     PROPERTY_CHOICES,
@@ -55,6 +54,7 @@ from freecad.menuiserie.features.part_machining_schema import (
     PROPERTIES,
     PROPERTY_NAMES,
 )
+from freecad.menuiserie.features.solids import MachiningSolid
 from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = [
@@ -224,7 +224,7 @@ def _report_footprint(obj: DocumentObject) -> None:
         report_footprint(obj, read_footprint(obj, _part_size(obj.Part), description))
 
 
-def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
+def machining_solids(obj: DocumentObject) -> tuple[MachiningSolid, ...]:
     """Solides que l'usinage ``obj`` retire de sa pièce, dans le repère local de celle-ci.
     ``ValueError`` traduite si la pièce manque ou si l'usinage est impossible (valeur refusée,
     entièrement hors de la pièce). Une empreinte dont aucune pièce traversante ne touche plus la
@@ -237,5 +237,5 @@ def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
     with translated_errors():
         description = description_from_values(values)
         if isinstance(description, Footprint):
-            return read_footprint(obj, size, description).plan.solids
+            return read_footprint(obj, size, description).solids
         return description_solids(size, description)

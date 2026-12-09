@@ -21,6 +21,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint, parts_mismatch, plan_for
 from freecad.menuiserie.features.part_machining import is_part_machining, machining_solids
+from freecad.menuiserie.features.solids import MachiningSolid
 
 __all__ = [
     "MAX_FINISHES",
@@ -122,7 +123,7 @@ def finishes_of(obj: DocumentObject, blank: DocumentObject) -> list[Extrusion]:
     return profiles
 
 
-def part_machinings_of(obj: DocumentObject, blank: DocumentObject) -> list[PlanSolid]:
+def part_machinings_of(obj: DocumentObject, blank: DocumentObject) -> list[MachiningSolid]:
     """Solides retirés de ``blank`` par ses usinages (``Machinings`` de ``obj``), dans l'ordre de
     la liste. Un usinage impossible (valeur refusée, entièrement hors de la pièce) est ignoré : il
     se signale lui-même dans la vue rapport et la pièce est calculée sans lui. ``ValueError``
@@ -131,7 +132,7 @@ def part_machinings_of(obj: DocumentObject, blank: DocumentObject) -> list[PlanS
     items = list(obj.Machinings)
     if len(items) > MAX_MACHININGS:
         raise ValueError(translated(_TOO_MANY_MACHININGS, {"label": quoted_value(obj.Label)}))
-    solids: list[PlanSolid] = []
+    solids: list[MachiningSolid] = []
     for item in items:
         if not is_part_machining(item):
             raise ValueError(translated(_NOT_A_MACHINING, {"label": quoted_value(item.Label)}))

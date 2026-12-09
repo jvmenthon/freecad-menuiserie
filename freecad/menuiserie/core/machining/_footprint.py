@@ -2,12 +2,15 @@
 """Empreinte d'une ou de plusieurs pièces traversantes dans une pièce à découper (spécification
 § 5 bis point 3, lot U-i, ADR 0083).
 
-Module privé, pur. La découpe est l'**intersection** de la boîte de chaque pièce traversante,
-grossie du jeu sur ses six faces, avec la boîte de la pièce à découper, dans le repère local de
-cette dernière (la boîte de la pièce traversante y est posée par les ``Placement`` globaux des deux
-pièces : elle suit une rotation ou une pièce en biais). Chaque découpe est un :class:`Polyhedron`
-convexe : la boîte de la pièce à découper (limitée en profondeur si l'empreinte est borgne) coupée
-par les six plans de la boîte grossie.
+Module privé, pur. Le chemin normal de l'empreinte lit la **forme réelle** de chaque pièce
+traversante (côté FreeCAD, ``features/part_machining_footprint_shape``) ; ce module en donne les
+bornes (:func:`footprint_limits`) et le **repli sur la boîte** de la pièce traversante, utilisé si
+la forme réelle est illisible ou ne s'agrandit pas : l'**intersection** de la boîte de la pièce
+traversante, grossie du jeu sur ses six faces, avec la boîte de la pièce à découper, dans le repère
+local de cette dernière (la boîte y est posée par les ``Placement`` globaux des deux pièces : elle
+suit une rotation ou une pièce en biais). Chaque découpe est un :class:`Polyhedron` convexe : la
+boîte de la pièce à découper (limitée en profondeur si l'empreinte est borgne) coupée par les six
+plans de la boîte grossie.
 
 Deux pièces ne se touchent que si leurs boîtes **sans jeu** se recouvrent d'une épaisseur au moins
 égale à :data:`~core.geometry.CONTACT_TOLERANCE_MM` : un simple contact, ou une pièce voisine
@@ -41,9 +44,11 @@ __all__ = [
     "MAX_THROUGH_PARTS",
     "THROUGH_COUNT",
     "Footprint",
+    "FootprintLimits",
     "FootprintPlan",
     "check_through_count",
     "facing_face",
+    "footprint_limits",
     "footprint_plan",
     "through_centre",
 ]
@@ -125,6 +130,29 @@ def _limits(size: PartSize, frame: FaceFrame, depth: float, overrun: float) -> B
     return Box.from_ranges(ranges)
 
 
+@dataclass(frozen=True)
+class FootprintLimits:
+    """Bornes d'une empreinte dans le repère local de la pièce à découper : ``real`` la matière
+    de la pièce (limitée à la couche de profondeur si l'empreinte est borgne), ``tool`` cette
+    boîte agrandie de :data:`OVERRUN_MM` (l'outil dépasse de la pièce : coupe franche), et
+    ``layered`` vrai si la profondeur limite la couche (sinon ``tool`` couvre toute la pièce)."""
+
+    real: Box
+    tool: Box
+    layered: bool
+
+
+def footprint_limits(size: PartSize, footprint: Footprint) -> FootprintLimits:
+    """Bornes de ``footprint`` sur la pièce de cotes ``size`` (face et profondeur)."""
+    frame = face_frame(footprint.face)
+    layered = 0 < footprint.depth < size.along(frame.normal)
+    return FootprintLimits(
+        _limits(size, frame, footprint.depth, 0.0),
+        _limits(size, frame, footprint.depth, OVERRUN_MM),
+        layered,
+    )
+
+
 def footprint_plan(
     size: PartSize,
     footprint: Footprint,
@@ -135,9 +163,8 @@ def footprint_plan(
     ``Placement`` global) pour les pièces traversantes ``through`` (boîte et ``Placement``
     global de chacune). Une pièce qui ne la touche pas n'a pas de solide et figure dans
     ``apart``."""
-    frame = face_frame(footprint.face)
-    real = _limits(size, frame, footprint.depth, 0.0)
-    tool = _limits(size, frame, footprint.depth, OVERRUN_MM)
+    limits = footprint_limits(size, footprint)
+    real, tool = limits.real, limits.tool
     solids: list[PlanSolid] = []
     apart: list[int] = []
     for rank, item in enumerate(through):

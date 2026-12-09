@@ -195,9 +195,9 @@ et les faces de son enveloppe (ADR 0008, 0049). Trois usages, tous dans ce jalon
    3 maquettes et 3 icônes avant le code. En interne, même objet `PartMachining` (famille
    `footprint`) et même liste de la pièce usinée. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
    côté) qui suit le montant s'il bouge, grossit ou penche ; le montant n'est pas touché.
-   Calcul : intersection de la **boîte** de la brute référencée, grossie du jeu, avec la boîte
-   de la pièce usinée, dans le repère local (choix du lot U-i, voir plus bas). Pièces qui ne se
-   touchent plus : avertissement, découpe vide. Cible : une pièce seulement, pas un ensemble.
+   Calcul : intersection de la **forme réelle** de la brute référencée (en biais, tournée, ronde ou
+   profilée : jamais sa boîte), grossie du jeu par offset à angles vifs, avec la pièce usinée, dans
+   le repère local (choix du lot U-i, voir plus bas). Pièces qui ne se touchent plus : avertissement, découpe vide. Cible : une pièce seulement, pas un ensemble.
 
 Règles :
 
@@ -303,22 +303,28 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
   références du lot U-b2 : une pièce rangée dans un autre Std Part reste liable. Les liens vont à
   la **brute** ; jamais à la pièce usinée de la traversante (sinon boucle quand deux pièces
   s'empreintent : A découpée pour B et B pour A ne forme aucun cycle, vérifié en intégration).
-- **`FootprintGap`** (`App::PropertyDistance`, 0,5 mm, de 0 à 20 mm) : jeu tout autour, sur les six
-  faces de la boîte. **`ThroughCount`** (masquée, lecture seule) : nombre de pièces posées par
+- **`FootprintGap`** (`App::PropertyDistance`, 0,5 mm, de 0 à 20 mm) : jeu tout autour de la forme. **`ThroughCount`** (masquée, lecture seule) : nombre de pièces posées par
   l'API ; FreeCAD retire de la liste une pièce supprimée, ce nombre seul dit qu'elle manquait.
-- **Calcul du jeu : boîte de la brute grossie, pas offset de forme.** La découpe est, pour chaque
-  pièce traversante, un polyèdre convexe en Python pur (`core/machining/_footprint.py`) : la boîte de
-  la pièce à découper (limitée en profondeur si l'empreinte est borgne, dépassant de 0,01 mm hors
-  des faces comme les perçages) coupée par les six plans de la boîte de la traversante grossie du
-  jeu. C'est exact pour une pièce brute rectangulaire (l'offset d'une boîte à angles vifs est une
-  boîte plus grande), il suit tout placement (rotation, biais), il entre dans la chaîne des
-  `PlanSolid` (clé du cache de formes, aucune forme OCC en entrée) et il n'a aucune booléenne
-  supplémentaire à rendre robuste. Limite : une pièce en bois dessinée (forme libre) est lue par sa
-  boîte d'encombrement, pas par sa forme réelle ; son contour réel (offset 2D de l'empreinte
-  projetée) reste à faire avec le lot U-f (faces natives).
-- **Pièces qui se touchent** : la boîte **sans jeu** de la traversante doit recouvrir la pièce
-  d'une épaisseur d'au moins 0,01 mm ; un simple contact, ou une pièce rendue voisine par le jeu
-  seul, ne découpe rien. Sinon : avertissement « ne se touchent plus », pas d'erreur.
+- **Calcul : la forme réelle de la brute traversante** (jv, 2026-12-09 : une feuillure avait déjà
+  enlevé la boîte englobante d'une écharpe en diagonale, ADR 0077). Pour chaque pièce traversante :
+  sa `Shape` brute (une pièce en biais, tournée, ronde — cylindre dessiné —, profilée ou
+  dessinée) est posée dans le repère de la pièce à découper par les `Placement` globaux des deux
+  pièces, agrandie du jeu par `makeOffsetShape(jeu, tol, join=2)` (jonction « intersection » :
+  angles vifs ; repli `join=0` si cela échoue), puis limitée à la couche de profondeur si
+  l'empreinte est borgne (intersection avec la boîte de la couche, qui dépasse de 0,01 mm hors des
+  faces comme les perçages). Ce solide FreeCAD déjà calculé (`NativeSolid`, `features/solids.py`)
+  est retiré comme les autres usinages, avec son étiquette de la carte d'éléments (ADR 0056) ;
+  comme il n'est pas hachable, la forme usinée d'une pièce portant une empreinte n'entre pas dans
+  le cache des formes. Repli sur la **boîte** (polyèdre convexe de `core/machining/_footprint.py`,
+  la boîte de la traversante grossie du jeu) : sans avertissement si la pièce traversante n'a pas
+  (encore) de forme ; **avec** avertissement (« n'a pas pu être agrandie ») si l'offset échoue avec
+  les deux jonctions ou si une booléenne échoue.
+- **Pièces qui se touchent** : jugé sur la **forme réelle**, jamais sur la boîte : l'intersection
+  (`common`) de la forme de la traversante, sans jeu, avec la matière de la pièce à découper
+  (limitée à la couche si l'empreinte est borgne) doit avoir un volume d'au moins 0,1 mm³ ; un simple
+  contact, ou une pièce rendue voisine par le jeu seul, ne découpe rien. Sinon : avertissement
+  « ne se touchent plus », pas d'erreur. Une pièce dont seule la boîte recouvre la pièce
+  (cornière, pièce en L) ne la découpe donc pas.
 - **Profondeur** : 0 débouchant ; sinon mesurée depuis `Face`, que l'API choisit à la création du
   côté de la première pièce traversante (la face dont l'axe est celui où son centre dépasse le plus
   de la boîte de la pièce, `Z+` si le centre est dedans) ; plus profonde que l'épaisseur traversée :
@@ -447,7 +453,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
 | **U-b2** (fait) | références à une pièce ou un ensemble : position et taille (§ 5 bis) | U-b, U-c |
-| **U-i** (fait) | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) | U-c |
+| **U-i** (fait) | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) ; empreinte sur la **forme réelle** de la pièce traversante (jv, 2026-12-09) | U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
@@ -474,7 +480,9 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q8 profils sur une découpe | pas maintenant, **mais possible plus tard avec les commandes de profil existantes** | contrainte d'architecture : les arêtes créées par un usinage doivent pouvoir être désignées de façon stable par un `EdgeProfile` (carte d'éléments de la pièce usinée, ADR 0056) ; aucun choix de ce jalon ne doit l'empêcher |
 | Q9 contour en 3D | pas sur les chants pour le moment | § 5 ter : grandes faces seulement |
 
-**Empreinte** : commande dédiée (jv, 2026-12-09), lot U-i.
+**Empreinte** : commande dédiée (jv, 2026-12-09), lot U-i. **Forme réelle** (jv, 2026-12-09) : l'empreinte
+suit la forme exacte de la pièce traversante (biais, rotation, rond, profil), jamais sa boîte
+englobante ; « se touchent encore » se juge aussi sur la forme (§ 5 bis point 3).
 
 **Précisions du lot U-a** (retenues par l'architecte, à contester si besoin) : la profondeur d'un
 trou est celle du fût, la pointe 118° s'ajoute dessous et est ignorée si le trou débouche ; entraxe

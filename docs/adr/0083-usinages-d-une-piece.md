@@ -73,10 +73,18 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    noms de propriétés et valeurs d'énumération jamais renommés. Convention figée : « 0 = valeur par
    défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
    de persistance, jamais changé).
-   **Empreinte** (lot U-i) : la famille `footprint` est un usinage comme un autre, calculé en
-   polyèdres `PlanSolid` à partir de la boîte et du `Placement` global des brutes traversantes
-   (jamais de leur pièce usinée : aucune boucle) grossie du jeu ; la forme réelle d'une pièce en
-   bois dessinée n'est pas suivie.
+   **Empreinte** (lot U-i, révisée le 2026-12-09) : la famille `footprint` est un usinage comme un
+   autre. Elle retire la **forme réelle** de la brute traversante (jamais de sa pièce usinée :
+   aucune boucle), posée dans le repère de la pièce par les `Placement` globaux, agrandie du jeu
+   par `makeOffsetShape` (jonction « intersection » à angles vifs, repli jonction « arc »), limitée
+   à la couche de profondeur ; une pièce en biais, tournée, ronde ou profilée laisse son empreinte
+   exacte, jamais sa boîte englobante (même grief que la feuillure de l'ADR 0077). « Se touchent
+   encore » se juge par `common` sur la forme. La chaîne des outils accepte pour cela, en plus
+   des `PlanSolid`, un **solide FreeCAD déjà calculé** (`NativeSolid`, `features/solids.py`,
+   étiqueté comme les autres, ADR 0056) ; il n'est pas hachable, donc la forme usinée n'est pas
+   mise en cache. Repli : sans forme lisible, la boîte grossie (polyèdre pur) ; si l'offset ou une
+   booléenne échoue, la boîte et un avertissement. Le même chemin servira la découpe par esquisse
+   (lot U-f).
 
 7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
    la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des
