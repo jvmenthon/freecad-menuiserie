@@ -1,8 +1,8 @@
 # Découpes et perçages d'une pièce
 
-- Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), choix de maquette attendu
+- Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), contrôle fonctionnel fait (§ 13), choix de maquette attendu
 - Date : 2026-12-04
-- Issue : à créer (issue de jalon + sous-issues natives, § 11)
+- Issue : #292 (sous-issues #293 à #299, #302)
 - ADR : [0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0079-usinages-d-une-piece.md)
 - ADR liés : [0003](../adr/0003-modele-de-la-piece-de-bois.md),
   [0006](../adr/0006-piece-brute-et-piece-usinee.md),
@@ -145,7 +145,7 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 
 - **ligne** : nombre et pas, ou nombre réparti entre deux marges (`core/joints/_spacing.py`) ;
 - **grille** : ligne × colonnes, mêmes réglages sur les deux sens ;
-- **système 32** : préréglage de ligne (pas 32, premier trou à 37 mm du chant avant, Ø 5).
+- **système 32** : préréglage de ligne (pas 32, premier trou à 37 mm du chant choisi, Ø 5).
 
 ## 5. Placement (positionnement)
 
@@ -181,21 +181,35 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 
 Une référence se pose **en cliquant une face ou une arête d'une autre pièce, ou un ensemble**
 (dans la vue 3D ou le panneau Structure). Pour un ensemble, la référence lit ses cotes globales
-et les faces de son enveloppe (ADR 0008, 0049). Trois usages, les deux premiers dans ce jalon
+et les faces de son enveloppe (ADR 0008, 0049). Trois usages, tous dans ce jalon
 (jv, 2026-12-09) :
 
 1. **Position** : la cote ancrée (§ 5) se mesure depuis une face, une arête ou l'axe d'une autre
    pièce, projetée dans la face usinée (« centré sur la traverse », « à 20 mm sous l'étagère »).
 2. **Taille** : une cote de la forme vaut une cote de l'autre pièce, plus un jeu (encoche aussi
    large que le montant + 1 mm).
-3. **Empreinte** (après ce jalon) : la découpe prend la section de l'autre pièce là où elle traverse (ou touche) la
-   pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en biais.
+3. **Empreinte** : la découpe prend la forme de l'autre pièce là où elle traverse (ou entre
+   dans) la pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en
+   biais. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
+   côté) qui suit le montant s'il bouge, grossit ou penche ; le montant n'est pas touché.
+   Calcul : intersection du solide de la brute référencée (sa boîte, ou sa forme pour une pièce
+   en bois), grossi du jeu, avec la boîte de la pièce usinée, dans le repère local. Pièces qui
+   ne se touchent plus : avertissement, découpe vide. Cible : une pièce seulement, pas un
+   ensemble.
 
 Règles :
 
 - La référence désigne la **pièce brute** de l'autre pièce et une face par code local (`"X+"`…),
   jamais par numéro : elle survit aux cotes, rotations et assemblages de l'autre pièce
   (ADR 0029, 0056). Faces natives d'une pièce en bois de forme libre : lot U-f.
+- Un **ensemble** est lu par ses seules propriétés de cotes (longueur, largeur, hauteur) et son
+  `Placement` ; ses faces d'enveloppe en sont déduites. L'usinage ne lit jamais la forme de ses
+  membres : sinon pièce usinée → enveloppe → usinage → pièce usinée ferait un cycle.
+- Une référence remplace la valeur saisie ; poser une référence retire l'expression éventuelle
+  de la cote, et inversement.
+- **Copies** (option « Reprendre les usinages ») : une référence garde la même pièce cible ; la
+  copie se cote donc depuis la même pièce que la source (une note le signale dans le panneau
+  Répéter quand un usinage copié a une référence).
 - Graphe sans cycle : brutes (la sienne et les pièces référencées) → usinage → pièce usinée ;
   un usinage ne lit jamais une pièce usinée, comme un assemblage (ADR 0006).
 - Pièce référencée supprimée ou qui ne touche plus : l'usinage garde sa dernière valeur et
@@ -214,7 +228,9 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
 
 1. **Contour** : polygone fermé de points (u, v), créé égal au rectangle de la face. Ce qui sort
    du contour est enlevé sur toute l'épaisseur (pièce chantournée, pied fuselé, pignon, plateau
-   à pans coupés). Chaque côté peut être droit ou en **arc** (flèche).
+   à pans coupés). Chaque côté peut être droit ou en **arc** (flèche). Les points restent dans
+   le rectangle de la brute : on ne peut qu'enlever de la matière ; pour agrandir la pièce, on
+   change ses cotes (poignées existantes), et le contour suit par ses ancrages.
 2. **Poignées dans la vue 3D** (même rendu que les poignées en étiquettes, ADR 0068) :
    - **point** : glisser un sommet le déplace dans la face ; aimantation sur les bords, les
      milieux et les autres pièces (ADR 0021, 0058) ; Échap annule ;
@@ -245,6 +261,11 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
 - **Ordre** : `brute − bande − profils − trims, + ajouts − enlèvements des assemblages − usinages`.
   Les usinages passent en dernier : un perçage traverse aussi un tenon rapporté. Un usinage qui
   touche la zone d'un assemblage donne un avertissement, pas une erreur.
+- **Usinages de contour** (Contour, Coin, Découpe de bord, Encoche) : leurs solides sont bornés à
+  la boîte de la brute ; ils ne retirent jamais un ajout d'assemblage qui dépasse (tenon,
+  languette). Les autres usinages (trous, lumières, empreintes) ne sont pas bornés.
+- **Usinage hors matière** : entièrement hors de la pièce → erreur de l'usinage (il le signale,
+  la pièce reste calculée sans lui) ; en partie hors → permis (c'est une encoche).
 - **Calcul en `core/machining/`**, Python pur sans FreeCAD : registre de familles (une stratégie
   par famille), ancrage des positions, séries ; il rend des `PlanSolid` dans le repère local de
   la pièce. `features/solids.py` les convertit en solides `Part`.
@@ -258,7 +279,11 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
 Deux commandes dans une rubrique « Usinages » de la barre et du menu : **Percer** et **Découper**
 (icônes à choisir, 3 propositions). Parcours :
 
-1. sélectionner une face de la pièce dans la vue 3D (ou la pièce : face `Z+` par défaut) ;
+1. sélectionner une face de la pièce dans la vue 3D (ou la pièce : face `Z+` par défaut) ; la
+   face cliquée est traduite en code local par sa normale dans le repère de la pièce (face non
+   plane ou en biais d'une pièce en bois : face `Z+`, ou face native au lot U-f) ; plusieurs
+   pièces sélectionnées : un usinage par pièce, mêmes réglages, une seule transaction (comme les
+   profils d'arête) ;
 2. le panneau s'ouvre avec la famille, la forme (vignettes), la face, les cotes ancrées et la
    série ; l'endroit cliqué sert de position de départ ;
 3. à côté de chaque cote, un bouton « référence » : clic sur une face ou une arête d'une autre
@@ -272,14 +297,14 @@ sont proposées à jv avant tout code d'interface.
 
 ## 8. Liste de débit, plans, quincaillerie
 
-- **Débit** : cotes inchangées (le débit est celui de la brute). Colonne « Usinages » facultative
-  avec un résumé (« 4 perçages, 1 encoche ») : question Q6.
+- **Débit** : cotes inchangées (le débit est celui de la brute). Colonne « Usinages » avec un
+  résumé (« 4 perçages, 1 encoche, contour ») (jv, Q6).
 - **Plan de pièce** (ADR 0053) : chaque usinage ajouté au tableau des usinages (famille, face,
   cotes depuis le coin bas gauche, diamètre, profondeur, nombre), et dessiné sur les vues.
 - **Quincaillerie** (ADR 0033) : un usinage peut, plus tard, être prérempli par une référence du
-  catalogue (boîtier d'excentrique, passe-câble) : question Q5. Les perçages imposés par une
+  catalogue (boîtier d'excentrique, passe-câble) : hors jalon (jv, Q5). Les perçages imposés par une
   quincaillerie à deux pièces restent des assemblages.
-- **Export CNC** (DXF par face) : hors périmètre, question Q7.
+- **Export CNC** : hors périmètre (jv, Q7).
 
 ## 9. Interactions avec l'existant
 
@@ -291,7 +316,16 @@ sont proposées à jv avant tout code d'interface.
   devra l'être plus tard avec les commandes de profil existantes (jv, Q8) : les solides
   d'usinage sont étiquetés dans la carte d'éléments de la pièce usinée (ADR 0056) pour que
   leurs arêtes gardent un nom stable.
-- **Ensembles** : aucun changement, l'usinage suit la pièce.
+- **Ensembles** : aucun changement, l'usinage suit la pièce ; un ensemble qui étire la pièce
+  déplace ses usinages selon leurs ancrages.
+- **Assemblages, aimantation, distances** : ils travaillent toujours sur la brute (sa boîte),
+  pas sur le contour usiné, comme pour une pièce en bois avant l'ADR 0077. Un assemblage posé
+  sur une zone enlevée par un contour est averti. Limite connue de ce jalon.
+- **Suppression** : supprimer la pièce supprime ses usinages (comme ses profils) ; supprimer un
+  usinage rend la matière ; une pièce sans assemblage, profil ni usinage redevient une simple
+  brute (pièce usinée retirée, règle existante de `removal_refusal`).
+- **Poignées** : les poignées du contour ne s'affichent que pendant l'édition d'un usinage
+  Contour ; hors édition, les poignées de cotes de la pièce (ADR 0068) restent seules.
 - **Autres addons** (ADR 0007) : la forme de la pièce usinée reste un `Part::Feature` ordinaire ;
   l'objet `PartMachining` a une forme vide ; aucun objet d'un autre atelier n'est modifié
   (l'esquisse d'une découpe libre est seulement lue).
@@ -312,12 +346,12 @@ sont proposées à jv avant tout code d'interface.
 |---|---|---|
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
-| **U-b2** | références à une pièce ou un ensemble : position et taille (§ 5 bis) ; empreinte après | U-b, U-c |
+| **U-b2** | références à une pièce ou un ensemble : position et taille ; empreinte d'une pièce (§ 5 bis) | U-b, U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
-| **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
 | **U-f** | découpe libre par esquisse ; faces natives des pièces en bois | U-c |
+| **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
 | plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |
 
 Branche de jalon et sous-branches squash-fusionnées, PR finale vers `main` ; revue par les agents
@@ -328,7 +362,7 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q | Réponse | Effet sur la spec |
 |---|---|---|
 | Q1 formes | d'accord | § 4.3 inchangé |
-| Q1 bis références | **position et taille**, d'une **pièce ou d'un ensemble** | § 5 bis : un ensemble (ADR 0008) est aussi une cible de référence (ses cotes, ses faces d'enveloppe) ; l'empreinte passe après le jalon |
+| Q1 bis références | **position et taille**, d'une **pièce ou d'un ensemble** ; puis (même jour) « ajoute l'empreinte » | § 5 bis : un ensemble (ADR 0008) est aussi une cible de référence ; empreinte d'une pièce dans le jalon |
 | Q2 commandes | deux (Percer, Découper) | § 7 inchangé |
 | Q3 placement | début, centre (milieu), côté (fin) | § 5 : trois références par axe |
 | Q4 copies | **une option** | case « Reprendre les usinages » dans le panneau Répéter, cochée par défaut |
@@ -339,3 +373,29 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q9 contour en 3D | pas sur les chants pour le moment | § 5 ter : grandes faces seulement |
 
 Reste ouvert : le choix de la maquette du panneau (A, B ou C).
+
+## 13. Contrôle fonctionnel (2026-12-09)
+
+Relecture complète de la spec à la demande de jv, chaque point classé par sévérité et corrigé
+dans le texte ci-dessus.
+
+| Sév. | Point trouvé | Correction |
+|---|---|---|
+| Bloquant | Le Contour enlevait tout ce qui sort du polygone, après les ajouts : il aurait coupé les tenons et languettes qui dépassent de la brute | § 6 : usinages de contour bornés à la boîte de la brute |
+| Majeur | Référence à un ensemble : lire son enveloppe calculée depuis les pièces usinées créait un cycle | § 5 bis : un ensemble est lu par ses cotes et son `Placement` seulement |
+| Majeur | Contour : rien ne disait ce qui se passe si on tire un point hors de la pièce | § 5 ter : points bornés à la brute ; agrandir = changer les cotes |
+| Majeur | Assemblages, aimantation et distances ignorent le contour usiné, sans que la spec le dise | § 9 : limite écrite, assemblage sur zone enlevée averti |
+| Majeur | Empreinte demandée dans le jalon par jv | § 5 bis, § 11, § 12 mis à jour ; calcul et cas « ne se touchent plus » précisés |
+| Mineur | Copie avec référence : la cible de la copie n'était pas définie | § 5 bis : même cible, note dans le panneau Répéter |
+| Mineur | Usinage hors de la pièce : comportement non défini | § 6 : entièrement hors = erreur de l'usinage, en partie = permis |
+| Mineur | Face cliquée dans la vue 3D → code local : non décrit ; plusieurs pièces sélectionnées non traitées | § 7 : normale dans le repère local ; un usinage par pièce, une transaction |
+| Mineur | Référence et expression sur la même cote : conflit non réglé | § 5 bis : l'une remplace l'autre |
+| Mineur | Suppression de la pièce ou de l'usinage, retour à une simple brute : non décrit | § 9 |
+| Mineur | Poignées du contour et poignées de cotes de la pièce en même temps | § 9 : poignées du contour seulement en édition |
+| Mineur | « Chant avant » du système 32 : notion du monde, contraire au § 5 | § 4.4 : « chant choisi » |
+| Mineur | § 8 renvoyait encore aux questions Q5 à Q7 tranchées ; issue « à créer » ; ordre des lots U-f / U-g | corrigés |
+
+Points vérifiés sans problème : graphe sans cycle pour les pièces (brutes seules lues),
+persistance et migration, nommage topologique (codes locaux, carte d'éléments), compatibilité
+avec les autres ateliers, règle « une seule façon d'usiner », rotation de la pièce, liste de
+débit inchangée, réutilisation de `core/machining`.

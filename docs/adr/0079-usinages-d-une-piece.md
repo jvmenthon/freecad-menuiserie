@@ -49,13 +49,15 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    pièce **brute** (`Part`). Forme vide ; `execute()` ne vérifie que ses bornes.
 2. **Pièce usinée** : nouvelle liste `Machinings` (lecture seule), `MachinedPart` en `Version` 3,
    liste vide à la migration. Ordre : `brute − bande − profils − trims, + ajouts − enlèvements
-   des assemblages − usinages`.
+   des assemblages − usinages`. Les usinages de contour (Contour, Coin, Découpe de bord,
+   Encoche) sont bornés à la boîte de la brute : ils ne retirent jamais un ajout d'assemblage.
 3. **Désignation sans numéro** : face usinée par code du repère local (`"Z+"`…) ; cotes ancrées
    (début, centre, fin + décalage) ; références à d'autres pièces par `App::PropertyLinkSub`
    vers leur **brute** avec un code de face local, ou une face native avec carte d'éléments
    obligatoire (règle de l'ADR 0063) pour une pièce en bois de forme libre.
-4. **Graphe** : brute, brutes référencées et esquisse éventuelle → usinage → pièce usinée. Un
-   usinage ne lit jamais une pièce usinée. Référence perdue : dernière valeur gardée et
+4. **Graphe** : brute, brutes et ensembles référencés, esquisse éventuelle → usinage → pièce
+   usinée. Un usinage ne lit jamais une pièce usinée ; un ensemble n'est lu que par ses cotes et
+   son `Placement`, jamais par la forme de ses membres. Référence perdue : dernière valeur gardée et
    avertissement, recalcul non bloqué.
 5. **Calcul** dans un paquet `core/machining/` (ADR 0040) sans FreeCAD : registre de familles et
    registre de formes (contours plans exacts, segments et arcs), ancrage, séries, empreinte
