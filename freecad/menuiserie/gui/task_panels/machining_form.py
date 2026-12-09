@@ -324,7 +324,10 @@ class MachiningForm:
     def _family_chosen(self, *_index: object) -> None:
         if self._busy:
             return
-        values = with_family(self._safe_values(), str(self.family.currentData()))
+        # la liste montre déjà la nouvelle famille : repartir de l'ancienne pour que
+        # with_family voie le changement (profondeur de la rainure arrêtée)
+        current = {**self._safe_values(), "Family": self._values["Family"]}
+        values = with_family(current, str(self.family.currentData()))
         self.load(values)
         self._on_change(values)
 
