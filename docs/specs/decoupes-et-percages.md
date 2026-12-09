@@ -191,7 +191,7 @@ et les faces de son enveloppe (ADR 0008, 0049). Trois usages, tous dans ce jalon
 3. **Empreinte** : la découpe prend la forme de l'autre pièce là où elle traverse (ou entre
    dans) la pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en
    biais. **Commande dédiée** « Empreinte » (jv, 2026-12-09) : sélectionner la pièce à découper
-   puis la pièce qui passe, lancer la commande ; petit panneau (jeu, débouchant ou profondeur),
+   puis la pièce traversante, lancer la commande ; petit panneau (jeu, débouchant ou profondeur),
    3 maquettes et 3 icônes avant le code. En interne, même objet `PartMachining` (famille
    `footprint`) et même liste de la pièce usinée. Exemple : montant 45 × 45 traversant une étagère de 18 → trou 46 × 46 (jeu 0,5 par
    côté) qui suit le montant s'il bouge, grossit ou penche ; le montant n'est pas touché.
@@ -391,7 +391,8 @@ contre-face.
 
 **Choix de jv (2026-12-09)** : icône Percer **B** (mèche réaliste) ; poignées du contour
 **C** (poignées aux points, toutes les cotes du contour affichées et saisissables) ; panneau
-Empreinte et icônes Découper / Empreinte : nouvelles propositions demandées
+Empreinte et icônes Découper / Empreinte : nouvelles propositions demandées ; terme retenu :
+« Pièce à découper » / « **Pièce traversante** »
 (`/mnt/project-files/decoupes-percages/maquettes-3/`).
 
 **Maquette du panneau : A** (jv, 2026-12-09) : panneau unique à vignettes de formes, bouton de référence à côté de chaque cote. Contour réel pour les assemblages : lot U-h après le jalon (jv, 2026-12-09).
