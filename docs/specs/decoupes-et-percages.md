@@ -1,6 +1,6 @@
 # Découpes et perçages d'une pièce
 
-- Statut : **proposée** (questions Q1 à Q8 pour jv, § 12)
+- Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), choix de maquette attendu
 - Date : 2026-12-04
 - Issue : à créer (issue de jalon + sous-issues natives, § 11)
 - ADR : [0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0079-usinages-d-une-piece.md)
@@ -179,14 +179,16 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 
 ## 5 bis. Références à d'autres pièces
 
-Une référence se pose **en cliquant une face ou une arête d'une autre pièce** dans la vue 3D.
-Trois usages :
+Une référence se pose **en cliquant une face ou une arête d'une autre pièce, ou un ensemble**
+(dans la vue 3D ou le panneau Structure). Pour un ensemble, la référence lit ses cotes globales
+et les faces de son enveloppe (ADR 0008, 0049). Trois usages, les deux premiers dans ce jalon
+(jv, 2026-12-09) :
 
 1. **Position** : la cote ancrée (§ 5) se mesure depuis une face, une arête ou l'axe d'une autre
    pièce, projetée dans la face usinée (« centré sur la traverse », « à 20 mm sous l'étagère »).
 2. **Taille** : une cote de la forme vaut une cote de l'autre pièce, plus un jeu (encoche aussi
    large que le montant + 1 mm).
-3. **Empreinte** : la découpe prend la section de l'autre pièce là où elle traverse (ou touche) la
+3. **Empreinte** (après ce jalon) : la découpe prend la section de l'autre pièce là où elle traverse (ou touche) la
    pièce usinée, agrandie du jeu : passage d'un montant, d'un tube, d'une traverse en biais.
 
 Règles :
@@ -281,11 +283,14 @@ sont proposées à jv avant tout code d'interface.
 
 ## 9. Interactions avec l'existant
 
-- **Répétition** (ADR 0043, 0050) : une copie liée reprend les usinages de sa source (objets
-  `PartMachining` recréés sur la copie, paramètres liés par expressions) : question Q4.
+- **Répétition** (ADR 0043, 0050) : option « Reprendre les usinages » (cochée par défaut) ; la
+  copie reçoit alors ses propres objets `PartMachining`, paramètres liés par expressions à ceux
+  de la source (jv, Q4).
 - **Réparer les assemblages** (ADR 0074) : rien à réparer, les usinages ancrés suivent les cotes.
-- **Profils d'arête** : une arête créée par une découpe n'est pas profilable dans ce jalon (les
-  profils lisent la brute) ; limite connue.
+- **Profils d'arête** : une arête créée par une découpe n'est pas profilable dans ce jalon, mais
+  devra l'être plus tard avec les commandes de profil existantes (jv, Q8) : les solides
+  d'usinage sont étiquetés dans la carte d'éléments de la pièce usinée (ADR 0056) pour que
+  leurs arêtes gardent un nom stable.
 - **Ensembles** : aucun changement, l'usinage suit la pièce.
 - **Autres addons** (ADR 0007) : la forme de la pièce usinée reste un `Part::Feature` ordinaire ;
   l'objet `PartMachining` a une forme vide ; aucun objet d'un autre atelier n'est modifié
@@ -307,7 +312,7 @@ sont proposées à jv avant tout code d'interface.
 |---|---|---|
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
-| **U-b2** | références à d'autres pièces : position, taille, empreinte (§ 5 bis) | U-b, U-c |
+| **U-b2** | références à une pièce ou un ensemble : position et taille (§ 5 bis) ; empreinte après | U-b, U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
@@ -318,27 +323,19 @@ sont proposées à jv avant tout code d'interface.
 Branche de jalon et sous-branches squash-fusionnées, PR finale vers `main` ; revue par les agents
 Claude et CI verte avant d'annoncer une PR prête.
 
-## 12. Questions pour jv
+## 12. Réponses de jv (2026-12-09)
 
-★ = recommandation.
+| Q | Réponse | Effet sur la spec |
+|---|---|---|
+| Q1 formes | d'accord | § 4.3 inchangé |
+| Q1 bis références | **position et taille**, d'une **pièce ou d'un ensemble** | § 5 bis : un ensemble (ADR 0008) est aussi une cible de référence (ses cotes, ses faces d'enveloppe) ; l'empreinte passe après le jalon |
+| Q2 commandes | deux (Percer, Découper) | § 7 inchangé |
+| Q3 placement | début, centre (milieu), côté (fin) | § 5 : trois références par axe |
+| Q4 copies | **une option** | case « Reprendre les usinages » dans le panneau Répéter, cochée par défaut |
+| Q5 quincaillerie | après | hors jalon |
+| Q6 débit | oui, résumé | lot U-e |
+| Q7 CNC | pas traité ici | hors jalon |
+| Q8 profils sur une découpe | pas maintenant, **mais possible plus tard avec les commandes de profil existantes** | contrainte d'architecture : les arêtes créées par un usinage doivent pouvoir être désignées de façon stable par un `EdgeProfile` (carte d'éléments de la pièce usinée, ADR 0056) ; aucun choix de ce jalon ne doit l'empêcher |
+| Q9 contour en 3D | pas sur les chants pour le moment | § 5 ter : grandes faces seulement |
 
-- **Q1. Familles du premier jet.** ★ toutes celles du § 4 et les formes du § 4.3 sauf
-  l'esquisse (lot U-f) ; manque-t-il une forme (ellipse, étoile, cœur…) ?
-- **Q1 bis. Références (§ 5 bis).** ★ les trois usages (position, taille, empreinte) ; lequel
-  t'importe le plus, pour le livrer en premier ? As-tu un exemple concret de meuble ?
-- **Q2. Commandes.** ★ deux commandes (Percer, Découper) ; ou une seule « Usinage » avec choix
-  de la famille dans le panneau.
-- **Q3. Placement.** ★ face + cotes ancrées début / centre / fin (§ 5) ; ou cotes toujours depuis
-  le coin bas gauche (plus simple, ne suit pas un allongement par le bout).
-- **Q4. Copies (Répéter).** ★ une copie liée reprend les usinages de sa source ; ou les usinages
-  restent sur la source seulement.
-- **Q5. Quincaillerie.** ★ plus tard, préréglages depuis le catalogue (Minifix, passe-câble) ; ou
-  dès le premier jet.
-- **Q6. Liste de débit.** ★ colonne « Usinages » avec un résumé ; ou rien dans le débit (plan de
-  pièce seulement).
-- **Q7. CNC.** As-tu une machine à commande numérique, et dans quel format faudrait-il exporter
-  (DXF par face, autre) ? ★ hors périmètre de ce jalon.
-- **Q9. Modifier dans la vue 3D (§ 5 ter).** ★ contour plan modifiable par points et arêtes, sur
-  une grande face ; ou aussi sur les chants (ex. dessus de pied en biais vu de côté), plus tard.
-- **Q8. Profils sur les arêtes d'une découpe** (arrondir le bord d'une lumière) : ★ plus tard ;
-  ou dans ce jalon (demande un ADR de plus).
+Reste ouvert : le choix de la maquette du panneau (A, B ou C).

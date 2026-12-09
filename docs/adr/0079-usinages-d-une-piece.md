@@ -78,7 +78,9 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
 - Une pièce percée compte un objet de plus par usinage (une série = un objet).
 - Le débit ne change pas ; le plan de pièce et, si jv le veut, la liste de débit lisent les
   usinages.
-- Les arêtes créées par une découpe ne sont pas profilables (les profils lisent la brute) :
-  limite connue, à rouvrir par un ADR si besoin.
+- Les arêtes créées par une découpe ne sont pas profilables dans ce jalon (les profils lisent la
+  brute), mais devront l'être plus tard avec les commandes existantes (jv, 2026-12-09) : les
+  solides d'usinage reçoivent des étiquettes stables dans la carte d'éléments de la pièce usinée
+  (ADR 0056), et un ADR ultérieur dira comment un profil désigne une arête de la pièce usinée.
 - Revenir sur cette décision demanderait une migration de tous les documents percés : d'où cet
   ADR.
