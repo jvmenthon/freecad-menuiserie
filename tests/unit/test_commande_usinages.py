@@ -30,6 +30,8 @@ MODULES = (
     PANELS / "machining_form.py",
     PANELS / "machining_fields.py",
     PANELS / "machining_position.py",
+    PANELS / "machining_pick.py",
+    PANELS / "machining_reference.py",
     PANELS / "machining_thumbs.py",
     GUI / "view_providers" / "part_machining.py",
 )
@@ -120,11 +122,27 @@ def test_commande_dans_une_transaction_abandonnee_en_cas_de_refus() -> None:
     assert "report_refusal" in text
 
 
-def test_reference_a_une_autre_piece_presente_mais_grisee() -> None:
-    """Les références sont le lot U-b2 : le bouton ⌖ existe, grisé, avec une infobulle."""
-    text = (PANELS / "machining_fields.py").read_text(encoding="utf-8")
-    assert "setEnabled(False)" in text
-    assert "bientôt disponible" in text
+def test_reference_designee_dans_la_vue_3d_et_ecrite_par_l_api() -> None:
+    """Lot U-b2 : ⌖ pose un observateur de sélection le temps de la désignation (jamais
+    permanent), ✕ détache ; les références s'écrivent par l'API dans la transaction du panneau."""
+    control = (PANELS / "machining_reference.py").read_text(encoding="utf-8")
+    assert '"ref_' in control and '"unref_' in control and '"refcaption_' in control
+    assert "setEnabled(False)" not in control
+    picker = (GUI / "selection_picker.py").read_text(encoding="utf-8")
+    assert "addObserver" in picker and "removeObserver" in picker
+    text = (PANELS / "machining.py").read_text(encoding="utf-8")
+    assert "ReferencePicker" in text and "_stop_picking" in text
+    calls = {
+        node.func.attr: [kw.arg for kw in node.keywords]
+        for node in ast.walk(tree(PANELS / "machining.py"))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"set_machining_reference", "clear_machining_reference"}
+    }
+    assert calls == {
+        "set_machining_reference": ["transaction"],
+        "clear_machining_reference": ["transaction"],
+    }
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)

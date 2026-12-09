@@ -13,7 +13,7 @@ import FreeCAD as App
 
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.machining import Cutout, Description, Drilling
+from freecad.menuiserie.core.machining import Cutout, Description, Drilling, Face, Slot
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machined_part import machined_part_of
@@ -27,12 +27,30 @@ from freecad.menuiserie.features.part_machining_create import (
 from freecad.menuiserie.features.part_machining_create import (
     remove_machining as _remove_machining,
 )
+from freecad.menuiserie.features.part_machining_refs import (
+    MachiningReference,
+    check_reference_target,
+    clear_reference,
+    reference_of,
+    set_reference,
+)
 
-__all__ = ["machinings_of", "make_cutout", "make_drilling", "remove_machining", "set_machining"]
+__all__ = [
+    "MachiningReference",
+    "clear_machining_reference",
+    "machining_reference",
+    "machinings_of",
+    "make_cutout",
+    "make_drilling",
+    "remove_machining",
+    "set_machining",
+    "set_machining_reference",
+]
 
 _DRILL_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Percer")
 _CUT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Découper")
 _EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
+_REFERENCE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Référence de l'usinage")
 _REMOVE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Supprimer l'usinage")
 _NOT_A_DRILLING: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "make_drilling attend un perçage (Drilling), pas un {type}."
@@ -95,6 +113,48 @@ def set_machining(
     check_update(machining, description)  # refus avant d'ouvrir la transaction
     with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
         update_machining(machining, description)
+
+
+def machining_reference(machining: DocumentObject, slot: Slot) -> MachiningReference | None:
+    """Référence de ``machining`` pour ``slot`` (position sur u ou v, longueur ou largeur de la
+    forme) : pièce brute ou ensemble, face locale (``None`` : la pièce entière) et jeu d'une
+    taille ; ``None`` si l'emplacement est libre ou si sa pièce n'existe plus (la dernière valeur
+    est gardée)."""
+    return reference_of(machining, slot)
+
+
+def set_machining_reference(
+    machining: DocumentObject,
+    slot: Slot,
+    target: DocumentObject,
+    face: Face | None = None,
+    gap: float = 0.0,
+    *,
+    transaction: bool = True,
+) -> None:
+    """Fait suivre à ``machining`` une autre pièce ou un ensemble (spécification § 5 bis) et
+    recalcule le document. ``slot`` : ``Slot.U`` ou ``Slot.V`` (la cote ancrée de cet axe se mesure
+    sur ``target`` : début, centre ou fin de sa face ``face`` ou de la pièce entière, plus le
+    décalage) ; ``Slot.LENGTH`` ou ``Slot.WIDTH`` (longueur ou largeur de la forme = étendue de
+    ``target`` sur u ou v, plus ``gap`` mm). ``target`` : pièce de bois (une pièce usinée est lue
+    par sa brute) ou ensemble, lu par ses seules cotes et son placement. La référence remplace la
+    valeur saisie.
+
+    ``TypeError`` ou ``ValueError`` traduites, avant toute écriture, si ``target`` n'est ni une
+    pièce ni un ensemble, est la pièce usinée elle-même, vient d'un autre document ou dépend de la
+    pièce usinée (boucle). Même transaction que :func:`set_machining`."""
+    check_reference_target(machining, target)  # refus avant d'ouvrir la transaction
+    with undoable(machining.Document, _REFERENCE_TRANSACTION, own=transaction):
+        set_reference(machining, slot, target, face, gap)
+
+
+def clear_machining_reference(
+    machining: DocumentObject, slot: Slot, *, transaction: bool = True
+) -> None:
+    """Détache ``slot`` de ``machining`` : la cote reprend sa valeur saisie. Sans effet si
+    l'emplacement est libre. Même transaction que :func:`set_machining_reference`."""
+    with undoable(machining.Document, _REFERENCE_TRANSACTION, own=transaction):
+        clear_reference(machining, slot)
 
 
 def remove_machining(machining: DocumentObject, *, transaction: bool = True) -> None:

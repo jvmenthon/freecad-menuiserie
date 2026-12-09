@@ -36,6 +36,7 @@ from freecad.menuiserie.features.part_machining import (
     description_of_machining,
     is_part_machining,
     machining_solids,
+    referenced_description,
     write_values,
 )
 from freecad.menuiserie.features.shaped_part import is_timber
@@ -121,7 +122,7 @@ def check_update(machining: DocumentObject, description: Description) -> None:
     """``TypeError`` ou ``ValueError`` traduites si ``machining`` n'est pas un usinage ou si
     ``description`` est impossible à la pièce ; n'écrit rien."""
     _require_machining(machining)
-    _checked(_blank_of(machining.Part), description)
+    _checked(_blank_of(machining.Part), referenced_description(machining, description))
 
 
 def create_machining(part: DocumentObject, description: Description) -> DocumentObject:

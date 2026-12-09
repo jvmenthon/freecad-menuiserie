@@ -65,7 +65,10 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    local. Entrée : cotes de la pièce et description de l'usinage, sans dépendance à `WoodPart`,
    pour être réutilisable dans un autre atelier.
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
-   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 1,
+   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 2
+   (1 : sans références ; 2 : `PositionLinkU`, `PositionLinkV`, `LengthLink`, `WidthLink`
+   en `App::PropertyLinkSubGlobal`, `LengthGap`, `WidthGap`, `ReferenceCache`, ajoutées vides à la
+   migration, lot U-b2),
    noms de propriétés et valeurs d'énumération jamais renommés. Convention figée : « 0 = valeur par
    défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
    de persistance, jamais changé).

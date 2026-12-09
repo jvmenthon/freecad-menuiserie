@@ -177,11 +177,15 @@ from freecad.menuiserie._api.joints import (
     slide_shortfall,
 )
 from freecad.menuiserie._api.machining import (
+    MachiningReference,
+    clear_machining_reference,
+    machining_reference,
     machinings_of,
     make_cutout,
     make_drilling,
     remove_machining,
     set_machining,
+    set_machining_reference,
 )
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
@@ -277,6 +281,7 @@ __all__ = [
     "HoleParams",
     "LockedPiecesError",
     "LoopPolicy",
+    "MachiningReference",
     "NotchParams",
     "NotchSide",
     "Orientation",
@@ -301,6 +306,7 @@ __all__ = [
     "add_to_furniture",
     "align_faces",
     "blank_of",
+    "clear_machining_reference",
     "close_gap",
     "closing_options",
     "closing_params",
@@ -319,6 +325,7 @@ __all__ = [
     "is_timber",
     "joint_problem",
     "machined_part_of",
+    "machining_reference",
     "machinings_of",
     "make_biscuits",
     "make_carcass",
@@ -364,6 +371,7 @@ __all__ = [
     "set_edge_profile",
     "set_furniture_material",
     "set_machining",
+    "set_machining_reference",
     "set_member_options",
     "slide_shortfall",
     "system32",

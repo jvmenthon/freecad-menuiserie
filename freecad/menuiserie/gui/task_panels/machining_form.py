@@ -24,6 +24,7 @@ from freecad.menuiserie.core.machining import (
     SHAPE_CHOICES,
     Field,
     Mode,
+    Slot,
     dimension_fields,
     normalized,
     series_fields,
@@ -40,15 +41,17 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
     Binder,
     Callback,
     FieldRows,
-    weak_method,
+    Hooks,
 )
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
+from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_thumbs import (
     FOOTPRINT,
     ICON_SIZE,
     SKETCH,
     shape_icon,
 )
+from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
 
@@ -69,7 +72,9 @@ _SYSTEM32_TIP: Final = QT_TRANSLATE_NOOP(
 )
 _SOON: Final = QT_TRANSLATE_NOOP("Menuiserie", "Bientôt disponible.")
 _LEGEND: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "⌖ : cliquez une face d'une autre pièce pour vous y référer (bientôt)."
+    "Menuiserie",
+    "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
+    "(Alt + clic : l'ensemble de la pièce) ; ✕ détache.",
 )
 _COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 _THUMB_HEIGHT: Final = ICON_SIZE + 22
@@ -97,12 +102,14 @@ class MachiningForm:
         values: dict[str, Any],
         on_change: Callable[[dict[str, Any]], None],
         bind: Binder | None = None,
+        hooks: Hooks | None = None,
     ) -> None:
         bind = None if bind is None else weak_method(bind)
         self.mode = mode
         self._on_change = weak_method(on_change)
         self._values = normalized(values)
         self._busy = False
+        self._views: dict[Slot, ReferenceView] = {}
         self._shape_buttons: dict[str, Widget] = {}
         self._dimension_fields: tuple[Field, ...] = ()
         self._series_fields: tuple[Field, ...] = ()
@@ -116,8 +123,10 @@ class MachiningForm:
         changed = weak_callback(self.changed)
         self._type_row(layout)
         self._shapes = self._shape_box(layout)
-        self._dimensions, self._dimension_rows = self._grid_box(layout, _DIMENSIONS, changed, bind)
-        self.position = PositionBox(changed, bind)
+        self._dimensions, self._dimension_rows = self._grid_box(
+            layout, _DIMENSIONS, changed, bind, hooks
+        )
+        self.position = PositionBox(changed, bind, hooks)
         layout.addWidget(self.position.box)
         self.depth = DepthBox(changed, bind)
         layout.addWidget(self.depth.box)
@@ -188,14 +197,19 @@ class MachiningForm:
         return button
 
     def _grid_box(
-        self, layout: QtGui.QVBoxLayout, title: str, changed: Callback, bind: Binder | None
+        self,
+        layout: QtGui.QVBoxLayout,
+        title: str,
+        changed: Callback,
+        bind: Binder | None,
+        hooks: Hooks | None = None,
     ) -> tuple[QtGui.QGroupBox, FieldRows]:
         box = QtGui.QGroupBox(translated(title))
         grid = QtGui.QGridLayout(box)
         grid.setContentsMargins(6, 4, 6, 4)
         grid.setColumnStretch(1, 1)
         layout.addWidget(box)
-        return box, FieldRows(grid, changed, bind)
+        return box, FieldRows(grid, changed, bind, hooks)
 
     def _preset_button(self, layout: QtGui.QVBoxLayout) -> Widget:
         button = QtGui.QPushButton(translated(_SYSTEM32))
@@ -234,12 +248,14 @@ class MachiningForm:
                 button.setChecked(kind == shown["ShapeKind"])
             self._dimension_fields = dimension_fields(shown)
             self._dimension_rows.show(self._dimension_fields)
+            self._dimension_rows.show_references(self._views, shown)
             self._dimension_rows.write(shown, self._dimension_fields)
             self._series_fields = series_fields(shown)
             self._series_rows.show(self._series_fields)
             self._series_rows.write(shown, self._series_fields)
             self.position.write(shown)
             self.position.show_axes(*uses_position(shown))
+            self.position.show_references(self._views, shown)
             self.depth.box.setVisible(uses_depth(shown))
             self.depth.write(float(shown["Depth"]))
             self._series.setVisible(bool(self._series_fields))
@@ -247,6 +263,21 @@ class MachiningForm:
             self._update_margins()
         finally:
             self._busy = False
+
+    def set_references(
+        self, views: dict[Slot, ReferenceView], values: dict[str, Any] | None = None
+    ) -> None:
+        """Cotes référencées (``views``, légende « = <pièce> : … ») ; ``values`` : valeurs à
+        montrer (le jeu d'une taille référencée remplace sa cote), celles du formulaire sinon."""
+        self._views = dict(views)
+        self.load(self._safe_values() if values is None else values)
+
+    def show_picking(self, slot: Slot | None) -> None:
+        """⌖ de ``slot`` enfoncé pendant que la vue 3D attend un clic (aucun : ``None``)."""
+        controls = [*self.position.controls.values()]
+        controls += [r.control for r in self._dimension_rows.rows.values() if r.control is not None]
+        for control in controls:
+            control.show_picking(control.slot is slot)
 
     def _update_margins(self) -> None:
         """Les marges ne servent que si les éléments sont répartis (pas nul)."""
@@ -286,6 +317,8 @@ class MachiningForm:
         else:
             self._values = values
             self._update_margins()
+            self.position.show_references(self._views, values)
+            self._dimension_rows.show_references(self._views, values)
         self._on_change(values)
 
     def _family_chosen(self, *_index: object) -> None:

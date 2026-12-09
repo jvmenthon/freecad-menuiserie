@@ -224,6 +224,47 @@ Règles :
 - Les références restent des propriétés lisibles (`App::PropertyLinkSub`) : un utilisateur
   avancé peut aussi les remplacer par ses propres expressions.
 
+**Choix du lot U-b2** (développeur, 2026-12-09, à contester) :
+
+- **Propriétés** (`PartMachining` `Version` 2, ajoutées à la migration depuis la version 1, vides) :
+  `PositionLinkU`, `PositionLinkV`, `LengthLink`, `WidthLink` (`App::PropertyLinkSubGlobal` :
+  la portée globale évite « Links go out of the allowed scope » quand l'ensemble est dans un autre
+  Std Part ; sous-élément = code de face local `"X+"`…, ou aucun pour la pièce entière),
+  `LengthGap`, `WidthGap` (`App::PropertyDistance`, jeu signé) et `ReferenceCache` (texte JSON
+  caché : dernier intervalle lu de chaque référence).
+- **Position** : la cote ancrée (§ 5) se mesure sur l'**intervalle** que la référence occupe sur u
+  (ou v) de la face usinée, au lieu de la face entière : « du début » = début de l'intervalle +
+  décalage, « centre » = milieu + décalage, « de la fin » = fin de l'intervalle - décalage (vers
+  l'intérieur de la référence). L'intervalle est celui de la face désignée de l'autre pièce
+  (une face perpendiculaire à l'axe n'a aucune étendue : début = milieu = fin), ou de sa boîte
+  entière ; il est exprimé dans le repère de la pièce usinée (placements globaux des deux pièces),
+  donc il suit les rotations.
+- **Taille** : seules la **longueur et la largeur de la forme** (`ShapeLength`, `ShapeWidth` :
+  rectangle, oblong, triangle) peuvent se référer à une pièce ; valeur = étendue de la référence
+  sur u (longueur) ou v (largeur) de la face usinée + jeu, avant rotation de la forme. Une face
+  vue de chant (étendue nulle sur un axe) donne l'étendue de la boîte entière sur cet axe. Dans le
+  panneau, le champ d'une taille référencée règle le **jeu** (négatif permis) ; une expression se
+  pose sur `LengthGap` / `WidthGap` (propriétés), pas depuis le panneau. Poser une référence de
+  taille retire l'expression de `ShapeLength` / `ShapeWidth` ; détacher rend la valeur saisie.
+- **Désignation** : ⌖ à côté de la cote, puis un clic dans la vue 3D : face d'une pièce (la face
+  de sa boîte dont la normale, lue dans le repère local, est à 8° près), autre partie d'une
+  pièce (la pièce entière), **Alt + clic** (l'ensemble qui contient la pièce), ou sélection d'un
+  ensemble / de son Std Part dans l'arbre ou le panneau Structure. Une pièce usinée désigne sa
+  brute. Légende « = <pièce> : début / milieu / fin (+ décalage) » ou « = <pièce> : taille
+  (+ jeu) » ; ✕ détache.
+- **Refus** : la pièce usinée elle-même ; ce qui n'est ni pièce ni ensemble ; une pièce d'un autre
+  document ; une pièce qui dépend de l'usinage ou de la pièce usinée (`OutListRecursive`). Une boucle
+  apparue plus tard (expression ajoutée après coup) est lue comme une référence perdue.
+- **Référence perdue** : lien vidé par FreeCAD à la suppression de l'autre pièce, face inconnue,
+  cotes invalides, boucle. Un emplacement est « actif » s'il a un lien ou une valeur gardée ;
+  l'usinage garde le dernier intervalle lu (`ReferenceCache`, mis à jour à chaque recalcul), avertit
+  dans la vue rapport et la légende du panneau (en rouge), et la pièce usinée se calcule.
+- **Limite connue** : un ensemble n'est lié qu'à lui-même, jamais à son Std Part (la pièce usinée
+  est rangée dans ce Std Part : le lien ferait une boucle). Déplacer le Std Part d'un ensemble
+  référencé depuis une pièce **extérieure** ne relance donc pas le calcul tout seul (une pièce du
+  même Std Part suit : les deux se déplacent ensemble) ; un recalcul forcé (Ctrl + Maj + R) le
+  rattrape.
+
 ## 5 ter. Modifier la pièce dans la vue 3D (points et arêtes)
 
 Une planche reste une boîte tant qu'on ne touche pas son **contour** ; le contour est un usinage
@@ -337,7 +378,7 @@ sont proposées à jv avant tout code d'interface.
 ## 10. Contraintes et persistance
 
 - Chemins figés : `freecad.menuiserie.features.part_machining.PartMachining` et le view provider
-  correspondant ; proxy sans état ; `Version` = 1 ; noms des propriétés jamais renommés.
+  correspondant ; proxy sans état ; `Version` = 2 (références, § 5 bis) ; noms des propriétés jamais renommés.
 - Bornes : 500 usinages par pièce, 1 000 éléments par série (temps de calcul des booléennes),
   diamètre ≥ 1 mm et ≤ 200 mm (trou, lamage, fraisure, y compris la valeur par défaut
   résolue), décalages, marges et pas ≤ 10 000 mm, écart minimal de 0,1 mm entre fraisure et
@@ -352,7 +393,7 @@ sont proposées à jv avant tout code d'interface.
 |---|---|---|
 | **U-a** | `core/machining` : perçages (trou, lamé, fraisé), cotes ancrées, séries ligne / grille / système 32 | — |
 | **U-b** | `core/machining` : formes du § 4.3 (rectangle, rond, oblong, triangle, polygone, arc, secteur, points), lumière, encoche, découpe de bord, rainure arrêtée, coin | U-a |
-| **U-b2** | références à une pièce ou un ensemble : position et taille (§ 5 bis) | U-b, U-c |
+| **U-b2** (fait) | références à une pièce ou un ensemble : position et taille (§ 5 bis) | U-b, U-c |
 | **U-i** | commande dédiée « Empreinte » : calcul, panneau, icône (maquettes d'abord) | U-c |
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |

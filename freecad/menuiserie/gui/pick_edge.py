@@ -14,7 +14,6 @@ Lecture de la sélection à l'ouverture du panneau, puis un observateur de séle
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import FreeCAD as App
@@ -36,8 +35,9 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.shaped_part import base_shape_of, is_timber
 from freecad.menuiserie.features.wood_part_record import dimensions_of
+from freecad.menuiserie.gui.selection_picker import SelectionPicker
 
-__all__ = ["EdgePicker", "Pick", "part_of", "pick_at", "selected_picks"]
+__all__ = ["EdgePicker", "Pick", "part_of", "pick_at", "resolve_element", "selected_picks"]
 
 _KINDS = ("Face", "Edge", "Vertex")
 
@@ -122,7 +122,7 @@ def _native_names(
     return tuple(edge_name(rank) for rank in chain)
 
 
-def _resolve(top: DocumentObject, sub: str) -> tuple[DocumentObject, str] | None:
+def resolve_element(top: DocumentObject, sub: str) -> tuple[DocumentObject, str] | None:
     """Objet et élément désignés par ``top`` et ``sub`` : un clic dans la vue 3D donne l'objet de
     plus haut niveau (l'ensemble, un Std Part) et un chemin de noms d'objets, par exemple
     ``"Tablette.Face3"`` ou ``"Caisson.Tablette.Face3"``. ``None`` si un nom du chemin est
@@ -141,7 +141,7 @@ def pick_at(document: App.Document, top_name: str, sub: str, clicked: Any = None
     """Cibles de l'élément ``sub`` de l'objet ``top_name`` du document, la pièce pouvant être
     rangée dans un ensemble (chemin de noms dans ``sub``) ; ``None`` pour tout autre élément."""
     top = document.getObject(top_name)
-    resolved = None if top is None else _resolve(top, sub)
+    resolved = None if top is None else resolve_element(top, sub)
     return None if resolved is None else _pick_of(*resolved, clicked)
 
 
@@ -162,57 +162,10 @@ def selected_picks() -> list[Pick]:
     return list(picks.values())
 
 
-class EdgePicker:
+class EdgePicker(SelectionPicker[Pick]):
     """Observateur de sélection qui transmet les cibles d'un élément cliqué d'une pièce de bois
     du document ; ``on_ignored`` est appelé pour un clic qui ne désigne pas une telle pièce."""
 
-    def __init__(
-        self,
-        document: App.Document,
-        on_pick: Callable[[Pick], None],
-        on_ignored: Callable[[], None] | None = None,
-    ) -> None:
-        self._document_name: str = document.Name
-        self._on_pick = on_pick
-        self._on_ignored = on_ignored
-        self._active = False
-
-    def start(self) -> None:
-        """Pose l'observateur (idempotent)."""
-        if not self._active:
-            Gui.Selection.addObserver(self)
-            self._active = True
-
-    def stop(self) -> None:
-        """Retire l'observateur (idempotent)."""
-        if self._active:
-            self._active = False
-            Gui.Selection.removeObserver(self)
-
-    def addSelection(self, doc: str, obj: str, sub: str, pos: Any) -> None:
-        """Rappel de FreeCAD : un élément a été sélectionné. Seul un élément d'une pièce de bois
-        compte ; la sélection est alors vidée (la pièce n'est pas laissée en surbrillance) et les
-        cibles transmises hors du rappel."""
-        if not self._active or doc != self._document_name:
-            return
-        try:
-            clicked = App.Vector(*pos) if pos and len(pos) == 3 else None
-            pick = pick_at(App.getDocument(self._document_name), obj, sub, clicked)
-        except (RuntimeError, ValueError, Part.OCCError):  # élément périmé : clic ignoré
-            pick = None
-        if pick is None:
-            QtCore.QTimer.singleShot(0, self._ignored)
-            return
-        QtCore.QTimer.singleShot(0, lambda: self._deliver(pick))
-
-    def _ignored(self) -> None:
-        """Clic sur autre chose qu'une pièce de bois, transmis seulement si l'observateur est
-        encore posé (le panneau a pu se fermer entre-temps)."""
-        if self._active and self._on_ignored is not None:
-            self._on_ignored()
-
-    def _deliver(self, pick: Pick) -> None:
-        if not self._active:  # panneau fermé entre-temps : la sélection n'est pas touchée
-            return
-        Gui.Selection.clearSelection()
-        self._on_pick(pick)
+    def read(self, document: App.Document, top_name: str, sub: str, clicked: Any) -> Pick | None:
+        """Cibles de l'élément cliqué (:func:`pick_at`)."""
+        return pick_at(document, top_name, sub, clicked)

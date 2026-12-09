@@ -12,15 +12,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any, Final
-from weakref import WeakMethod
 
 import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
+    MAX_SIZE_MM,
+    SIZE_SLOTS,
     Field,
     FieldKind,
+    Slot,
     corner_flags,
     corners_from_flags,
     format_points,
@@ -28,13 +30,14 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
-
-__all__ = ["FieldRow", "FieldRows", "quantity", "reference_button", "weak_method"]
-
-_REFERENCE: Final = "⌖"
-_REFERENCE_TIP: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Se référer à une autre pièce : bientôt disponible."
+from freecad.menuiserie.gui.task_panels.machining_reference import (
+    ReferenceControl,
+    ReferenceView,
+    reference_caption,
 )
+
+__all__ = ["FieldRow", "FieldRows", "quantity"]
+
 _CORNER_TEXT: Final = {
     "u-v-": QT_TRANSLATE_NOOP("Menuiserie", "u-, v-"),
     "u+v-": QT_TRANSLATE_NOOP("Menuiserie", "u+, v-"),
@@ -43,21 +46,8 @@ _CORNER_TEXT: Final = {
 }
 Callback = Callable[[], None]
 Binder = Callable[[Widget, str], Any]  # (champ, propriété) -> liaison d'expression à garder
-
-
-def weak_method(callback: Callable[..., Any]) -> Callable[..., Any]:
-    """``callback`` sans le garder en vie quand c'est une méthode (arguments et résultat transmis) :
-    le panneau, son formulaire et ses lignes ne forment pas de cycle, que le ramasse-miettes ne
-    romprait qu'en pleine destruction de widgets (voir :func:`base.weak_callback`)."""
-    if not hasattr(callback, "__self__"):
-        return callback
-    target = WeakMethod(callback)
-
-    def call(*args: Any) -> Any:
-        method = target()
-        return None if method is None else method(*args)
-
-    return call
+SlotCallback = Callable[[Slot], None]
+Hooks = tuple[SlotCallback, SlotCallback]  # (⌖ cliqué, ✕ cliqué) d'un emplacement de référence
 
 
 def quantity(name: str, unit: str, minimum: float, maximum: float) -> Widget:
@@ -70,17 +60,6 @@ def quantity(name: str, unit: str, minimum: float, maximum: float) -> Widget:
     field.setProperty("minimum", minimum)
     field.setProperty("maximum", maximum)
     return field
-
-
-def reference_button(name: str) -> Widget:
-    """Bouton ⌖ de référence à une autre pièce : présent mais grisé, les références sont le lot
-    U-b2 (spécification § 5 bis)."""
-    button = QtGui.QToolButton()
-    button.setObjectName(name)
-    button.setText(_REFERENCE)
-    button.setEnabled(False)
-    button.setToolTip(translated(_REFERENCE_TIP))
-    return button
 
 
 class _PointsEdit(QtGui.QPlainTextEdit):  # type: ignore[misc]
@@ -98,24 +77,59 @@ class _PointsEdit(QtGui.QPlainTextEdit):  # type: ignore[misc]
 
 
 class FieldRow:
-    """Ligne d'un champ : libellé, champ, précision (« 0 = isocèle ») et bouton ⌖ des cotes qui
-    pourront se référer à une autre pièce. ``on_change`` est rappelé à chaque saisie finie."""
+    """Ligne d'un champ : libellé, champ, précision (« 0 = isocèle ») et, pour la longueur et la
+    largeur d'une forme, contrôle ⌖ / ✕ de la référence à une autre pièce (``hooks``). Référencé, le
+    champ règle le jeu (``LengthGap``, ``WidthGap``), pas la cote. ``on_change`` est rappelé à
+    chaque saisie finie."""
 
-    def __init__(self, field: Field, on_change: Callback, bind: Binder | None = None) -> None:
+    def __init__(
+        self,
+        field: Field,
+        on_change: Callback,
+        bind: Binder | None = None,
+        hooks: Hooks | None = None,
+    ) -> None:
         self.prop = field.prop
         self.kind = field.kind
         self.binding: Any = None
+        self.slot = SIZE_SLOTS.get(field.prop) if field.referable else None
+        self._bind = bind
+        self._field = field
         self.label = QtGui.QLabel()
         self.label.setObjectName(f"label_{field.prop}")
         self.hint = QtGui.QLabel()
         self.hint.setEnabled(False)
         self.hint.setWordWrap(True)
-        self.ref = reference_button(f"ref_{field.prop}") if field.referable else None
+        self.control = (
+            ReferenceControl(self.slot, field.prop, *hooks)
+            if self.slot is not None and hooks is not None
+            else None
+        )
         self._corners: dict[str, Any] = {}
         self.editor = self._editor(field, weak_callback(on_change))
         self.editor.setObjectName(f"field_{field.prop}")
         if bind is not None and field.kind in (FieldKind.LENGTH, FieldKind.ANGLE):
             self.binding = bind(self.editor, field.prop)
+
+    @property
+    def key(self) -> str:
+        """Propriété que le champ règle : la cote, ou le jeu si la cote est référencée."""
+        if self.control is not None and self.slot is not None and self.control.referenced:
+            return self.slot.gap_property
+        return self.prop
+
+    def show_reference(self, text: str, *, lost: bool = False) -> None:
+        """Cote référencée (légende ``text``) ou libre (vide) : le champ règle alors le jeu (valeur
+        négative permise) et n'est plus lié à une expression."""
+        if self.control is None:
+            return
+        self.control.show_reference(text, lost=lost)
+        referenced = bool(text)
+        self.editor.setProperty("minimum", -MAX_SIZE_MM if referenced else self._field.minimum)
+        if referenced:
+            self.binding = None
+        elif self._bind is not None and self.binding is None:
+            self.binding = self._bind(self.editor, self.prop)
 
     def _editor(self, field: Field, changed: Callback) -> Widget:
         """Widget de la nature du champ, relié à ``changed``."""
@@ -185,8 +199,14 @@ class FieldRow:
         combo.blockSignals(False)
 
     def widgets(self) -> tuple[Widget, ...]:
-        """Widgets de la ligne : libellé, champ, précision (sous le champ) et ⌖."""
-        return (self.label, self.editor, self.hint, *(() if self.ref is None else (self.ref,)))
+        """Widgets de la ligne : libellé, champ, précision (sous le champ) et contrôle de
+        référence."""
+        return (
+            self.label,
+            self.editor,
+            self.hint,
+            *(() if self.control is None else self.control.widgets()),
+        )
 
     def place(self, layout: QtGui.QGridLayout, line: int) -> int:
         """Ligne posée dans ``layout`` à partir de ``line`` (libellé, champ, ⌖ ; la précision
@@ -199,10 +219,14 @@ class FieldRow:
             layout.addWidget(self.editor, line, 1)
             self.label.setVisible(True)
         self.editor.setVisible(True)
-        if self.ref is not None:
-            layout.addWidget(self.ref, line, 2)
-            self.ref.setVisible(True)
+        if self.control is not None:
+            layout.addWidget(self.control.pick, line, 2)
+            layout.addWidget(self.control.detach, line, 2)
+            self.control.set_available(True)
         line += 1
+        if self.control is not None:
+            layout.addWidget(self.control.caption, line, 1, 1, 2)
+            line += 1
         if self.hint.text():
             layout.addWidget(self.hint, line, 1, 1, 2)
             self.hint.setVisible(True)
@@ -254,11 +278,16 @@ class FieldRows:
     ``bind`` (facultatif) lie un champ de cote à la propriété de l'usinage (expressions)."""
 
     def __init__(
-        self, layout: QtGui.QGridLayout, on_change: Callback, bind: Binder | None = None
+        self,
+        layout: QtGui.QGridLayout,
+        on_change: Callback,
+        bind: Binder | None = None,
+        hooks: Hooks | None = None,
     ) -> None:
         self._layout = layout
         self._on_change = on_change
         self._bind = bind
+        self._hooks = hooks
         self.rows: dict[str, FieldRow] = {}
 
     def show(self, fields: tuple[Field, ...]) -> None:
@@ -268,6 +297,8 @@ class FieldRows:
             for widget in row.widgets():
                 self._layout.removeWidget(widget)
                 widget.setVisible(False)
+            if row.control is not None:
+                row.control.set_available(False)
         line = 0
         for field in fields:
             row = self._row(field)
@@ -278,17 +309,32 @@ class FieldRows:
         """Ligne du champ, créée à la première demande."""
         row = self.rows.get(field.prop)
         if row is None:
-            row = self.rows[field.prop] = FieldRow(field, self._on_change, self._bind)
+            row = self.rows[field.prop] = FieldRow(field, self._on_change, self._bind, self._hooks)
         return row
 
     def read(self, fields: tuple[Field, ...]) -> dict[str, Any]:
-        """Valeurs saisies des champs ``fields`` (les champs masqués ne sont pas lus)."""
+        """Valeurs saisies des champs ``fields`` (les champs masqués ne sont pas lus) : un champ
+        de taille référencée donne son jeu."""
         return {
-            field.prop: self.rows[field.prop].read() for field in fields if field.prop in self.rows
+            self.rows[field.prop].key: self.rows[field.prop].read()
+            for field in fields
+            if field.prop in self.rows
         }
 
     def write(self, values: dict[str, Any], fields: tuple[Field, ...]) -> None:
         """Champs ``fields`` remplis d'après ``values`` ; signaux à bloquer par l'appelant."""
         for field in fields:
-            if field.prop in self.rows and field.prop in values:
-                self.rows[field.prop].write(values[field.prop])
+            row = self.rows.get(field.prop)
+            if row is not None and row.key in values:
+                row.write(values[row.key])
+
+    def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
+        """Légendes des tailles référencées (``views``, jeu lu dans ``values``) ; les lignes
+        libres reprennent leur cote."""
+        for row in self.rows.values():
+            view = None if row.slot is None else views.get(row.slot)
+            if row.slot is None or view is None:
+                row.show_reference("")
+                continue
+            gap = float(values.get(row.slot.gap_property, 0.0))
+            row.show_reference(reference_caption(row.slot, view, "", gap), lost=view.lost)

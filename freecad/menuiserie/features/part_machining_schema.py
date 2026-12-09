@@ -7,7 +7,9 @@ Un objet par usinage (série comprise) ; les noms des propriétés et les valeur
 ils ne changent jamais. Les valeurs par défaut sont celles de ``PROPERTY_DEFAULTS`` (trou Ø 8
 débouchant, centré sur la face ``Z+``). Convention figée : « 0 = valeur par défaut ou débouchant »
 pour ``Depth``, ``CounterboreDiameter``, ``CounterboreDepth``, ``CountersinkDiameter`` et
-``StepU`` / ``StepV`` (0 : série répartie entre les marges).
+``StepU`` / ``StepV`` (0 : série répartie entre les marges). ``Version`` 2 ajoute les références à
+une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthLink``,
+``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; un usinage de version 1 les reçoit vides.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from freecad.menuiserie.features.part_machining_cutout_schema import (
     INT,
     default_spec,
 )
+from freecad.menuiserie.features.part_machining_reference_schema import REFERENCE_PROPERTIES
 from freecad.menuiserie.features.schema import (
     ANGLE,
     DISTANCE,
@@ -34,7 +37,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 1
+MODEL_VERSION: Final = 2
 
 PROPERTIES: Final = (
     PropertySpec(
@@ -239,6 +242,7 @@ PROPERTIES: Final = (
             "Marge du dernier élément depuis la fin du second axe, si les éléments sont répartis.",
         ),
     ),
+    *REFERENCE_PROPERTIES,
     version_spec(
         QT_TRANSLATE_NOOP(
             "App::Property",

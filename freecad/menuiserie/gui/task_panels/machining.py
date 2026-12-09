@@ -27,6 +27,7 @@ from freecad.menuiserie.core.machining import (
     Description,
     Drilling,
     Mode,
+    Slot,
     default_values,
     description_of,
 )
@@ -35,6 +36,12 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_view import shown_object
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.part_machining import is_drilling, read_values
+from freecad.menuiserie.features.part_machining_refs import (
+    MachiningReference,
+    active_slots,
+    check_reference_target,
+    resolve_references,
+)
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     EDIT_TITLE,
@@ -44,6 +51,9 @@ from freecad.menuiserie.gui.task_panels.base import (
     set_ok_enabled,
 )
 from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
+from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
+from freecad.menuiserie.gui.task_panels.machining_position import face_text
+from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 
 __all__ = [
     "CREATE_TRANSACTIONS",
@@ -58,6 +68,15 @@ CREATE_TRANSACTIONS: Final = {
     Mode.CUT: QT_TRANSLATE_NOOP("Menuiserie", "Découper"),
 }
 EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
+_PICK_HINT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cliquez une face, une pièce ou un ensemble dans la vue 3D "
+    "(Alt + clic : l'ensemble de la pièce).",
+)
+_NOT_PICKED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Ce n'est ni une pièce de bois ni un ensemble : cliquez-en un autre."
+)
+_GAP_TOLERANCE: Final = 1e-9
 
 
 class MachiningTaskPanel(TransactionTaskPanel):
@@ -78,6 +97,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._names: list[str] = []  # usinages du panneau, relus dans le document à chaque usage
         self._applied: dict[str, Any] | None = None  # dernières valeurs écrites
         self._failed = False
+        self._picker: ReferencePicker | None = None
+        self._picking: Slot | None = None  # emplacement qui attend un clic dans la vue 3D
         if machining is None:
             initial = default_values(mode)
             self._create(parts, initial)
@@ -85,8 +106,10 @@ class MachiningTaskPanel(TransactionTaskPanel):
             initial = read_values(machining)
             self._names = [machining.Name]
         self._applied = initial
-        self.view = MachiningForm(mode, initial, self.on_values, self._bind)
+        hooks = (self.pick_reference, self.detach_reference)
+        self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks)
         self.form: Widget = self.view.widget
+        self._show_references()
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -152,12 +175,119 @@ class MachiningTaskPanel(TransactionTaskPanel):
             description: Description = description_of(values)
         for obj in self.machinings():
             api.set_machining(obj, description, transaction=False)
+            self._write_gaps(obj, values)
+
+    @staticmethod
+    def _write_gaps(obj: DocumentObject, values: dict[str, Any]) -> None:
+        """Jeu des tailles référencées de ``obj`` : celui saisi (le champ d'une taille référencée
+        règle le jeu)."""
+        for slot in (Slot.LENGTH, Slot.WIDTH):
+            reference = api.machining_reference(obj, slot)
+            gap = float(values[slot.gap_property])
+            if reference is not None and abs(reference.gap - gap) > _GAP_TOLERANCE:
+                api.set_machining_reference(
+                    obj, slot, reference.target, reference.face, gap, transaction=False
+                )
+
+    # --- Références -----------------------------------------------------------------------
+
+    def pick_reference(self, slot: Slot) -> None:
+        """⌖ d'une cote : la vue 3D attend le clic qui désigne la pièce ou l'ensemble ; un
+        second clic sur ⌖ annule la désignation."""
+        if self.closed:
+            return
+        again = self._picking is slot
+        self._stop_picking()
+        if again:
+            return
+        self._picking = slot
+        self._picker = ReferencePicker(self.doc, self._picked, self._not_picked)
+        self._picker.start()
+        self.view.show_picking(slot)
+        self.view.show_message("")
+        Gui.getMainWindow().statusBar().showMessage(translated(_PICK_HINT), 15000)
+
+    def detach_reference(self, slot: Slot) -> None:
+        """✕ d'une cote : elle reprend la valeur saisie."""
+        if self.closed:
+            return
+        for obj in self.machinings():
+            api.clear_machining_reference(obj, slot, transaction=False)
+        self._after_reference()
+
+    def _stop_picking(self) -> None:
+        if self._picker is not None:
+            self._picker.stop()
+        self._picker, self._picking = None, None
+        if not self.closed:
+            self.view.show_picking(None)
+
+    def _picked(self, picked: Picked) -> None:
+        """Clic sur une cible : chaque usinage du panneau s'y réfère (aperçu en direct) ; un
+        refus (boucle, pièce usinée elle-même) s'affiche et ne change rien."""
+        slot = self._picking
+        self._stop_picking()
+        if self.closed or slot is None:
+            return
+        target, face = picked
+        gap = float(self._applied[slot.gap_property]) if self._applied and slot.is_size else 0.0
+        try:
+            for obj in self.machinings():
+                check_reference_target(obj, target)
+            for obj in self.machinings():
+                api.set_machining_reference(obj, slot, target, face, gap, transaction=False)
+        except (TypeError, ValueError) as error:
+            self.view.show_message(str(error))
+            return
+        self._after_reference()
+
+    def _not_picked(self) -> None:
+        """Clic sur autre chose qu'une pièce ou un ensemble : la désignation continue."""
+        if not self.closed:
+            self.view.show_message(translated(_NOT_PICKED))
+
+    def _after_reference(self) -> None:
+        """Références changées : valeurs relues de l'usinage de la première pièce, formulaire et
+        légendes remis à jour, « OK » rétabli."""
+        found = self.machinings()
+        if not found:
+            return
+        self._applied = read_values(found[0])
+        self._failed = False
+        self.view.show_message("")
+        set_ok_enabled(self.form, True)
+        self._show_references(self._applied)
+        self.sync_styles()
+
+    def _show_references(self, values: dict[str, Any] | None = None) -> None:
+        """Légendes des cotes référencées de la première pièce (« = Étagère : milieu »)."""
+        found = self.machinings()
+        views: dict[Slot, ReferenceView] = {}
+        if found:
+            lost = resolve_references(found[0]).lost
+            for slot in active_slots(found[0]):
+                reference = api.machining_reference(found[0], slot)
+                views[slot] = ReferenceView(_piece_text(reference), slot in lost)
+        self.view.set_references(views, values)
+
+    def _release_display(self) -> None:
+        """Fermeture : plus d'observateur de sélection."""
+        self._stop_picking()
 
     def accept(self) -> bool:
         """« OK » : refusé tant qu'une saisie est refusée (le bouton est grisé)."""
         if self._failed:
             return False
         return super().accept()
+
+
+def _piece_text(reference: MachiningReference | None) -> str:
+    """Nom de la pièce ou de l'ensemble référencé, avec sa face : « Étagère, Parement (Z+) » ;
+    vide si la pièce n'existe plus."""
+    if reference is None:
+        return ""
+    label = str(reference.target.Label)
+    return label if reference.face is None else f"{label}, {face_text(reference.face.value)}"
 
 
 def show_panel(mode: Mode, parts: Sequence[DocumentObject]) -> None:

@@ -20,14 +20,20 @@ from freecad.menuiserie.core.machining import (
     FACE_ORDER,
     MAX_OFFSET_MM,
     MAX_SIZE_MM,
+    Slot,
 )
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
 from freecad.menuiserie.gui.task_panels.machining_fields import (
     Binder,
     Callback,
+    Hooks,
     quantity,
-    reference_button,
+)
+from freecad.menuiserie.gui.task_panels.machining_reference import (
+    ReferenceControl,
+    ReferenceView,
+    reference_caption,
 )
 
 __all__ = ["PROPOSED_DEPTH_MM", "DepthBox", "PositionBox", "face_text"]
@@ -73,7 +79,9 @@ class PositionBox:
     """Face et cotes ancrées sur u et v. ``on_change`` est rappelé à chaque saisie finie ;
     ``bind`` lie les décalages aux propriétés de l'usinage (expressions)."""
 
-    def __init__(self, on_change: Callback, bind: Binder | None = None) -> None:
+    def __init__(
+        self, on_change: Callback, bind: Binder | None = None, hooks: Hooks | None = None
+    ) -> None:
         changed = weak_callback(on_change)
         self.box = QtGui.QGroupBox(translated(_POSITION))
         self.box.setObjectName("positionBox")
@@ -87,10 +95,11 @@ class PositionBox:
             self.face.addItem(face_text(member.value), member.value)
         connect(self.face, "currentIndexChanged(int)", changed)
         grid.addWidget(self.face, 0, 0, 1, 3)
-        self.rows: dict[str, tuple[Widget, Widget, Widget, Widget]] = {}
+        self.rows: dict[str, tuple[Widget, Widget, Widget]] = {}
+        self.controls: dict[str, ReferenceControl] = {}
         self.bindings: list[Any] = []
         for index, (axis, label) in enumerate((("U", _ALONG_U), ("V", _ALONG_V))):
-            line = 1 + 2 * index  # un libellé (avec ⌖), puis la référence et le décalage
+            line = 1 + 3 * index  # libellé (avec ⌖ ou ✕), légende de la référence, cote
             caption = QtGui.QLabel(translated(label))
             reference = QtGui.QComboBox()
             reference.setObjectName(f"reference_{axis}")
@@ -103,17 +112,21 @@ class PositionBox:
             connect(offset, "valueChanged(double)", changed)
             if bind is not None:
                 self.bindings.append(bind(offset, f"{axis}Offset"))
-            ref = reference_button(f"ref_{axis}")
             grid.addWidget(caption, line, 0, 1, 2)
-            grid.addWidget(ref, line, 2)
-            grid.addWidget(reference, line + 1, 0)
-            grid.addWidget(offset, line + 1, 1, 1, 2)
-            self.rows[axis] = (caption, reference, offset, ref)
+            if hooks is not None:
+                control = ReferenceControl(Slot(axis), axis, *hooks)
+                grid.addWidget(control.pick, line, 2)
+                grid.addWidget(control.detach, line, 2)
+                grid.addWidget(control.caption, line + 1, 0, 1, 3)
+                self.controls[axis] = control
+            grid.addWidget(reference, line + 2, 0)
+            grid.addWidget(offset, line + 2, 1, 1, 2)
+            self.rows[axis] = (caption, reference, offset)
 
     def read(self) -> dict[str, Any]:
         """Face et cotes ancrées saisies, sous les noms des propriétés de l'usinage."""
         values: dict[str, Any] = {"Face": str(self.face.currentData())}
-        for axis, (_caption, reference, offset, _ref) in self.rows.items():
+        for axis, (_caption, reference, offset) in self.rows.items():
             values[f"{axis}Reference"] = str(reference.currentData())
             values[f"{axis}Offset"] = float(offset.property("rawValue"))
         return values
@@ -121,7 +134,7 @@ class PositionBox:
     def write(self, values: dict[str, Any]) -> None:
         """Champs remplis d'après ``values`` ; signaux à bloquer par l'appelant (garde)."""
         self.face.setCurrentIndex(max(self.face.findData(values["Face"]), 0))
-        for axis, (_caption, reference, offset, _ref) in self.rows.items():
+        for axis, (_caption, reference, offset) in self.rows.items():
             reference.setCurrentIndex(max(reference.findData(values[f"{axis}Reference"]), 0))
             offset.setProperty("rawValue", float(values[f"{axis}Offset"]))
 
@@ -131,8 +144,21 @@ class PositionBox:
         for axis, used in (("U", used_u), ("V", used_v)):
             for widget in self.rows[axis]:
                 widget.setVisible(used)
+            if axis in self.controls:
+                self.controls[axis].set_available(used)
         self.box.setVisible(used_u or used_v)
         self.face.setVisible(True)
+
+    def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
+        """Légende « = <pièce> : début / milieu / fin (+ décalage) » des positions référencées
+        (``views``) ; les axes libres reprennent leur cote."""
+        for axis, control in self.controls.items():
+            view = views.get(Slot(axis))
+            text = ""
+            if view is not None:
+                anchor, offset = values[f"{axis}Reference"], float(values[f"{axis}Offset"])
+                text = reference_caption(Slot(axis), view, anchor, offset)
+            control.show_reference(text, lost=view is not None and view.lost)
 
 
 class DepthBox:

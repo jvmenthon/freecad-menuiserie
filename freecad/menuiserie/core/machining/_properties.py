@@ -36,6 +36,7 @@ from freecad.menuiserie.core.machining._cutouts import cutout_solids
 from freecad.menuiserie.core.machining._drilling import Drilling, drilling_solids
 from freecad.menuiserie.core.machining._faces import Face, PartSize
 from freecad.menuiserie.core.machining._holes import HoleFamily, HoleParams
+from freecad.menuiserie.core.machining._reference import REFERENCE_DEFAULTS
 from freecad.menuiserie.core.machining._series import (
     Series,
     SeriesDirection,
@@ -263,10 +264,12 @@ def values_from_description(description: Description) -> dict[str, Any]:
     }
 
 
-# Valeur de chaque propriété pour un usinage neuf : trou Ø 8 débouchant, centré sur la face Z+.
+# Valeur de chaque propriété pour un usinage neuf : trou Ø 8 débouchant, centré sur la face Z+,
+# sans jeu de taille référencée (les références sont des liens, hors de ce dictionnaire).
 PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
     **values_from_description(Cutout()),
     **values_from_description(Drilling()),
+    **REFERENCE_DEFAULTS,
 }
 
 

@@ -30,6 +30,7 @@ from freecad.menuiserie.core.machining._holes import (
     MIN_DIAMETER_MM,
     HoleFamily,
 )
+from freecad.menuiserie.core.machining._reference import SIZE_SLOTS
 from freecad.menuiserie.core.machining._shapes import (
     MAX_ANGLE_DEG,
     MAX_SIDES,
@@ -84,7 +85,7 @@ class FieldKind(str, Enum):
 class Field:
     """Un champ du panneau : la propriété qu'il règle, son libellé (gabarit à traduire), sa nature,
     ses bornes, une précision affichée à côté (« 0 = isocèle ») et, pour une liste, ses choix.
-    ``referable`` : la cote pourra se référer à une autre pièce (bouton ⌖, lot U-b2)."""
+    ``referable`` : la taille de la cote peut être celle d'une autre pièce (bouton ⌖, § 5 bis)."""
 
     prop: str
     label: str
@@ -155,9 +156,12 @@ _ARC_MODES: Final[Choices] = (
 )
 
 
-def _size(prop: str, label: str, *, hint: str = "", referable: bool = True) -> Field:
-    """Cote d'une forme : de 1 mm à la borne des formes."""
-    return Field(prop, label, FieldKind.LENGTH, MIN_SIZE_MM, MAX_SIZE_MM, hint, referable=referable)
+def _size(prop: str, label: str, *, hint: str = "") -> Field:
+    """Cote d'une forme : de 1 mm à la borne des formes ; la longueur et la largeur d'une forme
+    peuvent prendre la taille d'une autre pièce (:data:`SIZE_SLOTS`)."""
+    return Field(
+        prop, label, FieldKind.LENGTH, MIN_SIZE_MM, MAX_SIZE_MM, hint, referable=prop in SIZE_SLOTS
+    )
 
 
 def free_field(prop: str, label: str, hint: str = "") -> Field:
@@ -184,7 +188,6 @@ _HOLE_DIAMETER: Final = Field(
     FieldKind.LENGTH,
     MIN_DIAMETER_MM,
     MAX_DIAMETER_MM,
-    referable=True,
 )
 
 

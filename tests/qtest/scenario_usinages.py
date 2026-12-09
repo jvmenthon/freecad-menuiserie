@@ -6,7 +6,9 @@ OK (une entrée d'annulation, la planche perd de la matière), Ctrl+Z. « Décou
 défaut, forme triangle choisie sur sa vignette, cotes retapées, position refusée (hors de la
 planche : message et OK grisé), Annuler (rien ne reste). Double-clic sur l'usinage : le panneau
 revient prérempli, une cote changée est écrite à « OK ». Série et système 32. Le même panneau
-sert deux familles : perçage lamé, rainure arrêtée.
+sert deux familles : perçage lamé, rainure arrêtée. Références (lot U-b2) : ⌖ puis un clic sur une
+autre pièce (la sélection simule le clic) légende « = Montant : milieu », ✕ détache ; la pièce
+usinée elle-même est refusée ; une pièce supprimée laisse une référence perdue qui garde sa valeur.
 """
 
 from __future__ import annotations
@@ -213,6 +215,59 @@ class Usinages(Etapes):
         lancer("Std_Undo")
         self.assertEqual(len(self.usinages()), avant, "un seul Ctrl+Z défait les deux")
         retablir_tout(self.doc)
+
+    def test_12_position_referencee_a_une_autre_piece(self) -> None:
+        montant = piece(self.doc, (45.0, 45.0, 700.0), (100.0, 500.0, 0.0), repere="Montant")
+        self.doc.recompute()
+        form = self.ouvrir(PERCER)
+        usinage = self.usinages()[-1]
+        cliquer(enfant(form, "ref_U"))
+        self.assertTrue(enfant(form, "ref_U").isChecked(), "⌖ enfoncé : la vue 3D attend un clic")
+        selectionner(montant)  # le clic sur la pièce, dans la vue 3D
+        self.assertTrue(attendre(lambda: usinage.PositionLinkU is not None), "référence non posée")
+        self.assertEqual(usinage.PositionLinkU[0], montant)
+        legende = enfant(form, "refcaption_U")
+        self.assertTrue(attendre(lambda: not legende.isHidden()), "légende absente")
+        self.assertIn("Montant", legende.text())
+        self.assertIn("milieu", legende.text())
+        self.assertTrue(enfant(form, "ref_U").isHidden(), "✕ remplace ⌖")
+        taper(enfant(form, "offset_U"), "5 mm")
+        self.assertIn("5 mm", legende.text())
+        self.assertAlmostEqual(usinage.UOffset.Value, 5.0)
+        cliquer(enfant(form, "unref_U"))  # ✕ : détachée
+        self.assertTrue(legende.isHidden())
+        self.assertIsNone(usinage.PositionLinkU)
+        cliquer(bouton_annuler())
+        self.assertFalse(panneau_ouvert())
+        controler_le_document(self, self.doc)
+
+    def test_13_refus_et_reference_perdue(self) -> None:
+        montant = du_type(self.doc, "Menuiserie::WoodPart")[-1]
+        form = self.ouvrir(PERCER)
+        usinage = self.usinages()[-1]
+        cliquer(enfant(form, "ref_U"))
+        selectionner(self.planche)  # la pièce usinée elle-même : refusée
+        message = enfant(form, "messageLabel")
+        self.assertTrue(attendre(lambda: not message.isHidden()), "refus non affiché")
+        self.assertIsNone(usinage.PositionLinkU)
+        cliquer(enfant(form, "ref_U"))
+        selectionner(montant)
+        self.assertTrue(attendre(lambda: usinage.PositionLinkU is not None))
+        cliquer(bouton_ok())
+        nom = usinage.Name
+        self.doc.removeObject(montant.Name)  # l'autre pièce disparaît : la référence est perdue
+        self.doc.recompute()
+        usinage = self.doc.getObject(nom)
+        self.assertIsNone(usinage.PositionLinkU)
+        self.assertLess(self.matiere(), volume(self.planche), "dernière valeur gardée")
+        Gui.ActiveDocument.setEdit(usinage, 0)
+        form = formulaire(PANNEAU)
+        legende = enfant(form, "refcaption_U")
+        self.assertFalse(legende.isHidden())
+        self.assertIn("perdue", legende.text())
+        cliquer(enfant(form, "unref_U"))  # ✕ : la cote reprend sa valeur saisie
+        cliquer(bouton_annuler())
+        controler_le_document(self, self.doc)
 
 
 if __name__ == "__main__":

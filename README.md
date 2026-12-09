@@ -141,7 +141,12 @@ position (du début, centre ou fin de la face, expressions permises), la profond
 « Débouchant » et la série (ligne, grille, préréglage système 32), avec un aperçu en direct dans
 la vue 3D ; une cote refusée s'affiche dans le panneau et grise **OK**. **OK** valide en une seule
 entrée d'annulation, **Annuler** ne change rien. Un double-clic sur un usinage rouvre son panneau.
-Le bouton ⌖ (se référer à une autre pièce) est présent mais grisé : il vient avec les références.
+Le bouton ⌖ à côté d'une cote la fait **se référer à une autre pièce ou à un ensemble** : cliquez une
+face, une pièce (Alt + clic : l'ensemble qui la contient) ou sélectionnez un ensemble ; la position se
+mesure alors depuis le début, le milieu ou la fin de cette pièce (« = Étagère : milieu + 5 mm »), la
+longueur ou la largeur d'une forme prend sa taille plus un jeu (« = Montant : taille + 1 mm »), et
+l'usinage suit la pièce quand elle bouge ou change de taille. ✕ détache. Une pièce supprimée laisse
+la dernière valeur et un avertissement ; une pièce qui dépend de la pièce usinée est refusée.
 
 Un perçage ou une découpe d'une pièce seule (trou, trou lamé ou fraisé, lumière, encoche, rainure
 arrêtée, coin) est un objet **Usinage**, rangé sous la pièce usinée de sa pièce dans l'arbre ; une

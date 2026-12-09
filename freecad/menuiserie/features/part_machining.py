@@ -29,11 +29,19 @@ from freecad.menuiserie.core.machining import (
     description_from_values,
     description_solids,
     is_drilling_family,
+    values_from_description,
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.part_machining_refs import (
+    apply_references,
+    has_references,
+    remember_references,
+    report_lost_references,
+    resolve_references,
+)
 from freecad.menuiserie.features.part_machining_schema import (
     MODEL_VERSION,
     PROPERTIES,
@@ -47,10 +55,12 @@ __all__ = [
     "OBJECT_NAME",
     "PartMachining",
     "description_of_machining",
+    "effective_values",
     "is_drilling",
     "is_part_machining",
     "machining_solids",
     "read_values",
+    "referenced_description",
     "write_values",
 ]
 
@@ -87,7 +97,11 @@ class PartMachining(StatelessProxy):
         """Forme vide ; contrôle seulement que l'usinage est possible. Un usinage impossible
         (hors bornes, entièrement hors de la pièce, pièce supprimée) est signalé dans la vue
         rapport sans lever d'erreur : FreeCAD ne recalculerait plus la pièce usinée, qui est
-        calculée sans cet usinage."""
+        calculée sans cet usinage. Les références à d'autres pièces sont lues ici : une référence
+        perdue avertit (elle garde sa dernière valeur) et la valeur lue est gardée."""
+        resolution = resolve_references(obj)
+        report_lost_references(obj, resolution)
+        remember_references(obj, resolution)
         try:
             machining_solids(obj)
         except ValueError as error:
@@ -138,11 +152,43 @@ def write_values(obj: DocumentObject, values: Mapping[str, Any]) -> None:
         setattr(obj, name, [App.Vector(*point) for point in value] if name == _POINTS else value)
 
 
-def description_of_machining(obj: DocumentObject) -> Description:
-    """Description du calcul de l'usinage ``obj`` ; ``ValueError`` traduite si une valeur est
-    refusée."""
+def effective_values(obj: DocumentObject, size: PartSize | None = None) -> dict[str, Any]:
+    """Valeurs de l'usinage ``obj`` où chaque cote référencée vaut sa référence (lue, ou gardée si
+    elle est perdue), dans le repère de la face usinée (spécification § 5 bis). ``size`` : cotes de
+    la pièce (celles de ``obj.Part`` par défaut) ; sans pièce, les valeurs saisies. ``ValueError``
+    traduite si la position référencée dépasse les bornes."""
+    values = read_values(obj)
+    if size is None:
+        part = obj.Part
+        if part is None:
+            return values
+        with translated_errors():
+            dimensions = dimensions_of(part)
+            size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
     with translated_errors():
-        return description_from_values(read_values(obj))
+        return apply_references(obj, values, size)
+
+
+def description_of_machining(obj: DocumentObject) -> Description:
+    """Description du calcul de l'usinage ``obj`` (références comprises) ; ``ValueError`` traduite
+    si une valeur est refusée."""
+    values = effective_values(obj)
+    with translated_errors():
+        return description_from_values(values)
+
+
+def referenced_description(obj: DocumentObject, description: Description) -> Description:
+    """``description`` (qui remplacerait celle de ``obj``) telle que ``obj`` la calculerait avec ses
+    références : pour contrôler un usinage avant de l'écrire. ``ValueError`` traduite si la
+    position référencée dépasse les bornes."""
+    part = obj.Part
+    if part is None or not has_references(obj):
+        return description
+    with translated_errors():
+        dimensions = dimensions_of(part)
+        size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+        values = {**read_values(obj), **values_from_description(description)}
+        return description_from_values(apply_references(obj, values, size))
 
 
 def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
@@ -155,4 +201,6 @@ def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
     with translated_errors():
         dimensions = dimensions_of(part)
         size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
-        return description_solids(size, description_from_values(read_values(obj)))
+    values = effective_values(obj, size)
+    with translated_errors():
+        return description_solids(size, description_from_values(values))

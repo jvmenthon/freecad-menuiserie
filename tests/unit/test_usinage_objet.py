@@ -23,12 +23,22 @@ from freecad.menuiserie.core.machining import (
     HoleParams,
     ShapeKind,
     ShapeParams,
+    Slot,
     Vertex,
     values_from_description,
 )
 from tests.unit.aides_freecad import simulated_freecad
 
-LENGTH_PROPERTIES = {"Diameter", "Depth", "UOffset", "ShapeLength", "StepU", "CountersinkAngle"}
+LENGTH_PROPERTIES = {
+    "Diameter",
+    "Depth",
+    "UOffset",
+    "ShapeLength",
+    "StepU",
+    "CountersinkAngle",
+    "LengthGap",
+    "WidthGap",
+}
 
 
 def quantity(value: float) -> Any:
@@ -180,7 +190,7 @@ def test_reconnaissance_de_l_objet(workbench: SimpleNamespace) -> None:
     assert workbench.part_machining.is_part_machining(machining(workbench, board()))
     assert not workbench.part_machining.is_part_machining(FakeObject(board()))
     assert workbench.part_machining.PartMachining.TYPE == "Menuiserie::PartMachining"
-    assert workbench.part_machining.PartMachining.VERSION == 1
+    assert workbench.part_machining.PartMachining.VERSION == 2
 
 
 # --- pièce usinée : usinages ------------------------------------------------------------------
@@ -267,9 +277,12 @@ def test_schema_de_l_usinage_couvre_toutes_les_valeurs_par_defaut(
 
     names = [spec.name for spec in schema.PROPERTIES]
     assert len(names) == len(set(names))
-    assert set(names) == {*PROPERTY_DEFAULTS, "Part", "Version"}
+    links = {slot.link_property for slot in Slot}
+    assert set(names) == {*PROPERTY_DEFAULTS, *links, "Part", "ReferenceCache", "Version"}
     by_name = {spec.name: spec for spec in schema.PROPERTIES}
-    assert by_name["Version"].default == 1
+    assert by_name["Version"].default == 2
+    assert {by_name[link].type_id for link in links} == {"App::PropertyLinkSubGlobal"}
+    assert by_name["LengthGap"].type_id == "App::PropertyDistance"  # jeu signé
     assert by_name["Diameter"].type_id == "App::PropertyLength"
     assert by_name["UOffset"].type_id == "App::PropertyDistance"  # signé, expressions permises
     assert by_name["Part"].type_id == "App::PropertyLink"
