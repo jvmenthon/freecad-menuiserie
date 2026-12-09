@@ -392,7 +392,10 @@ contre-face.
 **Choix de jv (2026-12-09)** : icône Percer **B** (mèche réaliste) ; poignées du contour
 **C** (poignées aux points, toutes les cotes du contour affichées et saisissables) ; panneau
 Empreinte et icônes Découper / Empreinte : nouvelles propositions demandées ; terme retenu :
-« Pièce à découper » / « **Pièce traversante** »
+« Pièce à découper » / « **Pièce traversante** » ; panneau Empreinte **F** (étapes numérotées ① pièce à
+découper, ② pièce traversante, ③ réglages ; Ctrl + clic ajoute une autre pièce traversante : un
+usinage Empreinte peut donc avoir **plusieurs** pièces traversantes, propriété
+`App::PropertyLinkList` vers leurs brutes)
 (`/mnt/project-files/decoupes-percages/maquettes-3/`).
 
 **Maquette du panneau : A** (jv, 2026-12-09) : panneau unique à vignettes de formes, bouton de référence à côté de chaque cote. Contour réel pour les assemblages : lot U-h après le jalon (jv, 2026-12-09).
