@@ -1,6 +1,6 @@
 # Découpes et perçages d'une pièce
 
-- Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), contrôle fonctionnel fait (§ 13), choix de maquette attendu
+- Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), contrôle fonctionnel fait (§ 13), maquette A choisie
 - Date : 2026-12-04
 - Issue : #292 (sous-issues #293 à #299, #302)
 - ADR : [0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0079-usinages-d-une-piece.md)
@@ -352,6 +352,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-e** | plan de pièce et liste de débit | U-c |
 | **U-f** | découpe libre par esquisse ; faces natives des pièces en bois | U-c |
 | **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
+| **U-h** (après le jalon, #305) | assemblages, aimantation, distances sur le contour réel : aimantation d'abord, puis feuillure / rainure (ADR 0077), puis les autres | jalon terminé |
 | plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |
 
 Branche de jalon et sous-branches squash-fusionnées, PR finale vers `main` ; revue par les agents
@@ -372,7 +373,7 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q8 profils sur une découpe | pas maintenant, **mais possible plus tard avec les commandes de profil existantes** | contrainte d'architecture : les arêtes créées par un usinage doivent pouvoir être désignées de façon stable par un `EdgeProfile` (carte d'éléments de la pièce usinée, ADR 0056) ; aucun choix de ce jalon ne doit l'empêcher |
 | Q9 contour en 3D | pas sur les chants pour le moment | § 5 ter : grandes faces seulement |
 
-Reste ouvert : le choix de la maquette du panneau (A, B ou C).
+**Maquette du panneau : A** (jv, 2026-12-09) : panneau unique à vignettes de formes, bouton de référence à côté de chaque cote. Contour réel pour les assemblages : lot U-h après le jalon (jv, 2026-12-09).
 
 ## 13. Contrôle fonctionnel (2026-12-09)
 
