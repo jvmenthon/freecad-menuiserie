@@ -157,7 +157,7 @@ def reference_of(obj: DocumentObject, slot: Slot) -> MachiningReference | None:
     subs = found[1]
     code = subs[0] if subs else ""
     face = Face(code) if code in {member.value for member in Face} else None
-    gap = float(getattr(obj, slot.gap_property).Value) if slot.is_size else 0.0
+    gap = float(getattr(obj, slot.gap_property).Value) if slot.for_size else 0.0
     return MachiningReference(found[0], face, gap)
 
 
@@ -241,7 +241,7 @@ def _spans(
         face,
         rigid_transform(blank.getGlobalPlacement()),
         host_face,
-        whole_if_flat=slot.is_size,
+        whole_if_flat=slot.for_size,
     )
 
 
@@ -335,7 +335,7 @@ def set_reference(
     except _LostError as error:
         raise ValueError(str(error)) from None
     setattr(machining, slot.link_property, (blank, [] if face is None else [face.value]))
-    if slot.is_size:
+    if slot.for_size:
         setattr(machining, slot.gap_property, gap)
     _free_expressions(machining, slot)
     active = {item: found for item, found in _cache(machining).items() if item is not slot}
@@ -345,7 +345,7 @@ def set_reference(
 def _free_expressions(machining: DocumentObject, slot: Slot) -> None:
     """Expression retirée de la cote que la référence remplace (position : le décalage reste, il se
     mesure sur la référence ; taille : la longueur ou la largeur saisie)."""
-    if slot.is_size and slot.size_property in expressions_of(machining):
+    if slot.for_size and slot.size_property in expressions_of(machining):
         machining.setExpression(slot.size_property, None)
 
 

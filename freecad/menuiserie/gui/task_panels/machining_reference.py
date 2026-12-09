@@ -62,7 +62,7 @@ def reference_caption(slot: Slot, view: ReferenceView, anchor: str, amount: floa
     """Légende d'une cote référencée : « = Étagère : milieu + 5 mm » pour une position (``anchor``
     : référence choisie, ``amount`` : décalage), « = Montant : taille + 1 mm » pour une taille
     (``amount`` : jeu)."""
-    what = translated(_SIZE_WORD if slot.is_size else _ANCHOR_WORDS[anchor])
+    what = translated(_SIZE_WORD if slot.for_size else _ANCHOR_WORDS[anchor])
     params = {
         "piece": view.piece or translated(_LOST_PIECE),
         "what": what,

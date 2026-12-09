@@ -230,7 +230,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         if self.closed or slot is None:
             return
         target, face = picked
-        gap = float(self._applied[slot.gap_property]) if self._applied and slot.is_size else 0.0
+        gap = float(self._applied[slot.gap_property]) if self._applied and slot.for_size else 0.0
         try:
             for obj in self.machinings():
                 check_reference_target(obj, target)

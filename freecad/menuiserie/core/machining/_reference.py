@@ -71,7 +71,7 @@ class Slot(str, Enum):
     @property
     def gap_property(self) -> str:
         """Propriété du jeu d'une taille ; vide pour une position."""
-        return f"{self.value}Gap" if self.is_size else ""
+        return f"{self.value}Gap" if self.for_size else ""
 
     @property
     def axis(self) -> int:
@@ -79,7 +79,7 @@ class Slot(str, Enum):
         return 1 if self in (Slot.V, Slot.WIDTH) else 0
 
     @property
-    def is_size(self) -> bool:
+    def for_size(self) -> bool:
         """Vrai pour la longueur ou la largeur d'une forme, faux pour une position."""
         return self in (Slot.LENGTH, Slot.WIDTH)
 
@@ -218,7 +218,7 @@ def referenced_values(
     extents = face_frame(Face(values["Face"])).extent(size)
     for slot, found in spans.items():
         span = found.along(slot.axis)
-        if slot.is_size:
+        if slot.for_size:
             result[slot.size_property] = span.size + float(values.get(slot.gap_property, 0.0))
             continue
         name = slot.value
