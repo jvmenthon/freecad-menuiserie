@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Usinages d'une pièce seule : perçages, découpes, cotes ancrées, séries (ADR 0083, lots U-a, U-b).
+"""Usinages d'une pièce seule : perçages, découpes, cotes ancrées, séries (ADR 0083, U-a à U-c).
 
 Python pur, sans FreeCAD et sans rien connaître de ``WoodPart`` : ce paquet prend les cotes de la
 pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`, :class:`Cutout`) et
@@ -67,6 +67,16 @@ from freecad.menuiserie.core.machining._presets import (
     SYSTEM32_STEP_MM,
     system32,
 )
+from freecad.menuiserie.core.machining._properties import (
+    PROPERTY_CHOICES,
+    PROPERTY_DEFAULTS,
+    PROPERTY_FAMILIES,
+    Description,
+    description_from_values,
+    description_solids,
+    is_drilling_family,
+    values_from_description,
+)
 from freecad.menuiserie.core.machining._series import (
     MAX_SERIES_ELEMENTS,
     MIN_WEB_MM,
@@ -126,6 +136,9 @@ __all__ = [
     "OFFSET_TOO_LARGE",
     "OUTSIDE_PART",
     "OVERRUN_MM",
+    "PROPERTY_CHOICES",
+    "PROPERTY_DEFAULTS",
+    "PROPERTY_FAMILIES",
     "SERIES_UNSUPPORTED",
     "SHAPES",
     "SYSTEM32_DEPTH_MM",
@@ -141,6 +154,7 @@ __all__ = [
     "CornerParams",
     "Cutout",
     "CutoutFamily",
+    "Description",
     "Drilling",
     "Face",
     "FaceFrame",
@@ -163,12 +177,16 @@ __all__ = [
     "Spacing",
     "Vertex",
     "cutout_solids",
+    "description_from_values",
+    "description_solids",
     "drilling_solids",
     "face_frame",
     "hole_family",
+    "is_drilling_family",
     "series_points",
     "shape",
     "shape_section",
     "system32",
     "tip_height",
+    "values_from_description",
 ]

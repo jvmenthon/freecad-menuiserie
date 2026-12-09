@@ -41,7 +41,7 @@ _NOT_A_REPEAT: Final = QT_TRANSLATE_NOOP(
 
 
 @contextmanager
-def _undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
+def undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
     """Un seul bloc annulable et un seul recalcul. ``own`` : la transaction est ouverte ici,
     validée après le recalcul, ou abandonnée si une erreur survient (rien ne reste à moitié
     écrit) ; sinon elle est celle de l'appelant, qui la valide (FreeCAD ne permet pas de savoir
@@ -129,7 +129,7 @@ def make_repeat(
     repeat_copies.resolve_for(sources, params)
     container = repeat_copies.common_container(sources)
     doc = sources[0].Document
-    with _undoable(doc, _MAKE_TRANSACTION, own=transaction):
+    with undoable(doc, _MAKE_TRANSACTION, own=transaction):
         obj = repeat.create_repeat(doc, sources, container)
         _show_repeat(obj)
         _show(repeat_copies.apply_repeat(obj, params, stops))
@@ -173,7 +173,7 @@ def edit_repeat(
     kept = repeat_stop.kept_stops(found, params, raw_stops(stops))
     params = repeat_stop.bounded_params(sources, params, kept, found)
     repeat_copies.resolve_for(sources, params)
-    with _undoable(found.Document, _EDIT_TRANSACTION, own=transaction):
+    with undoable(found.Document, _EDIT_TRANSACTION, own=transaction):
         _show(repeat_copies.apply_repeat(found, params, kept))
     if transaction:  # le panneau, lui, l'affiche sous le réglage
         report(filter(None, [repeat_joints.hand_joints_warning(found)]))  # après le recalcul
@@ -190,7 +190,7 @@ def dissociate(obj: DocumentObject, *, transaction: bool = True) -> None:
     found = repeat.repeat_of(obj)
     if found is None:
         raise TypeError(translated(_NOT_A_REPEAT, {"label": quoted_value(obj.Label)}))
-    with _undoable(found.Document, _DISSOCIATE_TRANSACTION, own=transaction):
+    with undoable(found.Document, _DISSOCIATE_TRANSACTION, own=transaction):
         dissociate_repeat(found)
 
 

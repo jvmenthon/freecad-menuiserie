@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Usinage d'une pièce : perçage ou découpe (spécification « Découpes et perçages », ADR 0083).
+
+Un :class:`PartMachining` décrit un usinage (série comprise) d'une pièce de bois **brute** :
+famille, face du repère local, cotes ancrées, profondeur, forme et paramètres de famille, série.
+Sa forme est vide : il ne fait que décrire ses solides, que la pièce usinée
+(:mod:`freecad.menuiserie.features.machined_part`) soustrait de la brute, après les assemblages.
+``execute()`` ne vérifie que les bornes : un usinage impossible est signalé dans la vue rapport et
+la pièce usinée est calculée sans lui (comme une arête perdue, ADR 0063), jamais en erreur.
+Contrat de persistance (ADR 0003) : le chemin de ce module, le nom de la classe et les noms des
+propriétés sont écrits dans les documents ; ils ne changent jamais.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, ClassVar, Final
+
+import FreeCAD as App
+import Part
+
+from freecad.menuiserie.core._polyhedron import PlanSolid
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining import (
+    PROPERTY_CHOICES,
+    PROPERTY_DEFAULTS,
+    Description,
+    PartSize,
+    description_from_values,
+    description_solids,
+    is_drilling_family,
+)
+from freecad.menuiserie.core.text import quoted_value
+from freecad.menuiserie.features import schema
+from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
+from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.part_machining_schema import (
+    MODEL_VERSION,
+    PROPERTIES,
+    PROPERTY_NAMES,
+)
+from freecad.menuiserie.features.wood_part_record import dimensions_of
+
+__all__ = [
+    "LABEL",
+    "MODEL_VERSION",
+    "OBJECT_NAME",
+    "PartMachining",
+    "description_of_machining",
+    "is_drilling",
+    "is_part_machining",
+    "machining_solids",
+    "read_values",
+    "write_values",
+]
+
+OBJECT_NAME: Final = "PartMachining"
+NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Usinage")
+LABEL: Final = NOUN  # libellé par défaut d'un usinage neuf
+
+_NO_PART: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Usinage sans pièce : la pièce de bois a été supprimée."
+)
+_IGNORED: Final = QT_TRANSLATE_NOOP("Menuiserie", "L'usinage « {label} » est ignoré : {message}")
+_POINTS: Final = "ShapePoints"
+
+
+class PartMachining(StatelessProxy):
+    """Proxy du FeaturePython « usinage ». Chemin de module figé (ADR 0003), sans état."""
+
+    TYPE: ClassVar[str] = "Menuiserie::PartMachining"
+    VERSION: ClassVar[int] = MODEL_VERSION
+
+    def __init__(self, obj: DocumentObject) -> None:
+        """Ajoute les propriétés de l'usinage, à leurs valeurs par défaut."""
+        obj.Proxy = self
+        schema.add_missing_properties(obj, PROPERTIES, choices=PROPERTY_CHOICES)
+        schema.apply_editor_modes(obj, PROPERTIES)
+
+    def onDocumentRestored(self, obj: DocumentObject) -> None:
+        """Version et types des propriétés contrôlés, migration, énumérations et modes
+        d'édition (ADR 0003)."""
+        schema.restore_schema(obj, PROPERTIES, self.VERSION, NOUN, PROPERTY_CHOICES)
+        schema.restore_choices(obj, PROPERTY_CHOICES)
+
+    def execute(self, obj: DocumentObject) -> None:
+        """Forme vide ; contrôle seulement que l'usinage est possible. Un usinage impossible
+        (hors bornes, entièrement hors de la pièce, pièce supprimée) est signalé dans la vue
+        rapport sans lever d'erreur : FreeCAD ne recalculerait plus la pièce usinée, qui est
+        calculée sans cet usinage."""
+        try:
+            machining_solids(obj)
+        except ValueError as error:
+            label = quoted_value(obj.Label)
+            report_warning(translated(_IGNORED, {"label": label, "message": str(error)}))
+        obj.Shape = Part.Shape()
+
+
+def is_part_machining(obj: object) -> bool:
+    """Vrai si ``obj`` est un usinage de l'atelier (faux pour un objet supprimé)."""
+    return proxy_is(obj, PartMachining)
+
+
+def is_drilling(obj: DocumentObject) -> bool:
+    """Vrai si l'usinage ``obj`` est un perçage, faux si c'est une découpe."""
+    return is_drilling_family(obj.Family)
+
+
+def _plain(value: Any) -> Any:
+    """Valeur simple d'une propriété : quantité → nombre (mm ou degrés), vecteur → (x, y, z),
+    liste → liste de valeurs simples."""
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    if hasattr(value, "Value"):
+        return float(value.Value)
+    if hasattr(value, "z") and hasattr(value, "x"):
+        return (value.x, value.y, value.z)
+    return value
+
+
+def read_values(obj: DocumentObject) -> dict[str, Any]:
+    """Valeurs des propriétés de l'usinage ``obj`` (:func:`description_of_machining` en tire la
+    description) ; une propriété absente garde sa valeur par défaut."""
+    present = obj.PropertiesList
+    return {
+        name: _plain(getattr(obj, name)) if name in present else PROPERTY_DEFAULTS[name]
+        for name in PROPERTY_NAMES
+    }
+
+
+def write_values(obj: DocumentObject, values: Mapping[str, Any]) -> None:
+    """Écrit ``values`` (:func:`values_from_description`) dans l'usinage ``obj``, seulement celles
+    qui changent (une propriété pilotée par une expression n'est pas touchée si sa valeur
+    du moment est déjà la bonne)."""
+    for name, value in values.items():
+        if _plain(getattr(obj, name)) == value:
+            continue
+        setattr(obj, name, [App.Vector(*point) for point in value] if name == _POINTS else value)
+
+
+def description_of_machining(obj: DocumentObject) -> Description:
+    """Description du calcul de l'usinage ``obj`` ; ``ValueError`` traduite si une valeur est
+    refusée."""
+    with translated_errors():
+        return description_from_values(read_values(obj))
+
+
+def machining_solids(obj: DocumentObject) -> tuple[PlanSolid, ...]:
+    """Solides que l'usinage ``obj`` retire de sa pièce, dans le repère local de celle-ci.
+    ``ValueError`` traduite si la pièce manque ou si l'usinage est impossible (valeur refusée,
+    entièrement hors de la pièce)."""
+    part = obj.Part
+    if part is None:
+        raise ValueError(translated(_NO_PART))
+    with translated_errors():
+        dimensions = dimensions_of(part)
+        size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+        return description_solids(size, description_from_values(read_values(obj)))

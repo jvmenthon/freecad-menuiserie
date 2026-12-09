@@ -10,7 +10,7 @@ d'exception OCC (spécification J3, § 4.8).
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 import FreeCAD as App
 import Part
@@ -25,6 +25,7 @@ from freecad.menuiserie.features.extrusion_shape import extrusion_shape
 from freecad.menuiserie.features.i18n import translated
 
 __all__ = [
+    "ExtraTools",
     "box_shape",
     "grown_shape",
     "inserts_shape",
@@ -46,10 +47,11 @@ _INVALID_SHAPE: Final = QT_TRANSLATE_NOOP(
 # d'objets d'un document (jamais de collision avec l'historique d'une forme dessinée), sous 2³¹
 # (``long`` de 32 bits sous Windows). Étiquettes fixées par la position : deux usinages égaux
 # donnent la même forme et les mêmes noms (cache des formes usinées) ; une plage par groupe
-# (parties retirées, ajouts, enlèvements, profils d'arête), pour qu'un ajout ne renomme pas
-# les enlèvements.
+# (parties retirées, ajouts, enlèvements, profils d'arête, usinages d'une pièce), pour qu'un ajout
+# ne renomme pas les enlèvements ; les usinages sont le dernier groupe (ADR 0083), les étiquettes
+# des autres ne changent pas.
 _BASE_TAG: Final = 1 << 30
-_GROUP_TAGS: Final = 1 << 20  # au plus 2^20 - 1 solides par groupe : 2^30 + 4 * 2^20 < 2^31
+_GROUP_TAGS: Final = 1 << 20  # au plus 2^20 - 1 solides par groupe : 2^30 + 5 * 2^20 < 2^31
 _TOO_MANY_TOOLS: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Usinage impossible : trop d'usinages d'un même genre sur la pièce ({count})."
 )
@@ -188,17 +190,30 @@ def grown_shape(shape: Any, margin: float) -> Any:
     return shape if grown.isNull() else grown
 
 
+class ExtraTools(NamedTuple):
+    """Outils d'une pièce usinée autres que les ajouts et les enlèvements des assemblages : parties
+    retirées (``trims``), coupes des profils d'arête (``profiles``) et usinages de la pièce seule
+    (``machinings``, ADR 0083), retirés en dernier."""
+
+    trims: Sequence[PlanSolid] = ()
+    profiles: Sequence[Extrusion] = ()
+    machinings: Sequence[PlanSolid] = ()
+
+
 def machined_shape(
     base: Any,
     additions: Sequence[PlanSolid],
     cuts: Sequence[PlanSolid],
     trims: Sequence[PlanSolid] = (),
     edge_cuts: Sequence[Extrusion] = (),
+    machinings: Sequence[PlanSolid] = (),
 ) -> Any:
     """Forme de base de la pièce (sa boîte pour une pièce de bois, sa forme dessinée pour une
     pièce en bois, dans son repère) moins ``trims`` (pièce raccourcie au contact, ADR 0016) et
-    moins les profils d'arête ``edge_cuts`` (ADR 0029), plus ``additions``, moins ``cuts``, faces
-    coplanaires fusionnées, avec une carte des éléments (ADR 0056 ; ``base`` n'est pas modifiée).
+    moins les profils d'arête ``edge_cuts`` (ADR 0029), plus ``additions``, moins ``cuts``, puis
+    moins ``machinings`` (perçages et découpes de la pièce seule, ADR 0083 : ils traversent aussi
+    un tenon rapporté), faces coplanaires fusionnées, avec une carte des éléments (ADR 0056 ;
+    ``base`` n'est pas modifiée).
     ``ValueError`` traduite si OCC échoue ou si le résultat n'est pas un solide valide (jamais de
     forme partielle)."""
     shape = base
@@ -206,20 +221,21 @@ def machined_shape(
         if not shape.Tag:  # boîte, ou forme sans étiquette ; une étiquette existante est gardée
             shape = base.copy()  # jamais d'écriture dans la forme reçue
             shape.Tag = _BASE_TAG
-        trim_tools, addition_tools, cut_tools, edge_tools = _tagged_tools(
+        trim_tools, addition_tools, cut_tools, edge_tools, machining_tools = _tagged_tools(
             (
                 [solid_shape(solid) for solid in trims],
                 [solid_shape(solid) for solid in additions],
                 [solid_shape(solid) for solid in cuts],
                 [extrusion_shape(cut) for cut in edge_cuts],
+                [solid_shape(solid) for solid in machinings],
             )
         )
         if trim_tools or edge_tools:
             shape = shape.cut(trim_tools + edge_tools)
         if addition_tools:
             shape = shape.fuse(addition_tools)
-        if cut_tools:
-            shape = shape.cut(cut_tools)
+        if cut_tools or machining_tools:
+            shape = shape.cut(cut_tools + machining_tools)
         shape = shape.removeSplitter()
     except Part.OCCError as error:
         raise ValueError(translated(_BOOLEAN_FAILED, {"reason": str(error)})) from error

@@ -73,6 +73,27 @@ Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) 
     laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
     repair_joints(apply=True, skipped=laissees)
 
+Perçages et découpes d'une pièce (ADR 0083) : un objet « Usinage » par perçage ou découpe, série
+comprise, rangé sous la pièce usinée ; les cotes sont ancrées au début, au centre ou à la fin de la
+face (codes du repère local de la pièce : ``Face.Z_POS`` est le parement) ::
+
+    from freecad.menuiserie.api import (
+        Anchor, Anchored, Cutout, Drilling, Face, HoleParams, Series, SeriesKind, Spacing,
+        make_cutout, make_drilling, system32,
+    )
+
+    percage = make_drilling(
+        planche,
+        Drilling(
+            face=Face.Z_POS,
+            u=Anchored(Anchor.START, 50.0),
+            params=HoleParams(diameter=8.0, depth=12.0),
+            series=Series(SeriesKind.LINE, u=Spacing(count=4, step=64.0)),
+        ),
+    )
+    make_drilling(planche, system32(Face.Y_POS, count=8))  # ligne système 32
+    lumiere = make_cutout(planche, Cutout())  # lumière 100 x 50 débouchante, centrée
+
 Liste de débit (J2) ::
 
     from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
@@ -155,6 +176,13 @@ from freecad.menuiserie._api.joints import (
     make_tongue_groove,
     slide_shortfall,
 )
+from freecad.menuiserie._api.machining import (
+    machinings_of,
+    make_cutout,
+    make_drilling,
+    remove_machining,
+    set_machining,
+)
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
@@ -165,6 +193,32 @@ from freecad.menuiserie._api.wood import (
 )
 from freecad.menuiserie.core.cutlist import FRENCH_CSV, INTERNATIONAL_CSV
 from freecad.menuiserie.core.drawing import Orientation
+from freecad.menuiserie.core.machining import (
+    Anchor,
+    Anchored,
+    ArcMode,
+    Corner,
+    CornerKind,
+    CornerParams,
+    Cutout,
+    CutoutFamily,
+    Drilling,
+    Face,
+    GrooveParams,
+    HoleFamily,
+    HoleParams,
+    NotchParams,
+    NotchSide,
+    Series,
+    SeriesDirection,
+    SeriesKind,
+    ShapeAnchor,
+    ShapeKind,
+    ShapeParams,
+    Spacing,
+    Vertex,
+    system32,
+)
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
@@ -199,6 +253,9 @@ from freecad.menuiserie.kit.resolve import LoopPolicy
 __all__ = [
     "FRENCH_CSV",
     "INTERNATIONAL_CSV",
+    "Anchor",
+    "Anchored",
+    "ArcMode",
     "AxisRepeat",
     "BackJoinery",
     "CarcassJoinery",
@@ -207,18 +264,38 @@ __all__ = [
     "ClosingJoinery",
     "ClosingParams",
     "ClosingRole",
+    "Corner",
+    "CornerKind",
+    "CornerParams",
+    "Cutout",
+    "CutoutFamily",
     "DrawingOptions",
+    "Drilling",
+    "Face",
+    "GrooveParams",
+    "HoleFamily",
+    "HoleParams",
     "LockedPiecesError",
     "LoopPolicy",
+    "NotchParams",
+    "NotchSide",
     "Orientation",
     "PickedElement",
     "RepairOutcome",
     "RepeatAxis",
     "RepeatMode",
     "RepeatParams",
+    "Series",
+    "SeriesDirection",
+    "SeriesKind",
+    "ShapeAnchor",
+    "ShapeKind",
+    "ShapeParams",
     "SolutionKind",
+    "Spacing",
     "SpacingMode",
     "Stop",
+    "Vertex",
     "action_key",
     "add_edge_profile",
     "add_to_furniture",
@@ -242,13 +319,16 @@ __all__ = [
     "is_timber",
     "joint_problem",
     "machined_part_of",
+    "machinings_of",
     "make_biscuits",
     "make_carcass",
     "make_closed_carcass",
     "make_cut_list",
+    "make_cutout",
     "make_dovetail",
     "make_dowels",
     "make_drawer_slide",
+    "make_drilling",
     "make_exploded_drawing",
     "make_foot",
     "make_furniture",
@@ -272,6 +352,7 @@ __all__ = [
     "remove_edge_profile",
     "remove_from_furniture",
     "remove_machined_part",
+    "remove_machining",
     "rename",
     "repair_joints",
     "repeat_of",
@@ -282,8 +363,10 @@ __all__ = [
     "set_edge_distance",
     "set_edge_profile",
     "set_furniture_material",
+    "set_machining",
     "set_member_options",
     "slide_shortfall",
+    "system32",
     "unlock_and_resize",
     "unlock_and_set_thickness",
 ]
