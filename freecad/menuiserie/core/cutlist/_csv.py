@@ -24,6 +24,7 @@ from freecad.menuiserie.core.cutlist._model import (
     MaterialTotal,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining import ToolingKind
 from freecad.menuiserie.core.part_model import Dimensions, GrainDirection
 
 Translate = Callable[[str], str]
@@ -119,6 +120,36 @@ COMPOUND_BEVEL_REMARK: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "coupe composée {cut_angle}° / lame {blade_tilt}°"
 )
 SHAPE_REMARK: Final = QT_TRANSLATE_NOOP("Menuiserie", "forme (cotes = encombrement)")
+MACHININGS_REMARK: Final = QT_TRANSLATE_NOOP("Menuiserie", "usinages : {summary}")
+# Genre d'usinage → mot au singulier et au pluriel (textes à traduire), dans l'ordre du résumé.
+MACHINING_WORDS: Final[Mapping[ToolingKind, tuple[str, str]]] = MappingProxyType(
+    {
+        ToolingKind.HOLE: (
+            QT_TRANSLATE_NOOP("Menuiserie", "trou"),
+            QT_TRANSLATE_NOOP("Menuiserie", "trous"),
+        ),
+        ToolingKind.OPENING: (
+            QT_TRANSLATE_NOOP("Menuiserie", "lumière"),
+            QT_TRANSLATE_NOOP("Menuiserie", "lumières"),
+        ),
+        ToolingKind.EDGE_CUT: (
+            QT_TRANSLATE_NOOP("Menuiserie", "découpe de bord"),
+            QT_TRANSLATE_NOOP("Menuiserie", "découpes de bord"),
+        ),
+        ToolingKind.NOTCH: (
+            QT_TRANSLATE_NOOP("Menuiserie", "encoche"),
+            QT_TRANSLATE_NOOP("Menuiserie", "encoches"),
+        ),
+        ToolingKind.GROOVE: (
+            QT_TRANSLATE_NOOP("Menuiserie", "rainure"),
+            QT_TRANSLATE_NOOP("Menuiserie", "rainures"),
+        ),
+        ToolingKind.CORNER: (
+            QT_TRANSLATE_NOOP("Menuiserie", "coin traité"),
+            QT_TRANSLATE_NOOP("Menuiserie", "coins traités"),
+        ),
+    }
+)
 _REMARK_SEPARATOR: Final = " ; "
 
 
@@ -166,13 +197,31 @@ def bevel_remark(bevel: BevelCut, translate: Translate, dialect: CsvDialect) -> 
     return translate(template).format_map(params)
 
 
+def machinings_remark(line: CutLine, translate: Translate) -> str:
+    """Résumé des usinages de la pièce (« usinages : 8 trous, 1 lumière »), texte vide sans
+    usinage. Les genres sont dans l'ordre de ``ToolingKind``, un genre une seule fois."""
+    totals: dict[ToolingKind, int] = {}
+    for item in line.machinings:
+        totals[item.kind] = totals.get(item.kind, 0) + item.count
+    words = [
+        f"{totals[kind]} {translate(MACHINING_WORDS[kind][0 if totals[kind] == 1 else 1])}"
+        for kind in ToolingKind
+        if kind in totals
+    ]
+    if not words:
+        return ""
+    return translate(MACHININGS_REMARK).format_map({"summary": ", ".join(words)})
+
+
 def line_remark(
     line: CutLine, translate: Translate, dialect: CsvDialect = INTERNATIONAL_CSV
 ) -> str:
     """Colonne « Remarque » d'une ligne : « forme » pour une pièce en bois (cotes = encombrement),
-    puis les ajouts d'assemblage s'il y en a ; texte vide sinon."""
+    les coupes en biais, le résumé des usinages, puis les ajouts d'assemblage s'il y en a ;
+    texte vide sinon."""
     parts = [translate(SHAPE_REMARK)] if line.shape is not None else []
     parts.extend(bevel_remark(bevel, translate, dialect) for bevel in line.bevels)
+    parts.append(machinings_remark(line, translate))
     parts.append(additions_remark(line, translate, dialect))
     return _REMARK_SEPARATOR.join(part for part in parts if part)
 

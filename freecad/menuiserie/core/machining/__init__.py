@@ -106,6 +106,8 @@ from freecad.menuiserie.core.machining._shapes import (
     shape,
     shape_section,
 )
+from freecad.menuiserie.core.machining._summary import ToolingKind, element_count, tooling_kind
+from freecad.menuiserie.core.machining._text import FACE_NAMES, machining_text
 
 __all__ = [
     "CONTOUR_INVALID",
@@ -115,6 +117,7 @@ __all__ = [
     "DIAMETER_TOO_LARGE",
     "DRILL_POINT_DEG",
     "FACE_FRAMES",
+    "FACE_NAMES",
     "HOLE_FAMILIES",
     "MAX_ANGLE_DEG",
     "MAX_COUNTERSINK_DEG",
@@ -175,18 +178,22 @@ __all__ = [
     "ShapeParams",
     "ShapeStrategy",
     "Spacing",
+    "ToolingKind",
     "Vertex",
     "cutout_solids",
     "description_from_values",
     "description_solids",
     "drilling_solids",
+    "element_count",
     "face_frame",
     "hole_family",
     "is_drilling_family",
+    "machining_text",
     "series_points",
     "shape",
     "shape_section",
     "system32",
     "tip_height",
+    "tooling_kind",
     "values_from_description",
 ]

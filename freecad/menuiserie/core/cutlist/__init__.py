@@ -19,6 +19,7 @@ from freecad.menuiserie.core.cutlist._csv import (
     additions_remark,
     format_number,
     line_remark,
+    machinings_remark,
     neutralize_formula,
     table_sections,
     to_csv,
@@ -36,6 +37,7 @@ from freecad.menuiserie.core.cutlist._model import (
     Hardware,
     HardwareKind,
     InvalidCutEntryError,
+    MachiningCount,
     MaterialTotal,
 )
 from freecad.menuiserie.core.cutlist._thumbnail import (
@@ -71,6 +73,7 @@ __all__ = [
     "Hardware",
     "HardwareKind",
     "InvalidCutEntryError",
+    "MachiningCount",
     "MaterialTotal",
     "Point2",
     "Point3",
@@ -84,6 +87,7 @@ __all__ = [
     "group_key",
     "isometric",
     "line_remark",
+    "machinings_remark",
     "neutralize_formula",
     "svg_data_uri",
     "table_sections",

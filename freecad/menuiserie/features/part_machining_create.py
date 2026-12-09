@@ -33,7 +33,9 @@ from freecad.menuiserie.features.part_machining import (
     LABEL,
     OBJECT_NAME,
     PartMachining,
+    description_of_machining,
     is_part_machining,
+    machining_solids,
     write_values,
 )
 from freecad.menuiserie.features.shaped_part import is_timber
@@ -43,6 +45,7 @@ __all__ = [
     "check_creation",
     "check_update",
     "create_machining",
+    "described_machinings",
     "machinings_of",
     "remove_machining",
     "update_machining",
@@ -65,7 +68,22 @@ def machinings_of(part: DocumentObject) -> list[DocumentObject]:
     machined = None if blank is None else machined_part_of(blank)
     if machined is None:
         return []
-    return [item for item in machined.Machinings if is_part_machining(item)]
+    return [item for item in getattr(machined, "Machinings", ()) if is_part_machining(item)]
+
+
+def described_machinings(part: DocumentObject) -> list[tuple[DocumentObject, Description]]:
+    """Usinages possibles de la pièce ``part`` (brute ou usinée) avec leur description, dans
+    l'ordre de la liste. Un usinage impossible (valeur refusée, entièrement hors de la pièce)
+    est ignoré, comme au calcul de la pièce usinée : il se signale lui-même."""
+    found: list[tuple[DocumentObject, Description]] = []
+    for item in machinings_of(part):
+        try:
+            description = description_of_machining(item)
+            machining_solids(item)
+        except ValueError:
+            continue
+        found.append((item, description))
+    return found
 
 
 def _blank_of(part: DocumentObject) -> DocumentObject:

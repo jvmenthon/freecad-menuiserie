@@ -61,16 +61,13 @@ from freecad.menuiserie.features.drawing_scope import (
     workshop_inside,
 )
 from freecad.menuiserie.features.drawing_title import fill_title_block
+from freecad.menuiserie.features.drawing_tooling import tooling_notes
 from freecad.menuiserie.features.drawing_views import NOTE_SIZE_MM, add_part_views
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint, plan_for, resolved_for
-from freecad.menuiserie.features.machined_part import (
-    blank_of,
-    is_machined_part,
-    machined_part_of,
-)
+from freecad.menuiserie.features.machined_part import blank_of, is_machined_part, machined_part_of
 from freecad.menuiserie.features.shaped_part import is_timber
 
 __all__ = [
@@ -222,6 +219,7 @@ def part_details(blank: DocumentObject) -> tuple[list[Machining], list[NoteLine]
                 line = bevel_line(label, face, bevel.saw_angles())
                 if line is not None:
                     notes.append(line)
+    notes.extend(tooling_notes(blank, _size(blank)))
     return machinings(items, _size(blank)), notes
 
 

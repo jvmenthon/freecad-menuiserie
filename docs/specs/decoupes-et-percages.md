@@ -300,8 +300,9 @@ sont proposées à jv avant tout code d'interface.
 
 ## 8. Liste de débit, plans, quincaillerie
 
-- **Débit** : cotes inchangées (le débit est celui de la brute). Colonne « Usinages » avec un
-  résumé (« 4 perçages, 1 encoche, contour ») (jv, Q6).
+- **Débit** : cotes inchangées (le débit est celui de la brute). Résumé des usinages (« usinages :
+  4 trous, 1 encoche ») dans la colonne « Remarque », comme les coupes en biais, pour ne pas
+  décaler les colonnes de la feuille (jv, Q6 ; lot U-e).
 - **Plan de pièce** (ADR 0053) : chaque usinage ajouté au tableau des usinages (famille, face,
   cotes depuis le coin bas gauche, diamètre, profondeur, nombre), et dessiné sur les vues.
 - **Quincaillerie** (ADR 0033) : un usinage peut, plus tard, être prérempli par une référence du
