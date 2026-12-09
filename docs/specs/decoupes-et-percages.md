@@ -3,7 +3,7 @@
 - Statut : **proposée** ; réponses de jv du 2026-12-09 intégrées (§ 12), contrôle fonctionnel fait (§ 13), maquette A choisie
 - Date : 2026-12-04
 - Issue : #292 (sous-issues #293 à #299, #302)
-- ADR : [0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0079-usinages-d-une-piece.md)
+- ADR : [0083 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée](../adr/0083-usinages-d-une-piece.md)
 - ADR liés : [0003](../adr/0003-modele-de-la-piece-de-bois.md),
   [0006](../adr/0006-piece-brute-et-piece-usinee.md),
   [0007](../adr/0007-compatibilite-avec-les-autres-ateliers.md),
@@ -252,7 +252,7 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
    vrillée) ; contour qui se recoupe refusé (message, dernière forme valide gardée) ; pièce
    en bois de forme libre : on modifie son esquisse dans Sketcher, pas de poignées (lot U-f).
 
-## 6. Modèle (ADR 0079)
+## 6. Modèle (ADR 0083)
 
 - **Objet `PartMachining`** (`Part::FeaturePython`, type `Menuiserie::PartMachining`, nom affiché
   « Usinage »), un par usinage (série comprise), lié à une pièce **brute** (`Part`). Forme vide ;
@@ -397,6 +397,11 @@ découper, ② pièce traversante, ③ réglages ; Ctrl + clic ajoute une autre 
 usinage Empreinte peut donc avoir **plusieurs** pièces traversantes, propriété
 `App::PropertyLinkList` vers leurs brutes)
 (`/mnt/project-files/decoupes-percages/maquettes-3/`).
+
+**Icônes (jv, 2026-12-09)** : dessinées avec le moteur `tools/icones_svg.py` (style de l'atelier) :
+Percer B (mèche d'acier au-dessus du trou), Découper H (encoche au coin et lumière oblongue),
+Empreinte G (montant qui traverse l'étagère, passage orange). Sources :
+`/mnt/project-files/decoupes-percages/icones-v2/icones.py`.
 
 **Maquette du panneau : A** (jv, 2026-12-09) : panneau unique à vignettes de formes, bouton de référence à côté de chaque cote. Contour réel pour les assemblages : lot U-h après le jalon (jv, 2026-12-09).
 

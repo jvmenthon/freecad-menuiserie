@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Usinages d'une pièce seule : perçages, cotes ancrées, séries (ADR 0079, lot U-a).
+"""Usinages d'une pièce seule : perçages, cotes ancrées, séries (ADR 0083, lot U-a).
 
 Python pur, sans FreeCAD et sans rien connaître de ``WoodPart`` : ce paquet prend les cotes de la
 pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`) et rend les solides du

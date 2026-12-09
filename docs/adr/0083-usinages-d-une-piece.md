@@ -1,4 +1,4 @@
-# ADR 0079 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée
+# ADR 0083 — Usinages d'une pièce : un objet par usinage, soustrait dans la pièce usinée
 
 - Statut : **proposé**
 - Date : 2026-12-04
