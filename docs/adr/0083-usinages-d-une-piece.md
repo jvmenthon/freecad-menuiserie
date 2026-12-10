@@ -65,13 +65,13 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    local. Entrée : cotes de la pièce et description de l'usinage, sans dépendance à `WoodPart`,
    pour être réutilisable dans un autre atelier.
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
-   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 4
+   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 5
    (1 : sans références ; 2 : `PositionLinkU`, `PositionLinkV`, `LengthLink`, `WidthLink`
    en `App::PropertyLinkSubGlobal`, `LengthGap`, `WidthGap`, `ReferenceCache`, lot U-b2 ; 3 :
    `ThroughParts` en `App::PropertyLinkListGlobal`, `FootprintGap`, `ThroughCount` et la famille
    `footprint`, lot U-i ; chaque version ajoute ses propriétés vides à la migration),
    noms de propriétés et valeurs d'énumération jamais renommés. **`Version` 4** (lot U-f) : `Sketch`
-   (`App::PropertyLinkGlobal` vers une esquisse) et la famille `sketch`, propriété vide à la migration. Convention figée : « 0 = valeur par
+   (`App::PropertyLinkGlobal` vers une esquisse) et la famille `sketch`, propriété vide à la migration ; **`Version` 5** (lot U-g) : `ContourAnchors` (`App::PropertyStringList`) et la famille `contour`. Convention figée : « 0 = valeur par
    défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
    de persistance, jamais changé).
    **Empreinte** (lot U-i, révisée le 2026-12-09) : la famille `footprint` est un usinage comme un
@@ -102,6 +102,13 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des
    cotes ancrées. Les poignées de la vue 3D n'écrivent que ces propriétés, dans une transaction
    (annulable), jamais la forme. Aucune nouvelle sorte de pièce.
+
+   **Réalisation** (lot U-g) : famille `contour` de l'objet Usinage, `Version` 5 (`ContourAnchors`,
+   un `u:v` de références par point ; décalages et rayons dans `ShapePoints`). La matière enlevée est
+   la **boîte de la brute moins le prisme du contour** (`NativeSolid`), jamais hors de la boîte : un
+   tenon rapporté n'est pas touché. Contrôle (face Z±, 3 à 64 points, points dans la brute, contour
+   simple) et gestes (projection sur le plan de la face, aimantation, insertion, suppression) en
+   `core/machining` pur ; Coin3D et Qt seulement dans `gui/contour_handles.py`.
 
 ## Conséquences
 

@@ -13,7 +13,11 @@ from __future__ import annotations
 from typing import Any, Final
 
 from freecad.menuiserie import icon_path
-from freecad.menuiserie.core.machining import is_drilling_family, is_footprint_family
+from freecad.menuiserie.core.machining import (
+    is_contour_family,
+    is_drilling_family,
+    is_footprint_family,
+)
 from freecad.menuiserie.gui.view_providers.no_geometry import NoGeometryView
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
@@ -36,14 +40,19 @@ class ViewProviderPartMachining(NoGeometryView, PanelEditing):
         family = str(getattr(self.vobj.Object, "Family", ""))
         if is_footprint_family(family):
             return icon_path(FOOTPRINT_ICON)
+        if is_contour_family(family):
+            return icon_path(CUT_ICON)  # pas d'icône propre : celle de « Découper »
         return icon_path(DRILL_ICON if is_drilling_family(family) else CUT_ICON)
 
     def open_panel(self, vobj: ViewObject) -> bool | None:
         """Mode 0 (double-clic) : réglage de l'usinage dans son panneau de tâche."""
-        from freecad.menuiserie.features.part_machining import is_footprint
+        from freecad.menuiserie.features.part_machining import is_contour, is_footprint
+        from freecad.menuiserie.gui.task_panels.contour import start_editing as edit_contour
         from freecad.menuiserie.gui.task_panels.footprint import start_editing as edit_footprint
         from freecad.menuiserie.gui.task_panels.machining import start_editing
 
+        if is_contour(vobj.Object):
+            return edit_contour(vobj.Object)
         if is_footprint(vobj.Object):
             return edit_footprint(vobj.Object)
         return start_editing(vobj.Object)

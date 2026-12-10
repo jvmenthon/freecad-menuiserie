@@ -191,7 +191,7 @@ def test_reconnaissance_de_l_objet(workbench: SimpleNamespace) -> None:
     assert workbench.part_machining.is_part_machining(machining(workbench, board()))
     assert not workbench.part_machining.is_part_machining(FakeObject(board()))
     assert workbench.part_machining.PartMachining.TYPE == "Menuiserie::PartMachining"
-    assert workbench.part_machining.PartMachining.VERSION == 4
+    assert workbench.part_machining.PartMachining.VERSION == 5
 
 
 # --- pièce usinée : usinages ------------------------------------------------------------------
@@ -282,7 +282,7 @@ def test_schema_de_l_usinage_couvre_toutes_les_valeurs_par_defaut(
     extra = {"Part", "ReferenceCache", "Version", "ThroughParts", "ThroughCount", "Sketch"}
     assert set(names) == {*PROPERTY_DEFAULTS, *links, *extra}
     by_name = {spec.name: spec for spec in schema.PROPERTIES}
-    assert by_name["Version"].default == 4
+    assert by_name["Version"].default == 5
     assert by_name["ThroughParts"].type_id == "App::PropertyLinkListGlobal"
     assert by_name["FootprintGap"].type_id == "App::PropertyDistance"
     assert by_name["FootprintGap"].default == 0.5

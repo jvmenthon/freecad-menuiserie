@@ -13,8 +13,10 @@ from typing import Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
+    ContourCut,
     Description,
     PartSize,
+    check_contour,
     description_solids,
     values_from_description,
 )
@@ -102,6 +104,8 @@ def _checked(blank: DocumentObject, description: Description) -> None:
     with translated_errors():
         dimensions = dimensions_of(blank)
         size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+        if isinstance(description, ContourCut):
+            check_contour(description, size)  # points dans la brute, contour simple
         description_solids(size, description)
 
 

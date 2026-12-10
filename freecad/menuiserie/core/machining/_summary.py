@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from enum import Enum
 
+from freecad.menuiserie.core.machining._contour_cut import ContourCut
 from freecad.menuiserie.core.machining._cutout_params import Cutout, CutoutFamily
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._footprint import Footprint
@@ -28,6 +29,7 @@ class ToolingKind(str, Enum):
     CORNER = "corner"
     FOOTPRINT = "footprint"  # empreinte d'une pièce traversante (lot U-i)
     SKETCH = "sketch"  # découpe d'après une esquisse (lot U-f)
+    CONTOUR = "contour"  # contour modifiable de la pièce (lot U-g)
 
 
 _BY_FAMILY = {
@@ -39,8 +41,12 @@ _BY_FAMILY = {
 }
 
 
-def tooling_kind(description: Drilling | Cutout | Footprint | SketchCut) -> ToolingKind:
+def tooling_kind(
+    description: Drilling | Cutout | Footprint | SketchCut | ContourCut,
+) -> ToolingKind:
     """Genre de l'usinage décrit."""
+    if isinstance(description, ContourCut):
+        return ToolingKind.CONTOUR
     if isinstance(description, SketchCut):
         return ToolingKind.SKETCH
     if isinstance(description, Footprint):
@@ -50,10 +56,10 @@ def tooling_kind(description: Drilling | Cutout | Footprint | SketchCut) -> Tool
     return _BY_FAMILY[description.family]
 
 
-def element_count(description: Drilling | Cutout | Footprint | SketchCut) -> int:
+def element_count(description: Drilling | Cutout | Footprint | SketchCut | ContourCut) -> int:
     """Nombre d'éléments : ceux de la série, les coins traités pour un coin, une empreinte par
     pièce traversante (au moins une)."""
-    if isinstance(description, SketchCut):
+    if isinstance(description, SketchCut | ContourCut):
         return 1
     if isinstance(description, Footprint):
         return max(1, len(description.through))

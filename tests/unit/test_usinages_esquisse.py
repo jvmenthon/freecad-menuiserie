@@ -173,7 +173,8 @@ def test_nature_de_la_cote(kind: str, expected: DatumKind | None) -> None:
 
 def test_famille_ajoutee_a_la_fin_sans_renommer_les_autres() -> None:
     assert SKETCH_FAMILY == "sketch"
-    assert PROPERTY_CHOICES["Family"][-1] == "sketch" and "footprint" in PROPERTY_CHOICES["Family"]
+    families = PROPERTY_CHOICES["Family"]  # le contour (lot U-g) vient après
+    assert families[-2:] == ["sketch", "contour"] and "footprint" in families
     assert is_sketch_family("sketch") and not is_sketch_family("opening")
     assert not is_drilling_family("sketch") and not is_footprint_family("sketch")
 
@@ -218,7 +219,7 @@ def test_texte_traduit_mot_a_mot() -> None:
 def test_resume_du_debit() -> None:
     assert tooling_kind(SketchCut()) is ToolingKind.SKETCH
     assert element_count(SketchCut()) == 1
-    assert list(ToolingKind)[-1] is ToolingKind.SKETCH  # dernier genre : l'ordre du débit
+    assert list(ToolingKind)[-2:] == [ToolingKind.SKETCH, ToolingKind.CONTOUR]  # ordre du débit
 
 
 # --- champs du panneau ---------------------------------------------------------------------------

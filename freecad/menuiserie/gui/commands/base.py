@@ -42,12 +42,13 @@ class TransactionCommand:
     TOOL_TIP: ClassVar[str]
     TRANSACTION: ClassVar[str]
     PREREQUISITE: ClassVar[str] = ""  # sélection attendue (hints), ajoutée à l'infobulle
+    ICON: ClassVar[str] = ""  # fichier d'icône si ce n'est pas « <NAME>.svg » (icône partagée)
 
     def GetResources(self) -> dict[str, str]:
         """Icône, libellé et infobulle (traduits par FreeCAD, contexte = nom de la commande) ;
         l'infobulle d'une commande à sélection se termine par son prérequis."""
         return {
-            "Pixmap": icon_path(f"{self.NAME}.svg"),
+            "Pixmap": icon_path(self.ICON or f"{self.NAME}.svg"),
             "MenuText": self.MENU_TEXT,
             "ToolTip": tool_tip(self.NAME, self.TOOL_TIP, self.PREREQUISITE),
         }

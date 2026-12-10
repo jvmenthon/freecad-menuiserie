@@ -24,12 +24,14 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     PROPERTY_CHOICES,
     PROPERTY_DEFAULTS,
+    ContourCut,
     Description,
     Footprint,
     PartSize,
     SketchCut,
     description_from_values,
     description_solids,
+    is_contour_family,
     is_drilling_family,
     is_footprint_family,
     is_sketch_family,
@@ -39,6 +41,7 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.part_machining_contour import contour_solid
 from freecad.menuiserie.features.part_machining_footprint import (
     read_footprint,
     report_footprint,
@@ -67,6 +70,7 @@ __all__ = [
     "PartMachining",
     "description_of_machining",
     "effective_values",
+    "is_contour",
     "is_drilling",
     "is_footprint",
     "is_part_machining",
@@ -138,6 +142,11 @@ def is_drilling(obj: DocumentObject) -> bool:
 def is_footprint(obj: DocumentObject) -> bool:
     """Vrai si l'usinage ``obj`` est l'empreinte de pièces traversantes."""
     return is_footprint_family(obj.Family)
+
+
+def is_contour(obj: DocumentObject) -> bool:
+    """Vrai si l'usinage ``obj`` est le contour modifiable de la pièce (lot U-g)."""
+    return is_contour_family(obj.Family)
 
 
 def is_sketch_cut(obj: DocumentObject) -> bool:
@@ -252,4 +261,7 @@ def machining_solids(obj: DocumentObject) -> tuple[MachiningSolid, ...]:
             return read_footprint(obj, size, description).solids
         if isinstance(description, SketchCut):
             return (sketch_solid(obj, size, description),)
+        if isinstance(description, ContourCut):
+            solid = contour_solid(size, description)
+            return () if solid is None else (solid,)
         return description_solids(size, description)

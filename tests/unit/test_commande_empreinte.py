@@ -50,7 +50,7 @@ def test_une_commande_et_son_texte() -> None:
 
 def test_commande_enregistree_dans_la_rubrique_usinages() -> None:
     assert registered_commands(COMMANDS) == [FOOTPRINT]
-    assert init_gui_themes()["Usinages"][-1] == FOOTPRINT
+    assert FOOTPRINT in init_gui_themes()["Usinages"]
     assert "footprint.register()" in (PACKAGE / "init_gui.py").read_text(encoding="utf-8")
 
 

@@ -102,7 +102,7 @@ def make_drilling(
     chosen = Drilling() if drilling is None else drilling
     if not isinstance(chosen, Drilling):
         raise TypeError(translated(_NOT_A_DRILLING, {"type": type(chosen).__name__}))
-    return _make(part, chosen, _DRILL_TRANSACTION, transaction)
+    return make_described(part, chosen, _DRILL_TRANSACTION, transaction)
 
 
 def make_cutout(
@@ -116,7 +116,7 @@ def make_cutout(
     chosen = Cutout() if cutout is None else cutout
     if not isinstance(chosen, Cutout):
         raise TypeError(translated(_NOT_A_CUTOUT, {"type": type(chosen).__name__}))
-    return _make(part, chosen, _CUT_TRANSACTION, transaction)
+    return make_described(part, chosen, _CUT_TRANSACTION, transaction)
 
 
 def make_footprint(
@@ -194,7 +194,7 @@ def through_parts(machining: DocumentObject) -> list[DocumentObject]:
     return through_parts_of(machining) if is_footprint(machining) else []
 
 
-def _make(
+def make_described(
     part: DocumentObject, description: Description, title: str, transaction: bool
 ) -> DocumentObject:
     doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction

@@ -22,6 +22,11 @@ from typing import Any, Final
 
 from freecad.menuiserie.core._polyhedron import PlanSolid
 from freecad.menuiserie.core.machining._anchor import Anchor, Anchored
+from freecad.menuiserie.core.machining._contour_cut import (
+    CONTOUR_FAMILY,
+    ContourCut,
+    ContourPoint,
+)
 from freecad.menuiserie.core.machining._cutout_params import (
     Corner,
     CornerKind,
@@ -64,18 +69,20 @@ __all__ = [
     "Description",
     "description_from_values",
     "description_solids",
+    "is_contour_family",
     "is_drilling_family",
     "is_footprint_family",
     "is_sketch_family",
     "values_from_description",
 ]
 
-Description = Drilling | Cutout | Footprint | SketchCut
+Description = Drilling | Cutout | Footprint | SketchCut | ContourCut
 
 PROPERTY_FAMILIES: Final = (
     *(family.value for family in (*HoleFamily, *CutoutFamily)),
     FOOTPRINT_FAMILY,  # lot U-i : ajoutée à la fin, jamais renommée
     SKETCH_FAMILY,  # lot U-f : de même
+    CONTOUR_FAMILY,  # lot U-g : de même
 )
 _DRILLING_FAMILIES: Final = frozenset(family.value for family in HoleFamily)
 
@@ -192,6 +199,43 @@ def is_sketch_family(family: str) -> bool:
     return family == SKETCH_FAMILY
 
 
+def is_contour_family(family: str) -> bool:
+    """Vrai si ``family`` (valeur de ``Family``) est le contour modifiable de la pièce."""
+    return family == CONTOUR_FAMILY
+
+
+def _contour_points(values: Mapping[str, Any]) -> tuple[ContourPoint, ...]:
+    """Points du contour : décalages et rayons dans ``ShapePoints``, références (début, milieu,
+    fin) de u et de v dans ``ContourAnchors`` (``start:end`` ; « début » si la liste est plus
+    courte, document d'avant les références)."""
+    references = list(values.get("ContourAnchors", ()))
+    points = []
+    for rank, (u, v, radius) in enumerate(values["ShapePoints"]):
+        text = references[rank] if rank < len(references) else ""
+        u_ref, _, v_ref = text.partition(":")
+        points.append(
+            ContourPoint(
+                Anchored(Anchor(u_ref or Anchor.START.value), float(u)),
+                Anchored(Anchor(v_ref or Anchor.START.value), float(v)),
+                float(radius),
+            )
+        )
+    return tuple(points)
+
+
+def _contour_values(description: ContourCut) -> dict[str, Any]:
+    return {
+        "Family": CONTOUR_FAMILY,
+        "Face": description.face.value,
+        "ShapePoints": [
+            (point.u.offset, point.v.offset, point.radius) for point in description.points
+        ],
+        "ContourAnchors": [
+            f"{point.u.reference.value}:{point.v.reference.value}" for point in description.points
+        ],
+    }
+
+
 def _read(cls: Callable[..., Any], fields: tuple[_Field, ...], values: Mapping[str, Any]) -> Any:
     """Instance de ``cls`` dont chaque champ est lu dans sa propriété."""
     return cls(**{field.attr: field.decode(values[field.prop]) for field in fields})
@@ -238,6 +282,8 @@ def description_from_values(values: Mapping[str, Any]) -> Description:
         )
     if is_sketch_family(family):
         return SketchCut(Face(values["Face"]), float(values["Depth"]))
+    if is_contour_family(family):
+        return ContourCut(_contour_points(values), Face(values["Face"]))
     face, u, v = Face(values["Face"]), _anchored(values, "U"), _anchored(values, "V")
     if is_drilling_family(family):
         params = _read(HoleParams, _HOLE, values)
@@ -285,6 +331,8 @@ def values_from_description(description: Description) -> dict[str, Any]:
             "Depth": description.depth,
             "FootprintGap": description.gap,
         }
+    if isinstance(description, ContourCut):
+        return _contour_values(description)
     if isinstance(description, SketchCut):
         return {
             "Family": SKETCH_FAMILY,
@@ -311,6 +359,7 @@ PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
     **values_from_description(Cutout()),
     **values_from_description(Drilling()),
     "FootprintGap": DEFAULT_GAP_MM,
+    "ContourAnchors": [],
     **REFERENCE_DEFAULTS,
 }
 
@@ -319,8 +368,9 @@ def description_solids(size: PartSize, description: Description) -> tuple[PlanSo
     """Solides à retirer d'une pièce de cotes ``size`` pour ``description``, dans son repère
     local (``MachiningError`` si l'usinage est impossible). Une empreinte n'en a pas ici : ses
     solides dépendent de la position des pièces traversantes (:func:`footprint_plan`) ; une découpe
-    par esquisse non plus : son contour est lu dans l'esquisse (``features/``)."""
-    if isinstance(description, Footprint | SketchCut):
+    par esquisse non plus : son contour est lu dans l'esquisse (``features/``) ; ni un contour de
+    pièce : la matière enlevée est la boîte moins le prisme du contour (``features/``)."""
+    if isinstance(description, Footprint | SketchCut | ContourCut):
         return ()
     if isinstance(description, Drilling):
         return drilling_solids(size, description)

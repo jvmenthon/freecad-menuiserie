@@ -68,7 +68,7 @@ def test_deux_commandes_et_leurs_textes() -> None:
 def test_commandes_enregistrees_dans_une_rubrique_usinages() -> None:
     assert registered_commands(COMMANDS) == sorted([DRILL, CUTOUT])
     themes = init_gui_themes()
-    assert themes["Usinages"] == (DRILL, CUTOUT, "Menuiserie_Footprint")
+    assert themes["Usinages"] == (DRILL, CUTOUT, "Menuiserie_Footprint", "Menuiserie_Contour")
     names = list(themes)
     assert names.index("Assemblages") < names.index("Usinages") < names.index("Quincaillerie")
     assert "machining.register()" in (PACKAGE / "init_gui.py").read_text(encoding="utf-8")

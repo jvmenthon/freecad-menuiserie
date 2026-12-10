@@ -156,6 +156,10 @@ MACHINING_WORDS: Final[Mapping[ToolingKind, tuple[str, str]]] = MappingProxyType
             QT_TRANSLATE_NOOP("Menuiserie", "découpe par esquisse"),
             QT_TRANSLATE_NOOP("Menuiserie", "découpes par esquisse"),
         ),
+        ToolingKind.CONTOUR: (
+            QT_TRANSLATE_NOOP("Menuiserie", "contour"),
+            QT_TRANSLATE_NOOP("Menuiserie", "contours"),
+        ),
     }
 )
 _REMARK_SEPARATOR: Final = " ; "

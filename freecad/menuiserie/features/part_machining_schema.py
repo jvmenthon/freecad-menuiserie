@@ -11,7 +11,8 @@ pour ``Depth``, ``CounterboreDiameter``, ``CounterboreDepth``, ``CountersinkDiam
 une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthLink``,
 ``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; ``Version`` 3 ajoute l'empreinte de pièces
 traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ;
-``Version`` 4 ajoute la découpe par esquisse (``Sketch``, famille ``sketch``) ; un usinage d'une
+``Version`` 4 ajoute la découpe par esquisse (``Sketch``, famille ``sketch``) ; ``Version`` 5
+ajoute le contour de la pièce (``ContourAnchors``, famille ``contour``) ; un usinage d'une
 version plus ancienne reçoit les propriétés manquantes vides.
 """
 
@@ -22,6 +23,7 @@ from typing import Final
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import PROPERTY_DEFAULTS
 from freecad.menuiserie.features.freecad_types import READ_ONLY
+from freecad.menuiserie.features.part_machining_contour_schema import CONTOUR_PROPERTIES
 from freecad.menuiserie.features.part_machining_cutout_schema import (
     BOOL,
     CUTOUT_PROPERTIES,
@@ -42,7 +44,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 4
+MODEL_VERSION: Final = 5
 
 PROPERTIES: Final = (
     PropertySpec(
@@ -250,6 +252,7 @@ PROPERTIES: Final = (
     *REFERENCE_PROPERTIES,
     *FOOTPRINT_PROPERTIES,
     *SKETCH_PROPERTIES,
+    *CONTOUR_PROPERTIES,
     version_spec(
         QT_TRANSLATE_NOOP(
             "App::Property",

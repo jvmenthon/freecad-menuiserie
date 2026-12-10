@@ -196,6 +196,26 @@ script : `api.make_sketch_cut(planche, esquisse, depth=10)`, `api.set_sketch_cut
 Limite : « Nouvelle esquisse » ne sert pas pour une pièce en bois de forme libre (posez l'esquisse
 vous-même sur sa face) ; une face oblique ou courbe d'une telle pièce n'est pas prise en charge.
 
+### Modifier le contour d'une pièce dans la vue 3D
+
+La commande **Contour** (rubrique « Usinages », avec la pièce sélectionnée) ouvre le panneau
+« Contour — Étagère 2 » (le nom de la pièce) : la pièce reçoit un contour à quatre coins (la pièce entière, rien n'est
+enlevé) dont chaque point est une poignée carrée dans la vue 3D, avec toutes les cotes du contour
+affichées. **Glissez un point** pour le déplacer dans la face (il s'aimante au millimètre, aux bords,
+au milieu et aux autres points), **double-cliquez sur une arête** pour y ajouter un point, **Suppr**
+retire le point actif, **Échap** annule le geste en cours. Le point actif (en orange) se règle aussi
+dans le panneau : « Le long (u) » et « En travers (v) » par une référence (Début, Milieu, Fin) et une
+valeur (« à 30 mm de la fin » reste vrai quand la pièce s'allonge), et un « Rayon » qui arrondit le
+sommet (arc). La matière **hors du contour** est enlevée sur toute l'épaisseur, **dans la boîte de la
+pièce seulement** : un tenon qui dépasse n'est jamais touché, et les points ne sortent pas de la
+pièce (pour l'agrandir, changez ses cotes ; le contour suit). Un contour qui se recoupe est refusé
+(message, dernière forme valide gardée). Sur le parement ou le contre-parement seulement. Le plan de
+la pièce écrit « contour à 5 points (Parement) » ; le débit garde la brute. Double-clic sur l'usinage
+Contour : le panneau revient. Depuis un script : `api.make_contour(planche, api.ContourCut(points))`
+(`ContourPoint` : cotes ancrées et rayon), `api.set_contour`, `api.machining_contour`.
+Limite : la cote d'un côté se saisit dans le panneau (un clic sur la cote dans la vue y donne le
+focus au champ du point) ; pas de poignée d'arête.
+
 ## Définir une distance
 
 Sélectionnez **deux éléments** (face, arête ou sommet) de **deux objets différents**, dans la vue

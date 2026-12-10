@@ -351,6 +351,39 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
    vrillée) ; contour qui se recoupe refusé (message, dernière forme valide gardée) ; pièce
    en bois de forme libre : on modifie son esquisse dans Sketcher, pas de poignées (lot U-f).
 
+**Choix du lot U-g** (développeur, 2026-12-10, à contester ; maquette C de jv) :
+
+- **Modèle** : famille `contour` de `PartMachining` (`Version` 5). Points = `ShapePoints` (décalage
+  sur u, sur v, rayon) + `ContourAnchors` (`App::PropertyStringList`, un `u:v` par point :
+  `start`, `center` ou `end`) ; `Face` = `Z+` ou `Z-` seulement. Neuf : les quatre coins (début et
+  fin ancrés : la pièce entière, rien n'est enlevé). Un point sans référence (document d'avant)
+  est ancré sur le début.
+- **Matière enlevée** = boîte de la brute (au plus 0,01 mm hors des deux grandes faces) moins le
+  prisme du contour (`NativeSolid`, `features/part_machining_contour.py`) : bornée à la brute, un
+  tenon rapporté n'est jamais touché. Contour égal à la face : aucun solide.
+- **Validation** (`core/machining/_contour_cut.py`, pur) : face, 3 à 64 points, points dans le
+  rectangle de la face (à 1 µm), contour simple (`_contour.py`), rayon (0 ou au moins 0,1 mm,
+  assez petit pour les côtés voisins). Un contour impossible déjà enregistré : avertissement,
+  pièce calculée sans lui.
+- **Gestes** (`core/machining/_contour_edit.py`, `_contour_editor.py`, purs) : saisie à 11 px,
+  aimantation au millimètre, aux bords, au milieu et aux autres points (8 px), garde l'écart entre
+  le point et le curseur, Échap rétablit le contour du début du geste, double-clic à 6 px d'un
+  côté (hors d'une poignée) y ajoute un point arrondi au centième, Suppr refuse sous 3 points,
+  un geste qui donnerait un contour impossible est refusé (dernière forme valide gardée).
+- **Cotes** : longueur de chaque côté en permanence ; pour le point actif, sa distance à la
+  référence sur u et sur v, avec ses lignes de cote. Un clic sur une cote donne le focus au champ
+  du panneau (le côté active son point d'arrivée) : la saisie reste dans le panneau, l'édition
+  directe sur un texte Coin3D étant trop fragile.
+- **Commande** : « Contour » (`Menuiserie_Contour`), rubrique Usinages, une seule pièce ; elle
+  rouvre le contour existant. **Icône de « Découper » partagée** : une icône neuve demanderait trois
+  propositions et le choix de jv.
+- **Pas dans ce lot** : poignées d'arête (décaler un côté, Ctrl + glisser pour cintrer) ; les
+  arcs viennent du rayon des sommets. Poignées des formes « Points », triangle et rond d'une
+  découpe (§ 5 ter point 5) : le module `gui/contour_handles.py` est fait pour les accueillir.
+- **Un seul panneau à la fois** : pendant l'édition, les flèches de la pièce ne sont pas
+  affichées (`DragSession` ne cible rien tant qu'un panneau d'une autre commande est ouvert), donc
+  jamais deux jeux de poignées (§ 9).
+
 **Choix du lot U-i** (développeur, 2026-12-09, à contester) :
 
 - **Propriétés** (`PartMachining` `Version` 3, ajoutées à la migration depuis la version 2, vides ;
@@ -518,7 +551,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
 | **U-f** (fait, #299) | découpe libre par esquisse (§ 4.5) ; faces natives : esquisse sur une face plane parallèle à l'enveloppe, le reste est listé au § 4.5 | U-c |
-| **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
+| **U-g** (fait) | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
 | **U-h** (après le jalon, #305) | assemblages, aimantation, distances sur le contour réel : aimantation d'abord, puis feuillure / rainure (ADR 0077), puis les autres | jalon terminé |
 | plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |
 

@@ -13,7 +13,9 @@ assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 m
 les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 mm) et « Découper »
 (``panneau-decouper.png`` : triangle de 160 x 80 mm à 100 mm du début) ouverts sur une planche
 de 600 x 400 x 18 mm, aperçu visible, et le panneau « Empreinte » (``panneau-empreinte.png`` : un
-montant de 45 x 45 mm qui traverse une étagère de 600 x 400 x 18 mm, trou de 46 x 46 mm).
+montant de 45 x 45 mm qui traverse une étagère de 600 x 400 x 18 mm, trou de 46 x 46 mm) et le
+panneau « Contour » (``panneau-contour.png`` : étagère au coin coupé en biseau, poignées carrées et
+cotes dans la vue 3D, point actif en orange).
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -429,6 +431,56 @@ def capturer_empreinte(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def capturer_contour(dossier: Path) -> None:
+    """Document « Contour » : une étagère de 600 x 400 x 18 mm dont le coin (fin, fin) est coupé en
+    biseau de 100 x 100 mm ; « Contour » lancée (``panneau-contour.png`` : panneau « Contour —
+    Étagère 2 » sur le point actif, poignées carrées, cotes de chaque côté et du point actif dans la
+    vue 3D) ; fenêtre complète avec le panneau. Le panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+    from freecad.menuiserie.gui.task_panels import active
+
+    doc = App.newDocument("Contour")
+    etagere = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Etagere", doc=doc)
+    etagere.Label = "Étagère 2"
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(etagere)
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_Contour").run()
+    Gui.updateGui()
+    volet = volet_des_taches(fenetre)
+    if volet.findChild(QtWidgets.QWidget, "ContourTaskPanel") is None:
+        raise RuntimeError("panneau « Contour » non ouvert")
+    editeur = active.current().editor
+    depart = api.ContourPoint(
+        api.Anchored(api.Anchor.START, 0.0), api.Anchored(api.Anchor.START, 0.0)
+    )
+    fin = api.Anchored(api.Anchor.END, 0.0)
+    biseau = api.ContourCut(
+        (
+            depart,
+            api.ContourPoint(fin, depart.v),
+            api.ContourPoint(fin, api.Anchored(api.Anchor.END, 100.0)),
+            api.ContourPoint(api.Anchored(api.Anchor.END, 100.0), fin),
+            api.ContourPoint(depart.u, fin),
+        )
+    )
+    if not editeur.propose(biseau):
+        raise RuntimeError(editeur.message)
+    editeur.select(3)  # le point actif (orange) et ses cotes
+    Gui.updateGui()
+    vue.fitAll()
+    fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / "panneau-contour.png"))
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
 def construire_gros_plan() -> None:
     """Document « Texture » : deux planches quadrillées, fil en long puis en travers."""
     from freecad.menuiserie import api
@@ -684,6 +736,7 @@ def main() -> None:
             capturer_reparer_les_assemblages(dossier)
             capturer_percer_et_decouper(dossier)
             capturer_empreinte(dossier)
+            capturer_contour(dossier)
             construire_gros_plan()
             capturer_gros_plan(dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

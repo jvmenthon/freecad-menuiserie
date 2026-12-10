@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any, Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining._contour_cut import ContourCut
 from freecad.menuiserie.core.machining._cutout_params import Corner, Cutout, CutoutFamily
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._errors import MachiningError
@@ -123,10 +124,10 @@ def system32_values(values: Values, count: int = SYSTEM32_COUNT) -> Values:
 
 def description_of(values: Values) -> Drilling | Cutout | SketchCut:
     """Description du calcul d'après ``values`` (une ``SketchCut`` pour la découpe par esquisse) ;
-    ``MachiningError`` si une valeur est refusée ou si ``values`` décrit une empreinte (elle a sa
-    propre commande)."""
+    ``MachiningError`` si une valeur est refusée ou si ``values`` décrit une empreinte ou un contour
+    (ils ont leur propre commande)."""
     description = description_from_values(normalized(values))
-    if isinstance(description, Footprint):
+    if isinstance(description, Footprint | ContourCut):
         raise MachiningError(_NOT_IN_FORM, {})
     return description
 

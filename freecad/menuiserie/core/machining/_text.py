@@ -15,6 +15,7 @@ from typing import Final
 from freecad.menuiserie.core._validation import decimal_text
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining._anchor import Anchored
+from freecad.menuiserie.core.machining._contour_cut import ContourCut
 from freecad.menuiserie.core.machining._cutout_params import CornerKind, Cutout, CutoutFamily
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
@@ -140,6 +141,7 @@ _POINTS: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} points")
 _FOOTPRINT: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte de {names}, jeu {gap}")
 _FOOTPRINT_ALONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte, jeu {gap}")
 _SKETCH: Final = QT_TRANSLATE_NOOP("Menuiserie", "découpe d'après esquisse {name}")
+_CONTOUR: Final = QT_TRANSLATE_NOOP("Menuiserie", "contour à {count} points")
 _SKETCH_ALONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "découpe d'après esquisse")
 _AND: Final = QT_TRANSLATE_NOOP("Menuiserie", "{head} et {last}")
 _TIMES: Final = " \u00d7 "
@@ -373,7 +375,7 @@ _CUTOUT_TEXTS: Final = {
 
 
 def machining_text(
-    description: Drilling | Cutout | Footprint | SketchCut,
+    description: Drilling | Cutout | Footprint | SketchCut | ContourCut,
     translate: Translate = str,
     size: PartSize | None = None,
 ) -> str:
@@ -381,6 +383,9 @@ def machining_text(
     (Parement) ». ``translate`` traduit chaque mot (gabarit français marqué pour lupdate) ;
     ``size`` : cotes de la pièce, pour écrire la position d'un perçage seul et le pas d'une
     série répartie entre deux marges."""
+    if isinstance(description, ContourCut):  # « contour à 6 points (Parement) »
+        head = _fill(_CONTOUR, translate, count=str(len(description.points)))
+        return f"{head} ({translate(FACE_NAMES[description.face])})"
     if isinstance(description, SketchCut):
         return _sketch_text(description, translate)
     if isinstance(description, Footprint):

@@ -62,7 +62,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     names = (blank.Name, sketch.Name, cut.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[2])
-    assert restored.Version == 4 and restored.Family == "sketch"
+    assert restored.Version == 5 and restored.Family == "sketch"
     assert restored.Sketch == doc.getObject(names[1]) and restored.Depth.Value == 8.0
     doc.recompute()
     assert machined_of(doc.getObject(names[0])).Shape.Volume == pytest.approx(volume, rel=1e-9)
@@ -83,7 +83,7 @@ def test_usinage_de_version_3_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 4
+    assert restored.Version == 5
     assert "Sketch" in restored.PropertiesList and restored.Sketch is None
     assert "sketch" in restored.getEnumerationsOfProperty("Family")
     doc.recompute()
