@@ -63,7 +63,8 @@ jobs:
           freecadcmd "$GITHUB_WORKSPACE/tests/gui/couper_notifications.py"
           export CAPTURES="$RUNNER_TEMP/captures"
           journal="$RUNNER_TEMP/freecad-captures.log"
-          timeout 300 xvfb-run -a -s "-screen 0 1600x1000x24" \
+          # 600 s : sous 26.3 (softpipe), les captures de main prennent déjà près de 290 s.
+          timeout 600 xvfb-run -a -s "-screen 0 1600x1000x24" \
             freecad "$GITHUB_WORKSPACE/tools/captures_interface.py" > "$journal" 2>&1 || true
           if [ -f "$CAPTURES/ERREUR-PLANS" ]; then
             sed 's/^/::warning title=Plans::/' "$CAPTURES/ERREUR-PLANS"

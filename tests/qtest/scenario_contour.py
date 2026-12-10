@@ -18,6 +18,7 @@ from typing import Any, ClassVar
 
 import FreeCADGui as Gui
 
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import active
 from tests.qtest.aides import (
     Etapes,
@@ -92,10 +93,9 @@ class Contour(Etapes):
         usinee = [p for p in du_type(self.doc, TYPE_PIECE_USINEE) if p.Base == self.etagere]
         return volume(self.etagere) - volume(usinee[0]) if usinee else 0.0
 
-    @staticmethod
-    def panneau() -> Any:
-        """Panneau Python ouvert (son contrôleur de contour)."""
-        courant = active.current()
+    def panneau(self) -> Any:
+        """Panneau Python ouvert sur le document du scénario (son contrôleur de contour)."""
+        courant = active.current(task_control.panel_key(self.doc))
         assert courant is not None, "aucun panneau de l'atelier ouvert"
         return courant
 
