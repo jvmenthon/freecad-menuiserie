@@ -25,6 +25,7 @@ from freecad.menuiserie.core.snap import (
     along_edge,
     face_section,
     footprint,
+    owner_aligned_frame,
     perpendicular_orientation,
     support_rotation,
 )
@@ -251,13 +252,18 @@ def perpendicular_start(reading: TargetReading) -> PerpendicularStart | None:
     blank = _wood_part_of(reading)
     if blank is None:
         return None
-    # La face à l'endroit du clic, pas toute la face :
+    owner = rigid_transform(blank.getGlobalPlacement()).rotation
+    # La face à l'endroit du clic, pas toute la face, tranchée selon les axes de la pièce qui la
+    # porte (le repère d'une face à arête oblique suit son rectangle englobant, en biais) :
     blank_face = _blank_face(reading, blank)
-    local = local_face_target(reading, blank_face, owner_shape(reading.elements[0]))
-    if local is not None:
+    aligned = owner_aligned_frame(target.frame, owner)
+    sliced = (
+        reading if aligned is None else replace(reading, targets=(replace(target, frame=aligned),))
+    )
+    local = local_face_target(sliced, blank_face, owner_shape(reading.elements[0]))
+    if local is not None:  # sinon cible d'origine : face en biais, accrochage habituel
         reading, target = replace(reading, targets=(local,)), local
     support = support_rotation(reading.targets)
-    owner = rigid_transform(blank.getGlobalPlacement()).rotation
     orientation = None if support is None else perpendicular_orientation(support, owner)
     if support is None or orientation is None:
         return None
