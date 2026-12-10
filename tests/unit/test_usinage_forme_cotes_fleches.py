@@ -28,6 +28,7 @@ class _Qt:
     LeftButton, RightButton = 1, 2
     AltModifier, MetaModifier, ShiftModifier = 4, 8, 16
     MouseButtonPress, MouseButtonRelease, MouseMove = "press", "release", "move"
+    MouseButtonDblClick, KeyPress, ShortcutOverride = "dblclick", "key", "shortcut"
 
 
 @pytest.fixture(scope="module")
@@ -178,6 +179,23 @@ def test_relachement_d_un_clic_consomme_est_garde(handles_module: Any) -> None:
     shape = make_handles(handles_module, consumes=True)
     assert send(shape, mouse(_Qt.MouseButtonPress)) is True
     assert send(shape, mouse(_Qt.MouseButtonRelease)) is True
+
+
+def test_double_clic_traite_comme_un_clic(handles_module: Any) -> None:
+    """Un second clic rapide arrive en double-clic : il saisit l'étiquette comme un clic, au lieu
+    de passer à la vue (qui refermait la saisie, retour de jv du 2026-12-10)."""
+    shape = make_handles(handles_module, consumes=True)
+    shape._port = object()  # pylint: disable=protected-access
+    assert shape.handle(object(), mouse(_Qt.MouseButtonPress)) is True
+    assert shape.handle(object(), mouse(_Qt.MouseButtonRelease)) is True
+    assert shape.handle(object(), mouse(_Qt.MouseButtonDblClick)) is True
+    assert shape.handle(object(), mouse(_Qt.MouseButtonRelease)) is True
+
+
+def test_double_clic_hors_etiquette_revient_a_la_vue(handles_module: Any) -> None:
+    shape = make_handles(handles_module, consumes=False)
+    shape._port = object()  # pylint: disable=protected-access
+    assert shape.handle(object(), mouse(_Qt.MouseButtonDblClick)) is False
 
 
 def test_relachement_n_est_garde_qu_une_fois(handles_module: Any) -> None:

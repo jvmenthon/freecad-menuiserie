@@ -62,8 +62,9 @@ REFERENCE_WIDTH: Final = 3.0  # cote mesurée depuis son bord : plus épaisse
 ARROW_PX: Final = 10.0  # longueur d'une pointe de flèche de cote, à l'écran
 BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
-_MOUSE: Final = (
+_MOUSE: Final = (  # un second clic rapide arrive en double-clic : traité comme un clic
     QtCore.QEvent.MouseButtonPress,
+    QtCore.QEvent.MouseButtonDblClick,
     QtCore.QEvent.MouseMove,
     QtCore.QEvent.MouseButtonRelease,
 )

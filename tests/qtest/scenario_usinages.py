@@ -18,10 +18,12 @@ from functools import partial
 from typing import Any, ClassVar
 
 import FreeCADGui as Gui
+from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import DimKey
 from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import active
+from tests.gui.verifications_double_clic import vue_3d_active
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
@@ -42,6 +44,7 @@ from tests.qtest.aides import (
 )
 from tests.qtest.angle_a_queues import controler_le_document
 from tests.qtest.pieces import du_type, piece, retablir_tout, volume
+from tests.qtest.qttest import QTest
 
 PERCER = "Menuiserie_Drill"
 DECOUPER = "Menuiserie_Cutout"
@@ -338,6 +341,31 @@ class Usinages(Etapes):
         cliquer(bouton_annuler())
         self.assertFalse(outil.handles.shown(), "poignées retirées à la fermeture")
         controler_le_document(self, self.doc)
+
+    def test_15_double_clic_sur_une_cote(self) -> None:
+        """jv (2026-12-10) : un second clic rapide sur une étiquette arrive en double-clic ; il
+        ouvre la saisie de la cote comme un clic, au lieu de la refermer."""
+        self.ouvrir(DECOUPER)
+        panneau: Any = active.current(task_control.panel_key(self.doc))
+        outil = panneau._shape  # pylint: disable=protected-access
+        port = outil.handles._port  # pylint: disable=protected-access
+        zone = vue_3d_active(self.doc)
+        hauteur = round(zone.height() * zone.devicePixelRatioF())
+        for cle, cote in outil.editor.layout(port).dims[:2]:
+            x, y = port.to_screen(cote.label)  # pixels de FreeCAD, origine en bas à gauche
+            ratio = zone.devicePixelRatioF()
+            point = QtCore.QPoint(round(x / ratio), round((hauteur - 1 - y) / ratio))
+            QTest.mouseDClick(
+                zone, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, point
+            )
+            self.assertTrue(attendre(self.saisie_ouverte), cle)
+        cliquer(bouton_annuler())
+
+    @staticmethod
+    def saisie_ouverte() -> bool:
+        """Vrai si le champ de saisie d'une cote est visible dans la vue."""
+        champs = QtGui.QApplication.allWidgets()
+        return any(w.objectName() == "shapeDimensionField" and w.isVisible() for w in champs)
 
 
 if __name__ == "__main__":
