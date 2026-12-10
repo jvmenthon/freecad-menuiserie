@@ -1,0 +1,73 @@
+# ADR 0085 — Vérification des collisions et des contacts sans assemblage
+
+- Statut : **proposé** (demande de jv du 2026-12-10 ; questions Q1 à Q6 et maquettes en attente)
+- Date : 2026-12-10
+- Issue : #307
+- Spécification : [docs/specs/verifier-collisions-et-assemblages.md](../specs/verifier-collisions-et-assemblages.md)
+- ADR liés : [0006](0006-piece-brute-et-piece-usinee.md), [0007](0007-compatibilite-avec-les-autres-ateliers.md),
+  [0024](0024-assemblages-entre-pieces-en-biais.md), [0044](0044-repetition-d-ensembles-et-liaisons-des-copies.md),
+  [0046](0046-arbre-simplifie-mode-simple.md), [0069](0069-configuration-de-l-atelier-modules-et-dossier.md),
+  [0077](0077-assemblage-defait-sans-erreur-freecad.md), [0082](0082-panneau-de-tache-par-document.md),
+  [0084](0084-freecad-26-3-minimum.md), 0083 (Empreinte, PR #300)
+
+## Contexte
+
+jv veut savoir si deux pièces se chevauchent (il manque un assemblage ou une découpe) ou se
+touchent sans assemblage. L'atelier sait déjà classer deux **planches** (`core.contact.relation` :
+contact, chevauchement, écart, en biais compris) et repérer deux pièces proches
+(`core.near_gap`), mais seulement pour une paire choisie, sur les boîtes des pièces brutes. Il ne
+sait pas parcourir un document entier, ni tenir compte des usinages (une mortaise rend légitime
+le tenon qui y entre), des pièces en bois de forme quelconque, des copies de répétition ou des
+Std Parts imbriqués.
+
+Comparer toutes les paires avec OCC coûte O(n²) opérations booléennes : inutilisable au-delà de
+quelques dizaines de pièces. Les logiciels de CAO séparent d'ailleurs les deux cas (Onshape,
+SolidWorks : volume d'interférence en rouge, faces coïncidentes à part). Aucune fonction de
+FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, atelier Assembly de
+26.3 compris) : l'atelier s'appuie seulement sur les opérations OCC de `Part`.
+
+## Décision
+
+1. **Formes comparées = formes affichées**, à leur placement global : pièce usinée si elle
+   existe (le tenon entre dans une mortaise déjà creusée : pas de collision), sinon brute ;
+   pièces en bois ; copies liées. Quincaillerie, pièces rapportées (tourillons…) et solides des
+   autres ateliers sont exclus par défaut.
+2. **Trois étages** : (a) pré-filtre par boîtes englobantes élargies de la tolérance, balayage et
+   élagage sur un axe ; (b) chemin exact sans OCC pour deux planches sans usinage
+   (`core.contact.relation`) ; (c) OCC (`common`, `distToShape`) pour le reste, avec un cache par
+   paire invalidé par l'identité des formes et des placements.
+3. **Seuils** : collision si volume commun > 1 mm³ et plus petite dimension > `CONTACT_TOLERANCE_MM` ;
+   contact si distance ≤ `CONTACT_TOLERANCE_MM` et surface ≥ 100 mm². Réglables dans la
+   configuration de l'atelier (ADR 0069).
+4. **Contact déclaré** = assemblage de l'atelier entre les deux pièces (même défait, ADR 0077 :
+   le rapport renvoie alors vers « Réparer les assemblages »), Empreinte, ou « contact voulu »
+   (Q1). Une paire répétée à l'identique sur des copies est regroupée en une ligne.
+5. **Lecture seule** : la vérification n'ajoute aucun objet et ne modifie rien ; la mise en
+   évidence est faite de nœuds Coin temporaires retirés à la fermeture. Seul « Contact voulu »
+   écrit (propriété masquée sur notre pièce, dans une transaction).
+6. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
+   candidats, classement, regroupement, rapport), `features/interference.py` (document et OCC
+   derrière un protocole `ShapeOracle`), panneau de tâche par document (ADR 0082) et commande
+   `Menuiserie_CheckInterferences` dans la barre « Assemblages ». API publique en lecture seule
+   `api.check_interferences`.
+7. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
+   et arrêt au-delà d'une seconde.
+
+## Conséquences
+
+- Un cadre correctement assemblé ne produit aucune alerte : les tests d'intégration le vérifient
+  sur les assemblages existants (tenon-mortaise, feuillure, rainure-languette, tourillons,
+  queue d'aronde, onglet, mi-bois).
+- Le coût est porté par les seules paires candidates ; 500 pièces visées en moins de 2 s.
+- Un usinage mal réglé (tenon plus long que la mortaise) apparaît comme « collision malgré un
+  assemblage » : utile, mais à distinguer clairement dans le texte du rapport.
+- Si jv choisit Q1 B (assemblage « Bout à bout »), un nouveau type d'assemblage sans usinage
+  sera spécifié à part ; la décision 4 reste valable.
+
+## Options écartées
+
+- **OCC sur toutes les paires** : trop lent.
+- **Comparer les brutes** : signalerait chaque tenon comme collision.
+- **Objet « Vérification » enregistré dans le document** : alourdit le fichier et gêne les autres
+  ateliers ; le rapport se recalcule en quelques secondes.
+- **Calcul dans un fil séparé** : OCC et le document FreeCAD ne sont pas sûrs entre fils.
