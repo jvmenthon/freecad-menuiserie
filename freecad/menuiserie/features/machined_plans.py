@@ -20,7 +20,11 @@ from freecad.menuiserie.features.edge_profile import edge_cuts, is_edge_profile
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint, parts_mismatch, plan_for
-from freecad.menuiserie.features.part_machining import is_part_machining, machining_solids
+from freecad.menuiserie.features.part_machining import (
+    is_footprint,
+    is_part_machining,
+    machining_solids,
+)
 from freecad.menuiserie.features.solids import MachiningSolid
 
 __all__ = [
@@ -123,9 +127,13 @@ def finishes_of(obj: DocumentObject, blank: DocumentObject) -> list[Extrusion]:
     return profiles
 
 
-def part_machinings_of(obj: DocumentObject, blank: DocumentObject) -> list[MachiningSolid]:
+def part_machinings_of(
+    obj: DocumentObject, blank: DocumentObject, *, footprints: bool = False
+) -> list[MachiningSolid]:
     """Solides retirés de ``blank`` par ses usinages (``Machinings`` de ``obj``), dans l'ordre de
-    la liste. Un usinage impossible (valeur refusée, entièrement hors de la pièce) est ignoré : il
+    la liste : les empreintes seules si ``footprints`` (retirées avant les ajouts des assemblages,
+    pour qu'un tenon dans la pièce traversante reste, jv 2026-12-10), les autres usinages sinon.
+    Un usinage impossible (valeur refusée, entièrement hors de la pièce) est ignoré : il
     se signale lui-même dans la vue rapport et la pièce est calculée sans lui. ``ValueError``
     traduite s'il y a plus de :data:`MAX_MACHININGS` usinages, si l'un n'est pas un usinage de
     l'atelier ou ne porte pas sur ``blank`` (pièce modifiée par un script)."""
@@ -138,6 +146,8 @@ def part_machinings_of(obj: DocumentObject, blank: DocumentObject) -> list[Machi
             raise ValueError(translated(_NOT_A_MACHINING, {"label": quoted_value(item.Label)}))
         if item.Part != blank:
             raise ValueError(translated(_MACHINING_MISMATCH, {"label": quoted_value(item.Label)}))
+        if is_footprint(item) != footprints:
+            continue
         try:
             solids.extend(machining_solids(item))
         except ValueError:

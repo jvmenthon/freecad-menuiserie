@@ -10,9 +10,9 @@ et les noms des propriétés sont écrits dans les documents ; ils ne changent j
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import ClassVar, Final
+from typing import Any, ClassVar, Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.naming import label_for_mark, mark_from_label
@@ -208,8 +208,7 @@ class MachinedPart(SyncingProxy):
                 with self._executing():
                     obj.Placement = blank.Placement
                 return
-        tools = part_machinings_of(obj, blank)
-        self._show(obj, blank, machining, ExtraTools(machining[2], profiles, tools))
+        self._show(obj, blank, machining, _extra(obj, blank, machining, profiles))
 
     def preview(self, obj: DocumentObject) -> None:
         """Aperçu d'un geste : brute à ses cotes du moment, usinée par ses seuls assemblages qui
@@ -220,8 +219,7 @@ class MachinedPart(SyncingProxy):
         except JointFailedError:  # profil impossible à ces cotes : repris au relâchement
             profiles = []
         machining = machining_of(obj, blank, holding_only=True)
-        tools = part_machinings_of(obj, blank)
-        self._show(obj, blank, machining, ExtraTools(machining[2], profiles, tools))
+        self._show(obj, blank, machining, _extra(obj, blank, machining, profiles))
 
     def _show(
         self,
@@ -272,6 +270,15 @@ def sync_machined_label(blank: DocumentObject) -> None:
     if machined.Label != label:
         with machined.Proxy.synchronizing():
             machined.Label = label
+
+
+def _extra(
+    obj: DocumentObject, blank: DocumentObject, machining: Machining, profiles: Sequence[Any]
+) -> ExtraTools:
+    """Parties retirées, profils d'arête, usinages et empreintes de la pièce usinée ``obj``."""
+    tools = part_machinings_of(obj, blank)
+    footprints = part_machinings_of(obj, blank, footprints=True)
+    return ExtraTools(machining[2], profiles, tools, footprints)
 
 
 def _checked_blank(obj: DocumentObject) -> DocumentObject:

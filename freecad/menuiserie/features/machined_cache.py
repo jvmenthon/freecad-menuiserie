@@ -73,11 +73,11 @@ def cached_machined_shape(
     calcul direct). Les échecs (``ValueError``) ne sont jamais mémorisés."""
     extra = extra or ExtraTools()
     if key is None:
-        return machined_shape(base, additions, cuts, *extra)
+        return machined_shape(base, additions, cuts, extra)
     if key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key].copy()
-    shape = machined_shape(base, additions, cuts, *extra)
+    shape = machined_shape(base, additions, cuts, extra)
     _CACHE[key] = shape.copy()
     if len(_CACHE) > MAX_ENTRIES:
         _CACHE.popitem(last=False)

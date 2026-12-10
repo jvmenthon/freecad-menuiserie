@@ -232,45 +232,49 @@ def grown_shape(shape: Any, margin: float) -> Any:
 class ExtraTools(NamedTuple):
     """Outils d'une pièce usinée autres que les ajouts et les enlèvements des assemblages : parties
     retirées (``trims``), coupes des profils d'arête (``profiles``) et usinages de la pièce seule
-    (``machinings``, ADR 0083), retirés en dernier."""
+    (``machinings``, ADR 0083), retirés en dernier ; empreintes de pièces traversantes
+    (``footprints``), retirées avec les parties retirées, avant les ajouts."""
 
     trims: Sequence[PlanSolid] = ()
     profiles: Sequence[Extrusion] = ()
     machinings: Sequence[MachiningSolid] = ()
+    footprints: Sequence[MachiningSolid] = ()
 
 
 def machined_shape(
     base: Any,
     additions: Sequence[PlanSolid],
     cuts: Sequence[PlanSolid],
-    trims: Sequence[PlanSolid] = (),
-    edge_cuts: Sequence[Extrusion] = (),
-    machinings: Sequence[MachiningSolid] = (),
+    extra: ExtraTools | None = None,
 ) -> Any:
     """Forme de base de la pièce (sa boîte pour une pièce de bois, sa forme dessinée pour une
     pièce en bois, dans son repère) moins ``trims`` (pièce raccourcie au contact, ADR 0016) et
     moins les profils d'arête ``edge_cuts`` (ADR 0029), plus ``additions``, moins ``cuts``, puis
     moins ``machinings`` (perçages et découpes de la pièce seule, ADR 0083 : ils traversent aussi
-    un tenon rapporté), faces coplanaires fusionnées, avec une carte des éléments (ADR 0056 ;
-    ``base`` n'est pas modifiée).
+    un tenon rapporté) ; les empreintes ``footprints`` sont retirées avec ``trims``, avant les
+    ajouts (un tenon dans la pièce traversante reste), faces coplanaires fusionnées, avec une
+    carte des éléments (ADR 0056 ; ``base`` n'est pas modifiée).
     ``ValueError`` traduite si OCC échoue ou si le résultat n'est pas un solide valide (jamais de
     forme partielle)."""
+    trims, edge_cuts, machinings, footprints = extra or ExtraTools()
     shape = base
     try:
         if not shape.Tag:  # boîte, ou forme sans étiquette ; une étiquette existante est gardée
             shape = base.copy()  # jamais d'écriture dans la forme reçue
             shape.Tag = _BASE_TAG
-        trim_tools, addition_tools, cut_tools, edge_tools, machining_tools = _tagged_tools(
+        tools = _tagged_tools(  # groupe ajouté à la fin : les étiquettes existantes restent
             (
                 [solid_shape(solid) for solid in trims],
                 [solid_shape(solid) for solid in additions],
                 [solid_shape(solid) for solid in cuts],
                 [extrusion_shape(cut) for cut in edge_cuts],
                 [solid_shape(solid) for solid in machinings],
+                [solid_shape(solid) for solid in footprints],
             )
         )
-        if trim_tools or edge_tools:
-            shape = shape.cut(trim_tools + edge_tools)
+        trim_tools, addition_tools, cut_tools, edge_tools, machining_tools, footprint_tools = tools
+        if trim_tools or edge_tools or footprint_tools:
+            shape = shape.cut(trim_tools + edge_tools + footprint_tools)
         if addition_tools:
             shape = shape.fuse(addition_tools)
         if cut_tools or machining_tools:
