@@ -60,12 +60,17 @@ MATERIAU_RAYE = {
     "color": "#E8D2A8",
     "texture": {"image": "textures/raye.png", "size": [600.0, 200.0]},
 }
+# Matériau uni de la pièce cachée : ses faces ne peuvent pas fournir de fausses rayures.
+MATERIAU_UNI = {key: value for key, value in MATERIAU_RAYE.items() if key != "texture"}
+MATERIAU_UNI.update(id="uni", name="Uni")
 
 
 @contextmanager
 def bibliotheque_rayee() -> Iterator[Path]:
-    """Bibliothèque utilisateur temporaire du seul matériau rayé (``tests/gui/verifier_atelier``
-    s'exécute à l'import : sa version n'est pas réutilisable ici) ; renvoie son dossier."""
+    """Bibliothèque utilisateur temporaire des matériaux rayé et uni (``tests/gui/verifier_atelier``
+    s'exécute à l'import : sa version n'est pas réutilisable ici) ; renvoie son dossier. Le
+    paramètre ``UserLibraryPath`` est restauré à la fin ; seul un plantage de FreeCAD le
+    laisserait sur ce dossier : lancer le scénario avec un ``FREECAD_USER_HOME`` jetable."""
     from freecad.menuiserie.features.library import reload_library
     from freecad.menuiserie.features.settings import PARAM_PATH, USER_LIBRARY_PARAM
 
@@ -73,7 +78,8 @@ def bibliotheque_rayee() -> Iterator[Path]:
     avant = reglages.GetString(USER_LIBRARY_PARAM, "")
     dossier = dossier_temporaire()
     fichier = dossier / "materiaux.json"
-    fichier.write_text(json.dumps({"format": 1, "materials": [MATERIAU_RAYE]}), encoding="utf-8")
+    contenu = {"format": 1, "materials": [MATERIAU_RAYE, MATERIAU_UNI]}
+    fichier.write_text(json.dumps(contenu), encoding="utf-8")
     ecrire_rayures(dossier / "textures" / "raye.png")
     reglages.SetString(USER_LIBRARY_PARAM, str(fichier))
     try:
@@ -146,7 +152,7 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         cls.addClassCleanup(fermer, cls.doc)
         cls.piece = make_wood_part(*COTES, "raye", doc=cls.doc)
         # Pièce cachée sous la première : transparente quand la première est en édition.
-        dessous = make_wood_part(600.0, 100.0, 18.0, "raye", doc=cls.doc)
+        dessous = make_wood_part(600.0, 100.0, 18.0, "uni", doc=cls.doc)
         dessous.Placement = App.Placement(App.Vector(300, 50, -200), App.Rotation())
         cls.doc.recompute()
         cls.parement = face_vers(cls.piece, AXE_Z)
@@ -177,11 +183,20 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         selectionner(self.piece)
         self.verifier_texture("piece-selectionnee")
 
-    def test_clic_sur_la_piece(self) -> None:
-        """Le pick de la souris calcule les primitives de la face texturée (plantage de Coin
-        sans projection sur l'unité 0)."""
-        ecart_de_luminosite("avant-clic")
+    def test_survol_d_une_piece_selectionnee(self) -> None:
+        selectionner(self.piece)
+        Gui.Selection.setPreselection(self.piece, self.parement)
+        traiter_les_evenements()
+        self.verifier_texture("survol-piece-selectionnee")
+
+    def test_pick_sur_la_piece(self) -> None:
+        """Garde contre le plantage, pas contre la perte de texture : le pick (ce que fait la
+        souris au survol et au clic) calcule les primitives de la face texturée, et Coin plante
+        sans projection sur l'unité 0 (ADR 0086)."""
         vue = Gui.activeView()
+        vue.viewTop()
+        vue.fitAll()
+        traiter_les_evenements()
         centre = tuple(cote // 2 for cote in vue.getSize())
         info = vue.getObjectInfo(centre)
         self.assertIsNotNone(info, "rien sous la souris au centre de la vue")
@@ -189,12 +204,14 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
 
     def test_piece_en_edition(self) -> None:
         """Panneau ouvert : les autres pièces passent en transparence (rendu trié, qui calcule
-        aussi les primitives) ; la pièce éditée reste texturée."""
+        aussi les primitives). Garde surtout contre le plantage de Coin (ADR 0086) ; la pièce
+        éditée reste texturée."""
         from freecad.menuiserie.gui import task_control
 
         Gui.ActiveDocument.setEdit(self.piece, 0)
         traiter_les_evenements()
         try:
+            self.assertIsNotNone(task_control.active_task_dialog(self.doc), "panneau non ouvert")
             self.verifier_texture("piece-en-edition")
         finally:
             tache = task_control.active_task_dialog(self.doc)
@@ -203,6 +220,7 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
             traiter_les_evenements()
 
     def test_piece_transparente(self) -> None:
+        """Rendu trié de la transparence (primitives calculées) : garde contre le plantage."""
         vobj = self.piece.ViewObject
         vobj.Transparency = 50
         try:
@@ -214,10 +232,15 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         """Témoin de la mesure : sans texture, le parement est uni."""
         vobj = self.piece.ViewObject
         switch = next(
-            vobj.RootNode.getChild(rang)
-            for rang in range(vobj.RootNode.getNumChildren())
-            if vobj.RootNode.getChild(rang).getName().getString() == "MenuiserieTexture"
+            (
+                vobj.RootNode.getChild(rang)
+                for rang in range(vobj.RootNode.getNumChildren())
+                if vobj.RootNode.getChild(rang).getName().getString() == "MenuiserieTexture"
+            ),
+            None,
         )
+        if switch is None:
+            self.fail("switch MenuiserieTexture absent")
         visible = switch.whichChild.getValue()
         switch.whichChild = -1
         try:

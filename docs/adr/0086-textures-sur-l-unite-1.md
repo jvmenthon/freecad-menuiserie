@@ -58,7 +58,8 @@ restent sur leur unité.
 - Vérifié par un rendu réel : scénario QTest `scenario_textures_selection` (softpipe en CI), qui
   mesure l'écart de luminosité d'une texture rayée sans sélection, face survolée, face
   sélectionnée, pièce sélectionnée, pièce en édition et pièce transparente, avec un témoin uni,
-  et clique (pick) sur la pièce texturée. La structure du switch est vérifiée par
+  et clique (pick) sur la pièce texturée. Le rendu mesuré est celui de softpipe (Mesa logiciel) :
+  sur une carte graphique réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est vérifiée par
   `tests/gui/verifier_atelier.py` (unités 1 puis 0).
 - Si FreeCAD corrige `SoBrepFaceSet`, l'unité 1 reste valable ; revenir à l'unité 0 n'apporterait
   rien.

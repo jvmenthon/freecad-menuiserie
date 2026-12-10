@@ -86,7 +86,7 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | Module | Ce qui est joué |
 |---|---|
 | `scenario_queue_aronde` | Deux pièces de 20 cm, la seconde tournée de 90°, queue d'aronde à 10° avec 4 griffes de 30 mm ; capture de la vue 3D. |
-| `scenario_textures_selection` | Pièce texturée de rayures rendue vue de dessus sans sélection, face survolée, face sélectionnée, pièce sélectionnée, pièce en édition, pièce transparente : la texture reste visible ; clic (pick) sur la pièce (écart de luminosité mesuré, témoin uni) ; ADR 0086. |
+| `scenario_textures_selection` | Pièce texturée de rayures rendue vue de dessus sans sélection, face survolée, face sélectionnée, pièce sélectionnée, pièce en édition, pièce transparente : la texture reste visible ; pick sur la pièce, survol d'une pièce sélectionnée (écart de luminosité mesuré, témoin uni) ; ADR 0086. |
 | `scenario_annuler_retablir` | Le même, puis Ctrl+Z jusqu'au document vide et Ctrl+Y jusqu'à la fin. |
 | `scenario_reouverture` | Enregistrer, fermer, rouvrir (par l'API `saveAs`, `closeDocument`, `openDocument` : les boîtes de fichier ne sont pas jouées), puis modifier l'assemblage par double-clic. |
 | `scenario_annulation_panneau` | Chaque panneau ouvert, rempli, puis annulé (bouton Annuler et touche Échap), en création et en modification. |
