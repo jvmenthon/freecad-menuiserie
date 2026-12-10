@@ -54,12 +54,16 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
     repair_refused: "set[DrawingKey]"
 
     # Commandes enregistrées par l'atelier, regroupées par thème : une barre d'outils par
-    # thème, séparés par un trait dans le menu.
+    # thème, séparés par un trait dans le menu. Le titre est la chaîne source (contexte
+    # « Workbench »), passée telle quelle à FreeCAD : il la traduit lui-même. Hypothèse non
+    # vérifiée (aucun fichier de traduction à ce jour) : FreeCAD garde l'état enregistré de la
+    # barre sous la chaîne source ; à essayer dans FreeCAD 1.1 dès la première traduction
+    # (recette ``docs/recette/barres-d-outils-scenarios-manuels.md``).
     themes: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
-            QT_TRANSLATE_NOOP("Workbench", "Pièces"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Pièces"),
             (
-                "Menuiserie_WoodPart",  # pièce en bois
+                "Menuiserie_WoodPart",  # pièce de bois
                 "Menuiserie_ShapedPart",  # pièce à forme libre (PD-d)
                 "Menuiserie_SetDistance",  # distance entre deux pièces (DI-b)
                 "Menuiserie_EdgeFinish",  # finition des chants (#5)
@@ -67,7 +71,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Assemblages"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Assemblages"),
             (
                 "Menuiserie_MortiseTenon",
                 "Menuiserie_TongueGroove",
@@ -82,7 +86,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Quincaillerie"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Quincaillerie"),
             (
                 "Menuiserie_Foot",
                 "Menuiserie_ShelfPins",
@@ -90,7 +94,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Ensembles"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Ensembles"),
             (
                 "Menuiserie_Furniture",  # (J4c)
                 "Menuiserie_FurnitureAdd",
@@ -101,11 +105,11 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Vue"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Vue"),
             ("Menuiserie_Structure",),  # panneau « Structure » (ADR 0046)
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Répétition"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Répétition"),
             (
                 "Menuiserie_Repeat",  # (R-c)
                 "Menuiserie_RepeatEdit",
@@ -113,7 +117,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Liste de débit"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Liste de débit"),
             (
                 "Menuiserie_CutList",  # (J2d, J2g)
                 "Menuiserie_CutListPreview",
@@ -123,7 +127,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             ),
         ),
         (
-            QT_TRANSLATE_NOOP("Workbench", "Plans"),
+            QT_TRANSLATE_NOOP("Workbench", "Menuiserie : Plans"),
             (
                 "Menuiserie_Drawing",  # plans cotés (issue #153, ADR 0053)
                 "Menuiserie_PartDrawings",
@@ -179,15 +183,15 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         # Un menu, thèmes séparés : FreeCAD déforme les accents du titre d'un sous-menu.
         menu: list[str] = []
         for theme, names in self.themes:
-            title = translate("Workbench", theme)
-            self.appendToolbar(f"{translate('Workbench', 'Menuiserie')} : {title}", list(names))
+            self.appendToolbar(theme, list(names))
             menu += [*names, "Separator"]
-        self.appendMenu(translate("Workbench", "&Menuiserie"), menu[:-1])
+        self.appendMenu(QT_TRANSLATE_NOOP("Workbench", "&Menuiserie"), menu[:-1])
 
     def Activated(self) -> None:
         """Atelier actif : double-clic dans la vue 3D sur ses objets (ADR 0018), flèches de
         déplacement de la pièce sélectionnée (ADR 0021) et contrôle des assemblages à réparer
-        (ADR 0074). Chaque pose est tentée même si une autre échoue."""
+        (ADR 0074) ; le panneau « Structure » masqué en quittant l'atelier se rouvre (ADR 0046).
+        Chaque pose est tentée même si une autre échoue."""
         _attempt_all([install for install, _ in self._hooks()])
         from freecad.menuiserie.gui.structure_panel import open_by_default_later
 
@@ -195,18 +199,21 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
     def Deactivated(self) -> None:
         """Atelier quitté : filtre du double-clic, flèches et observateur des assemblages à
-        réparer sont retirés, chacun tenté même si un autre échoue."""
+        réparer sont retirés, le panneau « Structure » est masqué et détaché (sans compter pour
+        une fermeture de l'utilisateur), chacun tenté même si un autre échoue."""
         _attempt_all([remove for _, remove in self._hooks()])
 
     def _hooks(self) -> list[tuple[Callable[[], None], Callable[[], None]]]:
         """Paires (pose, retrait) de ce que l'atelier pose à son activation."""
-        from freecad.menuiserie.gui import double_click
+        from freecad.menuiserie.gui import cache_release, double_click, structure_panel
         from freecad.menuiserie.gui.drag import events
 
         return [
             (double_click.install, double_click.uninstall),
             (events.install, events.uninstall),
+            (cache_release.install, cache_release.uninstall),  # caches libérés à la fermeture (F7)
             (self._install_watch, self._remove_watch),
+            (structure_panel.resume, structure_panel.suspend),  # dock lié à l'atelier (ADR 0046)
         ]
 
     def _install_watch(self) -> None:

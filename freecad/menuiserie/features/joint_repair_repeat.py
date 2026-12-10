@@ -64,7 +64,7 @@ def uncheck_follow(repeat: DocumentObject) -> None:
     reste celui d'avant (entraxe gardé, spécification § 5) : la répétition passe en « nombre et
     pas »."""
     sources = sources_of(repeat)
-    params = replace(stored_params(repeat), follow_resize=False, spacing=SpacingMode.COUNT_AND_STEP)
+    params = replace(stored_params(repeat, SpacingMode.COUNT_AND_STEP), follow_resize=False)
     stops = repeat_stop.kept_stops(repeat, params, None)
     params = repeat_stop.bounded_params(sources, params, stops, repeat)
     repeat_copies.resolve_for(sources, params)

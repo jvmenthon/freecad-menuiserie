@@ -121,4 +121,4 @@ def test_dossier_personnel_si_le_document_n_est_pas_enregistre(
 def test_extension_csv_ajoutee_si_absente(world: World, chosen: str, expected: str) -> None:
     """Qt n'ajoute pas l'extension : sans extension saisie, « .csv » ; une autre extension est
     gardée (et refusée ensuite par ``validated_path``)."""
-    assert world.features.cutlist_export.with_csv_suffix(chosen) == expected
+    assert world.features.cutlist_export.with_suffix(chosen, ".csv") == expected

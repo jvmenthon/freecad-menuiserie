@@ -42,6 +42,8 @@ def test_icone_presente() -> None:
 
 PAQUET = ROOT / "freecad" / "menuiserie"
 QT_ET_GUI = {"FreeCADGui", "PySide", "PySide2", "PySide6", "pivy"}
+# L'API publique (``api``, qui réexporte ``_api``) est au-dessus de ``features`` et de ``core``.
+API_PUBLIQUE = {"freecad.menuiserie._api", "freecad.menuiserie.api"}
 
 
 def _est_interdit(module: str, interdits: set[str]) -> bool:
@@ -59,9 +61,10 @@ def _est_interdit(module: str, interdits: set[str]) -> bool:
                 *QT_ET_GUI,
                 "freecad.menuiserie.features",
                 "freecad.menuiserie.gui",
+                *API_PUBLIQUE,
             },
         ),
-        ("features", {*QT_ET_GUI, "freecad.menuiserie.gui"}),
+        ("features", {*QT_ET_GUI, "freecad.menuiserie.gui", *API_PUBLIQUE}),
     ],
 )
 def test_separation_app_gui(couche: str, interdits: set[str]) -> None:
@@ -70,6 +73,43 @@ def test_separation_app_gui(couche: str, interdits: set[str]) -> None:
     for fichier in fichiers:
         fautifs = sorted(m for m in imported_modules(fichier) if _est_interdit(m, interdits))
         assert not fautifs, f"{fichier.relative_to(ROOT)} importe {fautifs}"
+
+
+@pytest.mark.parametrize("couche", ["core", "features"])
+def test_aucun_import_dynamique_dans_les_couches_basses(couche: str) -> None:
+    """``importlib.import_module`` et ``__import__`` contourneraient le test des couches."""
+    fautifs = [
+        f"{fichier.relative_to(ROOT)}:{node.lineno}"
+        for fichier in (PAQUET / couche).rglob("*.py")
+        for node in ast.walk(ast.parse(fichier.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and _is_dynamic_import(node.func)
+    ]
+    assert not fautifs, f"import dynamique : {fautifs}"
+
+
+def _is_dynamic_import(func: ast.expr) -> bool:
+    if isinstance(func, ast.Name):
+        return func.id in {"__import__", "import_module"}
+    return isinstance(func, ast.Attribute) and func.attr == "import_module"
+
+
+@pytest.mark.parametrize(
+    ("source", "attendu"),
+    [
+        ("from .._api import joints\n", True),
+        ("from freecad.menuiserie.api import make_wood_part\n", True),
+        ("import freecad.menuiserie._api.joints\n", True),
+        ("from freecad.menuiserie.core import snap\n", False),
+    ],
+)
+def test_detection_de_l_api_publique_dans_une_couche_basse(
+    tmp_path: Path, source: str, attendu: bool
+) -> None:
+    fichier = tmp_path / "freecad" / "menuiserie" / "features" / "exemple.py"
+    fichier.parent.mkdir(parents=True)
+    fichier.write_text(source, encoding="utf-8")
+    modules = imported_modules(fichier, root=tmp_path)
+    assert any(_est_interdit(module, API_PUBLIQUE) for module in modules) is attendu
 
 
 def test_detection_des_imports_relatifs(tmp_path: Path) -> None:

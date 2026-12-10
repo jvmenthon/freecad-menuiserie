@@ -7,6 +7,7 @@ d'aide des tests d'intégration.
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,7 +21,7 @@ from tests.integration.aides_reparation import (
 )
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 
 @dataclass

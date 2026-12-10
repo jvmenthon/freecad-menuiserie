@@ -14,15 +14,15 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     decide_dissociate,
     decide_drop,
     decide_rename_target,
     decide_selection,
 )
-from freecad.menuiserie.core.structure_highlight import Scope
-from freecad.menuiserie.core.structure_menu import Action, menu_entries
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode, build_structure
+from freecad.menuiserie.core.structure.highlight import Scope
+from freecad.menuiserie.core.structure.menu import Action, menu_entries
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode, build_structure
 from tests.unit.aides_debit_document import Doc, Obj, World
 from tests.unit.aides_freecad import simulated_freecad
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -10,7 +11,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("FreeCAD")
-user_dimensions = pytest.importorskip("freecad.menuiserie.features.user_dimensions")
+user_dimensions = importlib.import_module("freecad.menuiserie.features.user_dimensions")
 
 
 def test_ajout_relecture_et_fichier_a_cote_de_la_bibliotheque(bibliotheque_temporaire: Any) -> None:

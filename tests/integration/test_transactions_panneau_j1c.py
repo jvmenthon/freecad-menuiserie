@@ -10,6 +10,7 @@ par la touche « = » retirée par « Annuler ») repose sur ce comportement du 
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,7 +18,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 CREATE = "Créer une pièce de bois"
 EDIT = "Modifier une pièce de bois"

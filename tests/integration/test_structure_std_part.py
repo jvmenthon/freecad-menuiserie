@@ -5,6 +5,7 @@ d'ensemble, sortir, créer un sous-ensemble, annuler (Ctrl+Z), assemblage vers l
 
 from __future__ import annotations
 
+import importlib
 from functools import partial
 from typing import Any
 
@@ -17,12 +18,12 @@ from tests.integration.test_ensemble_std_part import geometry
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-structure_facts = pytest.importorskip("freecad.menuiserie.features.structure_facts")
-structure_foreign = pytest.importorskip("freecad.menuiserie.features.structure_foreign")
-structure_source = pytest.importorskip("freecad.menuiserie.features.structure_source")
-tree_module = pytest.importorskip("freecad.menuiserie.core.structure_tree")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+structure_facts = importlib.import_module("freecad.menuiserie.features.structure_facts")
+structure_foreign = importlib.import_module("freecad.menuiserie.features.structure_foreign")
+structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure.tree")
 
 
 def holder(obj: Any) -> Any:

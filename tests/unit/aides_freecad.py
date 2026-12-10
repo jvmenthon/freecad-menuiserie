@@ -33,7 +33,7 @@ def simulated_freecad(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     report: list[str] = []
     freecad: Any = Stub("FreeCAD")
     freecad.Qt = types.SimpleNamespace(translate=lambda _context, text: text)
-    freecad.Console = types.SimpleNamespace(PrintWarning=report.append)
+    freecad.Console = types.SimpleNamespace(PrintWarning=report.append, PrintError=report.append)
     before = set(sys.modules)
     monkeypatch.setitem(sys.modules, "FreeCAD", freecad)
     monkeypatch.setitem(sys.modules, "Part", Stub("Part"))
@@ -64,6 +64,10 @@ def imported_with_stubs(module: str, stubs: dict[str, Any]) -> Iterator[Any]:
         for name in set(sys.modules) - before:
             if name.startswith("freecad.menuiserie"):
                 del sys.modules[name]
+                parent_name, _, child = name.rpartition(".")
+                parent = sys.modules.get(parent_name)
+                if parent is not None and hasattr(parent, child):
+                    delattr(parent, child)  # sinon « from paquet import module » le rend périmé
         for name, previous in saved.items():
             if previous is None:
                 sys.modules.pop(name, None)

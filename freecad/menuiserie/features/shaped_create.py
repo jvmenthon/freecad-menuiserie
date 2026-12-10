@@ -95,15 +95,28 @@ def converted_part_of(obj: DocumentObject) -> DocumentObject | None:
     return None
 
 
-def _checked_reading(source: DocumentObject, thickness: float) -> SourceReading:
-    """Lecture de ``source`` (:func:`.shaped_sources.read_source`), puis refus (``ValueError``
-    traduite) si elle est déjà convertie."""
-    reading = read_source(source, thickness)
+def _refuse_converted(reading: SourceReading) -> None:
+    """Refus (``ValueError`` traduite) si la source de ``reading`` est déjà convertie."""
     part = converted_part_of(reading.source)
     if part is not None:
         params = {"label": quoted_value(reading.source.Label), "part": quoted_value(part.Label)}
         raise ValueError(translated(_ALREADY_CONVERTED, params))
-    return reading
+
+
+def _material_of(material_id: str | None) -> Material:
+    """Matériau demandé, celui par défaut de la bibliothèque sans ``material_id``
+    (``UnknownMaterialError`` s'il est inconnu)."""
+    library = get_library()
+    return library.default_material() if material_id is None else library.get(material_id)
+
+
+def _created(
+    reading: SourceReading, material: Material, mark: str, thickness: float
+) -> list[DocumentObject]:
+    """Une pièce par solide de ``reading``, puis la source est masquée (B1)."""
+    parts = [_build(reading, material, plan, mark, thickness) for plan in _plans(reading)]
+    reading.source.Visibility = False  # seule modification de la source, après la liaison (B1)
+    return parts
 
 
 def _plans(reading: SourceReading) -> list[_Plan]:
@@ -134,13 +147,10 @@ def create_shaped_parts(
     ``material_id`` vaut par défaut le matériau par défaut de la bibliothèque ; ``mark`` est le
     repère de chaque pièce ; ``profile_thickness`` (mm) n'est lue que pour une esquisse. Refus
     traduits (``TypeError``, ``ValueError``) et ``UnknownMaterialError`` avant toute création."""
-    library = get_library()
-    material = library.default_material() if material_id is None else library.get(material_id)
-    reading = _checked_reading(source, profile_thickness)
-    plans = _plans(reading)
-    parts = [_build(reading, material, plan, mark, profile_thickness) for plan in plans]
-    reading.source.Visibility = False  # seule modification de la source, après la liaison (B1)
-    return parts
+    material = _material_of(material_id)
+    reading = read_source(source, profile_thickness)
+    _refuse_converted(reading)
+    return _created(reading, material, mark, profile_thickness)
 
 
 def create_shaped_part(
@@ -151,12 +161,13 @@ def create_shaped_part(
     profile_thickness: float = DEFAULT_PROFILE_THICKNESS,
 ) -> DocumentObject:
     """Crée la pièce en bois de ``source``, qui ne doit avoir qu'un solide (sinon ``ValueError``
-    traduite : voir :func:`create_shaped_parts`). Mêmes arguments et refus."""
+    traduite : voir :func:`create_shaped_parts`). Mêmes arguments et refus. La source n'est lue
+    qu'une fois."""
     reading = read_source(source, profile_thickness)
     picked_solid(reading, -1, "")  # refus s'il y a plusieurs solides
-    [part] = create_shaped_parts(
-        source, material_id=material_id, mark=mark, profile_thickness=profile_thickness
-    )
+    material = _material_of(material_id)
+    _refuse_converted(reading)
+    [part] = _created(reading, material, mark, profile_thickness)
     return part
 
 

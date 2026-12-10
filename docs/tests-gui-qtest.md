@@ -107,6 +107,7 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | `scenario_piece_depuis_un_corps` | Corps PartDesign converti en pièce en bois, tenon-mortaise dessus, corps allongé. |
 | `scenario_panneau_structure` | Panneau « Structure » : clic sur une ligne, menu contextuel (renommer, sortir de l'ensemble, supprimer), touche F2, pièce glissée dans un ensemble. |
 | `scenario_autres_ateliers` | Passage par l'atelier Part avec un panneau ouvert, commandes de Part, vue TechDraw de la pièce usinée, retour dans l'atelier. |
+| `scenario_dock_structure_atelier` | Panneau « Structure » lié à l'atelier actif (ADR 0046) : Part masque le dock et retire les observateurs, le retour dans Menuiserie le rouvre, un dock fermé par l'utilisateur reste fermé après un aller-retour. |
 | `scenario_activation_des_commandes` | Boutons actifs pour 0, 1, 2 et 3 pièces sélectionnées, avec un panneau ouvert, et pour des faces, un ensemble, un membre ; ligne « Prérequis » des infobulles. |
 | `scenario_reparer_assemblages` | Réparer les assemblages (ADR 0074, RA-e) : commande grisée avec son prérequis, retour dans l'atelier après la modification du corps, panneau proposé, OK en une entrée d'annulation, Annuler/Rétablir sans proposition, Annuler mémorisé, règle de boucle à choisir (OK inactif jusque-là). |
 | `scenario_deux_documents` | L'angle à queue d'aronde construit dans deux documents en alternance, puis comparés. |

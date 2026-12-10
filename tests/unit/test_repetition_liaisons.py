@@ -21,8 +21,20 @@ def links(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
         yield repeat_links
 
 
+def _copy_expressions(
+    links: ModuleType, source: str, repeat: str, index: int, axis: RepeatAxis
+) -> dict[str, str]:
+    """Expressions de la copie de rang ``index`` d'une répétition sur un seul axe."""
+    cell = tuple(
+        index if other is axis else 0 for other in (RepeatAxis.X, RepeatAxis.Y, RepeatAxis.Z)
+    )
+    shifts = links.shift_terms(repeat, cell, [axis])
+    expressions: dict[str, str] = links.cell_expressions(source, shifts)
+    return expressions
+
+
 def test_seule_la_composante_de_l_axe_porte_le_pas(links: ModuleType) -> None:
-    expressions = links.copy_expressions("Barre", "Repeat", 3, RepeatAxis.Y)
+    expressions = _copy_expressions(links, "Barre", "Repeat", 3, RepeatAxis.Y)
     assert expressions["Placement.Base.x"] == "Barre.Placement.Base.x"
     assert expressions["Placement.Base.z"] == "Barre.Placement.Base.z"
     assert expressions["Placement.Base.y"] == (
@@ -32,13 +44,13 @@ def test_seule_la_composante_de_l_axe_porte_le_pas(links: ModuleType) -> None:
 
 @pytest.mark.parametrize(("axis", "component"), [("X", "x"), ("Y", "y"), ("Z", "z")])
 def test_chaque_axe(links: ModuleType, axis: str, component: str) -> None:
-    expressions = links.copy_expressions("S", "R", 1, RepeatAxis(axis))
+    expressions = _copy_expressions(links, "S", "R", 1, RepeatAxis(axis))
     stepped = [path for path, text in expressions.items() if "Step" in text]
     assert stepped == [f"Placement.Base.{component}"]
 
 
 def test_cotes_matiere_et_rotation_viennent_de_la_source(links: ModuleType) -> None:
-    expressions = links.copy_expressions("S", "R", 2, RepeatAxis.X)
+    expressions = _copy_expressions(links, "S", "R", 2, RepeatAxis.X)
     bound = set(links.BOUND_PATHS) - set(links.FURNITURE_PATHS) - set(links.SHAPED)
     assert set(expressions) == bound | {"Width"}
     for path in ("Length", "Width", "Thickness", "Material", "GrainDirection", "LengthAllowance"):

@@ -3,19 +3,20 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
+from tests.integration.bureau import LAYOUT, Bureau, build_parts, expected_expressions
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Reopen = Callable[[Any], Any]
 UNCOMPARABLE = ("Density",)  # relue en kg/mm³, arrondie (cf. J1b)
@@ -157,7 +158,7 @@ def test_proprietes_de_membre_manquantes(bureau: Bureau, rouvrir: Reopen) -> Non
     assert doc.getObject(names["V"]).Locked is False  # absente : faux
     assert {mark: engine(doc.getObject(n)) for mark, n in names.items()} == engines
     assert api.rebind_furniture(doc.getObject(name)) == ()
-    assert engine(plateau) == EXPRESSIONS["P"]
+    assert engine(plateau) == expected_expressions(names)["P"]
     assert api.set_member_options(joue, mode="Proportional") == ()
     doc.recompute()
     assert stale_or_invalid(doc) == []
@@ -192,7 +193,7 @@ def test_annuler_la_creation(document: Any) -> None:
     undone_and_redone(
         document, lambda: api.make_furniture(list(bureau.parts.values()), label="Bureau")
     )
-    assert engine(bureau.parts["JG"]) == EXPRESSIONS["JG"]
+    assert engine(bureau.parts["JG"]) == bureau.expected["JG"]
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     DRAGGABLE_KINDS,
     NO_DROP_KINDS,
     MoveFacts,
@@ -24,8 +24,8 @@ from freecad.menuiserie.core.structure_actions import (
     decide_selection,
     drop_blocked,
 )
-from freecad.menuiserie.core.structure_menu import Action, menu_entries
-from freecad.menuiserie.core.structure_tree import (
+from freecad.menuiserie.core.structure.menu import Action, menu_entries
+from freecad.menuiserie.core.structure.tree import (
     OTHERS_TITLE,
     REPEAT_LABEL,
     NodeKind,
@@ -333,7 +333,7 @@ def test_document_repetition_par_le_point_d_extension(world: World) -> None:
 
     objects: Any = [desk, first, second, third, repeat]
     doc: Any = Doc(*objects)
-    from freecad.menuiserie.core.structure_tree import build_structure as build
+    from freecad.menuiserie.core.structure.tree import build_structure as build
 
     source = DocumentStructure(doc, Reader())
     roots = build(source, source)
@@ -363,7 +363,7 @@ def test_faits_copies_et_objets_d_autres_ateliers(
 READ_ONLY = (
     PACKAGE / "features" / "structure_foreign.py",
     PACKAGE / "features" / "structure_repetitions.py",
-    PACKAGE / "core" / "structure_tree.py",
+    PACKAGE / "core" / "structure" / "tree.py",
 )
 
 

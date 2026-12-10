@@ -20,7 +20,7 @@ from PySide import QtCore, QtGui
 from . import import_model
 from . import page_model as model
 from .catalog import Catalog, Setting, SettingError
-from .page_dialogs import plain_message
+from .message_box import plain_message
 from .page_extra import ExtraLine
 from .page_rows import Row, ignoring_arguments
 from .store import Settings

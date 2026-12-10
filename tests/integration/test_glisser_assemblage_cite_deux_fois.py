@@ -5,6 +5,7 @@ proposé et supprimé qu'une fois (plus de ``TypeError`` de ``removeObject(None)
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,10 +17,10 @@ from tests.integration.test_repetition_assemblages import TRAVERSE, part
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-drag_joints = pytest.importorskip("freecad.menuiserie.features.drag_joints")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+drag_joints = importlib.import_module("freecad.menuiserie.features.drag_joints")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 
 def dissociated_copy(document: Any) -> tuple[Any, Any]:

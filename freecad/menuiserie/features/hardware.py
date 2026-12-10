@@ -2,7 +2,7 @@
 """Accès au catalogue de quincaillerie depuis FreeCAD : chemins, cache de session, journal.
 
 Le catalogue (intégré + fichier personnel ``quincaillerie.json`` du dossier de l'atelier,
-ADR 0069) est lu une fois par session (:func:`get_catalog`) ; :func:`reload_catalog` le relit.
+ADR 0069) est lu une fois par session (:func:`get_catalog`) .
 Les anomalies sont écrites, traduites, dans la vue rapport à chaque lecture. Aucun accès réseau
 (ADR 0033).
 """
@@ -18,7 +18,7 @@ from freecad.menuiserie.core.hardware import Catalog, CatalogSource, load_catalo
 from freecad.menuiserie.features.library import report_issues
 from freecad.menuiserie.features.settings import workshop_folder
 
-__all__ = ["builtin_catalog_path", "get_catalog", "reload_catalog", "user_catalog_path"]
+__all__ = ["builtin_catalog_path", "get_catalog", "user_catalog_path"]
 
 CATALOG_FILE_NAME: Final = "quincaillerie.json"
 
@@ -43,10 +43,4 @@ def _session_catalog() -> Catalog:
 
 def get_catalog() -> Catalog:
     """Catalogue de la session, lu au premier appel (anomalies signalées une fois)."""
-    return _session_catalog()
-
-
-def reload_catalog() -> Catalog:
-    """Relit le catalogue intégré et le fichier personnel, et signale leurs anomalies."""
-    _session_catalog.cache_clear()
     return _session_catalog()

@@ -5,6 +5,7 @@ export STEP et compatibilité sont couverts avec les autres types
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -18,7 +19,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 BLANK = 400 * 150 * 18
 

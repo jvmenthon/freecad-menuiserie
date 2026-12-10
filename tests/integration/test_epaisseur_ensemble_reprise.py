@@ -4,14 +4,15 @@ relié ou si leur mise de côté échoue (revue de sécurité de la PR #264, ADR
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 App = pytest.importorskip("FreeCAD")
-choice = pytest.importorskip("freecad.menuiserie.features.thickness_choice")
-reframe = pytest.importorskip("freecad.menuiserie.features.furniture_reframe")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
+choice = importlib.import_module("freecad.menuiserie.features.thickness_choice")
+reframe = importlib.import_module("freecad.menuiserie.features.furniture_reframe")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
 
 pytestmark = pytest.mark.integration
 

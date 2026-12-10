@@ -9,6 +9,7 @@ annulation en un bloc, réouverture, répétition d'une pièce usinée, temps de
 
 from __future__ import annotations
 
+import importlib
 import time
 from collections.abc import Callable
 from typing import Any
@@ -22,9 +23,9 @@ from tests.integration.cadre import placement, stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repeat_joints = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repeat_joints = importlib.import_module("freecad.menuiserie.features.repeat_joints")
 
 Reopen = Callable[[Any], Any]
 TRAVERSE = (600, 60, 22)

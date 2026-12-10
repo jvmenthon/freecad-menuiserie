@@ -14,6 +14,7 @@ from __future__ import annotations
 import faulthandler
 import os
 import sys
+import traceback
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -596,7 +597,7 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
     """Glisser-déposer à la souris dans ``zone``, de ``depart()`` à ``arrivee()`` (points lus au
     moment du geste). Le glissement de Qt bloque la boucle d'événements dès qu'il commence : la
     fin du geste (approche, puis relâchement) part d'une minuterie."""
-    etapes = {"faites": 0}
+    etapes: dict[str, Any] = {"faites": 0, "erreur": ""}
     minuterie = QtCore.QTimer()
     minuterie.setInterval(ATTENTE_BOITE_MS // 2)
 
@@ -605,9 +606,11 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
         try:
             cible = arrivee()
         except Exception:  # pylint: disable=broad-exception-caught
-            # Sans relâchement, le glissement bloquerait FreeCAD : on lâche sur place.
+            # Sans relâchement, le glissement bloquerait FreeCAD : on lâche sur place. La cause
+            # est gardée pour le message de l'échec.
             minuterie.stop()
             etapes["faites"] = -1
+            etapes["erreur"] = traceback.format_exc()
             QTest.mouseRelease(zone, QtCore.Qt.MouseButton.LeftButton)
             return
         if etapes["faites"] <= PAS_DE_GLISSEMENT:
@@ -632,4 +635,5 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
         minuterie.stop()
     QTest.qWait(4 * PAS_MS)
     if not termine or etapes["faites"] < 0:
-        raise AssertionError("glisser-déposer non terminé")
+        cause = f" : {etapes['erreur']}" if etapes["erreur"] else ""
+        raise AssertionError(f"glisser-déposer non terminé{cause}")

@@ -7,6 +7,7 @@ assemblage par copie ; modifier la grille garde les assemblages enfants des cell
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -19,9 +20,9 @@ from tests.integration.test_repetition_assemblages import Scene, all_children, j
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repeat_joints = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repeat_joints = importlib.import_module("freecad.menuiserie.features.repeat_joints")
 
 
 def x_by_z(columns: int = 3, rows: int = 2, **values: Any) -> Any:

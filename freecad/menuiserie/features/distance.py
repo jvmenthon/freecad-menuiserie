@@ -35,6 +35,7 @@ from freecad.menuiserie.features.freecad_types import (
     proxy_is,
 )
 from freecad.menuiserie.features.furniture import furniture_of
+from freecad.menuiserie.features.hooks import DISTANCES
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.schema import LENGTH, PropertySpec, version_spec
 
@@ -150,9 +151,7 @@ class Distance(StatelessProxy):
     def unsetupObject(self, obj: DocumentObject) -> None:
         """Distance supprimée : l'ensemble est relié sans elle, dans la même transaction (les
         pièces ne bougent pas, leurs expressions ne citent plus la Distance)."""
-        from freecad.menuiserie.features.furniture_relink import distance_removed
-
-        distance_removed(obj)
+        DISTANCES.removed.run(obj)
 
     def execute(self, obj: DocumentObject) -> None:
         """Aucune forme : la valeur est lue par les expressions des pièces."""

@@ -5,6 +5,7 @@ rétablir, enregistrer et rouvrir, refus (transaction abandonnée)."""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -19,9 +20,9 @@ from tests.integration.test_repetition_pieces_en_bois import shaped_source
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repeat_links = pytest.importorskip("freecad.menuiserie.features.repeat_links")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repeat_links = importlib.import_module("freecad.menuiserie.features.repeat_links")
 
 Reopen = Callable[[Any], Any]
 LINKED = ("Repeat", "RepeatSource", "RepeatIndex")

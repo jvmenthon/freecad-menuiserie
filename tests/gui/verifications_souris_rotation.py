@@ -27,6 +27,7 @@ from freecad.menuiserie.gui import joint_choice
 from freecad.menuiserie.gui.drag import events
 from freecad.menuiserie.gui.drag.rings import angle_label, ring_basis, ring_ray
 from tests.etat_objets import objet_casse
+from tests.gui.aides_panneau import transaction_ouverte
 from tests.gui.verifications_aronde_relachement import Choix
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.gui.verifications_ensemble import pieces_du_bureau
@@ -398,6 +399,79 @@ def verifier_rotation_evenements_rendus() -> list[str]:
     return avec_document("VerifRotationRendus", _evenements_rendus)
 
 
+def _ctrl_z_dans_le_panneau(doc: Any) -> list[str]:
+    """Édition > Annuler (Ctrl+Z) pendant que le panneau est ouvert, après un geste d'anneau :
+    la transaction du panneau est celle qui annule, la pièce retrouve son angle d'avant."""
+    session = preparer(doc)
+    piece = piece_validee(doc)
+    doc.clearUndos()
+    vue_isometrique()
+    Gui.Selection.clearSelection()
+    ouvrir_par_double_clic(piece)
+    QtCore.QCoreApplication.processEvents()
+    avant = App.Placement(piece.Placement)
+    pris, depart = saisir_anneau(session, 2)
+    arrivee = tourner_de(session, 2, 45.0, depart)
+    problemes = [
+        *ecarts("clic sur l'anneau consommé", pris, True),
+        *proche("pièce tournée de 45°", lacet(piece), 45.0, 0.01),
+        *ecarts("relâchement consommé", session.release(arrivee), True),
+    ]
+    Gui.Command.get("Std_Undo").run()
+    Gui.updateGui()  # suites différées de la fermeture éventuelle du panneau
+    if Gui.Control.activeDialog():
+        annuler()
+        Gui.updateGui()
+    return [
+        *problemes,
+        *ecarts("Ctrl+Z : angle d'avant", piece.Placement == avant, True),
+        *ecarts("transaction close", transaction_ouverte(), None),
+        *ecarts("pas de transaction propre", TRANSACTION in doc.UndoNames, False),
+    ]
+
+
+def verifier_rotation_ctrl_z_dans_le_panneau() -> list[str]:
+    """r2 : Ctrl+Z dans le panneau ouvert, après un anneau tiré, ramène l'angle d'avant."""
+    return avec_document("VerifRotationCtrlZPanneau", _ctrl_z_dans_le_panneau)
+
+
+def _anneaux_dans_un_conteneur(doc: Any) -> list[str]:
+    """Pièce rangée dans un ``App::Part`` tourné et déplacé : les anneaux suivent les axes du
+    conteneur (B5) et entourent le centre de la pièce dans le document."""
+    session = preparer(doc)
+    piece = piece_validee(doc)
+    conteneur = doc.addObject("App::Part", "Conteneur")
+    conteneur.Placement = App.Placement(
+        App.Vector(200, 100, 50), App.Rotation(App.Vector(1, 0, 0), 90)
+    )
+    conteneur.addObject(piece)
+    doc.recompute()
+    vue_isometrique()
+    selection_dessinee(piece)
+    rotation = conteneur.Placement.Rotation
+    local = App.Vector(piece.Length.Value / 2, piece.Width.Value / 2, piece.Thickness.Value / 2)
+    centre_global = piece.getGlobalPlacement().multVec(local)
+    problemes = ecarts("trois anneaux", [r.axis for r in session.layout.rings], [0, 1, 2])
+    for ring in session.layout.rings:
+        axe_local = App.Vector(*(1.0 if i == ring.axis else 0.0 for i in range(3)))
+        attendu = rotation.multVec(axe_local)  # le Placement de la pièce est l'identité
+        lu = (ring.normal.x, ring.normal.y, ring.normal.z)
+        problemes += [
+            *proche(f"anneau {ring.axis} : normale x", lu[0], attendu.x, 1e-6),
+            *proche(f"anneau {ring.axis} : normale y", lu[1], attendu.y, 1e-6),
+            *proche(f"anneau {ring.axis} : normale z", lu[2], attendu.z, 1e-6),
+            *proche(f"anneau {ring.axis} : centre x", ring.center.x, centre_global.x, 1e-3),
+            *proche(f"anneau {ring.axis} : centre y", ring.center.y, centre_global.y, 1e-3),
+            *proche(f"anneau {ring.axis} : centre z", ring.center.z, centre_global.z, 1e-3),
+        ]
+    return problemes
+
+
+def verifier_rotation_anneaux_dans_un_conteneur() -> list[str]:
+    """r3, B5 : les anneaux d'une pièce rangée dans un conteneur tourné suivent ses axes."""
+    return avec_document("VerifRotationConteneur", _anneaux_dans_un_conteneur)
+
+
 # --- ADR 0026 : assemblage défait par une rotation ---------------------------------------
 
 
@@ -464,6 +538,8 @@ VERIFICATIONS_SOURIS_ROTATION: tuple[Callable[[], list[str]], ...] = (
     verifier_rotation_piece_pilotee,
     verifier_rotation_geste_hors_panneau,
     verifier_rotation_geste_dans_le_panneau,
+    verifier_rotation_ctrl_z_dans_le_panneau,
+    verifier_rotation_anneaux_dans_un_conteneur,
     verifier_rotation_echap,
     verifier_rotation_evenements_rendus,
     verifier_rotation_assemblage_defait,

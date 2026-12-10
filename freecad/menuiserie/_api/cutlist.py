@@ -12,6 +12,7 @@ from pathlib import Path
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.cutlist import INTERNATIONAL_CSV, CsvDialect, CutList
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features import (
@@ -38,7 +39,9 @@ def cut_list_of(doc: Document, objects: Sequence[DocumentObject] | None = None) 
     return cutlist_collect.cut_list_of(doc, objects)
 
 
-def make_cut_list(doc: Document, objects: Sequence[DocumentObject] | None = None) -> DocumentObject:
+def make_cut_list(
+    doc: Document, objects: Sequence[DocumentObject] | None = None, *, transaction: bool = True
+) -> DocumentObject:
     """Crée ou met à jour la liste de débit **vivante** de ``doc`` et renvoie sa feuille de
     calcul « Liste de débit » (nom interne ``MenuiserieCutList``, retrouvée par sa marque même
     renommée). Deux objets : la feuille, ``Spreadsheet::Sheet`` ordinaire, et l'objet
@@ -46,9 +49,10 @@ def make_cut_list(doc: Document, objects: Sequence[DocumentObject] | None = None
     ajoutée ou supprimée) ; relancer cette fonction les retrouve, change la portée (``objects``,
     sinon tout le document) et réécrit tout de suite. Colonnes A à O réécrites, celles de P et
     au-delà conservées ; avertissements en bas de la feuille et dans la vue rapport. Une seule
-    transaction « Liste de débit » (Annuler restaure la feuille). Supprimer l'objet ou la feuille
-    arrête la mise à jour ; un nouvel appel la rétablit."""
-    sheet, messages = cutlist_object.ensure_cut_list(doc, objects)
+    transaction « Liste de débit » (Annuler restaure la feuille) ; ``transaction=False`` : celle de
+    l'appelant, qui la valide (une macro qui a sa transaction le passe). Supprimer l'objet
+    ou la feuille arrête la mise à jour ; un nouvel appel la rétablit."""
+    sheet, messages = cutlist_object.ensure_cut_list(doc, objects, transaction=transaction)
     _shown_cut_list(doc)
     report(messages)
     return sheet
@@ -57,11 +61,9 @@ def make_cut_list(doc: Document, objects: Sequence[DocumentObject] | None = None
 def _shown_cut_list(doc: Document) -> None:
     """Pose le ViewProvider de la liste vivante (si l'interface est chargée et qu'il manque)."""
     if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.cutlist import ViewProviderCutList
-
         cut_list = cutlist_object.find_cut_list(doc)
-        if cut_list is not None and not isinstance(cut_list.ViewObject.Proxy, ViewProviderCutList):
-            ViewProviderCutList(cut_list.ViewObject)
+        if cut_list is not None:
+            attach(cut_list, "cutlist", "ViewProviderCutList")
 
 
 def count_unmarked_parts(doc: Document, objects: Sequence[DocumentObject] | None = None) -> int:
@@ -75,16 +77,19 @@ def number_marks(
     doc: Document,
     objects: Sequence[DocumentObject] | None = None,
     prefix: str | None = None,
+    *,
+    transaction: bool = True,
 ) -> dict[str, str]:
     """Numérote les pièces sans repère de ``doc`` (ou de ``objects``) : un repère ``<prefix><n>``
     par groupe de pièces identiques (mêmes cotes, matériau, fil, surcotes et ajouts), au premier
     numéro libre, ensemble puis cotes décroissantes. ``prefix`` absent : le préfixe réglé dans
     l'atelier (« M » par défaut). Les pièces qui ont déjà un repère ne
     changent pas ; le libellé suit le repère. Renvoie le repère écrit pour chaque pièce (nom
-    interne → repère). Une seule transaction « Numéroter les repères », document recalculé (la
-    liste de débit vivante suit). ``ValueError`` traduite pour un préfixe vide ou un objet d'un
-    autre document."""
-    return cutlist_marks.number_marks(doc, objects, prefix)
+    interne → repère). Une seule transaction « Numéroter les repères » (``transaction=False`` :
+    celle de l'appelant, qui la valide), document recalculé (la liste
+    de débit vivante suit). ``ValueError`` traduite pour un préfixe vide ou un objet d'un autre
+    document."""
+    return cutlist_marks.number_marks(doc, objects, prefix, transaction=transaction)
 
 
 def export_cut_list_csv(

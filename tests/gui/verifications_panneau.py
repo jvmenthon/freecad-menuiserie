@@ -164,8 +164,9 @@ def emplacements_attendus(commande: str) -> list[tuple[str, str]]:
                 assert isinstance(entry, ast.Tuple)
                 title, names = entry.elts
                 if commande in ast.literal_eval(names):
-                    theme = ast.literal_eval(title.args[1])  # type: ignore[attr-defined]
-                    return [("QMenu", "&Menuiserie"), ("QToolBar", f"Menuiserie : {theme}")]
+                    # Titre source complet (« Menuiserie : Pièces »), passé tel quel à FreeCAD (J6).
+                    bar = ast.literal_eval(title.args[1])  # type: ignore[attr-defined]
+                    return [("QMenu", "&Menuiserie"), ("QToolBar", bar)]
     raise AssertionError(f"{commande} absente des thèmes de init_gui.py")
 
 

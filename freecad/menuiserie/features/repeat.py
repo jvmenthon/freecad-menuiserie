@@ -31,6 +31,7 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import ClassVar, Final
 
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     Cell,
@@ -39,17 +40,19 @@ from freecad.menuiserie.core.repeat import (
     ResolvedGrid,
     SpacingMode,
     axis_index,
+    clamp_grid,
 )
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import (
     Document,
     DocumentObject,
     StatelessProxy,
-    proxy_is,
 )
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_container import member_expressions, std_part_of
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.hooks import REPEATS
+from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.repeat_kind import REPEAT_TYPE, is_copy, is_repeat
 from freecad.menuiserie.features.repeat_props import (
     CELL_PROPERTY,
     CELL_SPEC,
@@ -68,6 +71,12 @@ from freecad.menuiserie.features.repeat_stop_props import (
     DEDUCT_PROPERTY,
     GAP_PROPERTY,
     STOP_PROPERTIES,
+)
+
+_CLAMPED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Répétition « {repeat} » : valeur enregistrée hors des bornes actuelles (0,1 à 20 000 mm), "
+    "ramenée à la borne : {fields}.",
 )
 
 __all__ = [
@@ -108,7 +117,7 @@ class Repeat(StatelessProxy):
     ``Reverse`` par leurs expressions.
     """
 
-    TYPE: ClassVar[str] = "Menuiserie::Repeat"
+    TYPE: ClassVar[str] = REPEAT_TYPE
     VERSION: ClassVar[int] = MODEL_VERSION
 
     def __init__(self, obj: DocumentObject) -> None:
@@ -119,37 +128,24 @@ class Repeat(StatelessProxy):
             schema.apply_editor_modes(obj, specs)
 
     def onDocumentRestored(self, obj: DocumentObject) -> None:
-        """Version et types contrôlés, propriétés manquantes recréées (ADR 0003)."""
+        """Version et types contrôlés, propriétés manquantes recréées (ADR 0003), puis crochets
+        ``REPEATS.restored`` (butée sur une pièce usinée : elle vise la brute)."""
         schema.restore_schema(obj, REPEAT_PROPERTIES, self.VERSION, NOUN, CHOICES)
         # Lignes 2 et 3, butées : absentes d'un document plus ancien (même version du modèle).
         ensure_lines(obj)
-        from freecad.menuiserie.features.repeat_stop_raw import restore_raw_stops
-
-        restore_raw_stops(obj)  # butée sur une pièce usinée : cycle, elle vise la brute
+        REPEATS.restored.run(obj)
 
     def execute(self, obj: DocumentObject) -> None:
-        """Recalcul : la longueur d'une ligne qui a une butée suit la butée (ADR 0047) ; sans
-        forme, la répétition n'écrit que sa longueur et son pas calculés, ses propres sorties."""
-        from freecad.menuiserie.features.repeat_stop import follow_stops
-
-        follow_stops(obj)
+        """Recalcul (crochets ``REPEATS.executed``) : la longueur d'une ligne qui a une butée suit
+        la butée (ADR 0047) ; sans forme, la répétition n'écrit que sa longueur et son pas
+        calculés, ses propres sorties."""
+        REPEATS.executed.run(obj)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
-        """Répétition supprimée (``removeObject``, interface comprise) : ses copies sont
-        supprimées dans la même transaction (une seule annulation les fait revenir)."""
-        from freecad.menuiserie.features.repeat_links import repeat_removed
-
-        repeat_removed(obj)
-
-
-def is_repeat(obj: object) -> bool:
-    """Vrai si ``obj`` est une répétition de l'atelier (faux pour un objet supprimé)."""
-    return proxy_is(obj, Repeat)
-
-
-def is_copy(obj: DocumentObject) -> bool:
-    """Vrai si ``obj`` est une copie liée à une répétition."""
-    return all(name in obj.PropertiesList for name in COPY_PROPERTY_NAMES) and is_repeat(obj.Repeat)
+        """Répétition supprimée (``removeObject``, interface comprise) : crochets
+        ``REPEATS.removed``, qui suppriment ses copies dans la même transaction (une seule
+        annulation les fait revenir)."""
+        REPEATS.removed.run(obj)
 
 
 def is_inner_copy(obj: DocumentObject) -> bool:
@@ -287,12 +283,21 @@ def stored_lines(repeat: DocumentObject) -> tuple[AxisRepeat, ...]:
     return tuple(lines)
 
 
-def stored_params(repeat: DocumentObject) -> RepeatParams:
+def stored_params(repeat: DocumentObject, spacing: SpacingMode | None = None) -> RepeatParams:
     """Réglage de la répétition, tel que l'écrit :func:`write_params` (``RepeatError`` si les
-    valeurs gardées sont refusées par le noyau)."""
+    valeurs gardées sont refusées par le noyau). ``spacing`` remplace le mode de saisie gardé.
+
+    Un document enregistré avant les bornes du pas et de la longueur (0,1 à 20 000 mm) est relu
+    sans refus : une valeur utilisée par le mode de saisie hors bornes est ramenée à la borne,
+    avec un avertissement dans la vue rapport (le document n'est pas modifié ici)."""
+    mode = SpacingMode(str(repeat.Spacing)) if spacing is None else spacing
+    grid, clamped = clamp_grid(stored_lines(repeat), mode)
+    if clamped:
+        fields = ", ".join(f"{item.field} {item.old:g} → {item.new:g} mm" for item in clamped)
+        report_warning(translated(_CLAMPED, {"repeat": repeat.Label, "fields": fields}))
     return RepeatParams(
-        spacing=SpacingMode(str(repeat.Spacing)),
-        grid=stored_lines(repeat),
+        spacing=mode,
+        grid=grid,
         copy_joints=bool(repeat.CopyJoints),
         follow_resize=bool(repeat.FollowResize),
         deduct_thickness=bool(getattr(repeat, DEDUCT_PROPERTY, True)),

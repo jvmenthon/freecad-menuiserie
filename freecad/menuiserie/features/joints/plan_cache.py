@@ -26,7 +26,7 @@ _CACHE: OrderedDict[Hashable, JointPlan] = OrderedDict()
 
 
 def reset_plan_cache() -> None:
-    """Vide le cache (tests, rechargement)."""
+    """Vide le cache (tests, rechargement, fermeture du dernier document : F7)."""
     _CACHE.clear()
 
 

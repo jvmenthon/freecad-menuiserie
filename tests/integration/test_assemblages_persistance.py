@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -14,8 +15,8 @@ from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre, placement,
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Reopen = Callable[[Any], Any]
 # Masse volumique relue en kg/mm³ (arrondi, cf. J1b) ; les textes qui citent une adresse

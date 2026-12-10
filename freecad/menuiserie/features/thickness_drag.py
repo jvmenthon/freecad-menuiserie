@@ -265,7 +265,7 @@ class FaceFollows:
             return ""
         try:
             stop = follow.follow(delta)
-        except Exception:  # jamais de pièce suivie à moitié prolongée
+        except BaseException:  # jamais de pièce suivie à moitié prolongée
             self.restore(recompute)
             raise
         return stop

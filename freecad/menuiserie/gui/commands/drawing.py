@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Commandes des plans cotés (issue #153, ADR 0053, lot P-b).
 
-« Plan de l'ouvrage » ouvre le panneau du plan de la sélection (ensembles, pièces, Std Part) ou,
+« Plan de l'ensemble » ouvre le panneau du plan de la sélection (ensembles, pièces, Std Part) ou,
 sans sélection, de tous les ensembles et pièces libres du document. « Exporter le plan (PDF)… »
 écrit la page TechDraw sélectionnée (de l'atelier ou non) dans un fichier PDF. Les deux sont
 grisées sans TechDraw ou pendant un panneau ouvert ; un refus est affiché comme les autres.
@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.drawing import document_scope, is_page, techdraw_available
+from freecad.menuiserie.features.drawing_title import TITLE
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui import drawing_pdf, task_control
@@ -54,18 +55,18 @@ class _PlanCommand(TransactionCommand):
 
 
 class DrawingCommand(_PlanCommand):
-    """Ouvre le panneau « Plan de l'ouvrage »."""
+    """Ouvre le panneau « Plan de l'ensemble »."""
 
     NAME = DRAWING
-    MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_Drawing", "Plan de l'ouvrage")
+    MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_Drawing", "Plan de l'ensemble")
     TOOL_TIP = QT_TRANSLATE_NOOP(
         "Menuiserie_Drawing",
         "Crée ou refait une page TechDraw cotée : face, coupes verticale et horizontale au "
-        "milieu du meuble et perspective à l'échelle, cotes hors tout qui suivent le modèle, "
+        "milieu de l'ensemble et perspective à l'échelle, cotes hors tout qui suivent le modèle, "
         "cartouche rempli. Dessine les objets sélectionnés, sinon tous les ensembles et pièces "
         "du document.",
     )
-    TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
+    TRANSACTION = TITLE
 
     def Activated(self) -> None:
         """Portée lue (sélection, sinon tout le document), puis panneau ouvert."""
@@ -122,7 +123,7 @@ class ExplodedDrawingCommand(_PlanCommand):
     MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_ExplodedDrawing", "Vue éclatée")
     TOOL_TIP = QT_TRANSLATE_NOOP(
         "Menuiserie_ExplodedDrawing",
-        "Crée ou refait une page TechDraw avec la perspective de l'ouvrage éclaté : chaque pièce "
+        "Crée ou refait une page TechDraw avec la perspective de l'ensemble éclaté : chaque pièce "
         "s'écarte du centre. Photographie du modèle : relancer la commande après une "
         "modification. Dessine les objets sélectionnés, sinon tous les ensembles et pièces.",
     )

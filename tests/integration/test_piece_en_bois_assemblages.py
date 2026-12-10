@@ -9,6 +9,7 @@ de bois inchangées ; recalcul quand le dessin change ; tenon dans la liste de d
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -32,7 +33,7 @@ from tests.integration.types_assemblages import SCENARIOS, Scenario
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 IDENTITY = App.Placement()
 GUEST = (200.0, 40.0, 20.0)

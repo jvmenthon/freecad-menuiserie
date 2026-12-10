@@ -10,6 +10,7 @@ une carte (ADR 0056).
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -22,10 +23,10 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-cache = pytest.importorskip("freecad.menuiserie.features.machined_cache")
-shaped_part = pytest.importorskip("freecad.menuiserie.features.shaped_part")
-solids = pytest.importorskip("freecad.menuiserie.features.solids")
+api = importlib.import_module("freecad.menuiserie.api")
+cache = importlib.import_module("freecad.menuiserie.features.machined_cache")
+shaped_part = importlib.import_module("freecad.menuiserie.features.shaped_part")
+solids = importlib.import_module("freecad.menuiserie.features.solids")
 
 LENGTH, WIDTH, THICKNESS = 100.0, 50.0, 20.0
 

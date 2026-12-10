@@ -16,7 +16,14 @@ from freecad.menuiserie.core.contact import (
     classify,
     relation,
 )
-from freecad.menuiserie.core.geometry import Axis, JointError, PlacedBlock, Vec3, is_square
+from freecad.menuiserie.core.geometry import (
+    MAX_OBLIQUE_DEG,
+    Axis,
+    JointError,
+    PlacedBlock,
+    Vec3,
+    is_square,
+)
 from freecad.menuiserie.core.joints._roles import guess_roles
 from tests.unit.aides_assemblages import placed, rail, rotation_z, stile
 from tests.unit.aides_biais import (
@@ -105,6 +112,15 @@ def test_71_degres_est_refuse_70_est_accepte() -> None:
         relation(stile_block(), tilted_rail(71.0))
     assert error.value.template == TOO_OBLIQUE
     assert error.value.params["angle"] == "71.0"
+
+
+def test_biais_maximal_a_la_limite_de_la_constante() -> None:
+    assert oblique(stile_block(), tilted_rail(MAX_OBLIQUE_DEG)).angle == pytest.approx(
+        MAX_OBLIQUE_DEG
+    )
+    with pytest.raises(JointError) as error:
+        relation(stile_block(), tilted_rail(MAX_OBLIQUE_DEG + 1.0))
+    assert error.value.template == TOO_OBLIQUE
 
 
 def test_invitee_ecartee_est_separee() -> None:

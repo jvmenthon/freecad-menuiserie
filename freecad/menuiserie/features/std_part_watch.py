@@ -46,6 +46,7 @@ from freecad.menuiserie.features.furniture_entry import positioned, write_placem
 from freecad.menuiserie.features.furniture_members import detach_members
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat_links import detach_copies
+from freecad.menuiserie.features.transactions import in_transaction
 
 __all__ = ["REMOVE_TRANSACTION", "left_furnitures", "remove_left_furnitures", "std_part_deleted"]
 
@@ -117,18 +118,9 @@ def remove_left_furnitures(doc: Document, names: Sequence[str]) -> list[str]:
     if not furnitures:
         return []
     messages: list[str] = []
-    own = not doc.HasPendingTransaction  # script ou macro encore dans sa transaction : on s'y joint
-    if own:
-        doc.openTransaction(translated(REMOVE_TRANSACTION))
-    try:
+    with in_transaction(doc, translated(REMOVE_TRANSACTION)):  # celle d'une macro : on s'y joint
         for furniture in furnitures:
             messages += release_furniture(furniture)
             doc.removeObject(furniture.Name)
-    except Exception:
-        if own:
-            doc.abortTransaction()
-        raise
-    if own:
-        doc.commitTransaction()
     doc.recompute()
     return messages

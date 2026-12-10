@@ -5,6 +5,7 @@ la brute, sans cycle (« The graph must be a DAG ») ni objet resté à recalcul
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,8 +17,8 @@ from tests.integration.test_repetition_butee import face_at
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-X = pytest.importorskip("freecad.menuiserie.core.repeat").RepeatAxis.X
+api = importlib.import_module("freecad.menuiserie.api")
+X = importlib.import_module("freecad.menuiserie.core.repeat").RepeatAxis.X
 
 
 def sans_cycle(doc: Any) -> bool:

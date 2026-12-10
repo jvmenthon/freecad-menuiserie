@@ -14,7 +14,6 @@ from freecad.menuiserie.core.edges._cut import (
     MAX_SIZE_RATIO,
     MIN_SIZE_MM,
     OVERSHOOT_MM,
-    broken_edge_cut,
     edge_cut,
     resolved_sizes,
 )
@@ -61,7 +60,7 @@ from freecad.menuiserie.core.edges._ids import (
     parse_edge,
     parse_face,
 )
-from freecad.menuiserie.core.edges._layout import SIDES, face_sides, faces_covering
+from freecad.menuiserie.core.edges._layout import SIDES, face_sides
 from freecad.menuiserie.core.edges._pick import edges_at, face_at, nearest_edge
 
 __all__ = [
@@ -93,7 +92,6 @@ __all__ = [
     "box_hit",
     "box_sizes",
     "box_view",
-    "broken_edge_cut",
     "edge_code",
     "edge_cut",
     "edge_cut_in_frame",
@@ -105,7 +103,6 @@ __all__ = [
     "face_edges",
     "face_ring_codes",
     "face_sides",
-    "faces_covering",
     "family_for",
     "frame_refusal",
     "loop_edges",

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -15,8 +16,8 @@ from tests.integration.types_assemblages import FRAME, wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-plan_for = pytest.importorskip("freecad.menuiserie.features.joints.base").plan_for
+api = importlib.import_module("freecad.menuiserie.api")
+plan_for = importlib.import_module("freecad.menuiserie.features.joints.base").plan_for
 
 PANEL = 600 * 500 * 19
 SIDE = 500 * 300 * 19

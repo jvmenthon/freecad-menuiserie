@@ -2,7 +2,7 @@
 """Panneau « Exporter en PDF » (issue #153, retour de jv du 24/11, maquette B choisie).
 
 Même arbre à cocher que « Plans de pièce » (ensembles, pièces, copies par lien), précédé des
-plans de l'ouvrage (existants, ou à créer) et des autres pages. Une seconde colonne dit pour
+plans de l'ensemble (existants, ou à créer) et des autres pages. Une seconde colonne dit pour
 chaque pièce si son plan existe ou s'il sera créé. Ce qui était sélectionné avant le clic est
 déjà coché. « OK » crée les plans qui manquent puis écrit toutes les pages cochées dans un seul
 PDF, ouvert ensuite si la case « Ouvrir le PDF » (précochée) le demande ; « Annuler » ne laisse
@@ -55,7 +55,7 @@ from freecad.menuiserie.gui.task_panels.part_drawings import (
 __all__ = ["FORM_NAME", "ExportPdfTaskPanel", "open_url"]
 
 FORM_NAME: Final = "MenuiserieExportPdfPanel"
-KIND_ROLE: Final = QtCore.Qt.UserRole + 1  # genre du plan de l'ouvrage à créer
+KIND_ROLE: Final = QtCore.Qt.UserRole + 1  # genre du plan de l'ensemble à créer
 _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter en PDF")
 _HINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -134,7 +134,7 @@ class ExportPdfTaskPanel(PartDrawingsTaskPanel):
         layout.addWidget(self.open_pdf)
 
     def _fill(self) -> None:
-        """Plans de l'ouvrage (à créer s'il n'y en a pas), autres pages, puis l'arbre des
+        """Plans de l'ensemble (à créer s'il n'y en a pas), autres pages, puis l'arbre des
         ensembles avec l'état du plan de chaque pièce ; la sélection d'avant est cochée."""
         for kind, title in ((PlanKind.OVERALL, OVERALL_TITLE), (PlanKind.EXPLODED, EXPLODED_TITLE)):
             if kind not in self.plans.kinds:

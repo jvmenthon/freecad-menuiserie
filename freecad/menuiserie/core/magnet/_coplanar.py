@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Final
 
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM, Box
+from freecad.menuiserie.core.intervals import intervals_touch
 from freecad.menuiserie.core.magnet._model import Guide, GuideKind
 
 MAX_COPLANAR: Final = 64  # faces montrées au plus : au-delà, le dessin n'aide plus
@@ -38,8 +39,9 @@ def overlaps(face: Guide, other: Guide, tolerance: float = CONTACT_TOLERANCE_MM)
     """Vrai si les étendues de ``face`` et ``other`` se recouvrent (ou se touchent) sur les axes
     autres que celui de ``face`` : une voisine qui recouvre la face la montre déjà."""
     return all(
-        other.extent.lo(i) <= face.extent.hi(i) + tolerance
-        and other.extent.hi(i) >= face.extent.lo(i) - tolerance
+        intervals_touch(
+            face.extent.lo(i), face.extent.hi(i), other.extent.lo(i), other.extent.hi(i), tolerance
+        )
         for i in range(3)
         if i != face.axis
     )

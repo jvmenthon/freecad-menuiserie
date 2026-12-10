@@ -8,6 +8,7 @@ plafonds de taille (§ 4.9), forme importée tournée de 30°.
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -32,7 +33,7 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 Sketcher = pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 MAX_DIMENSION = 20_000.0
 MIN_DIMENSION = 0.1

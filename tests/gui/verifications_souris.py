@@ -637,6 +637,34 @@ def verifier_souris_echap() -> list[str]:
     ]
 
 
+def _echap_piece_supprimee(doc: Any) -> list[str]:
+    session = preparer(doc)
+    piece = piece_validee(doc)
+    doc.clearUndos()
+    selection_dessinee(piece)
+    QtGui.QApplication.processEvents()
+    problemes = [*ecarts("flèche Y saisie", saisir(session, sur_la_fleche(session, 1, 40.0)), True)]
+    voulu = tirer(session, 100.0)
+    doc.removeObject(piece.Name)  # pièce supprimée en plein glissement (Suppr n'est pas consommée)
+    try:
+        session.abort()  # appelée par le gestionnaire d'erreur : ne doit rien lever
+    except Exception as erreur:  # pylint: disable=broad-exception-caught
+        problemes.append(f"abort a levé {erreur!r}")
+    problemes += ecarts("glissement fini", session.dragging, False)
+    # Le bouton encore enfoncé est relâché ensuite : ce relâchement est consommé, et la session
+    # redevient libre pour le survol des vérifications suivantes.
+    problemes += ecarts("relâchement consommé", session.release(voulu), True)
+    problemes += ecarts("survol rendu", session.swallow_release, False)
+    problemes += ecarts("transaction du geste fermée", bool(doc.HasPendingTransaction), False)
+    problemes += ecarts("historique : rien de validé", TRANSACTION in doc.UndoNames, False)
+    return problemes
+
+
+def verifier_souris_echap_piece_supprimee() -> list[str]:
+    """J2 : pièce supprimée en plein glissement puis abandon : plus de transaction ouverte."""
+    return avec_document("VerifSourisEchapSuppr", _echap_piece_supprimee)
+
+
 VERIFICATIONS_SOURIS: tuple[Callable[[], list[str]], ...] = (
     verifier_souris_fleches_et_filtre,
     verifier_souris_poignees_du_panneau,
@@ -646,4 +674,5 @@ VERIFICATIONS_SOURIS: tuple[Callable[[], list[str]], ...] = (
     verifier_souris_poignees,
     verifier_souris_aimant,
     verifier_souris_echap,
+    verifier_souris_echap_piece_supprimee,
 )

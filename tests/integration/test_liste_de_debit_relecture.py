@@ -7,6 +7,7 @@ pièce de la portée, chemins d'export refusés, liens dégénérés.
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 from typing import Any
@@ -20,8 +21,8 @@ from tests.integration.debit import column, link, part, quantities, row_of, shee
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-cutlist_object = pytest.importorskip("freecad.menuiserie.features.cutlist_object")
+api = importlib.import_module("freecad.menuiserie.api")
+cutlist_object = importlib.import_module("freecad.menuiserie.features.cutlist_object")
 
 
 def blank(doc: Any, length: float, y: float = 0.0) -> Any:

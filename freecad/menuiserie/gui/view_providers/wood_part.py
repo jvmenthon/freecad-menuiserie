@@ -17,8 +17,6 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import (
@@ -73,10 +71,21 @@ class PanelEditing(StatelessProxy):
         return start_editing(repeat, vobj.Object)
 
     def setupContextMenu(self, vobj: ViewObject, menu: Any) -> None:
-        """Menu contextuel d'une copie liée : « Modifier la répétition » en plus."""
-        if _repeat_of_copy(vobj.Object) is not None:
+        """Menu contextuel d'une copie liée : « Modifier la répétition » en plus. Il ouvre le
+        panneau directement, comme :meth:`setEdit` : la commande de l'atelier n'est enregistrée
+        qu'à l'activation de l'atelier, or ce menu existe dès l'ouverture du document (J7)."""
+        copy = vobj.Object
+        repeat = _repeat_of_copy(copy)
+        if repeat is not None:
             action = menu.addAction(translated(_EDIT_REPEAT))
-            action.triggered.connect(lambda *_: Gui.runCommand("Menuiserie_RepeatEdit"))
+            action.triggered.connect(lambda *_: self._edit_repeat(repeat, copy))
+
+    @staticmethod
+    def _edit_repeat(repeat: DocumentObject, copy: DocumentObject) -> None:
+        """Panneau « Modifier la répétition » de ``copy``, sans passer par une commande."""
+        from freecad.menuiserie.gui.task_panels.repeat import start_editing
+
+        start_editing(repeat, copy)
 
     def unsetEdit(self, vobj: ViewObject, mode: int) -> bool | None:
         """Fin du mode 0 : le panneau est fermé."""

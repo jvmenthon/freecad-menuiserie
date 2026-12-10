@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -15,9 +16,9 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 pytest.importorskip("TechDraw", reason="TechDraw non importable dans freecadcmd")
-api = pytest.importorskip("freecad.menuiserie.api")
-drawing = pytest.importorskip("freecad.menuiserie.features.drawing")
-exploded = pytest.importorskip("freecad.menuiserie.features.drawing_exploded")
+api = importlib.import_module("freecad.menuiserie.api")
+drawing = importlib.import_module("freecad.menuiserie.features.drawing")
+exploded = importlib.import_module("freecad.menuiserie.features.drawing_exploded")
 
 
 @pytest.fixture

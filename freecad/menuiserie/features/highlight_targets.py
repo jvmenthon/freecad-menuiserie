@@ -8,7 +8,7 @@ ou les deux pièces d'un assemblage ou d'une quincaillerie.
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.structure_highlight import Scope
+from freecad.menuiserie.core.structure.highlight import Scope
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_view import pieces_below, shown_object

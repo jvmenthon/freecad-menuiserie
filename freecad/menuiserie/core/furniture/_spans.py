@@ -114,12 +114,7 @@ def oblique_bounds(member: Member) -> Box | None:
     if member.block is None or square_spans(member) is not None:
         return None
     local, placement = member.block.local_box(), member.block.placement
-    corners = [
-        placement.apply(Vec3(x, y, z))
-        for x in (local.lo(0), local.hi(0))
-        for y in (local.lo(1), local.hi(1))
-        for z in (local.lo(2), local.hi(2))
-    ]
+    corners = [placement.apply(corner) for corner in local.corners()]
     return Box.from_ranges(
         [
             (min(c.component(i) for c in corners), max(c.component(i) for c in corners))

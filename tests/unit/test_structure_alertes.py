@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.structure_alerts import hidden_alerts
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
+from freecad.menuiserie.core.structure.alerts import hidden_alerts
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode
 
 JOINT = StructureNode(NodeKind.JOINT, "Tourillons", "J1")
 ASSEMBLAGES = StructureNode(NodeKind.JOINTS, "Assemblages (2)", "", children=(JOINT,))

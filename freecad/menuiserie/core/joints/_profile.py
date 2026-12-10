@@ -25,9 +25,9 @@ from freecad.menuiserie.core.geometry import (
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints._base import JointPlan, mm_round, mm_text, require_contact
 from freecad.menuiserie.core.joints._bridge import Bridge, trimmed
+from freecad.menuiserie.core.tolerances import FLOAT_MARGIN
 
 THICKNESS_AXIS: Final = 2  # épaisseur du profil : axe Z local de l'invitée
-_MARGIN: Final = 1e-9
 
 FACE_CONTACT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -206,7 +206,7 @@ def _profile(frame: ContactFrame, section: Box, length: float) -> Box:
 def _housing(frame: ContactFrame, section: Box, depth: float) -> Box:
     """Logement de ``depth`` depuis la face de l'hôte ; débouchant s'il atteint la profondeur."""
     start = frame.host_near
-    if depth >= frame.contact.host_depth - _MARGIN:
+    if depth >= frame.contact.host_depth - FLOAT_MARGIN:
         return _along_normal(frame, section, start, frame.host_far)
     return _along_normal(frame, section, start, start + frame.sign * depth)
 
@@ -218,9 +218,9 @@ def _section(frame: ContactFrame, values: ProfileValues) -> Box:
     section = rectangle.with_range(frame.width_axis, *_centered(width_center, values.width))
     section = section.with_range(THICKNESS_AXIS, *_centered(thickness_center, values.thickness))
     for axis in (frame.width_axis, THICKNESS_AXIS):
-        if section.lo(axis) < rectangle.lo(axis) - _MARGIN:
+        if section.lo(axis) < rectangle.lo(axis) - FLOAT_MARGIN:
             raise _outside(frame, values)
-        if section.hi(axis) > rectangle.hi(axis) + _MARGIN:
+        if section.hi(axis) > rectangle.hi(axis) + FLOAT_MARGIN:
             raise _outside(frame, values)
     return section
 
@@ -252,7 +252,7 @@ def build_profile(frame: ContactFrame, values: ProfileValues, rules: ProfileRule
     if min(values.width, values.thickness, values.length) <= 0:
         raise JointError(TOO_SMALL, {})
     host_depth = frame.contact.host_depth
-    if values.housing_depth > host_depth + _MARGIN:
+    if values.housing_depth > host_depth + FLOAT_MARGIN:
         depth = {"depth": mm_text(values.housing_depth), "host_depth": mm_text(host_depth)}
         raise JointError(TOO_DEEP, depth)
     section = _section(frame, values)

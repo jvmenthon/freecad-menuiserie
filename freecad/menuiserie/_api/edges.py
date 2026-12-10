@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.edges import EdgeFamily
 from freecad.menuiserie.features.edge_profile_checks import profile_warnings
 from freecad.menuiserie.features.edge_profile_create import (
@@ -87,15 +88,7 @@ def remove_edge_profile(profile: DocumentObject) -> tuple[str, ...]:
 def _show_machined_part(profile: DocumentObject) -> None:
     """Pose les ViewProviders du profil et de sa pièce usinée si l'interface est chargée."""
     if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.edge_profile import ViewProviderEdgeProfile
-        from freecad.menuiserie.gui.view_providers.machined_part import (
-            ViewProviderMachinedPart,
-        )
-
-        if not isinstance(profile.ViewObject.Proxy, ViewProviderEdgeProfile):
-            ViewProviderEdgeProfile(profile.ViewObject)
+        attach(profile, "edge_profile", "ViewProviderEdgeProfile")
         machined = machined_part_of(profile.Part)
-        if machined is not None and not isinstance(
-            machined.ViewObject.Proxy, ViewProviderMachinedPart
-        ):
-            ViewProviderMachinedPart(machined.ViewObject)
+        if machined is not None:
+            attach(machined, "machined_part", "ViewProviderMachinedPart")

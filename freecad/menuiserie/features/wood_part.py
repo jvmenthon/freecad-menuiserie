@@ -6,7 +6,7 @@ les noms des propriétés et les valeurs des énumérations sont écrits dans le
 ne changent jamais. Toute évolution passe par ``Version`` et :meth:`WoodPart._migrate`.
 
 Les propriétés et leurs valeurs par défaut sont décrites dans :mod:`.wood_part_schema`, les
-contrôles de la réouverture dans :mod:`.wood_part_restore`.
+contrôles de la réouverture dans :mod:`.wood_part_restore` et :mod:`.wood_material_restore`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ from freecad.menuiserie.features.freecad_types import Document, DocumentObject, 
 from freecad.menuiserie.features.furniture import MEMBER_OPTIONS, remember_before_change
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.library import display_language, get_library
-from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.part_names import label_of_mark
 from freecad.menuiserie.features.wood_material import (
     CATEGORIES,
@@ -33,11 +32,13 @@ from freecad.menuiserie.features.wood_material import (
 )
 from freecad.menuiserie.features.wood_material import shows_grain as material_shows_grain
 from freecad.menuiserie.features.wood_material_proxy import MaterialProxy
+from freecad.menuiserie.features.wood_material_restore import (
+    restore_enumerations,
+    restore_material_choices,
+)
 from freecad.menuiserie.features.wood_part_record import dimensions_of, record_of
 from freecad.menuiserie.features.wood_part_restore import (
     remove_mistyped_properties,
-    restore_enumerations,
-    restore_material_choices,
     restored_version,
 )
 from freecad.menuiserie.features.wood_part_schema import (
@@ -81,6 +82,8 @@ class WoodPart(MaterialProxy):
 
     TYPE: ClassVar[str] = "Menuiserie::WoodPart"
     VERSION: ClassVar[int] = MODEL_VERSION
+    # Réglage ou épaisseur d'un membre d'ensemble : tout l'ensemble est relié (ADR 0019).
+    MEMBER_TRIGGERS: ClassVar[frozenset[str]] = frozenset((*MEMBER_OPTIONS, "Thickness"))
 
     def __init__(self, obj: DocumentObject) -> None:
         """Ajoute les propriétés de la pièce, aux valeurs du matériau par défaut de la
@@ -127,32 +130,7 @@ class WoodPart(MaterialProxy):
                 material_read_only=is_from_newer_version(obj),
             )
             restore_material_choices(obj, library)
-        from freecad.menuiserie.features.furniture_restore import restore_member
-
-        restore_member(obj)  # membre d'un ensemble (J4) ; sans effet sinon
-        make_label_unique(obj)  # copie, duplication, fusion (J6, L5 bis)
-
-    def onChanged(self, obj: DocumentObject, prop: str) -> None:
-        """Matériau, fil, repère et libellé : voir :meth:`.MaterialProxy.onChanged`. Réglage ou
-        épaisseur d'un membre d'ensemble : tout l'ensemble est relié (ADR 0019). Pièce d'un
-        document plus récent (``Version`` > ``MODEL_VERSION``) : le choix du matériau n'est pas
-        suivi (R1)."""
-        super().onChanged(obj, prop)
-        if (prop in MEMBER_OPTIONS or prop == "Thickness") and self._follows_user_changes(obj):
-            from freecad.menuiserie.features.furniture_edits import member_changed
-
-            member_changed(obj, prop)  # membre d'un ensemble (J4)
-
-    def unsetupObject(self, obj: DocumentObject) -> None:
-        """Pièce supprimée (même transaction) : si c'est la dernière copie d'une répétition, la
-        répétition est supprimée ; ses propres copies de répétition sont dissociées
-        (:func:`.repeat_links.part_removed`), puis ses voisines d'ensemble sont reliées sans
-        elle."""
-        from freecad.menuiserie.features.furniture_relink import member_removed
-        from freecad.menuiserie.features.repeat_links import part_removed
-
-        part_removed(obj)
-        member_removed(obj)
+        self.finish_restore(obj)
 
     def onBeforeChange(self, obj: DocumentObject, prop: str) -> None:
         """Épaisseur d'un membre d'ensemble avant une saisie, pour :meth:`onChanged`."""

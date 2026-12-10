@@ -17,8 +17,9 @@ from freecad.menuiserie.core.repeat._model import (
     SpacingMode,
     positive,
 )
+from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM
 
-OVERLAP_TOLERANCE_MM: Final = 0.01
+OVERLAP_TOLERANCE_MM: Final = CONTACT_TOLERANCE_MM  # recouvrement négligeable entre copies
 _COUNT_TOLERANCE: Final = 1e-6  # absorbe l'erreur de flottant de (longueur - cote) / pas
 
 NO_ROOM: Final = QT_TRANSLATE_NOOP(

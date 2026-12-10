@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Matrix3, Vec3, squared_rotation
 from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM, MIN_DIMENSION_MM
-from freecad.menuiserie.core.snap._model import Frame, Orientation, product
+from freecad.menuiserie.core.snap._model import Orientation, product
+from freecad.menuiserie.core.targets import Frame
 from freecad.menuiserie.core.vectors import cross, dot, unit
 
 __all__ = [

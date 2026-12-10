@@ -7,6 +7,7 @@ pièce, puis valide ou abandonne la transaction : ces tests rejouent cette suite
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -19,8 +20,8 @@ from tests.integration.cadre import Cadre
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-placement_module = pytest.importorskip("freecad.menuiserie.features.placement")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+placement_module = importlib.import_module("freecad.menuiserie.features.placement")
 
 CREATE = "Créer une pièce de bois"
 SnapSession = placement_module.SnapSession

@@ -32,12 +32,12 @@ from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.shaped import ShapeSignature
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
-from freecad.menuiserie.features.drawn_bounds_store import read_bounds, write_bounds
+from freecad.menuiserie.features.drawn_bounds_store import write_bounds
 from freecad.menuiserie.features.freecad_types import DocumentObject, has_expression, proxy_is
-from freecad.menuiserie.features.furniture import MEMBER_OPTIONS, furniture_of
+from freecad.menuiserie.features.furniture import furniture_of
+from freecad.menuiserie.features.hooks import SHAPED_PARTS
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.library import display_language, get_library
-from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.shaped_frame import LocalForm, local_form, placement_axes
 from freecad.menuiserie.features.shaped_part_schema import (
     DIMENSION_NAMES,
@@ -45,7 +45,6 @@ from freecad.menuiserie.features.shaped_part_schema import (
     MODEL_VERSION,
     NOUN,
     PROPERTIES,
-    SOURCE_BOUNDS,
     add_missing_properties,
     add_reference_properties,
     apply_editor_modes,
@@ -54,19 +53,18 @@ from freecad.menuiserie.features.shaped_part_schema import (
 from freecad.menuiserie.features.shaped_sources import picked_solid, read_source
 from freecad.menuiserie.features.wood_material import shows_grain
 from freecad.menuiserie.features.wood_material_proxy import MaterialProxy
-from freecad.menuiserie.features.wood_part import is_wood_part
-from freecad.menuiserie.features.wood_part_record import dimensions_of, record_of
-from freecad.menuiserie.features.wood_part_restore import (
+from freecad.menuiserie.features.wood_material_restore import (
     restore_enumerations,
     restore_material_choices,
 )
+from freecad.menuiserie.features.wood_part import is_wood_part
+from freecad.menuiserie.features.wood_part_record import dimensions_of, record_of
 
 __all__ = [
     "OBJECT_NAME",
     "ShapedPart",
     "base_shape_of",
     "dimensions_of",
-    "initialize_reference",
     "is_profile",
     "is_shaped_part",
     "is_timber",
@@ -173,33 +171,16 @@ class ShapedPart(MaterialProxy):
                 profile=is_profile(obj),
             )
             restore_material_choices(obj, library)
-            initialize_reference(obj)  # document d'avant l'ADR 0074 : dessin enregistré
-        from freecad.menuiserie.features.furniture_restore import restore_member
-
-        restore_member(obj)  # membre d'un ensemble (J4) ; sans effet sinon
-        make_label_unique(obj)  # copie, duplication, fusion (J6, L5 bis)
+            SHAPED_PARTS.restored.run(obj)  # référence du dessin d'avant l'ADR 0074 (ADR 0081)
+        self.finish_restore(obj)
 
     def onChanged(self, obj: DocumentObject, prop: str) -> None:
-        """Matériau, fil, repère et libellé : voir :meth:`.MaterialProxy.onChanged`. Une
-        expression posée sur une cote d'encombrement est refusée (elles viennent du dessin)."""
+        """Matériau, fil, repère et libellé : voir :meth:`.MaterialProxy.onChanged` (réglage d'un
+        membre d'ensemble : ses cotes restent fixes, F1). Une expression posée sur une cote
+        d'encombrement est refusée (elles viennent du dessin)."""
         super().onChanged(obj, prop)
         if prop == "ExpressionEngine" and self._follows_user_changes(obj):
             self._refuse_dimension_expressions(obj)
-        if prop in MEMBER_OPTIONS and self._follows_user_changes(obj):
-            from freecad.menuiserie.features.furniture_edits import member_changed
-
-            member_changed(obj, prop)  # membre d'ensemble (J4) : ses cotes restent fixes (F1)
-
-    def unsetupObject(self, obj: DocumentObject) -> None:
-        """Pièce supprimée (même transaction) : si c'est la dernière copie d'une répétition, la
-        répétition est supprimée ; ses propres copies de répétition sont dissociées
-        (:func:`.repeat_links.part_removed`), puis ses voisines d'ensemble sont reliées sans
-        elle."""
-        from freecad.menuiserie.features.furniture_relink import member_removed
-        from freecad.menuiserie.features.repeat_links import part_removed
-
-        part_removed(obj)
-        member_removed(obj)
 
     def _refuse_dimension_expressions(self, obj: DocumentObject) -> None:
         """Retire, avec un avertissement traduit, l'expression posée sur ``Length``, ``Width``
@@ -278,25 +259,6 @@ def shaped_form(obj: DocumentObject) -> LocalForm:
     with translated_errors():
         Dimensions(*form.extents)
     return form
-
-
-def initialize_reference(obj: DocumentObject) -> bool:
-    """Référence du dessin de ``obj`` absente (document d'avant l'ADR 0074) : le dessin tel qu'il
-    est enregistré, lu dans sa source, est pris pour référence dès l'ouverture. Sinon, une esquisse
-    modifiée avant le premier contrôle de l'atelier serait prise pour référence et la réparation
-    ne verrait rien à faire. Rien pour une copie liée (sa référence est celle de sa source), ni si
-    la source est illisible (le contrôle de l'atelier l'initialisera). Vrai si elle est écrite."""
-    from freecad.menuiserie.features.drawn_reference import accept_reference
-    from freecad.menuiserie.features.repeat import is_copy
-
-    if read_bounds(obj, SOURCE_BOUNDS) is not None or is_copy(obj):
-        return False
-    try:
-        form = shaped_form(obj)
-    except Exception:  # pylint: disable=broad-exception-caught
-        return False  # source absente ou refusée : l'état de la pièce le dira au recalcul
-    write_bounds(obj, DRAWN_BOUNDS, Bounds(*form.bounds))
-    return accept_reference(obj)
 
 
 def signature_of(obj: DocumentObject) -> ShapeSignature:

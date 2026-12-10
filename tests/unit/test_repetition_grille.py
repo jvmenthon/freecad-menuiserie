@@ -22,7 +22,6 @@ from freecad.menuiserie.core.repeat import (
     grid_overlaps,
     offsets,
     overlapping_axes,
-    rank_of,
     resolve,
     resolve_grid,
 )
@@ -188,7 +187,6 @@ def test_ordre_des_rangs_x_puis_y_puis_z() -> None:
     cells = cells_of((3, 2, 2))
     assert cells[:4] == ((1, 0, 0), (2, 0, 0), (0, 1, 0), (1, 1, 0))
     assert ORIGIN not in cells and len(cells) == 11
-    assert [rank_of(cell, (3, 2, 2)) for cell in cells] == list(range(1, 12))
 
 
 def test_la_cellule_ne_change_pas_quand_le_nombre_change() -> None:
@@ -196,9 +194,6 @@ def test_la_cellule_ne_change_pas_quand_le_nombre_change() -> None:
     renumérote les rangs linéaires (affichage seulement)."""
     before, after = cells_of((4, 3, 1)), cells_of((5, 3, 1))
     assert set(before) <= set(after)
-    assert rank_of((0, 1, 0), (4, 3, 1)) == 4 and rank_of((0, 1, 0), (5, 3, 1)) == 5
-    assert rank_of((4, 0, 0), (4, 3, 1)) == 0  # hors grille : pas de rang
-    assert rank_of(ORIGIN, (4, 3, 1)) == 0
 
 
 def test_chevauchement_par_axe_puis_grille() -> None:
@@ -241,3 +236,11 @@ def test_pas_de_chevauchement_en_diagonale_sans_chevauchement_par_axe() -> None:
         grid(AxisRepeat(X, 3, 45.0), AxisRepeat(Y, 3, 45.0), AxisRepeat(Z, 2, 45.0)), EXTENT
     )
     assert grid_overlaps(clear, EXTENT) is False and overlapping_axes(clear, EXTENT) == ()
+
+
+@pytest.mark.parametrize("value", [1e-200, 1e200])
+def test_m1_grille_pas_et_longueur_hors_bornes_refuses(value: float) -> None:
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        grid(AxisRepeat(X, 2, value, 100.0), spacing=SpacingMode.STEP_ON_SPAN)
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        grid(AxisRepeat(X, 2, 10.0, value), spacing=SpacingMode.STEP_ON_SPAN)

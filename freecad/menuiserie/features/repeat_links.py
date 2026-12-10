@@ -66,21 +66,21 @@ from freecad.menuiserie.features.repeat_furniture_links import (
     furniture_expressions,
     inner_expressions,
     shift_terms,
-    shift_text,
 )
 from freecad.menuiserie.features.repeat_joints import unlink_part_joints
+from freecad.menuiserie.features.repeat_new import drop_copy
 from freecad.menuiserie.features.repeat_props import CELL_PROPERTY
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
 __all__ = [
     "BOUND_PATHS",
     "cell_expressions",
-    "copy_expressions",
     "detach_copies",
     "furniture_expressions",
     "link_copy",
     "link_inner",
     "part_removed",
+    "release_copies",
     "repeat_removed",
     "source_removed",
     "unlink_copy",
@@ -116,12 +116,6 @@ def cell_expressions(
     for axis, text in shifts.items():
         expressions[f"Placement.Base.{COMPONENTS[axis]}"] += f" + {text}"
     return expressions
-
-
-def copy_expressions(source: str, repeat: str, index: int, axis: RepeatAxis) -> dict[str, str]:
-    """Expressions de la copie de rang ``index`` d'une répétition sur un seul axe : propriété →
-    texte. ``source`` et ``repeat`` sont les noms (``Name``) des objets."""
-    return cell_expressions(source, {axis: shift_text(repeat, index)})
 
 
 def link_copy(copy: DocumentObject, source: DocumentObject, repeat: DocumentObject) -> None:
@@ -249,8 +243,6 @@ def repeat_removed(repeat: DocumentObject) -> None:
     """Répétition supprimée (``unsetupObject``) : ses copies sont supprimées avec elle (demande de
     jv, 2026-11-10), avec leurs assemblages et leur Std Part ; une copie d'ensemble emporte les
     copies de ses membres. Une copie dissociée n'en est plus une : elle reste."""
-    from freecad.menuiserie.features.repeat_new import drop_copy  # repeat_new importe ce module
-
     if _during_deletion(repeat):
         return
     for copy in [c for c in copies_of(repeat) if not is_inner_copy(c) and not is_dying(c)]:
@@ -271,6 +263,14 @@ def detach_copies(source: DocumentObject) -> None:
             _unlink_quietly(parent)
     for repeat in emptied.values():
         drop_if_empty(repeat)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)
+
+
+def release_copies(furniture: DocumentObject) -> None:
+    """Copies de répétition de ``furniture`` dissociées, et ses membres copiés libérés si c'est
+    une copie supprimée à la main ; rien n'est supprimé (crochet ``FURNITURE.released``)."""
+    detach_copies(furniture)
+    if is_copy(furniture):  # copie supprimée à la main : ses membres copiés deviennent libres
+        unlink_inner_copies(furniture)
 
 
 def part_removed(obj: DocumentObject) -> None:

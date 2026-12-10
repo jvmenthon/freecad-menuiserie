@@ -25,14 +25,14 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.selection_path import container_chain, selection_target
-from freecad.menuiserie.core.structure_sync import (
+from freecad.menuiserie.core.structure.sync import (
     Coalescer,
     ReentrancyGuard,
     is_relevant_change,
     keys_to_select_in_freecad,
     rows_for_selection,
 )
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode
 from freecad.menuiserie.features.drawing import is_page
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated

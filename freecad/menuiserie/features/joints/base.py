@@ -28,6 +28,7 @@ from freecad.menuiserie.features.freecad_types import (
     StatelessProxy,
     proxy_is,
 )
+from freecad.menuiserie.features.hooks import JOINTS
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.joint_material import check_joint_material
 from freecad.menuiserie.features.joints.footprint import footprint_of
@@ -269,15 +270,11 @@ class JointFeature(StatelessProxy):
                 current = getattr(obj, name)
                 setattr(obj, name, choices)
                 setattr(obj, name, current if current in choices else choices[0])
-        from freecad.menuiserie.features.repeat_joints import restored
-
-        restored(obj)  # assemblage enfant d'une répétition : paramètres en lecture seule (R-b2)
+        JOINTS.restored.run(obj)  # enfant d'une répétition : paramètres en lecture seule (R-b2)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
         """Assemblage supprimé (même transaction) : ses enfants de répétition sont dissociés."""
-        from freecad.menuiserie.features.repeat_joints import joint_removed
-
-        joint_removed(obj)
+        JOINTS.removed.run(obj)
 
 
 def _warn_cross_grain(joint: DocumentObject) -> None:

@@ -11,11 +11,12 @@ import math
 from collections.abc import Sequence
 from typing import Final
 
+from freecad.menuiserie.core.tolerances import LENGTH_EPSILON_MM
+
 __all__ = ["fit_centers", "inside", "margin"]
 
 Point = tuple[float, float]
 Loops = Sequence[Sequence[Point]]
-_EPS: Final = 1e-6
 SPACING_FACTOR: Final = 2.0  # écart minimal entre deux pieds : 2 embases (centre à centre)
 
 
@@ -68,7 +69,7 @@ def _candidates(point: Point, loops: Loops, clearance: float) -> list[Point]:
                 foot[0] - sign * dy / length * clearance,
                 foot[1] + sign * dx / length * clearance,
             )
-            if margin(moved, loops) >= clearance - _EPS:
+            if margin(moved, loops) >= clearance - LENGTH_EPSILON_MM:
                 found.append(moved)
     found.sort(key=lambda c: math.hypot(c[0] - point[0], c[1] - point[1]))
     return found
@@ -86,7 +87,7 @@ def fit_centers(
     for point in wanted:
         chosen = None
         for clearance in (edge, radius):
-            if margin(point, loops) >= clearance - _EPS:
+            if margin(point, loops) >= clearance - LENGTH_EPSILON_MM:
                 chosen = point
             else:
                 near = _candidates(point, loops, clearance)
@@ -96,7 +97,8 @@ def fit_centers(
         if chosen is None:
             return None
         if all(
-            math.hypot(chosen[0] - p[0], chosen[1] - p[1]) >= SPACING_FACTOR * 2 * radius - _EPS
+            math.hypot(chosen[0] - p[0], chosen[1] - p[1])
+            >= SPACING_FACTOR * 2 * radius - LENGTH_EPSILON_MM
             for p in placed
         ):
             placed.append(chosen)

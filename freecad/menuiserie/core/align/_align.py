@@ -22,7 +22,7 @@ from typing import Final
 
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Matrix3, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
-from freecad.menuiserie.core.snap import FaceTarget
+from freecad.menuiserie.core.targets import FaceTarget
 from freecad.menuiserie.core.vectors import cross, dot, is_finite, norm, unit
 
 NOT_PLANAR: Final = QT_TRANSLATE_NOOP(
@@ -153,13 +153,6 @@ def _along_axis(
     gap = dot(fixed.frame.origin - pivot, reference) + gap_offset
     chosen = _mode_of(reference, own, AlignMode.AUTO)  # sans rotation : le sens réel
     return Alignment(_IDENTITY, pivot, axis.scaled(gap / slope), 0.0, chosen)
-
-
-def face_center(face: FaceTarget) -> Vec3:
-    """Centre du rectangle englobant de ``face`` : son repère part d'un coin, axes vers
-    l'intérieur, étendue le long de ces axes."""
-    frame = face.frame
-    return frame.origin + frame.x.scaled(face.extent[0] / 2) + frame.y.scaled(face.extent[1] / 2)
 
 
 def turned_point(motion: Alignment, point: Vec3) -> Vec3:

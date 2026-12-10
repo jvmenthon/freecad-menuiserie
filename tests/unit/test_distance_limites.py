@@ -101,3 +101,15 @@ def test_sommet_sommet_axe_infini_refuse_et_axe_oblique_projete() -> None:
 def test_cible_non_finie_refusee_a_la_construction() -> None:
     with pytest.raises(ValueError, match="finies"):
         VertexTarget("v", Vec3(0, 0, math.nan), WORLD)
+
+
+@pytest.mark.parametrize("value", [20_000.0001, 1e200, 1e308, math.inf, math.nan, -0.5])
+def test_valeur_hors_bornes_refusee(value: float) -> None:
+    """M1 : la distance saisie est bornée à ``MAX_DIMENSION_MM`` (20 000 mm)."""
+    with pytest.raises(DistanceError, match="de 0 à 20000 mm"):
+        moved_by(Gap(1.0, Z), value)
+
+
+@pytest.mark.parametrize("value", [0.0, 20_000.0])
+def test_valeur_aux_bornes_acceptee(value: float) -> None:
+    assert math.isfinite(moved_by(Gap(1.0, Z), value).z)

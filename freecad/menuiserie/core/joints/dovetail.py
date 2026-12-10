@@ -36,10 +36,12 @@ from freecad.menuiserie.core.joints._base import (
     mm_text,
     validate_params,
 )
-from freecad.menuiserie.core.joints._dovetail_oblique import oblique_dovetail_plan
+from freecad.menuiserie.core.joints._dovetail_oblique import PinSpan, oblique_dovetail_plan
 from freecad.menuiserie.core.joints._links import ContactLinks
+from freecad.menuiserie.core.joints._notes import NoteLine, dovetail_note
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
+from freecad.menuiserie.core.tolerances import PARALLEL_TOLERANCE
 
 __all__ = [
     "DEFAULT_ANGLE_DEG",
@@ -64,7 +66,6 @@ TILTED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Queue d'aronde en biais : les deux pièces doivent pivoter autour de leur épaisseur.",
 )
-_PARALLEL: Final = 1e-6
 PIN_TOO_NARROW: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Griffes trop étroites : {pin} mm ; la largeur d'une griffe est d'au moins {minimum} mm.",
@@ -101,6 +102,13 @@ class DovetailValues:
     tail_width: float  # t : côté pointe (face extérieure de l'hôte)
     tail_base: float  # b : côté épaulement (face intérieure de l'hôte)
     tails: tuple[tuple[float, float], ...]
+
+    def note_lines(self, label: str, is_host: bool) -> list[NoteLine]:
+        """Note du plan : angle, pente et largeurs (la même pour l'hôte et l'invitée)."""
+        del is_host
+        return dovetail_note(
+            label, self.angle, self.tail_count, self.tail_width, self.tail_base, self.pin_width
+        )
 
 
 class DovetailStrategy(ContactLinks):
@@ -197,15 +205,10 @@ def _host_levels(frame: ObliqueFrame) -> tuple[float, float]:
     pivotent pas autour de leur épaisseur."""
     to_guest = frame.contact.transform.inverse()
     thickness = frame.contact.transform.rotate(Vec3(0.0, 0.0, 1.0))  # épaisseur de l'invitée
-    if max(abs(thickness.component(i)) for i in range(3)) < 1.0 - _PARALLEL:
+    if max(abs(thickness.component(i)) for i in range(3)) < 1.0 - PARALLEL_TOLERANCE:
         raise JointError(TILTED, {})
     box = frame.host_box
-    levels = [
-        to_guest.apply(Vec3(x, y, z)).z
-        for x in (box.lo(0), box.hi(0))
-        for y in (box.lo(1), box.hi(1))
-        for z in (box.lo(2), box.hi(2))
-    ]
+    levels = [to_guest.apply(corner).z for corner in box.corners()]
     return min(levels), max(levels)
 
 
@@ -297,18 +300,20 @@ def _host_tails_plan(through: _Through, values: DovetailValues) -> JointPlan:
     return through.square.bridge.plan(JointPlan(host_cuts=sockets, guest_additions=pins))
 
 
-def _pin_spans(through: _Through, values: DovetailValues) -> tuple[tuple[float, float], ...]:
-    """Griffes (début, fin) côté face extérieure : entre les queues et jusqu'aux bords."""
+def _pin_spans(through: _Through, values: DovetailValues) -> tuple[PinSpan, ...]:
+    """Griffes côté face extérieure : entre les queues et jusqu'aux bords."""
     edges = [0.0]
     for first, last in values.tails:
         edges += [first, last]
     edges.append(through.width)
-    return tuple((edges[i], edges[i + 1]) for i in range(0, len(edges), 2))
+    count = len(edges) // 2
+    return tuple(
+        PinSpan(edges[2 * i], edges[2 * i + 1], at_start=i == 0, at_end=i == count - 1)
+        for i in range(count)
+    )
 
 
-def _pin(
-    through: _Through, values: DovetailValues, span: tuple[float, float], overrun: float
-) -> Prism:
+def _pin(through: _Through, values: DovetailValues, span: PinSpan, overrun: float) -> Prism:
     """Griffe extrudée sur la profondeur de l'hôte (``overrun`` de part et d'autre pour un
     logement, et vers l'extérieur de la face extérieure), repère de l'invitée."""
     frame = through.square
@@ -318,8 +323,8 @@ def _pin(
     outward = -1.0 if through.outer_side < 0 else 1.0
     outer = 0.0 if through.outer_side < 0 else thickness
     inner = thickness if through.outer_side < 0 else 0.0
-    first, last = span
-    edge_first, edge_last = first == 0.0, last == through.width
+    first, last = span.first, span.last
+    edge_first, edge_last = span.at_start, span.at_end
 
     def point(across: float, level: float) -> Vec3:
         base = Vec3(0.0, 0.0, level).with_component(frame.width_axis, origin + across)

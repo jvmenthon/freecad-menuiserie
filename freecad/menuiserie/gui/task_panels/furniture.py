@@ -92,7 +92,7 @@ _REBIND_TIP: Final = QT_TRANSLATE_NOOP(
 )
 _HINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Pour déplacer, tourner ou dupliquer le meuble, rangez l'ensemble et ses pièces dans un "
+    "Pour déplacer, tourner ou dupliquer l'ensemble, rangez-le avec ses pièces dans un "
     "Std Part, puis utilisez App::Link.",
 )
 _USER_ROLE: Final = QtCore.Qt.ItemDataRole.UserRole

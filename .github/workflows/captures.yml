@@ -27,6 +27,7 @@ jobs:
     # Les PR venant d'un fork n'ont pas le droit d'écrire : pas de captures pour elles.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -46,7 +47,7 @@ jobs:
               - conda-forge
             channel_priority: strict
       - name: Serveur X virtuel
-        run: sudo apt-get install -y --no-install-recommends xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
       - name: Captures dans FreeCAD
         # Pas de « exit » explicite : dans ce shell de connexion (bash -l), il exécute
         # ~/.bash_logout, dont le code de retour remplace celui du script.
@@ -63,7 +64,9 @@ jobs:
           freecadcmd "$GITHUB_WORKSPACE/tests/gui/couper_notifications.py"
           export CAPTURES="$RUNNER_TEMP/captures"
           journal="$RUNNER_TEMP/freecad-captures.log"
-          timeout 300 xvfb-run -a -s "-screen 0 1600x1000x24" \
+          # Sous 26.3 la scène complète prend près de 5 minutes (4 min 47 s sur la PR #304) :
+          # délai porté à 10 minutes ; au-delà, le script écrit ses traces dans ERREUR (540 s).
+          timeout 600 xvfb-run -a -s "-screen 0 1600x1000x24" \
             freecad "$GITHUB_WORKSPACE/tools/captures_interface.py" > "$journal" 2>&1 || true
           if [ -f "$CAPTURES/ERREUR-PLANS" ]; then
             sed 's/^/::warning title=Plans::/' "$CAPTURES/ERREUR-PLANS"
@@ -89,11 +92,28 @@ jobs:
     needs: captures
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
-    # Aucune extraction du dépôt ni du code de la PR ici : seules les images de l'artefact sont lues.
+    # Un seul push à la fois sur la branche partagée « captures » (sinon rejet non fast-forward).
+    # Limite connue : avec ``cancel-in-progress: false`` GitHub ne garde qu'un run en attente par
+    # groupe et annule les autres en attente (trois PR simultanées : une publication peut être
+    # perdue, sans erreur). Les captures se régénèrent au push suivant de la PR ; le push lui-même
+    # est repris en boucle et idempotent. Le groupe de concurrence du workflow (par branche) peut
+    # aussi annuler ce job entre le push et le commentaire : même remède.
+    concurrency:
+      group: captures-publier
+      cancel-in-progress: false
+    # Le code de la PR n'est ni extrait ni exécuté ici : seules les images de l'artefact sont lues.
+    # Le dépôt extrait est celui de la branche par défaut (jamais la PR) ; actions/checkout
+    # enregistre le jeton lui-même (hors URL, sans masquage manuel).
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: branche-captures
+          fetch-depth: 1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: captures
@@ -105,13 +125,33 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           dossier="pr-$PR/${SHA:0:7}"
-          depot="$RUNNER_TEMP/branche-captures"
-          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git ls-remote --exit-code --heads "$url" captures > /dev/null; then
-            git clone --quiet --depth 1 --branch captures "$url" "$depot"
+          depot="$GITHUB_WORKSPACE/branche-captures"
+          # L'artefact vient d'une PR : seuls de vrais PNG de taille raisonnable sont publiés.
+          # Nom sûr (lettres minuscules, chiffres, tirets : ni espace, ni tiret initial, ni retour
+          # à la ligne) et au plus 50 Mio au total (la branche « captures » n'est jamais purgée).
+          nombre=0
+          total=0
+          for image in "$RUNNER_TEMP"/captures/*.png; do
+            [ -f "$image" ] && [ ! -L "$image" ] || { echo "::error::$image n'est pas un fichier"; exit 1; }
+            [[ $(basename "$image") =~ ^[a-z0-9][a-z0-9-]*\.png$ ]] \
+              || { echo "::error::nom de capture refusé : $image"; exit 1; }
+            taille=$(stat -c %s "$image")
+            [ "$taille" -le 5242880 ] || { echo "::error::$image dépasse 5 Mio"; exit 1; }
+            total=$((total + taille))
+            [ "$total" -le 52428800 ] || { echo "::error::captures : plus de 50 Mio au total"; exit 1; }
+            [ "$(head -c 8 "$image" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+              || { echo "::error::$image n'est pas un PNG"; exit 1; }
+            nombre=$((nombre + 1))
+          done
+          [ "$nombre" -ge 1 ] && [ "$nombre" -le 40 ] \
+            || { echo "::error::nombre de captures inattendu : $nombre"; exit 1; }
+          # Branche « captures » : reprise si elle existe, sinon créée vide (sans le code du dépôt).
+          if git -C "$depot" ls-remote --exit-code --heads origin captures > /dev/null; then
+            git -C "$depot" fetch --quiet --depth 1 origin captures
+            git -C "$depot" checkout --quiet -B captures FETCH_HEAD
           else
-            git init --quiet --initial-branch captures "$depot"
-            git -C "$depot" remote add origin "$url"
+            git -C "$depot" checkout --quiet --orphan captures
+            git -C "$depot" rm -rfq .
           fi
           mkdir -p "$depot/$dossier"
           cp "$RUNNER_TEMP"/captures/*.png "$depot/$dossier/"
@@ -119,7 +159,12 @@ jobs:
           git -C "$depot" -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "captures : PR #$PR, ${SHA:0:7}"
-          git -C "$depot" push --quiet origin captures
+          # Reprise si une autre publication a avancé la branche entre-temps.
+          for essai in 1 2 3; do
+            git -C "$depot" push --quiet origin captures && break
+            [ "$essai" -lt 3 ] || { echo "::error::push de la branche captures refusé"; exit 1; }
+            git -C "$depot" pull --quiet --rebase origin captures
+          done
           base="https://github.com/${GITHUB_REPOSITORY}/blob/captures/$dossier"
           corps="$RUNNER_TEMP/commentaire.md"
           {
@@ -162,7 +207,7 @@ jobs:
             echo "_Scène produite par \`tools/captures_interface.py\`, mise à jour à chaque push._"
           } > "$corps"
           existant=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- captures-interface -->")) | .id' | head -n 1)
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- captures-interface -->"))) | .id' | head -n 1)
           if [ -n "$existant" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existant" \
               -F body=@"$corps" > /dev/null

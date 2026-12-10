@@ -8,6 +8,7 @@ vrai."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -18,9 +19,9 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-machined = pytest.importorskip("freecad.menuiserie.features.machined_part")
-drag_joints = pytest.importorskip("freecad.menuiserie.features.drag_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+machined = importlib.import_module("freecad.menuiserie.features.machined_part")
+drag_joints = importlib.import_module("freecad.menuiserie.features.drag_joints")
 
 
 class Chooser:
