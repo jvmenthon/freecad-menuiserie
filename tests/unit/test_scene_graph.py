@@ -18,7 +18,7 @@ def camera() -> Iterator[types.SimpleNamespace]:
     pyside = types.ModuleType("PySide")
     pyside.QtCore = MagicMock()  # type: ignore[attr-defined]
     gui = MagicMock()
-    stubs: dict[str, Any] = {"PySide": pyside, "FreeCADGui": gui}
+    stubs: dict[str, Any] = {"PySide": pyside, "FreeCADGui": gui, "FreeCAD": MagicMock()}
     with imported_with_stubs("freecad.menuiserie.gui.camera", stubs) as module:
         yield types.SimpleNamespace(module=module, gui=gui)
 

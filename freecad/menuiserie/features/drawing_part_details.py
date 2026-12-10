@@ -17,6 +17,7 @@ from freecad.menuiserie.core.drawing import (
     machinings,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.features.drawing_tooling import tooling_notes
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint, plan_for, resolved_for
@@ -89,4 +90,5 @@ def part_details(blank: DocumentObject) -> tuple[list[Machining], list[NoteLine]
                 line = bevel_line(label, face, bevel.saw_angles())
                 if line is not None:
                     notes.append(line)
+    notes.extend(tooling_notes(blank, size_of(blank)))
     return machinings(items, size_of(blank)), notes

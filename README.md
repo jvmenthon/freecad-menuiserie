@@ -135,6 +135,91 @@ Pour un **Onglet**, dessinez les deux pièces à leur longueur hors tout (de poi
 longue), qui se chevauchent au coin : la coupe passe par le coin extérieur et le coin intérieur
 (45° pour deux largeurs égales) et le panneau affiche les angles de coupe.
 
+## Percer et découper une pièce
+
+Sélectionnez une ou plusieurs pièces de bois (brutes ou usinées), puis **Percer** (trou, trou lamé,
+trou fraisé) ou **Découper** (lumière à l'une des huit formes, encoche, découpe de bord, rainure
+arrêtée, coin), dans la barre d'outils et le menu *Usinages*. Un seul panneau règle le type, la
+forme (vignettes), les cotes, la face (Parement, Contre-parement, Chant 1 et 2, Bout 1 et 2), la
+position (du début, centre ou fin de la face, expressions permises), la profondeur ou
+« Débouchant » et la série (ligne, grille, préréglage système 32), avec un aperçu en direct dans
+la vue 3D ; une cote refusée s'affiche dans le panneau et grise **OK**. **OK** valide en une seule
+entrée d'annulation, **Annuler** ne change rien. Un double-clic sur un usinage rouvre son panneau.
+Le bouton ⌖ à côté d'une cote la fait **se référer à une autre pièce ou à un ensemble** : cliquez une
+face, une pièce (Alt + clic : l'ensemble qui la contient) ou sélectionnez un ensemble ; la position se
+mesure alors depuis le début, le milieu ou la fin de cette pièce (« = Étagère : milieu + 5 mm »), la
+longueur ou la largeur d'une forme prend sa taille plus un jeu (« = Montant : taille + 1 mm »), et
+l'usinage suit la pièce quand elle bouge ou change de taille. ✕ détache. Une pièce supprimée laisse
+la dernière valeur et un avertissement ; une pièce qui dépend de la pièce usinée est refusée.
+
+Un perçage ou une découpe d'une pièce seule (trou, trou lamé ou fraisé, lumière, encoche, rainure
+arrêtée, coin) est un objet **Usinage**, rangé sous la pièce usinée de sa pièce dans l'arbre ; une
+série (ligne, grille, système 32) reste un seul objet. La face se désigne par un code du repère de
+la pièce (`Face.Z_POS` : parement ; `Face.Y_POS` : chant ; `Face.X_POS` : bout) et la position par
+une cote ancrée au début, au centre ou à la fin de la face (« à 50 mm de la fin » reste à 50 mm
+quand la pièce s'allonge) ; un décalage accepte une expression FreeCAD. Profondeur 0 : débouchant.
+Un usinage impossible (entièrement hors de la pièce après un changement de cotes) est signalé dans
+la vue rapport et la pièce est calculée sans lui. Depuis un script : `api.make_drilling(piece,
+api.Drilling(...))` et `api.make_cutout(piece, api.Cutout(...))` (une transaction annulable chacun),
+`api.set_machining` et `api.remove_machining`.
+
+### Empreinte d'une pièce traversante
+
+Pour qu'un montant, un tube ou une traverse passe à travers une étagère, sélectionnez **la pièce à
+découper puis la ou les pièces traversantes** (ou la seule pièce à découper), puis **Empreinte**
+(rubrique *Usinages*). Le panneau a trois étapes numérotées : ① la pièce à découper, ② les pièces
+traversantes (avec une seule pièce sélectionnée, cliquez la pièce traversante dans la vue 3D ;
+Ctrl + clic en ajoute une autre, la pastille ✕ la retire), ③ les réglages : le **jeu** tout autour
+(0,5 mm par défaut) et la profondeur (**Débouchant**, ou une profondeur mesurée depuis la face du
+côté de la pièce traversante). Le trou prend la **forme réelle** de la pièce traversante, jeu compris (un
+montant de 45 x 45 donne un trou de 46 x 46 ; une pièce penchée, tournée, ronde ou profilée laisse
+son empreinte exacte, jamais sa boîte d'encombrement) ; il **suit** la pièce traversante quand
+elle bouge ou change de cotes, et elle n'est pas touchée. Deux pièces qui ne se touchent plus, ou une
+pièce traversante supprimée : un avertissement dans la vue rapport, jamais une erreur. Une pièce
+traversante qui dépend de la pièce découpée, ou la pièce découpée elle-même, est refusée. Le plan
+de la pièce écrit « empreinte de Montant gauche, jeu 0,5 » et le débit compte les empreintes. Depuis
+un script : `api.make_footprint(etagere, [montant], gap=0.5, depth=0)` et `api.set_footprint`.
+
+### Découper d'après une esquisse
+
+Dans **Découper**, la vignette **Esquisse** découpe le contour fermé d'une esquisse Sketcher posée
+sur une face de la pièce (rosace, forme libre). Trois façons de l'obtenir : choisir une esquisse
+du document dans la liste ; **Nouvelle esquisse sur cette face**, qui crée une esquisse rattachée à
+la face choisie de la pièce (brute), valide le panneau et l'ouvre pour la dessiner ; ou en poser une
+vous-même (Sketcher, rattachement à une face). Son plan doit être **parallèle à une face de la
+pièce** (à 1° près) : la face est déduite de l'endroit où se trouve l'esquisse, sinon un message
+l'explique. Tous les contours doivent être **fermés** ; un contour dans un autre est un **îlot** de
+matière. La profondeur se règle comme ailleurs (**Débouchant** ou une profondeur depuis la face).
+Les **cotes nommées** de l'esquisse (donnez un nom à une cote dans Sketcher) sont montrées dans le
+panneau et se règlent là ; la pièce suit l'esquisse quand on la modifie. Esquisse supprimée, vide,
+ouverte ou qui n'est plus parallèle à la face : un avertissement dans la vue rapport, la pièce est
+calculée sans cette découpe, jamais une erreur. Le plan de la pièce écrit « découpe d'après
+esquisse Rosace, prof. 10 (Parement) » et le débit compte « 1 découpe par esquisse ». Depuis un
+script : `api.make_sketch_cut(planche, esquisse, depth=10)`, `api.set_sketch_cut`,
+`api.sketch_datums` et `api.set_sketch_datum(decoupe, "largeur", 150)`, `api.new_sketch_on_face`.
+Limite : « Nouvelle esquisse » ne sert pas pour une pièce en bois de forme libre (posez l'esquisse
+vous-même sur sa face) ; une face oblique ou courbe d'une telle pièce n'est pas prise en charge.
+
+### Modifier le contour d'une pièce dans la vue 3D
+
+La commande **Contour** (rubrique « Usinages », avec la pièce sélectionnée) ouvre le panneau
+« Contour — Étagère 2 » (le nom de la pièce) : la pièce reçoit un contour à quatre coins (la pièce entière, rien n'est
+enlevé) dont chaque point est une poignée carrée dans la vue 3D, avec toutes les cotes du contour
+affichées. **Glissez un point** pour le déplacer dans la face (il s'aimante au millimètre, aux bords,
+au milieu et aux autres points), **double-cliquez sur une arête** pour y ajouter un point, **Suppr**
+retire le point actif, **Échap** annule le geste en cours. Le point actif (en orange) se règle aussi
+dans le panneau : « Le long (u) » et « En travers (v) » par une référence (Début, Milieu, Fin) et une
+valeur (« à 30 mm de la fin » reste vrai quand la pièce s'allonge), et un « Rayon » qui arrondit le
+sommet (arc). La matière **hors du contour** est enlevée sur toute l'épaisseur, **dans la boîte de la
+pièce seulement** : un tenon qui dépasse n'est jamais touché, et les points ne sortent pas de la
+pièce (pour l'agrandir, changez ses cotes ; le contour suit). Un contour qui se recoupe est refusé
+(message, dernière forme valide gardée). Sur le parement ou le contre-parement seulement. Le plan de
+la pièce écrit « contour à 5 points (Parement) » ; le débit garde la brute. Double-clic sur l'usinage
+Contour : le panneau revient. Depuis un script : `api.make_contour(planche, api.ContourCut(points))`
+(`ContourPoint` : cotes ancrées et rayon), `api.set_contour`, `api.machining_contour`.
+Limite : la cote d'un côté se saisit dans le panneau (un clic sur la cote dans la vue y donne le
+focus au champ du point) ; pas de poignée d'arête.
+
 ## Définir une distance
 
 Sélectionnez **deux éléments** (face, arête ou sommet) de **deux objets différents**, dans la vue

@@ -20,17 +20,20 @@ from functools import cached_property
 from itertools import combinations, pairwise
 from typing import Final
 
+from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
+    Axis,
     Box,
     RigidTransform,
     Solid,
     Vec3,
+    moved_axis,
 )
 from freecad.menuiserie.core.tolerances import SINGULAR_TOLERANCE
 from freecad.menuiserie.core.vectors import cross, dot, norm, unit
 
-__all__ = ["PlanSolid", "Plane", "Polyhedron", "SlantedCylinder", "clipped_box"]
+__all__ = ["Cone", "PlanSolid", "Plane", "Polyhedron", "SlantedCylinder", "clipped_box"]
 
 _MERGE_MM: Final = 1e-6  # sommets plus proches : un seul ; plan : « sur » ce plan
 MAX_PLANES: Final = 6  # plans de coupe d'un polyèdre (§ 4.9 de la spécification)
@@ -53,10 +56,63 @@ class SlantedCylinder:
         if self.radius <= 0 or self.height <= 0 or abs(norm(self.direction) - 1.0) > 1e-6:
             raise ValueError("cylindre : rayon, hauteur > 0 et direction unitaire attendus")
 
+    @property
+    def widest_radius(self) -> float:
+        """Le rayon (même interface que :attr:`Cone.widest_radius`)."""
+        return self.radius
+
     def moved(self, transform: RigidTransform) -> SlantedCylinder:
         """Même cylindre exprimé dans un autre repère (toute rotation)."""
         return SlantedCylinder(
             transform.apply(self.base), transform.rotate(self.direction), self.radius, self.height
+        )
+
+
+@dataclass(frozen=True)
+class Cone:
+    """Tronc de cône d'axe d'équerre (pointe de foret à 118°, fraisure) : base au centre d'une
+    face, axe signé, rayon à la base et rayon au sommet (≥ 0, pas tous deux nuls), hauteur > 0.
+
+    Un rayon au sommet nul donne un cône plein (pointe) ; il vit avec les autres solides d'un
+    plan d'usinage plutôt que dans :class:`~.geometry.Cylinder` pour ne pas toucher aux
+    consommateurs de ``Solid``.
+    """
+
+    base: Vec3
+    axis: Axis
+    base_radius: float
+    top_radius: float
+    height: float
+
+    def __post_init__(self) -> None:
+        values = (
+            self.base.x,
+            self.base.y,
+            self.base.z,
+            self.base_radius,
+            self.top_radius,
+            self.height,
+        )
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("cône : valeurs finies attendues")
+        if self.base_radius < 0 or self.top_radius < 0 or self.base_radius + self.top_radius <= 0:
+            raise ValueError("cône : rayons >= 0, pas tous deux nuls, attendus")
+        if self.height <= 0:
+            raise ValueError("cône : hauteur > 0 attendue")
+
+    @property
+    def widest_radius(self) -> float:
+        """Le plus grand des deux rayons (le diamètre d'un perçage conique)."""
+        return max(self.base_radius, self.top_radius)
+
+    def moved(self, transform: RigidTransform) -> Cone:
+        """Même cône exprimé dans un autre repère (rotation d'équerre)."""
+        return Cone(
+            transform.apply(self.base),
+            moved_axis(transform, self.axis),
+            self.base_radius,
+            self.top_radius,
+            self.height,
         )
 
 
@@ -274,5 +330,7 @@ def clipped_box(box: Box, frame: RigidTransform, planes: tuple[Plane, ...]) -> P
     return None if polyhedron.thickness() < CONTACT_TOLERANCE_MM else polyhedron
 
 
-PlanSolid = Solid | Polyhedron | SlantedCylinder
-"""Solide d'un plan d'usinage : forme d'équerre (boîte, cylindre, prisme) ou polyèdre en biais."""
+PlanSolid = Solid | Polyhedron | SlantedCylinder | Cone | Extrusion
+"""Solide d'un plan d'usinage : forme d'équerre (boîte, cylindre, cône, prisme), polyèdre en biais
+ou contour plan (segments et arcs) extrudé (:class:`~._extrusion.Extrusion`, découpes d'une
+pièce)."""

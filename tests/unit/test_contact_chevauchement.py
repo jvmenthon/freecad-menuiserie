@@ -156,3 +156,15 @@ def test_refus_traverse_qui_traverse_le_montant() -> None:
     through = block((400.0, 60.0, 22.0), (60.0, -50.0, 0.0), 90.0)
     with pytest.raises(JointError, match="se chevauchent"):
         TENON.plan(stile(), through, MortiseTenonParams())
+
+
+def test_planche_plus_large_que_la_barre_garde_sa_matiere_a_cote() -> None:
+    """Fichier de jv (2026-12-10) : planche de 800 x 200 x 22 dont le bout est traversé par une
+    barre de 59 mm de large. Seule la partie de la planche qui entre dans la barre est retirée
+    (59 mm), pas toute la largeur du bout (« une partie de A disparaît »)."""
+    planche = block((800.0, 200.0, 22.0), (0.0, 0.0, 0.0))
+    barre = placed((800.0, 59.0, 22.0), rotation_y(-90.0), (22.0, 0.0, -78.18))
+    plan = TENON.plan(barre, planche, MortiseTenonParams())
+    assert rounded(plan.guest_trims) == rounded((box((0, 0, 0), (22, 59, 22)),))
+    (tenon,) = plan.guest_additions
+    assert isinstance(tenon, Box) and tenon.hi(1) <= 59.0

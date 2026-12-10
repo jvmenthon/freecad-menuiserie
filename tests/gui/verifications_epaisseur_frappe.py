@@ -196,14 +196,14 @@ def verifier_saisies_successives_laisser() -> list[str]:
             return ["panneau de la pièce non ouvert"]
         w = encadre(form)
         problemes: list[str] = []
-        for texte, valeur in (("30", 30.0), ("24", 24.0)):
+        for texte, attendu in (("30", 30.0), ("24", 24.0)):
             taper(form.thicknessEdit, texte)
             problemes += [
                 *ecarts(f"{texte} : encadré affiché", w["thicknessConflict"].isHidden(), False),
                 *ecarts(
                     f"{texte} : laisser coché", widget(form, "conflict_as_typed").isChecked(), True
                 ),
-                *ecarts(f"{texte} : I suit", invitee.Placement.Base.z, valeur),
+                *ecarts(f"{texte} : I suit", invitee.Placement.Base.z, attendu),
                 *ecarts(f"{texte} : objets en erreur", invalides(doc), []),
             ]
         taper(form.thicknessEdit, "18")

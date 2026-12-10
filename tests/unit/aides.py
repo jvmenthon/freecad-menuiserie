@@ -112,3 +112,21 @@ def imported_names(path: Path) -> set[str]:
         if isinstance(node, ast.ImportFrom)
         for alias in node.names
     }
+
+
+def hard_coded_labels(path: Path) -> list[str]:
+    """Libellés français écrits en dur dans le module ``path`` : premier argument littéral d'un
+    ``setText``, ``setToolTip``, ``setWindowTitle`` ou ``addItem`` qui commence par une lettre
+    (chaque libellé d'un panneau passe par ``translated`` ou ``QT_TRANSLATE_NOOP``)."""
+    setters = {"setText", "setToolTip", "setWindowTitle", "addItem"}
+    return [
+        node.args[0].value
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in setters
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+        and node.args[0].value[:1].isalpha()
+    ]

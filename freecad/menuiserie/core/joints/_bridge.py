@@ -16,7 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 
-from freecad.menuiserie.core._polyhedron import PlanSolid, Polyhedron, SlantedCylinder
+from freecad.menuiserie.core._extrusion import Extrusion
+from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
 from freecad.menuiserie.core.contact import Contact, Overlap
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
@@ -67,7 +68,7 @@ class Bridge:
         return moved(solid, self.to_guest)
 
     def _carry(self, solid: PlanSolid) -> PlanSolid:
-        if isinstance(solid, Polyhedron | SlantedCylinder):
+        if isinstance(solid, Polyhedron | SlantedCylinder | Cone | Extrusion):
             return solid.moved(self.to_guest)
         return self.back(solid)
 
@@ -136,15 +137,25 @@ def _entry_faces(common: Box, guest: PlacedBlock) -> Iterator[Axis]:
             yield Axis.of(axis, -1)
 
 
+def _common(host: PlacedBlock, guest: PlacedBlock) -> Box | None:
+    """Partie commune des deux pièces dans le repère de l'invitée ; ``None`` sans chevauchement."""
+    relation = square_relation(host, guest)
+    if not isinstance(relation, Overlap):
+        return None
+    return moved_box(relation.common, relative_transform(host, guest).inverse())
+
+
 def entry_of(host: PlacedBlock, guest: PlacedBlock) -> tuple[Axis, float] | None:
     """Face de l'invitée par où elle entre dans l'hôte et profondeur de la partie qui y entre,
     quand les pièces se chevauchent : la face qui perd le moins de matière (bout d'une traverse
     dessinée hors tout). ``None`` si les pièces ne se chevauchent pas ou si aucune face ne ramène
     l'invitée au contact."""
-    relation = square_relation(host, guest)
-    if not isinstance(relation, Overlap):
-        return None
-    common = moved_box(relation.common, relative_transform(host, guest).inverse())
+    common = _common(host, guest)
+    return None if common is None else _entry(common, guest)
+
+
+def _entry(common: Box, guest: PlacedBlock) -> tuple[Axis, float] | None:
+    """Face d'entrée et profondeur d'après la partie commune ``common`` (repère de l'invitée)."""
     box = guest.local_box()
     faces = sorted(
         _entry_faces(common, guest),
@@ -158,12 +169,17 @@ def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
     perdant le moins de matière (:func:`entry_of`). Elle reste telle quelle si les pièces ne se
     chevauchent pas, ou si aucune face ne la ramène au contact : le calcul au contact donne alors
     son message."""
-    entry = entry_of(host, guest)
+    common = _common(host, guest)
+    if common is None:
+        return Bridge(guest)
+    entry = _entry(common, guest)
     if entry is None:
         return Bridge(guest)
     face, depth = entry
-    bridge, trim = _resized(guest, face, -depth)
-    return replace(bridge, trim=trim)
+    bridge, _ = _resized(guest, face, -depth)
+    # Seule la partie qui entre dans l'hôte est retirée : une invitée plus large que l'hôte garde
+    # sa matière à côté de lui (planche traversée par une barre plus étroite, jv 2026-12-10).
+    return replace(bridge, trim=common)
 
 
 def cut_plan(host_cut: PlanSolid, guest_cut: PlanSolid, bridge: Bridge) -> JointPlan:

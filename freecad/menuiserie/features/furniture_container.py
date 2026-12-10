@@ -32,7 +32,7 @@ from freecad.menuiserie.features.furniture import (
 )
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
-from freecad.menuiserie.features.machined_part import is_machined_part
+from freecad.menuiserie.features.machined_lookup import is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.shaped_sources import source_holder
 

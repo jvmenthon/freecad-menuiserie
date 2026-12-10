@@ -1,0 +1,353 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Poignées et cotes de la forme d'un perçage ou d'une découpe dans la vue 3D (retour de jv du
+2026-12-10, maquette D).
+
+Module réutilisable : il ne connaît de la forme que le contrôleur pur
+(:class:`~freecad.menuiserie.core.machining.ShapeEditor`) et ne dépend d'aucun panneau. Comme les
+poignées du contour (:mod:`~freecad.menuiserie.gui.contour_handles`, dont il reprend la projection
+:class:`~freecad.menuiserie.gui.face_handles.FacePort`), il **dessine** dans l'incrustation des
+poignées de l'atelier (boîte de la forme, poignée ✥ du centre, poignées des côtés, poignée ronde
+de rotation au bout d'une tige, quatre cotes de position, deux cotes de taille, une cote d'angle ;
+lignes, flèches et traits de rappel à la couleur de l'axe mesuré, comme l'étiquette, plus épais
+pour le bord de référence) et **écoute** les gestes par un filtre
+d'évènements de l'application : glisser le centre, un côté ou la poignée de rotation (Maj : au
+degré), Échap.
+
+Un clic sur une cote ouvre un **champ de saisie dans la vue**, posé sur la cote : Entrée applique
+la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm »), Échap ou la perte du focus ferme.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import math
+from collections.abc import Callable
+from typing import Any, Final
+
+import FreeCAD as App
+from PySide import QtCore, QtGui
+
+from freecad.menuiserie.core._extrusion import Point2
+from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.machining import (
+    HANDLE_PX,
+    Dimension,
+    DimKey,
+    Face,
+    PartSize,
+    ShapeEditor,
+    ShapeLayout,
+)
+from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
+from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
+from freecad.menuiserie.gui.drag.drawing import (
+    AXIS_COLORS,
+    Badge,
+    BadgeState,
+    Dots,
+    Drawing,
+    Stroke,
+)
+from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
+
+__all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
+
+NODE_NAME: Final = "MenuiserieShape"
+BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
+HANDLE_FILL: Final = (1.0, 1.0, 1.0)
+ROTATION_COLOR: Final = (0.12, 0.43, 0.70)  # tige et poignée de rotation : bleues (jv, 2026-12-10)
+LINE_WIDTH: Final = 1.6
+REFERENCE_WIDTH: Final = 3.0  # cote mesurée depuis son bord : plus épaisse
+ARROW_PX: Final = 10.0  # longueur d'une pointe de flèche de cote, à l'écran
+BOX_WIDTH: Final = 2.0
+CENTRE_PX: Final = HANDLE_PX + 7
+_MOUSE: Final = (  # un second clic rapide arrive en double-clic : traité comme un clic
+    QtCore.QEvent.MouseButtonPress,
+    QtCore.QEvent.MouseButtonDblClick,
+    QtCore.QEvent.MouseMove,
+    QtCore.QEvent.MouseButtonRelease,
+)
+
+
+def parse_length(text: str) -> float | None:
+    """Longueur tapée en mm (« 25 », « 25,5 », « 2.5 cm ») ; ``None`` si illisible."""
+    cleaned = text.strip().replace(",", ".")
+    if not cleaned:
+        return None
+    try:
+        value = float(cleaned)
+    except ValueError:
+        try:
+            value = float(App.Units.Quantity(cleaned).getValueAs("mm"))
+        except Exception:  # pylint: disable=broad-exception-caught  # erreur d'analyse FreeCAD
+            return None
+    return value if math.isfinite(value) else None
+
+
+def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
+    """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
+    lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
+    where = port.to_global(dimension.label)
+    u_axis, v_axis = port.axes
+    # l'angle tourne autour de la normale à la face : il en prend la couleur
+    axis = 3 - u_axis - v_axis if key is DimKey.ANGLE else port.axes[key.axis]
+    return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
+
+
+def _badge_name(key: DimKey, round_shape: bool) -> str:
+    """Nom court d'une cote : Ø pour le diamètre d'un rond, ∠ pour l'angle, rien sinon."""
+    if key is DimKey.ANGLE:
+        return "∠"
+    return "Ø" if key is DimKey.SIZE_U and round_shape else ""
+
+
+def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, Point2]:
+    """Pointe de flèche en ``tip``, ouverte vers ``back`` (points de la face)."""
+    du, dv = back[0] - tip[0], back[1] - tip[1]
+    length = math.hypot(du, dv)
+    reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
+    # bouts confondus ou non finis, vue dégénérée : pas de flèche
+    if not (length > 1e-9 and math.isfinite(reach + half)):
+        return tip, tip, tip
+    du, dv = du / length, dv / length
+    base = (tip[0] + du * reach, tip[1] + dv * reach)
+    return (
+        (base[0] - dv * half, base[1] + du * half),
+        tip,
+        (base[0] + dv * half, base[1] - du * half),
+    )
+
+
+def _dimension_lines(
+    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort
+) -> list[tuple[Point2, ...]]:
+    """Traits d'une cote (points de la face) : ligne, flèches aux deux bouts, traits de rappel
+    d'une cote de taille jusqu'à la forme, trait vers une étiquette écartée de sa ligne."""
+    lines: list[tuple[Point2, ...]] = [
+        (dim.start, dim.end),
+        _arrow(dim.start, dim.end, port),
+        _arrow(dim.end, dim.start, port),
+    ]
+    _low, (u1, v1) = layout.box
+    over = port.mm(ARROW_PX * 0.5)
+    if key is DimKey.SIZE_U:
+        lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
+    elif key is DimKey.SIZE_V:
+        lines += [((u1, v), (dim.start[0] + over, v)) for v in (dim.start[1], dim.end[1])]
+    if dim.at is not None:
+        lines.append((dim.middle, dim.at))
+    return lines
+
+
+def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...]:
+    """Cotes à la couleur de l'axe de la pièce qu'elles mesurent, comme leur étiquette (retour
+    de jv du 2026-12-10 : « ajoute les flèches et les traits de la même couleur ») ; celle
+    depuis le bord de laquelle la position se mesure est plus épaisse."""
+    groups: dict[tuple[int, bool], list[tuple[Vec3, ...]]] = {}
+    for key, dim in layout.dims:
+        if key is DimKey.ANGLE:
+            continue
+        axis = port.axes[key.axis]
+        group = groups.setdefault((axis, key in layout.references), [])
+        group += [
+            tuple(port.to_global(p) for p in line)
+            for line in _dimension_lines(key, dim, layout, port)
+        ]
+    return tuple(
+        Stroke(AXIS_COLORS[axis], REFERENCE_WIDTH if bold else LINE_WIDTH, tuple(lines))
+        for (axis, bold), lines in sorted(groups.items())
+    )
+
+
+def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
+    """Dessin de ``layout`` : boîte de la forme, cotes (:func:`_dimension_strokes`), textes des
+    cotes, poignée du centre et des côtés, tige de rotation."""
+    glob = port.to_global
+    (u0, v0), (u1, v1) = layout.box
+    outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
+    sides = tuple(glob(point) for _key, point in layout.sides)
+    stems = () if layout.stem is None else ((glob(layout.stem[0]), glob(layout.stem[1])),)
+    knobs = () if layout.stem is None else (glob(layout.stem[1]),)
+    return Drawing(
+        strokes=(
+            *_dimension_strokes(layout, port),
+            Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
+            Stroke(ROTATION_COLOR, BOX_WIDTH, stems),
+        ),
+        dots=(
+            Dots(BOX_COLOR, CENTRE_PX, (glob(layout.centre),)),
+            Dots(HANDLE_FILL, CENTRE_PX - 6, (glob(layout.centre),)),
+            Dots(BOX_COLOR, HANDLE_PX + 3, sides),
+            Dots(HANDLE_FILL, HANDLE_PX - 3, sides),
+            Dots(ROTATION_COLOR, CENTRE_PX, knobs),
+            Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
+        ),
+        badges=tuple(
+            _badge(key, dim, port, _badge_name(key, layout.diameter)) for key, dim in layout.dims
+        ),
+    )
+
+
+class _ValueField(QtGui.QLineEdit):  # type: ignore[misc]
+    """Champ de saisie d'une cote, posé dans la vue 3D : Entrée applique, Échap ou la perte du
+    focus ferme sans rien changer."""
+
+    def __init__(self, parent: QtGui.QWidget, apply: Callable[[str], None]) -> None:
+        super().__init__(parent)
+        self.setObjectName("shapeDimensionField")
+        self.setFixedWidth(96)
+        self._apply = apply
+        self.returnPressed.connect(self._entered)
+
+    def _entered(self) -> None:
+        self._apply(self.text())
+
+    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
+        """Échap ferme le champ sans rien changer."""
+        if event.key() == QtCore.Qt.Key_Escape:
+            self.close_field()
+            return
+        super().keyPressEvent(event)
+
+    def focusOutEvent(self, event: QtGui.QFocusEvent) -> None:
+        """Le focus part ailleurs : le champ se ferme."""
+        super().focusOutEvent(event)
+        QtCore.QTimer.singleShot(0, self.close_field)
+
+    def close_field(self) -> None:
+        """Champ masqué puis détruit (sans effet s'il l'est déjà)."""
+        with contextlib.suppress(RuntimeError):  # objet Qt déjà détruit
+            self.hide()
+            self.deleteLater()
+
+
+class ShapeHandles(FaceHandles):
+    """Poignées de la forme de ``host`` dans la vue 3D de son document tant qu'elles sont posées
+    (:meth:`start` … :meth:`stop`). ``editor`` rappelle :meth:`refresh` quand la forme change (le
+    panneau le branche sur ``editor.changed``) ; sa saisie de cote ouvre :meth:`ask`."""
+
+    def __init__(self, editor: ShapeEditor, host: DocumentObject, size: PartSize) -> None:
+        super().__init__(host, NODE_NAME)
+        self.editor = editor
+        self._size = size
+        self._field: _ValueField | None = None
+        self._pressed = False  # dernier clic gauche consommé par les poignées ou une cote
+        editor.edit = self.ask
+        editor.label_size = self._label_size
+
+    def stop(self) -> None:
+        """Retire le filtre, le champ de saisie et l'incrustation."""
+        self._pressed = False
+        self._close_field()
+        super().stop()
+
+    def _label_size(self, key: DimKey, text: str) -> tuple[float, float]:
+        """Taille à l'écran (pixels) de l'étiquette de la cote ``key`` : la mesure du dessin."""
+        scale = 1.0 if self._port is None else self._port.scale()
+        _name, width = badge_width_px(_badge_name(key, True), text, False)
+        return width * scale, BADGE_H_PX * scale
+
+    def port(self, view: Any) -> FacePort:
+        """Plan de la face usinée dans ``view``."""
+        return FacePort(view, self._host, self._size, Face(self.editor.values["Face"]))
+
+    def drawing(self, port: FacePort) -> Drawing:
+        """Forme, poignées et cotes d'après le contrôleur (rien sans forme)."""
+        layout = self.editor.layout(port)
+        return Drawing() if layout is None else shape_drawing(layout, port)
+
+    def cancel(self) -> None:
+        """Glissement en cours annulé."""
+        self._pressed = False
+        self.editor.escape()
+
+    # --- Saisie d'une cote ------------------------------------------------------------------
+
+    def ask(self, key: DimKey, value: float) -> None:
+        """Champ de saisie de la cote ``key`` posé sur elle dans la vue, prérempli de ``value``."""
+        view, port = self._view(), self._port
+        layout = None if port is None else self.editor.layout(port)
+        if view is None or port is None or layout is None:
+            return
+        dimension = dict(layout.dims).get(key)
+        if dimension is None:
+            return
+        middle = dimension.label
+        viewport = view.graphicsView().viewport()
+        ratio = viewport.devicePixelRatioF()
+        x, y = port.to_screen(middle)
+        self._close_field()
+        field = _ValueField(viewport, lambda text: self._typed(key, text))
+        field.setText(f"{value:g}")
+        left = int(x / ratio) - 48
+        top = int((round(viewport.height() * ratio) - 1 - y) / ratio) - 12
+        field.move(left, top)
+        field.show()
+        field.selectAll()
+        self._field = field
+        # focus donné après le relâchement du clic : la vue, qui prend le focus au premier clic
+        # après l'ouverture, fermait aussitôt le champ (retour de jv du 2026-12-10)
+        QtCore.QTimer.singleShot(0, self._focus_field)
+
+    def _focus_field(self) -> None:
+        field = self._field
+        if field is not None:
+            with contextlib.suppress(RuntimeError):  # déjà détruit
+                field.setFocus()
+
+    def _typed(self, key: DimKey, text: str) -> None:
+        try:
+            value = parse_length(text)
+            if value is not None:
+                self.editor.type_value(key, value)
+        finally:
+            self._close_field()
+
+    def _close_field(self) -> None:
+        field, self._field = self._field, None
+        if field is not None:
+            with contextlib.suppress(RuntimeError):  # déjà détruit
+                field.close_field()
+
+    # --- Évènements -------------------------------------------------------------------------
+
+    def handle(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste de la forme."""
+        kind = event.type()
+        if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+            return self._key(kind, event)
+        port = self._port
+        if kind not in _MOUSE or port is None or not is_viewport_3d(watched):
+            if kind == QtCore.QEvent.MouseButtonRelease:  # relâché ailleurs : rien n'est gardé
+                self._pressed = False
+            return False
+        return self._mouse(port, watched, event)
+
+    def _key(self, kind: QtCore.QEvent.Type, event: QtCore.QEvent) -> bool:
+        """Échap annule le geste en cours (et masque le raccourci tant qu'il dure)."""
+        if event.key() != QtCore.Qt.Key_Escape or not self.editor.dragging:
+            return False
+        if kind == QtCore.QEvent.KeyPress:
+            self.editor.escape()
+        return True
+
+    def _mouse(self, port: FacePort, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        """Évènement souris de la vue 3D : saisie, glissement ou relâchement d'une poignée."""
+        kind = event.type()
+        position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
+        pixel = view_point(watched, position.x(), position.y())
+        at = (float(pixel[0]), float(pixel[1]))
+        if kind == QtCore.QEvent.MouseMove:
+            fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré
+            return self.editor.move(port, at, fine)
+        if event.button() != QtCore.Qt.LeftButton:
+            return False
+        if kind == QtCore.QEvent.MouseButtonRelease:
+            pressed, self._pressed = self._pressed, False
+            return self.editor.release() or pressed  # relâchement d'un clic consommé : gardé
+        self._pressed = False  # un clic de navigation ne doit jamais garder son relâchement
+        if event.modifiers() & (QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier):
+            return False
+        self._pressed = self.editor.press(port, at)
+        return self._pressed

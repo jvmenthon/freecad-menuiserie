@@ -254,3 +254,18 @@ de répétitions m5) sont corrigés.
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | S7b | mineur | `.github/securite/*/requirements.txt` | Dépendances transitives de bandit et semgrep non épinglées par empreinte. | `pip-compile --generate-hashes` puis `--require-hashes` (exige le réseau). |
+
+## Forme d'usinage modifiable dans la vue 3D (PR #300, maquette D), 2026-12-10
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| fv1 | mineur | `gui/task_panels/machining_shape.py` | `explain` importé de `task_panels/contour` (couplage entre panneaux) ; `make_shape_tool` reçoit des tuples (`hooks`, `place`) ; alias `Values` redéfini. | `explain` dans un module partagé ; paramètres nommés ; alias exporté par `core.machining`. |
+| fv2 | mineur | `core/machining/_shape_editor.py` (`type_value`, `from_center`) | Valeur négative ou non finie ignorée sans message ; `from_center` modifiable hors de `set_from_center`. | Message « Valeur refusée » ; propriété en lecture seule. |
+| fv3 | mineur | `gui/task_panels/machining.py` | Caméra tournée deux fois à l'ouverture (`__init__` puis premier `on_values`) ; un geste redessine les poignées deux fois (`reset` puis `propose`). | Un seul appel ; une seule notification par geste. |
+| fv4 | mineur | `gui/face_handles.py` | Étapes de `FaceHandles` en `NotImplementedError` plutôt qu'en `abc.abstractmethod`. | `ABC` + `@abstractmethod`. |
+| fv5 | mineur | `core/machining/_shape_editor.py`, `gui/task_panels/edge_finish.py` | 398 lignes (limite 400) ; `edge_finish.py` à 418 sur main, mis dans la liste héritée. | Sortir `layout`/`_references` ; scinder `edge_finish.py`. |
+| fv6 | mineur | `gui/task_panels/machining_shape.py` | Infobulle de « Coter depuis le centre » chargée (cotation, poignées, saisie). | Garder la cotation ; mettre les gestes dans l'aide du panneau. |
+| fv7 | mineur | `core/machining/_label_spread.py` | Une étiquette glissée le long de sa ligne n'est pas bornée à la face ni à la vue : près d'un bord, elle peut sortir de l'écran. | Borner les places essayées à la vue (pixels) ou à la face. |
+| fv8 | mineur | `core/machining/_shape_editor.py` (`press`) | Le clic sur une étiquette passe avant les poignées : une étiquette large sur une petite forme pourrait couvrir une poignée (évitée par le placement, mais pas garantie). | Exclure de la zone de clic d'une étiquette les cercles des poignées. |
+| fv9 | mineur | `core/machining/_label_spread.py` | Sans place libre dans les 8 demi-pas, l'étiquette qui touche le moins est gardée : des superpositions restent possibles sur une face très encombrée. | Placer alors l'étiquette au-delà du bout de sa ligne. |
+| fv10 | mineur | `tests/unit/test_usinage_forme_double_clic.py` | Doublure `_Qt`, chargement avec stubs et fabrique de poignées redéfinis à côté de ceux de `test_usinage_forme_cotes_fleches.py`. | Les partager dans `tests/unit/aides_freecad.py`. |

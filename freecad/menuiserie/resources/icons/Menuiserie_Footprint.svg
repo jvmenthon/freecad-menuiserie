@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Empreinte : un montant traverse une étagère, passage à sa forme -->
+  <defs>
+    <linearGradient id="chene-z" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d7a3"/><stop offset="1" stop-color="#e5b26e"/></linearGradient>
+    <linearGradient id="chene-y" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9a160"/><stop offset="1" stop-color="#c4884a"/></linearGradient>
+    <linearGradient id="chene-x" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b57a3c"/><stop offset="1" stop-color="#99622b"/></linearGradient>
+    <linearGradient id="hetre-z" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe6c8"/><stop offset="1" stop-color="#f0c99b"/></linearGradient>
+    <linearGradient id="hetre-y" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8b98a"/><stop offset="1" stop-color="#d9a277"/></linearGradient>
+    <linearGradient id="hetre-x" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99068"/><stop offset="1" stop-color="#b07a52"/></linearGradient>
+  </defs>
+  <polygon points="26.04,51.72 26.04,37.96 32.40,41.63 32.40,55.39" fill="url(#hetre-y)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="38.75,51.72 32.40,55.39 32.40,41.63 38.75,37.96" fill="url(#hetre-x)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="26.04,37.96 32.40,34.29 38.75,37.96 32.40,41.63" fill="url(#hetre-z)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="3.00,29.25 25.25,16.40 61.00,37.05 38.75,49.89" fill="url(#chene-z)" stroke="#4e2f12" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="3.00,34.75 3.00,29.25 38.75,49.89 38.75,55.39" fill="url(#chene-y)" stroke="#4e2f12" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="61.00,42.55 38.75,55.39 38.75,49.89 61.00,37.05" fill="url(#chene-x)" stroke="#4e2f12" stroke-width="2" stroke-linejoin="round"/>
+  <polyline points="23.66,19.16 25.54,20.42 27.46,21.66 29.45,22.87 31.52,24.02 33.66,25.14 35.85,26.22 38.04,27.31 40.20,28.41 42.30,29.55 44.31,30.74 46.25,31.97 48.14,33.23 50.02,34.50 51.92,35.75 53.89,36.97 55.93,38.14" fill="none" stroke="#b8823f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="7.77,28.33 9.96,29.42 12.11,30.52 14.19,31.67 16.19,32.87 18.12,34.11 20.01,35.37 21.89,36.64 23.80,37.88 25.78,39.09 27.83,40.25 29.97,41.37 32.15,42.46 34.34,43.55 36.51,44.65 38.62,45.78 40.64,46.96" fill="none" stroke="#b8823f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="32.40,28.33 39.55,32.46 32.40,36.59 25.25,32.46" fill="#3b2410" stroke="#3b2410" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="26.04,32.46 26.04,12.28 32.40,15.94 32.40,36.13" fill="url(#hetre-y)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="38.75,32.46 32.40,36.13 32.40,15.94 38.75,12.28" fill="url(#hetre-x)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="26.04,12.28 32.40,8.61 38.75,12.28 32.40,15.94" fill="url(#hetre-z)" stroke="#5a3520" stroke-width="2" stroke-linejoin="round"/>
+  <polyline points="32.40,28.33 39.55,32.46 32.40,36.59 25.25,32.46 32.40,28.33" fill="none" stroke="#f57900" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -39,6 +39,12 @@ La brute ne change pas de cotes.
 Sans face possible (invitée entièrement dans l'hôte, ou qui le traverse de part en part), le
 refus « Les pièces se chevauchent » reste.
 
+**Révision du 2026-12-10** (fichier de jv « bug-empreinte et tenon » : une barre de 59 mm qui
+traverse le bout d'une planche de 200 mm faisait disparaître toute la largeur de la planche) : la
+partie retirée est la **partie commune** des deux pièces, ramenée dans le repère de l'invitée, et
+non plus toute la tranche de l'invitée sur la profondeur d'entrée. Une invitée plus large que
+l'hôte garde sa matière de part et d'autre (`trimmed` : `trim = common`).
+
 ## Conséquences
 
 - La pièce usinée d'une invitée dessinée hors tout est plus courte que sa brute. La liste de

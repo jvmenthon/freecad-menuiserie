@@ -54,8 +54,8 @@ def test_chaque_barre_porte_le_nom_d_atelier_et_son_theme() -> None:
         and node.args[0].value == "Workbench"  # type: ignore[attr-defined]
         and ast.literal_eval(node.args[1]).startswith("Menuiserie : ")
     ]
-    assert len(titles) == 8
-    assert len(set(titles)) == 8
+    assert len(titles) == 9  # dont « Menuiserie : Usinages » (PR #300)
+    assert len(set(titles)) == 9
 
 
 def test_icone_de_la_finition_des_chants_porte_le_nom_de_la_commande() -> None:
