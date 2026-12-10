@@ -104,6 +104,7 @@ _LABEL_ORDER: Final = (
     DimKey.BOTTOM,
     DimKey.TOP,
 )
+_LABEL_RANK: Final = {key: rank for rank, key in enumerate(_LABEL_ORDER)}
 
 
 @dataclass(frozen=True)
@@ -235,7 +236,7 @@ class ShapeEditor:
             )
         if screen is not None:  # étiquettes écartées : tailles et angle d'abord, puis positions
             handles = [box.centre, *(point for _key, point in sides), *(turn or ())]
-            ordered = sorted(dims, key=lambda item: _LABEL_ORDER.index(item[0]))
+            ordered = sorted(dims, key=lambda item: _LABEL_RANK[item[0]])
             dims = spread_dimensions(ordered, screen, self.label_size, handles)
         diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
         return ShapeLayout(

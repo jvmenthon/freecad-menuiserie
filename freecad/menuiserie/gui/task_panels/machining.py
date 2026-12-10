@@ -2,11 +2,12 @@
 """Panneau « Percer » et « Découper » (spécification « Découpes et perçages » § 7, ADR 0083,
 maquette A de jv) : un seul panneau, réglé par le mode, qui crée ou modifie des « Usinage ».
 
-Un usinage par pièce sélectionnée est créé (trou Ø 8 débouchant ou lumière 100 x 50 au centre
-du parement), puis modifié à chaque saisie ou geste dans la vue 3D (:mod:`machining_shape`) :
-l'aperçu est l'objet réel, dans la transaction de la commande ou de :func:`start_editing`.
-« OK » la valide en une entrée d'annulation, « Annuler » ne laisse rien ; un refus grise « OK ».
-Écriture par l'API ; expressions des cotes liées à l'usinage de la première pièce.
+Un usinage par pièce sélectionnée est créé à l'ouverture (trou Ø 8 débouchant ou lumière de
+100 x 50 au centre du parement), puis modifié à chaque saisie finie ou geste dans la vue 3D
+(:mod:`machining_shape`) : l'aperçu est l'objet réel, dans la transaction de la commande ou de
+:func:`start_editing`. « OK » la valide en une entrée d'annulation, « Annuler » ne laisse rien ;
+un refus s'affiche et grise « OK ». Toute écriture passe par l'API ; les expressions des champs
+de cote sont liées à l'usinage de la première pièce. Une forme qui change de face y est ramenée.
 """
 
 from __future__ import annotations
@@ -37,7 +38,6 @@ from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_drilling, read_values
 from freecad.menuiserie.features.part_machining_refs import (
-    MachiningReference,
     active_slots,
     check_reference_target,
     resolve_references,
@@ -54,7 +54,7 @@ from freecad.menuiserie.gui.task_panels.base import (
 )
 from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
-from freecad.menuiserie.gui.task_panels.machining_position import face_text
+from freecad.menuiserie.gui.task_panels.machining_position import piece_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_shape import make_shape_tool
 from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
@@ -318,7 +318,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         """Rubrique « Esquisse » remplie d'après l'usinage de la première pièce."""
         if self._sketching is None or self.closed:
             return
-        name = str(getattr(self._sketching.current(), "Name", ""))
+        sketch = self._sketching.current()
+        name = "" if sketch is None else str(sketch.Name)
         self.view.show_sketch(document_sketches(self.doc), name, self._sketching.datums())
 
     def _finish_with_sketch(self, name: str) -> None:
@@ -338,7 +339,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
             lost = resolve_references(found[0]).lost
             for slot in active_slots(found[0]):
                 reference = api.machining_reference(found[0], slot)
-                views[slot] = ReferenceView(_piece_text(reference), slot in lost)
+                views[slot] = ReferenceView(piece_text(reference), slot in lost)
         self.view.set_references(views, values)
 
     def _from_view(self, values: dict[str, Any]) -> None:
@@ -368,15 +369,6 @@ class MachiningTaskPanel(TransactionTaskPanel):
         if self._failed:
             return False
         return super().accept()
-
-
-def _piece_text(reference: MachiningReference | None) -> str:
-    """Nom de la pièce ou de l'ensemble référencé, avec sa face : « Étagère, Parement (Z+) » ;
-    vide si la pièce n'existe plus."""
-    if reference is None:
-        return ""
-    label = str(reference.target.Label)
-    return label if reference.face is None else f"{label}, {face_text(reference.face.value)}"
 
 
 def show_panel(mode: Mode, parts: Sequence[DocumentObject]) -> None:

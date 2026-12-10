@@ -9,7 +9,7 @@ Noms d'objets Qt pour les vérifications d'interface : ``face``, ``reference_U``
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from PySide import QtGui
 
@@ -37,7 +37,10 @@ from freecad.menuiserie.gui.task_panels.machining_reference import (
     reference_caption,
 )
 
-__all__ = ["PROPOSED_DEPTH_MM", "DepthBox", "PositionBox", "face_text"]
+if TYPE_CHECKING:
+    from freecad.menuiserie.features.part_machining_refs import MachiningReference
+
+__all__ = ["PROPOSED_DEPTH_MM", "DepthBox", "PositionBox", "face_text", "piece_text"]
 
 _POSITION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Position sur la face")
 _FACE_TIP: Final = QT_TRANSLATE_NOOP(
@@ -72,6 +75,15 @@ def face_text(face: str) -> str:
     """Nom d'une face avec son code du repère de la pièce : « Parement (Z+) »."""
     names = {member.value: translated(name) for member, name in FACE_NAMES.items()}
     return f"{names[face]} ({face.replace('-', _MINUS)})"
+
+
+def piece_text(reference: MachiningReference | None) -> str:
+    """Nom de la pièce ou de l'ensemble référencé, avec sa face : « Étagère, Parement (Z+) » ;
+    vide si la pièce n'existe plus."""
+    if reference is None:
+        return ""
+    label = str(reference.target.Label)
+    return label if reference.face is None else f"{label}, {face_text(reference.face.value)}"
 
 
 class PositionBox:
