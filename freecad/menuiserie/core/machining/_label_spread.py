@@ -16,9 +16,9 @@ from typing import Final, TypeVar
 
 from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.machining._contour_edit import Dimension
-from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, Screen
+from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
 
-__all__ = ["LabelSlot", "spread_dimensions", "spread_labels"]
+__all__ = ["LabelSlot", "default_label_size", "spread_dimensions", "spread_labels"]
 
 Key = TypeVar("Key", bound=Hashable)
 
@@ -38,6 +38,11 @@ class LabelSlot:
     at: Point2
     along: Point2
     size: Point2
+
+
+def default_label_size(_key: Hashable, _text: str) -> Point2:
+    """Taille d'étiquette par défaut (pixels), sans vue qui la mesure."""
+    return 2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1]
 
 
 def _rect(at: Point2, size: Point2) -> Rect:

@@ -110,3 +110,35 @@ def test_forme_passee_sur_un_chant_y_revient_et_y_tient() -> None:
 def test_forme_qui_tient_sur_sa_nouvelle_face_ne_change_pas() -> None:
     values = petite_lumiere(Face="Z-")
     assert fitted_on_face(values, SIZE) == values
+
+
+class Loin(Dessus):
+    """Même face vue de deux fois plus loin : les étiquettes s'écarteraient autrement."""
+
+    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
+        return at[0] / 2, at[1] / 2
+
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return pixel[0] * 2, pixel[1] * 2
+
+
+def test_clic_sur_l_etiquette_dessinee_meme_si_la_vue_a_bouge() -> None:
+    """Retour de jv : le clic sur une cote ne marchait pas avant d'avoir bougé la vue."""
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    ouvertes: list[DimKey] = []
+    edit.edit = lambda key, _value: ouvertes.append(key)
+    dessinee = edit.layout(Dessus())
+    assert dessinee is not None
+    key, dimension = next((k, d) for k, d in dessinee.dims if d.at is not None)
+    loin = Loin()
+    assert edit.press(loin, loin.to_screen(dimension.label))
+    assert ouvertes == [key]
+
+
+def test_disposition_dessinee_oubliee_quand_la_forme_change() -> None:
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.layout(Dessus())
+    edit.reset(petite_lumiere(UOffset=100.0))
+    layout = edit.layout()
+    assert layout is not None and layout.centre[0] == 500.0

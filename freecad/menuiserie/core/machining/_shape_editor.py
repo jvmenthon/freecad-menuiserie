@@ -36,12 +36,12 @@ from freecad.menuiserie.core.machining._contour_edit import (
     Dimension,
     dimension_text,
 )
-from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
+from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, Screen
 from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
-from freecad.menuiserie.core.machining._label_spread import spread_dimensions
+from freecad.menuiserie.core.machining._label_spread import default_label_size, spread_dimensions
 from freecad.menuiserie.core.machining._shape_box import (
     AXIS_PREFIX,
     MIN_SIZE_MM,
@@ -111,7 +111,7 @@ _LABEL_RANK: Final = {key: rank for rank, key in enumerate(_LABEL_ORDER)}
 class ShapeLayout:
     """Ce que les poignées dessinent : boîte de la forme, poignée du centre, poignées des côtés
     (vide si la taille ne se change pas), cotes de position, de taille et d'angle, la cote dont
-    la position se mesure (bleue ; les autres grises) et la tige de rotation (pied, poignée ;
+    la position se mesure (trait plus épais) et la tige de rotation (pied, poignée ;
     ``None`` si la forme ne tourne pas)."""
 
     box: tuple[Point2, Point2]
@@ -129,11 +129,6 @@ class _Drag:
     origin: Values  # valeurs au début du geste, rétablies par Échap
     grab: Point2  # écart entre le centre et le curseur à la saisie (mm)
     turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
-
-
-def _default_label_size(_key: DimKey, _text: str) -> Point2:
-    """Taille d'étiquette par défaut (pixels), sans vue qui la mesure."""
-    return 2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1]
 
 
 class ShapeEditor:
@@ -156,9 +151,11 @@ class ShapeEditor:
         self.changed: Callable[[], None] = lambda: None
         self.edit: Callable[[DimKey, float], None] = lambda _key, _value: None
         # taille à l'écran (pixels) de l'étiquette d'une cote, d'après sa clé et son texte
-        self.label_size: Callable[[DimKey, str], Point2] = _default_label_size
+        self.label_size: Callable[[DimKey, str], Point2] = default_label_size
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
+        # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
+        self._shown: tuple[Values, bool, ShapeLayout] | None = None
 
     # --- État -------------------------------------------------------------------------------
 
@@ -239,9 +236,19 @@ class ShapeEditor:
             ordered = sorted(dims, key=lambda item: _LABEL_RANK[item[0]])
             dims = spread_dimensions(ordered, screen, self.label_size, handles)
         diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
-        return ShapeLayout(
+        layout = ShapeLayout(
             ((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn, diameter
         )
+        if screen is not None:
+            self._shown = (dict(self.values), self.from_center, layout)
+        return layout
+
+    def _last_shown(self) -> ShapeLayout | None:
+        """Disposition calculée pour l'écran si la forme n'a pas changé depuis."""
+        if self._shown is None:
+            return None
+        values, from_center, layout = self._shown
+        return layout if values == self.values and from_center == self.from_center else None
 
     @staticmethod
     def _stem(box: ShapeBox, screen: Screen | None, pixels: float) -> tuple[Point2, Point2] | None:
@@ -311,7 +318,8 @@ class ShapeEditor:
     def press(self, screen: Screen, pixel: Point2) -> bool:
         """Bouton enfoncé : saisit le centre ou un côté sous le curseur, ou ouvre la saisie de la
         cote sous le curseur. Vrai si le clic est consommé (sinon il revient à la vue)."""
-        layout = self.layout(screen)
+        # les étiquettes se cliquent là où elles ont été dessinées, même si la vue a bougé depuis
+        layout = self._last_shown() or self.layout(screen)
         if layout is None:
             return False
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]

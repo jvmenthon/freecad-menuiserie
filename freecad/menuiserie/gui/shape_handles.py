@@ -7,8 +7,9 @@ Module réutilisable : il ne connaît de la forme que le contrôleur pur
 poignées du contour (:mod:`~freecad.menuiserie.gui.contour_handles`, dont il reprend la projection
 :class:`~freecad.menuiserie.gui.face_handles.FacePort`), il **dessine** dans l'incrustation des
 poignées de l'atelier (boîte de la forme, poignée ✥ du centre, poignées des côtés, poignée ronde
-de rotation au bout d'une tige, quatre cotes de position en bleu pour le bord de référence et en
-gris sinon, deux cotes de taille, une cote d'angle) et **écoute** les gestes par un filtre
+de rotation au bout d'une tige, quatre cotes de position, deux cotes de taille, une cote d'angle ;
+lignes, flèches et traits de rappel à la couleur de l'axe mesuré, comme l'étiquette, plus épais
+pour le bord de référence) et **écoute** les gestes par un filtre
 d'évènements de l'application : glisser le centre, un côté ou la poignée de rotation (Maj : au
 degré), Échap.
 
@@ -26,6 +27,7 @@ from typing import Any, Final
 import FreeCAD as App
 from PySide import QtCore, QtGui
 
+from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.machining import (
     HANDLE_PX,
     Dimension,
@@ -38,7 +40,14 @@ from freecad.menuiserie.core.machining import (
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
 from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
-from freecad.menuiserie.gui.drag.drawing import Badge, BadgeState, Dots, Drawing, Stroke
+from freecad.menuiserie.gui.drag.drawing import (
+    AXIS_COLORS,
+    Badge,
+    BadgeState,
+    Dots,
+    Drawing,
+    Stroke,
+)
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
@@ -46,10 +55,10 @@ __all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
 NODE_NAME: Final = "MenuiserieShape"
 BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
 HANDLE_FILL: Final = (1.0, 1.0, 1.0)
-REFERENCE_COLOR: Final = (0.12, 0.43, 0.70)  # cote mesurée depuis son bord : bleue
 ROTATION_COLOR: Final = (0.12, 0.43, 0.70)  # tige et poignée de rotation : bleues (jv, 2026-12-10)
-OTHER_COLOR: Final = (0.48, 0.54, 0.63)  # autres cotes : grises
 LINE_WIDTH: Final = 1.6
+REFERENCE_WIDTH: Final = 3.0  # cote mesurée depuis son bord : plus épaisse
+ARROW_PX: Final = 10.0  # longueur d'une pointe de flèche de cote, à l'écran
 BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
 _MOUSE: Final = (
@@ -91,26 +100,75 @@ def _badge_name(key: DimKey, round_shape: bool) -> str:
     return "Ø" if key is DimKey.SIZE_U and round_shape else ""
 
 
+def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, Point2]:
+    """Pointe de flèche en ``tip``, ouverte vers ``back`` (points de la face)."""
+    du, dv = back[0] - tip[0], back[1] - tip[1]
+    length = math.hypot(du, dv)
+    if length < 1e-9:
+        return tip, tip, tip
+    du, dv = du / length, dv / length
+    reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
+    base = (tip[0] + du * reach, tip[1] + dv * reach)
+    return (
+        (base[0] - dv * half, base[1] + du * half),
+        tip,
+        (base[0] + dv * half, base[1] - du * half),
+    )
+
+
+def _dimension_lines(
+    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort
+) -> list[tuple[Point2, ...]]:
+    """Traits d'une cote (points de la face) : ligne, flèches aux deux bouts, traits de rappel
+    d'une cote de taille jusqu'à la forme, trait vers une étiquette écartée de sa ligne."""
+    lines: list[tuple[Point2, ...]] = [
+        (dim.start, dim.end),
+        _arrow(dim.start, dim.end, port),
+        _arrow(dim.end, dim.start, port),
+    ]
+    _low, (u1, v1) = layout.box
+    over = port.mm(ARROW_PX * 0.5)
+    if key is DimKey.SIZE_U:
+        lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
+    elif key is DimKey.SIZE_V:
+        lines += [((u1, v), (dim.start[0] + over, v)) for v in (dim.start[1], dim.end[1])]
+    if dim.at is not None:
+        lines.append((dim.middle, dim.at))
+    return lines
+
+
+def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...]:
+    """Cotes à la couleur de l'axe de la pièce qu'elles mesurent, comme leur étiquette (retour
+    de jv du 2026-12-10 : « ajoute les flèches et les traits de la même couleur ») ; celle
+    depuis le bord de laquelle la position se mesure est plus épaisse."""
+    groups: dict[tuple[int, bool], list[tuple[Any, ...]]] = {}
+    for key, dim in layout.dims:
+        if key is DimKey.ANGLE:
+            continue
+        axis = port.axes[key.axis]
+        group = groups.setdefault((axis, key in layout.references), [])
+        group += [
+            tuple(port.to_global(p) for p in line)
+            for line in _dimension_lines(key, dim, layout, port)
+        ]
+    return tuple(
+        Stroke(AXIS_COLORS[axis], REFERENCE_WIDTH if bold else LINE_WIDTH, tuple(lines))
+        for (axis, bold), lines in sorted(groups.items())
+    )
+
+
 def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
-    """Dessin de ``layout`` : boîte de la forme, lignes de cote (bleues pour le bord de
-    référence), textes des cotes, poignée du centre et des côtés."""
+    """Dessin de ``layout`` : boîte de la forme, cotes (:func:`_dimension_strokes`), textes des
+    cotes, poignée du centre et des côtés, tige de rotation."""
     glob = port.to_global
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
-    lines = [(key, dim) for key, dim in layout.dims if key is not DimKey.ANGLE]
-    references = [
-        (glob(dim.start), glob(dim.end)) for key, dim in lines if key in layout.references
-    ]
-    others = [
-        (glob(dim.start), glob(dim.end)) for key, dim in lines if key not in layout.references
-    ]
     sides = tuple(glob(point) for _key, point in layout.sides)
     stems = () if layout.stem is None else ((glob(layout.stem[0]), glob(layout.stem[1])),)
     knobs = () if layout.stem is None else (glob(layout.stem[1]),)
     return Drawing(
         strokes=(
-            Stroke(OTHER_COLOR, LINE_WIDTH, tuple(others)),
-            Stroke(REFERENCE_COLOR, LINE_WIDTH, tuple(references)),
+            *_dimension_strokes(layout, port),
             Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
             Stroke(ROTATION_COLOR, BOX_WIDTH, stems),
         ),
@@ -171,6 +229,7 @@ class ShapeHandles(FaceHandles):
         self.editor = editor
         self._size = size
         self._field: _ValueField | None = None
+        self._pressed = False  # dernier clic gauche consommé par les poignées ou une cote
         editor.edit = self.ask
         editor.label_size = self._label_size
 
@@ -221,8 +280,16 @@ class ShapeHandles(FaceHandles):
         field.move(left, top)
         field.show()
         field.selectAll()
-        field.setFocus()
         self._field = field
+        # focus donné après le relâchement du clic : la vue, qui prend le focus au premier clic
+        # après l'ouverture, fermait aussitôt le champ (retour de jv du 2026-12-10)
+        QtCore.QTimer.singleShot(0, self._focus_field)
+
+    def _focus_field(self) -> None:
+        field = self._field
+        if field is not None:
+            with contextlib.suppress(RuntimeError):  # déjà détruit
+                field.setFocus()
 
     def _typed(self, key: DimKey, text: str) -> None:
         try:
@@ -270,7 +337,9 @@ class ShapeHandles(FaceHandles):
         if event.button() != QtCore.Qt.LeftButton:
             return False
         if kind == QtCore.QEvent.MouseButtonRelease:
-            return self.editor.release()
+            pressed, self._pressed = self._pressed, False
+            return self.editor.release() or pressed  # relâchement d'un clic consommé : gardé
         if event.modifiers() & (QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier):
             return False
-        return self.editor.press(port, at)
+        self._pressed = self.editor.press(port, at)
+        return self._pressed
