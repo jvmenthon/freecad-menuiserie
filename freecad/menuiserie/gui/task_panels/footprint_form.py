@@ -187,6 +187,7 @@ class FootprintForm:
             item = self._chips.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.setParent(None)  # sorti du panneau tout de suite (deleteLater est différé)
                 widget.deleteLater()
         for rank, name in enumerate(names):
             chip = self._chip(f"through_{rank}", f"{name} {_CROSS}", _THROUGH_CHIP)

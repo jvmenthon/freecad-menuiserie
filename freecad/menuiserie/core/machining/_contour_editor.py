@@ -178,6 +178,12 @@ class ContourEditor:
         self.changed()
         return True
 
+    def dismiss_message(self) -> None:
+        """Le dernier refus est oublié : la saisie qui suit redonne le contour valide affiché."""
+        if self.message:
+            self.message = ""
+            self.changed()
+
     # --- Gestes -----------------------------------------------------------------------------
 
     def _pixels(self, screen: Screen) -> list[Point2]:

@@ -112,6 +112,8 @@ class ContourTaskPanel(TransactionTaskPanel):
             cut = with_radius(cut, index, radius)
         if cut != editor.cut:
             editor.propose(cut)
+        else:  # retour à la forme valide affichée : le refus précédent n'a plus lieu d'être
+            editor.dismiss_message()
 
     # --- Affichage et fermeture ---------------------------------------------------------------
 

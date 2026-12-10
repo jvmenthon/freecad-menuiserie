@@ -280,6 +280,19 @@ def test_un_geste_qui_recoupe_le_contour_est_refuse_et_la_derniere_forme_gardee(
     assert edit.message == ""
 
 
+def test_oublier_le_refus_vide_le_message_et_previent_une_seule_fois() -> None:
+    edit, document, events = editor()
+    document.refuse = ValueError("document refusé")
+    edit.press(TopView(), pixel(500, 400))
+    edit.move(TopView(), pixel(450, 380))
+    assert edit.message == "document refusé"
+    events.clear()
+    edit.dismiss_message()
+    assert edit.message == "" and edit.cut == pentagon() and events == ["changed"]
+    edit.dismiss_message()  # rien à oublier : pas de nouvel évènement
+    assert events == ["changed"]
+
+
 def test_refus_du_document_garde_le_contour_et_le_dit() -> None:
     edit, document, _events = editor()
     document.refuse = ValueError("document refusé")

@@ -209,6 +209,8 @@ class Esquisse(Etapes):
         for esquisse in self.esquisses():
             self.doc.removeObject(esquisse.Name)
         self.doc.recompute()
+        # la vue rapport reçoit les messages par la boucle d'événements : on la laisse tourner
+        attendre(lambda: "est ignoré" in vue_rapport())
         self.assertIn("est ignoré", vue_rapport())
         self.assertAlmostEqual(self.enlevee(), 0.0, delta=0.1)
         self.assertNotIn("Invalid", usinage.State)
