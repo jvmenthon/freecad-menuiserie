@@ -49,6 +49,9 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 faulthandler.enable(sys.__stderr__ or sys.stderr)  # trace Python d'un plantage de FreeCAD
+# Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils avant le délai de 300 s
+# du workflow, puis sortie, pour que le journal dise où FreeCAD attendait.
+faulthandler.dump_traceback_later(240, exit=True, file=sys.__stderr__ or sys.stderr)
 
 QUADRILLE = "chene-quadrille"
 # (longueur, largeur, épaisseur, matériau, repère, position en mm) : un petit caisson.
