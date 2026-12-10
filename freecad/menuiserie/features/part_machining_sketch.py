@@ -24,6 +24,7 @@ from freecad.menuiserie.core.machining import (
     Face,
     PartSize,
     SketchCut,
+    check_sketch_geometries,
     face_of_plane,
     is_parallel_to,
     sketch_span,
@@ -159,11 +160,14 @@ def _contour(sketch: DocumentObject, host: DocumentObject) -> Any:
 def sketch_solid(machining: DocumentObject, size: PartSize, cut: SketchCut) -> NativeSolid:
     """Solide que la découpe ``cut`` de ``machining`` retire de sa pièce de cotes ``size`` : le
     contour de l'esquisse, extrudé dans le repère local. ``ValueError`` traduite si l'esquisse
-    manque, est vide, ouverte, n'est plus parallèle à la face ou si le contour est impossible."""
+    manque, est vide, ouverte, n'est plus parallèle à la face, compte plus de 500 géométries ou si
+    le contour est impossible."""
     host, sketch = machining.Part, sketch_of(machining)
     if sketch is None:
         raise ValueError(translated(_NO_SKETCH))
     params = {"label": quoted_value(sketch.Label), "face": cut.face.value}
+    with translated_errors():
+        check_sketch_geometries(len(getattr(sketch, "Geometry", ())))  # avant la booléenne
     shape = _contour(sketch, host)
     normal, origin = _plane(sketch, host)
     if not is_parallel_to(normal, cut.face):

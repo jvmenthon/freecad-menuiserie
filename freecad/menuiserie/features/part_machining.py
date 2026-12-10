@@ -47,6 +47,7 @@ from freecad.menuiserie.features.part_machining_footprint import (
     report_footprint,
     through_labels,
 )
+from freecad.menuiserie.features.part_machining_frames import part_size
 from freecad.menuiserie.features.part_machining_refs import (
     apply_references,
     has_references,
@@ -61,7 +62,6 @@ from freecad.menuiserie.features.part_machining_schema import (
 )
 from freecad.menuiserie.features.part_machining_sketch import sketch_label, sketch_solid
 from freecad.menuiserie.features.solids import MachiningSolid
-from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = [
     "LABEL",
@@ -196,9 +196,7 @@ def effective_values(obj: DocumentObject, size: PartSize | None = None) -> dict[
         part = obj.Part
         if part is None:
             return values
-        with translated_errors():
-            dimensions = dimensions_of(part)
-            size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
+        size = part_size(part)
     with translated_errors():
         return apply_references(obj, values, size)
 
@@ -223,18 +221,10 @@ def referenced_description(obj: DocumentObject, description: Description) -> Des
     part = obj.Part
     if part is None or not has_references(obj):
         return description
+    size = part_size(part)
     with translated_errors():
-        dimensions = dimensions_of(part)
-        size = PartSize(dimensions.length, dimensions.width, dimensions.thickness)
         values = {**read_values(obj), **values_from_description(description)}
         return description_from_values(apply_references(obj, values, size))
-
-
-def _part_size(part: DocumentObject) -> PartSize:
-    """Cotes de la pièce de bois ``part`` ; ``ValueError`` traduite si elles sont invalides."""
-    with translated_errors():
-        dimensions = dimensions_of(part)
-        return PartSize(dimensions.length, dimensions.width, dimensions.thickness)
 
 
 def _report_footprint(obj: DocumentObject) -> None:
@@ -242,7 +232,7 @@ def _report_footprint(obj: DocumentObject) -> None:
     avertit (jamais une erreur)."""
     description = description_of_machining(obj)
     if isinstance(description, Footprint):
-        report_footprint(obj, read_footprint(obj, _part_size(obj.Part), description))
+        report_footprint(obj, read_footprint(obj, part_size(obj.Part), description))
 
 
 def machining_solids(obj: DocumentObject) -> tuple[MachiningSolid, ...]:
@@ -253,7 +243,7 @@ def machining_solids(obj: DocumentObject) -> tuple[MachiningSolid, ...]:
     part = obj.Part
     if part is None:
         raise ValueError(translated(_NO_PART))
-    size = _part_size(part)
+    size = part_size(part)
     values = effective_values(obj, size)
     with translated_errors():
         description = description_from_values(values)

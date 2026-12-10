@@ -107,6 +107,7 @@ class CutoutCommand(MachiningCommand):
 
 
 def register() -> None:
-    """Enregistre les deux commandes auprès de FreeCAD."""
+    """Enregistre « Percer » et « Découper » auprès de FreeCAD (« Empreinte » et « Contour »
+    s'enregistrent dans leur propre module)."""
     Gui.addCommand(DRILL, DrillCommand())
     Gui.addCommand(CUTOUT, CutoutCommand())

@@ -28,6 +28,7 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_view import shown_object
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.machining_titles import FOOTPRINT_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_footprint
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
@@ -39,11 +40,10 @@ from freecad.menuiserie.gui.task_panels.base import (
 )
 from freecad.menuiserie.gui.task_panels.footprint_form import FootprintForm
 from freecad.menuiserie.gui.task_panels.footprint_pick import ThroughPicked, ThroughPicker
-from freecad.menuiserie.gui.task_panels.machining import EDIT_TRANSACTION
 
 __all__ = ["CREATE_TRANSACTION", "FootprintTaskPanel", "show_panel", "start_editing"]
 
-CREATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")
+CREATE_TRANSACTION: Final = FOOTPRINT_TITLE
 _NOT_PICKED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Ce n'est pas une pièce de bois : cliquez la pièce traversante (un ensemble ne convient pas).",
@@ -224,7 +224,7 @@ def start_editing(machining: DocumentObject) -> bool:
         return False
     return base.start_editing(
         machining.Document,
-        EDIT_TRANSACTION,
+        MODIFY_TITLE,
         partial(FootprintTaskPanel, (), machining),
         machining,
     )

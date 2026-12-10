@@ -23,13 +23,19 @@ from freecad.menuiserie.features.freecad_types import (
     DocumentObject,
     SyncingProxy,
     placement_expression,
-    proxy_is,
     restoring_or_undoing,
 )
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_cache import cached_machined_shape, machining_key
 from freecad.menuiserie.features.machined_links import globalize_joints
+from freecad.menuiserie.features.machined_lookup import (
+    NOT_A_PART,
+    blank_of,
+    blank_or_self,
+    is_machined_part,
+    machined_part_of,
+)
 from freecad.menuiserie.features.machined_part_schema import MODEL_VERSION, PROPERTIES
 from freecad.menuiserie.features.machined_plans import (
     JointFailedError,
@@ -54,6 +60,7 @@ from freecad.menuiserie.features.solids import ExtraTools
 __all__ = [
     "MachinedPart",
     "blank_of",
+    "blank_or_self",
     "create_machined_part",
     "ensure_machined_part",
     "has_tools",
@@ -72,10 +79,6 @@ NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièce usinée")
 _MACHINED_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "{label} (usinée)")
 _NO_BLANK: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Pièce usinée sans pièce de bois brute : sa pièce a été supprimée."
-)
-_NOT_A_PART: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie",
-    "« {label} » n'est ni une pièce de bois, ni une pièce en bois, ni une pièce usinée.",
 )
 _PLACEMENT_BOUND: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -101,7 +104,7 @@ class MachinedPart(SyncingProxy):
     l'utilisateur, et ``_syncing`` le libellé écrit par la brute (J6b) d'un renommage.
     """
 
-    TYPE: ClassVar[str] = "Menuiserie::MachinedPart"
+    TYPE: ClassVar[str] = "Menuiserie::MachinedPart"  # = machined_lookup.MACHINED_TYPE (testé)
     VERSION: ClassVar[int] = MODEL_VERSION
 
     def __init__(self, obj: DocumentObject) -> None:
@@ -276,38 +279,8 @@ def _checked_blank(obj: DocumentObject) -> DocumentObject:
     if blank is None:
         raise ValueError(translated(_NO_BLANK))
     if not is_timber(blank):
-        raise ValueError(translated(_NOT_A_PART, {"label": quoted_value(blank.Label)}))
+        raise ValueError(translated(NOT_A_PART, {"label": quoted_value(blank.Label)}))
     return blank
-
-
-def is_machined_part(obj: object) -> bool:
-    """Vrai si ``obj`` est une pièce usinée de l'atelier (faux pour un objet supprimé)."""
-    return proxy_is(obj, MachinedPart)
-
-
-def blank_of(obj: DocumentObject) -> DocumentObject:
-    """Brute d'une pièce : la pièce de bois elle-même, ou la ``Base`` d'une pièce usinée.
-    ``TypeError`` traduite pour tout autre objet."""
-    if is_timber(obj):
-        return obj
-    if is_machined_part(obj) and is_timber(obj.Base):
-        return obj.Base
-    raise TypeError(translated(_NOT_A_PART, {"label": quoted_value(getattr(obj, "Label", obj))}))
-
-
-def blank_or_self(obj: DocumentObject) -> DocumentObject:
-    """La ``Base`` de ``obj`` si c'est une pièce usinée qui en a une, sinon ``obj`` lui-même ;
-    jamais d'erreur (sélection de l'interface : tout objet)."""
-    base = getattr(obj, "Base", None) if is_machined_part(obj) else None
-    return obj if base is None else base
-
-
-def machined_part_of(blank: DocumentObject) -> DocumentObject | None:
-    """Pièce usinée de la brute ``blank`` (d'après ``blank.InList``), ``None`` s'il n'y en a pas."""
-    for parent in blank.InList:
-        if is_machined_part(parent) and parent.Base == blank:
-            return parent
-    return None
 
 
 def timber_blanks_around(part: DocumentObject) -> list[DocumentObject]:
@@ -342,7 +315,7 @@ def remove_machined_part(machined: DocumentObject) -> None:
     """Supprime une pièce usinée sans assemblage et réaffiche sa brute ; ``ValueError``
     traduite s'il lui reste des assemblages, ``TypeError`` si ce n'est pas une pièce usinée."""
     if not is_machined_part(machined):
-        raise TypeError(translated(_NOT_A_PART, {"label": quoted_value(machined.Label)}))
+        raise TypeError(translated(NOT_A_PART, {"label": quoted_value(machined.Label)}))
     refusal = removal_refusal(machined)
     if refusal is not None:
         raise ValueError(refusal)

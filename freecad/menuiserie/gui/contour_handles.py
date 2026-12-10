@@ -40,6 +40,7 @@ from freecad.menuiserie.core.machining import (
     face_frame,
     ray_plane_hit,
 )
+from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
 from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
 from freecad.menuiserie.gui.drag.overlay import Overlay
@@ -71,7 +72,7 @@ class FacePort:
     """Plan de la face du contour de la pièce ``host`` vu dans ``view`` : réalise l'interface
     :class:`~freecad.menuiserie.core.machining.Screen` du contrôleur."""
 
-    def __init__(self, view: Any, host: Any, size: PartSize, face: Any) -> None:
+    def __init__(self, view: Any, host: DocumentObject, size: PartSize, face: Any) -> None:
         self._port = ViewPort(view)
         self._placement = host.getGlobalPlacement()
         self._frame = face_frame(face)
@@ -167,7 +168,7 @@ class ContourHandles:
     (:meth:`start` … :meth:`stop`). ``editor`` rappelle :meth:`refresh` quand le contour change
     (le panneau le branche sur ``editor.changed``)."""
 
-    def __init__(self, editor: ContourEditor, host: Any) -> None:
+    def __init__(self, editor: ContourEditor, host: DocumentObject) -> None:
         self.editor = editor
         self._host = host
         self._overlay: Overlay | None = None
@@ -236,12 +237,11 @@ class ContourHandles:
         modifiers = event.modifiers() & (QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier)
         if event.button() != QtCore.Qt.LeftButton or (modifiers and kind != _RELEASE):
             return False
-        gestures = {
-            _RELEASE: lambda: editor.release(),
-            QtCore.QEvent.MouseButtonDblClick: lambda: editor.double_click(port, pixel),
-            QtCore.QEvent.MouseButtonPress: lambda: editor.press(port, pixel),
-        }
-        return gestures[kind]()
+        if kind == _RELEASE:
+            return editor.release()
+        if kind == QtCore.QEvent.MouseButtonDblClick:
+            return editor.double_click(port, pixel)
+        return editor.press(port, pixel)
 
     def _key(self, kind: QtCore.QEvent.Type, event: Event) -> bool:
         """Échap pendant un glissement l'annule ; Suppr retire le point actif (hors saisie dans

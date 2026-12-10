@@ -29,13 +29,13 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import templated_message
+from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
 from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
 from freecad.menuiserie.gui.task_panels.contour_form import ContourForm
-from freecad.menuiserie.gui.task_panels.machining import EDIT_TRANSACTION
 
 __all__ = ["CREATE_TRANSACTION", "ContourTaskPanel", "show_panel", "start_editing"]
 
@@ -139,7 +139,7 @@ def start_editing(machining: DocumentObject) -> bool:
         return False
     return base.start_editing(
         machining.Document,
-        EDIT_TRANSACTION,
+        MODIFY_TITLE,
         partial(ContourTaskPanel, machining.Part, machining),
         machining,
     )

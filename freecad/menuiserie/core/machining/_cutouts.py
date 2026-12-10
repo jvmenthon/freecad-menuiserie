@@ -53,7 +53,7 @@ def cutout_solids(part_size: PartSize, description: Cutout) -> tuple[Extrusion, 
     depth = 0.0 if strategy.through_only else description.depth
     if depth > through:
         raise MachiningError(
-            DEPTH_TOO_LARGE, {"depth": mm_text(depth), "through": mm_text(through)}
+            DEPTH_TOO_LARGE, {"depth": mm_text(depth, through), "through": mm_text(through)}
         )
     placed = strategy.contours(description, frame.extent(part_size))
     if not placed:

@@ -6,8 +6,8 @@ pièce (:class:`PartSize`) et la description d'un usinage (:class:`Drilling`, :c
 rend les solides du plan d'usinage (``PlanSolid`` : cylindres et cônes pour les perçages, contours
 plans extrudés pour les découpes, polyèdres pour l'empreinte de pièces traversantes) dans le
 repère local de la pièce (X = longueur, Y = largeur, Z = épaisseur). Il ne dépend que de
-``core/geometry``, ``core/_polyhedron``, ``core/_extrusion`` et ``core/i18n``, pour être
-réutilisable dans un autre atelier.
+``core/geometry``, ``core/_polyhedron``, ``core/_extrusion``, ``core/_validation`` et
+``core/i18n``, pour être réutilisable dans un autre atelier.
 
 C'est une façade : elle ré-exporte l'interface publique des sous-modules, sans logique.
 """
@@ -196,13 +196,16 @@ from freecad.menuiserie.core.machining._shapes import (
     shape_section,
 )
 from freecad.menuiserie.core.machining._sketch_cut import (
+    MAX_SKETCH_GEOMETRIES,
     PARALLEL_TOLERANCE_DEG,
     SKETCH_FAMILY,
     SKETCH_NOT_PARALLEL,
+    SKETCH_TOO_COMPLEX,
     DatumKind,
     SketchCut,
     SketchDatum,
     SketchSpan,
+    check_sketch_geometries,
     datum_kind,
     face_of_plane,
     is_parallel_to,
@@ -239,6 +242,7 @@ __all__ = [
     "MAX_SERIES_ELEMENTS",
     "MAX_SIDES",
     "MAX_SIZE_MM",
+    "MAX_SKETCH_GEOMETRIES",
     "MAX_THROUGH_PARTS",
     "MIN_ANGLE_DEG",
     "MIN_COUNTERSINK_DEG",
@@ -262,6 +266,7 @@ __all__ = [
     "SIZE_SLOTS",
     "SKETCH_FAMILY",
     "SKETCH_NOT_PARALLEL",
+    "SKETCH_TOO_COMPLEX",
     "SYSTEM32_DEPTH_MM",
     "SYSTEM32_DIAMETER_MM",
     "SYSTEM32_FIRST_MM",
@@ -321,6 +326,7 @@ __all__ = [
     "Vertex",
     "anchored_on",
     "check_contour",
+    "check_sketch_geometries",
     "check_through_count",
     "check_values",
     "contour_extents",

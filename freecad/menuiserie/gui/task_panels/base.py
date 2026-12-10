@@ -14,7 +14,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from typing import Any, Final, Protocol
-from weakref import WeakMethod
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -31,6 +30,7 @@ from freecad.menuiserie.gui.display_layers import DISPLAY, object_alive
 from freecad.menuiserie.gui.error_frames import release_last_error_frames
 from freecad.menuiserie.gui.task_panels import active
 from freecad.menuiserie.gui.task_panels.preview import PartsPreview
+from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 Widget = Any  # widgets Qt créés par FreeCAD, sans annotations de type
 
@@ -448,16 +448,7 @@ def weak_callback(callback: Callable[[], None]) -> Callable[[], None]:
     """``callback`` sans le garder en vie quand c'est une méthode : un groupe de lignes qui
     rappelle son panneau ne forme pas avec lui un cycle, que le ramasse-miettes ne romprait
     qu'à un moment imprévisible, en pleine destruction de widgets (SIGSEGV sous FreeCAD)."""
-    if not hasattr(callback, "__self__"):
-        return callback
-    target = WeakMethod(callback)
-
-    def call() -> None:
-        method = target()
-        if method is not None:
-            method()
-
-    return call
+    return weak_method(callback)
 
 
 def _close(doc: Document) -> None:

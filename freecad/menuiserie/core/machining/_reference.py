@@ -31,6 +31,8 @@ from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 
 __all__ = [
     "AXIS_TOLERANCE",
+    "MAX_BOUND_MM",
+    "MAX_CACHE_CHARS",
     "REFERENCE_DEFAULTS",
     "SIZE_SLOTS",
     "PlacedBox",
@@ -47,6 +49,8 @@ __all__ = [
 ]
 
 AXIS_TOLERANCE: Final = 0.99  # cosinus minimal d'une normale avec un axe local (≈ 8°)
+MAX_CACHE_CHARS: Final = 64 * 1024  # taille maximale du texte de ``ReferenceCache`` (64 Ko)
+MAX_BOUND_MM: Final = 1e6  # borne maximale, en valeur absolue, d'un intervalle gardé
 _MINUS: Final = chr(0x2212)  # signe moins typographique
 _FLAT_MM: Final = 1e-6  # étendue en deçà de laquelle une face référencée est vue de chant
 
@@ -251,7 +255,11 @@ def format_spans(spans: Mapping[Slot, Spans]) -> str:
 
 def parse_spans(text: str) -> dict[Slot, Spans]:
     """Intervalles lus dans ``text`` (:func:`format_spans`) ; un texte illisible ou une entrée
-    inconnue ou incomplète est ignoré, jamais une erreur (document abîmé ou plus récent)."""
+    inconnue ou incomplète est ignoré, jamais une erreur (document abîmé ou plus récent). Un texte
+    de plus de :data:`MAX_CACHE_CHARS` caractères est refusé avant d'être lu (``{}``) : le cache
+    ne dépasse jamais quelques centaines d'octets."""
+    if len(text) > MAX_CACHE_CHARS:
+        return {}
     try:
         raw = json.loads(text) if text else {}
     except ValueError:
@@ -266,10 +274,20 @@ def parse_spans(text: str) -> dict[Slot, Spans]:
     return found
 
 
+def _is_bound(value: object) -> bool:
+    """Vrai pour un nombre fini (pas un booléen) d'au plus :data:`MAX_BOUND_MM` en absolu."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and abs(value) <= MAX_BOUND_MM
+    )
+
+
 def _spans_from(bounds: object) -> Spans | None:
     if not isinstance(bounds, list) or len(bounds) != 4:
         return None
-    if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in bounds):
+    if not all(_is_bound(value) for value in bounds):
         return None
     ulo, uhi, vlo, vhi = (float(value) for value in bounds)
     if ulo > uhi or vlo > vhi:

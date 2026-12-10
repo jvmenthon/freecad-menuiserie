@@ -161,10 +161,30 @@ class MachiningError(TemplatedError):
     """Usinage impossible ; message = gabarit français (``QT_TRANSLATE_NOOP``) rempli."""
 
 
-def mm_text(value: float) -> str:
-    """Cote en mm pour un message : sans zéros inutiles (``8``, ``12.5``)."""
-    text = f"{value:.4g}"
-    return f"{value:.0f}" if "e" in text and abs(value) < 1e15 else text
+_DECIMALS: Final = (4, 6, 9)  # décimales essayées, de la plus courte à la plus fine
+_PLAIN_LIMIT: Final = 1e15
+
+
+def _plain(value: float, decimals: int) -> str:
+    """``value`` à ``decimals`` décimales, sans zéros inutiles."""
+    text = f"{value:.{decimals}f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def mm_text(value: float, against: float | None = None) -> str:
+    """Cote en mm pour un message : sans zéros inutiles (``8``, ``12.5``), jusqu'à 4 décimales.
+
+    ``against`` : la borne que ``value`` dépasse. Si les deux s'écrivent pareil à 4 décimales
+    (``200.0001`` et ``200`` ne se distinguent plus à 2), les décimales sont ajoutées jusqu'à ce
+    qu'ils diffèrent, pour que le message ne se contredise pas (« 200 mm ne peut pas dépasser
+    200 mm »)."""
+    if not math.isfinite(value) or abs(value) >= _PLAIN_LIMIT:
+        return f"{value:.4g}"
+    for decimals in _DECIMALS:
+        text = _plain(value, decimals)
+        if against is None or text != _plain(against, decimals):
+            return text
+    return text
 
 
 def require_finite(*values: float) -> None:

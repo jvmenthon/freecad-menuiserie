@@ -3,6 +3,35 @@
 perçages », ADR 0083).
 
 Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
+
+Perçages et découpes d'une pièce : un objet « Usinage » par perçage ou découpe, série comprise,
+rangé sous la pièce usinée ; les cotes sont ancrées au début, au centre ou à la fin de la face
+(codes du repère local de la pièce : ``Face.Z_POS`` est le parement) ::
+
+    from freecad.menuiserie.api import (
+        Anchor, Anchored, Cutout, Drilling, Face, HoleParams, Series, SeriesKind, Spacing,
+        make_cutout, make_drilling, system32,
+    )
+
+    percage = make_drilling(
+        planche,
+        Drilling(
+            face=Face.Z_POS,
+            u=Anchored(Anchor.START, 50.0),
+            params=HoleParams(diameter=8.0, depth=12.0),
+            series=Series(SeriesKind.LINE, u=Spacing(count=4, step=64.0)),
+        ),
+    )
+    make_drilling(planche, system32(Face.Y_POS, count=8))  # ligne système 32
+    lumiere = make_cutout(planche, Cutout())  # lumière 100 x 50 débouchante, centrée
+
+Empreinte d'une ou de plusieurs pièces traversantes (jeu 0,5 mm tout autour par défaut, profondeur
+0 : débouchant) ; elle suit les pièces traversantes, qui ne sont pas touchées ::
+
+    from freecad.menuiserie.api import make_footprint, set_footprint
+
+    empreinte = make_footprint(etagere, [montant_gauche], gap=0.5)
+    set_footprint(empreinte, through_parts=[montant_gauche, montant_droit], gap=1.0)
 """
 
 from __future__ import annotations
@@ -25,7 +54,13 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.machined_part import machined_part_of
+from freecad.menuiserie.features.machined_lookup import machined_part_of
+from freecad.menuiserie.features.machining_titles import (
+    CUT_TITLE,
+    DRILL_TITLE,
+    FOOTPRINT_TITLE,
+    MODIFY_TITLE,
+)
 from freecad.menuiserie.features.part_machining import is_footprint
 from freecad.menuiserie.features.part_machining_create import (
     check_creation,
@@ -58,6 +93,7 @@ __all__ = [
     "machining_reference",
     "machinings_of",
     "make_cutout",
+    "make_described",
     "make_drilling",
     "make_footprint",
     "remove_machining",
@@ -68,10 +104,6 @@ __all__ = [
     "through_parts",
 ]
 
-_DRILL_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Percer")
-_CUT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Découper")
-_EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
-_FOOTPRINT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")
 _NOT_A_FOOTPRINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {label} » n'est pas une empreinte : set_footprint ne règle que les empreintes."
 )
@@ -102,7 +134,7 @@ def make_drilling(
     chosen = Drilling() if drilling is None else drilling
     if not isinstance(chosen, Drilling):
         raise TypeError(translated(_NOT_A_DRILLING, {"type": type(chosen).__name__}))
-    return make_described(part, chosen, _DRILL_TRANSACTION, transaction)
+    return make_described(part, chosen, DRILL_TITLE, transaction)
 
 
 def make_cutout(
@@ -116,7 +148,7 @@ def make_cutout(
     chosen = Cutout() if cutout is None else cutout
     if not isinstance(chosen, Cutout):
         raise TypeError(translated(_NOT_A_CUTOUT, {"type": type(chosen).__name__}))
-    return make_described(part, chosen, _CUT_TRANSACTION, transaction)
+    return make_described(part, chosen, CUT_TITLE, transaction)
 
 
 def make_footprint(
@@ -146,7 +178,7 @@ def make_footprint(
     face = suggested_face(part, blanks[0])
     description = Footprint(face, depth, gap)
     doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
-    with undoable(doc, _FOOTPRINT_TRANSACTION, own=transaction):
+    with undoable(doc, FOOTPRINT_TITLE, own=transaction):
         machining = create_machining(part, description)
         machining.Label = translated(FOOTPRINT_LABEL)
         set_through_parts(machining, blanks)
@@ -182,7 +214,7 @@ def set_footprint(
     if blanks is not None and blanks != current:
         values = Footprint(suggested_face(machining.Part, blanks[0]), values.depth, values.gap)
     check_update(machining, values)  # refus avant d'ouvrir la transaction
-    with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         update_machining(machining, values)
         if blanks is not None:
             set_through_parts(machining, blanks)
@@ -197,6 +229,8 @@ def through_parts(machining: DocumentObject) -> list[DocumentObject]:
 def make_described(
     part: DocumentObject, description: Description, title: str, transaction: bool
 ) -> DocumentObject:
+    """Usinage ``description`` de la pièce ``part`` créé dans une transaction ``title`` (celle de
+    l'appelant avec ``transaction=False``) ; les refus précèdent toute écriture."""
     doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
     with undoable(doc, title, own=transaction):
         machining = create_machining(part, description)
@@ -211,7 +245,7 @@ def set_machining(
     document. Mêmes refus et même transaction que :func:`make_drilling` (« Modifier l'usinage »),
     avant toute écriture."""
     check_update(machining, description)  # refus avant d'ouvrir la transaction
-    with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         update_machining(machining, description)
 
 

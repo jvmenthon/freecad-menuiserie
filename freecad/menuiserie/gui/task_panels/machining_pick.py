@@ -25,7 +25,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_container import carried_furniture
 from freecad.menuiserie.features.furniture_drag_state import furniture_placement
-from freecad.menuiserie.features.machined_part import is_machined_part
+from freecad.menuiserie.features.machined_lookup import is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.gui.pick_edge import resolve_element
 from freecad.menuiserie.gui.selection_picker import SelectionPicker

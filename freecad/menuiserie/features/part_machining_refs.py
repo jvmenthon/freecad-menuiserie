@@ -12,8 +12,6 @@ Une référence perdue (pièce ou ensemble supprimé, face inconnue, cotes inval
 dernière valeur (``ReferenceCache``) et avertit dans la vue rapport, sans bloquer le recalcul.
 Un emplacement est « actif » s'il a un lien ou une valeur gardée : un lien vide sans valeur gardée
 est un emplacement jamais posé (ou retiré).
-
-Les modules de pièce et d'ensemble sont importés à l'appel : ils lisent eux-mêmes les usinages.
 """
 
 from __future__ import annotations
@@ -36,8 +34,13 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
+from freecad.menuiserie.features.furniture import is_furniture
+from freecad.menuiserie.features.furniture_drag_state import furniture_box, furniture_placement
 from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.machined_lookup import blank_or_self, machined_part_of
+from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.solids import rigid_transform
+from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = [
     "MachiningReference",
@@ -81,6 +84,9 @@ _DELETED: Final = QT_TRANSLATE_NOOP("Menuiserie", "la pièce ou l'ensemble n'exi
 _UNKNOWN_FACE: Final = QT_TRANSLATE_NOOP("Menuiserie", "face inconnue « {face} »")
 _BAD_SIZE: Final = QT_TRANSLATE_NOOP("Menuiserie", "ses cotes sont invalides")
 _LOOP: Final = QT_TRANSLATE_NOOP("Menuiserie", "elle ferait une boucle")
+_FOREIGN: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "la pièce ou l'ensemble est dans un autre document"
+)
 _NO_PART: Final = QT_TRANSLATE_NOOP("Menuiserie", "la pièce usinée n'existe plus")
 _LOST: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -164,25 +170,9 @@ def reference_of(obj: DocumentObject, slot: Slot) -> MachiningReference | None:
 # --- Lecture du document -----------------------------------------------------------------------
 
 
-def _blank(target: DocumentObject) -> DocumentObject:
-    """Pièce brute de ``target`` si c'est une pièce usinée, ``target`` sinon : un usinage ne lit
-    jamais une pièce usinée."""
-    from freecad.menuiserie.features.machined_part import is_machined_part
-
-    return target.Base if is_machined_part(target) else target
-
-
 def _target_box(target: DocumentObject) -> PlacedBox:
     """Boîte et placement global de ``target`` (pièce : ses cotes ; ensemble : ses cotes et son
     ``Origin``, au ``Placement`` de son Std Part) ; ``_LostError`` si elle est illisible."""
-    from freecad.menuiserie.features.furniture import is_furniture
-    from freecad.menuiserie.features.furniture_drag_state import (
-        furniture_box,
-        furniture_placement,
-    )
-    from freecad.menuiserie.features.shaped_part import is_timber
-    from freecad.menuiserie.features.wood_part_record import dimensions_of
-
     try:
         if is_furniture(target):
             return PlacedBox(furniture_box(target), rigid_transform(furniture_placement(target)))
@@ -200,8 +190,6 @@ def forms_loop(
 ) -> bool:
     """Vrai si ``target`` dépend de la pièce usinée de ``blank`` ou de l'usinage ``machining``
     (expression, lien) : s'y référer, ou le faire traverser, ferait une boucle."""
-    from freecad.menuiserie.features.machined_part import machined_part_of
-
     machined = None if blank is None else machined_part_of(blank)
     names = {item.Name for item in (machining, machined) if item is not None}
     return any(item.Name in names for item in target.OutListRecursive)
@@ -224,7 +212,9 @@ def _spans(
     blank = machining.Part
     if blank is None:
         raise _LostError(translated(_NO_PART))
-    target = _blank(target)
+    target = blank_or_self(target)
+    if target.Document != machining.Document:  # symétrique de check_reference_target
+        raise _LostError(translated(_FOREIGN))
     if target == blank or _forms_loop(target, machining):
         raise _LostError(translated(_LOOP))
     face = None
@@ -299,10 +289,7 @@ def check_reference_target(machining: DocumentObject, target: DocumentObject) ->
     brute). ``TypeError`` traduite si ce n'est ni une pièce de bois ni un ensemble ; ``ValueError``
     traduite si c'est la pièce usinée elle-même, une pièce d'un autre document ou une pièce qui
     dépend de la pièce usinée ou de l'usinage (boucle)."""
-    from freecad.menuiserie.features.furniture import is_furniture
-    from freecad.menuiserie.features.shaped_part import is_timber
-
-    blank = _blank(target)
+    blank = blank_or_self(target)
     label = quoted_value(getattr(blank, "Label", blank))
     if not (is_timber(blank) or is_furniture(blank)):
         raise TypeError(translated(_NOT_REFERABLE, {"label": label}))

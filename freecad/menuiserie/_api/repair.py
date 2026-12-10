@@ -2,6 +2,15 @@
 """Réparation des assemblages de la façade publique (ADR 0074, lot RA-c).
 
 Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
+
+Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
+
+    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
+
+    bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
+    bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
+    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
+    repair_joints(apply=True, skipped=laissees)
 """
 
 from __future__ import annotations

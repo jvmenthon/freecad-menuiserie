@@ -62,7 +62,7 @@ def test_aucune_icone_nouvelle_celle_de_decouper() -> None:
     assert 'ICON = "Menuiserie_Cutout.svg"' in COMMANDS.read_text(encoding="utf-8")
     assert (ICONS_DIR / "Menuiserie_Cutout.svg").is_file()
     source = (GUI / "view_providers" / "part_machining.py").read_text(encoding="utf-8")
-    assert "is_contour_family" in source and "CUT_ICON" in source
+    assert "CUT_ICON" in source  # contour compris
 
 
 def test_double_clic_sur_le_contour_ouvre_son_panneau() -> None:

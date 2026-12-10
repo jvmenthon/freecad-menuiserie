@@ -447,7 +447,9 @@ de plus, de famille **Contour**, posé sur une grande face (`Z+` par défaut) :
 
 - **Objet `PartMachining`** (`Part::FeaturePython`, type `Menuiserie::PartMachining`, nom affiché
   « Usinage »), un par usinage (série comprise), lié à une pièce **brute** (`Part`). Forme vide ;
-  `execute()` ne vérifie que ses bornes.
+  `execute()` ne vérifie que ses bornes ; il écrit seulement, si leur texte change, les dernières
+  valeurs lues de ses références (`ReferenceCache`, exception documentée dans l'ADR 0083).
+  `Version` = 5 (v2 références, v3 empreinte, v4 esquisse, v5 contour).
 - **`MachinedPart.Machinings`** : nouvelle liste en lecture seule ; `MachinedPart` passe en
   `Version` 3 (liste vide à la migration).
 - **Graphe** sans cycle : brute, pièces référencées et esquisse éventuelle → usinage → pièce
@@ -529,8 +531,8 @@ sont proposées à jv avant tout code d'interface.
 ## 10. Contraintes et persistance
 
 - Chemins figés : `freecad.menuiserie.features.part_machining.PartMachining` et le view provider
-  correspondant ; proxy sans état ; `Version` = 4 (références v2, § 5 bis ; empreinte v3 ; esquisse v4, § 4.5) ; noms des
-  propriétés jamais renommés.
+  correspondant ; proxy sans état ; `Version` = 5 (références v2, § 5 bis ; empreinte v3 ; esquisse v4, § 4.5 ;
+  contour v5, § 5 ter) ; noms des propriétés jamais renommés.
 - Bornes : 500 usinages par pièce, 1 000 éléments par série (temps de calcul des booléennes),
   diamètre ≥ 1 mm et ≤ 200 mm (trou, lamage, fraisure, y compris la valeur par défaut
   résolue), décalages, marges et pas ≤ 10 000 mm, écart minimal de 0,1 mm entre fraisure et

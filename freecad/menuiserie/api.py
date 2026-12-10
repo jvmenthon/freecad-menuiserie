@@ -64,43 +64,9 @@ faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
     )
     make_repeat([barreau], params, stops={RepeatAxis.X: Stop(montant, "Face3")})
 
-Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
-
-    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
-
-    bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
-    bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
-    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
-    repair_joints(apply=True, skipped=laissees)
-
-Perçages et découpes d'une pièce (ADR 0083) : un objet « Usinage » par perçage ou découpe, série
-comprise, rangé sous la pièce usinée ; les cotes sont ancrées au début, au centre ou à la fin de la
-face (codes du repère local de la pièce : ``Face.Z_POS`` est le parement) ::
-
-    from freecad.menuiserie.api import (
-        Anchor, Anchored, Cutout, Drilling, Face, HoleParams, Series, SeriesKind, Spacing,
-        make_cutout, make_drilling, system32,
-    )
-
-    percage = make_drilling(
-        planche,
-        Drilling(
-            face=Face.Z_POS,
-            u=Anchored(Anchor.START, 50.0),
-            params=HoleParams(diameter=8.0, depth=12.0),
-            series=Series(SeriesKind.LINE, u=Spacing(count=4, step=64.0)),
-        ),
-    )
-    make_drilling(planche, system32(Face.Y_POS, count=8))  # ligne système 32
-    lumiere = make_cutout(planche, Cutout())  # lumière 100 x 50 débouchante, centrée
-
-Empreinte d'une ou de plusieurs pièces traversantes (jeu 0,5 mm tout autour par défaut, profondeur
-0 : débouchant) ; elle suit les pièces traversantes, qui ne sont pas touchées ::
-
-    from freecad.menuiserie.api import make_footprint, set_footprint
-
-    empreinte = make_footprint(etagere, [montant_gauche], gap=0.5)
-    set_footprint(empreinte, through_parts=[montant_gauche, montant_droit], gap=1.0)
+Exemples détaillés dans les docstrings des modules privés : réparation des assemblages
+(``_api/repair.py``, ADR 0074) ; perçages, découpes et empreintes (``_api/machining.py``,
+ADR 0083).
 
 Liste de débit (J2) ::
 

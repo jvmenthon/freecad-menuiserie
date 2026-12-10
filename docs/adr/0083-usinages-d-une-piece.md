@@ -47,6 +47,12 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    « Usinage ») : un usinage d'une famille (trou, trou lamé, trou fraisé, lumière, encoche,
    découpe de bord, rainure arrêtée, coin, empreinte, découpe libre, **contour**), série comprise, lié à une
    pièce **brute** (`Part`). Forme vide ; `execute()` ne vérifie que ses bornes.
+   **Exception à la règle FreeCAD n° 2** (dans l'esprit des ADR 0020, 0074 et 0077) : `execute()`
+   écrit `ReferenceCache`, la dernière valeur lue de chaque référence à une autre pièce, **de son
+   propre objet** seulement et **seulement si le texte change** (`remember_references`). Cette
+   valeur de sortie est ce qui permet de garder la dernière valeur d'une référence perdue
+   (décision 4) ; elle ne se déduit d'aucune autre propriété une fois la pièce référencée
+   supprimée. Aucun autre objet n'est écrit pendant le recalcul.
 2. **Pièce usinée** : nouvelle liste `Machinings` (lecture seule), `MachinedPart` en `Version` 3,
    liste vide à la migration. Ordre : `brute − bande − profils − trims, + ajouts − enlèvements
    des assemblages − usinages`. Les usinages de contour (Contour, Coin, Découpe de bord,

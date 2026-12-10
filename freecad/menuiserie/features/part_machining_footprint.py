@@ -36,13 +36,18 @@ from freecad.menuiserie.core.machining import (
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.machined_lookup import blank_or_self
+from freecad.menuiserie.features.machining_titles import FOOTPRINT_TITLE
 from freecad.menuiserie.features.part_machining_footprint_schema import (
     THROUGH_COUNT,
     THROUGH_PARTS,
 )
 from freecad.menuiserie.features.part_machining_footprint_shape import Outcome, shape_footprint
+from freecad.menuiserie.features.part_machining_frames import part_size
 from freecad.menuiserie.features.part_machining_refs import forms_loop
+from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.solids import MachiningSolid, rigid_transform
+from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = [
     "FOOTPRINT_LABEL",
@@ -56,7 +61,7 @@ __all__ = [
     "through_parts_of",
 ]
 
-FOOTPRINT_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")  # libellé d'un objet neuf
+FOOTPRINT_LABEL: Final = FOOTPRINT_TITLE  # libellé d'un objet neuf
 
 _NOT_A_PART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -114,18 +119,11 @@ class FootprintReading:
     lost: int
 
 
-def _blank_of(target: DocumentObject) -> DocumentObject:
-    """Pièce brute de ``target`` si c'est une pièce usinée, ``target`` sinon."""
-    from freecad.menuiserie.features.machined_part import blank_or_self
-
-    return blank_or_self(target)
-
-
 def through_parts_of(machining: DocumentObject) -> list[DocumentObject]:
     """Pièces brutes traversantes de ``machining`` qui existent encore, dans l'ordre de la liste
     (vide si la propriété manque : usinage d'une version ancienne)."""
     links = getattr(machining, THROUGH_PARTS, None) or []
-    return [_blank_of(item) for item in links if item is not None]
+    return [blank_or_self(item) for item in links if item is not None]
 
 
 def through_labels(machining: DocumentObject) -> tuple[str, ...]:
@@ -136,30 +134,20 @@ def through_labels(machining: DocumentObject) -> tuple[str, ...]:
 def _placed_box(blank: DocumentObject) -> PlacedBox:
     """Boîte et ``Placement`` global de la pièce ``blank`` ; ``ValueError`` si ses cotes sont
     invalides."""
-    from freecad.menuiserie.features.wood_part_record import dimensions_of
-
     size = dimensions_of(blank)
     box = Box(Vec3(0.0, 0.0, 0.0), Vec3(size.length, size.width, size.thickness))
     return PlacedBox(box, rigid_transform(blank.getGlobalPlacement()))
-
-
-def _host_size(host: DocumentObject) -> PartSize:
-    from freecad.menuiserie.features.wood_part_record import dimensions_of
-
-    with translated_errors():
-        size = dimensions_of(host)
-        return PartSize(size.length, size.width, size.thickness)
 
 
 def suggested_face(host: DocumentObject, through: DocumentObject) -> Face:
     """Face de la pièce ``host`` du côté de laquelle se trouve la pièce traversante ``through``
     (celle d'où se mesure la profondeur d'une empreinte borgne) ; ``Z+`` si elle est dedans.
     ``ValueError`` traduite si les cotes de l'une des pièces sont invalides."""
-    host = _blank_of(host)
-    size = _host_size(host)
+    host = blank_or_self(host)
+    size = part_size(host)
     with translated_errors():
         centre = through_centre(
-            _placed_box(_blank_of(through)), rigid_transform(host.getGlobalPlacement())
+            _placed_box(blank_or_self(through)), rigid_transform(host.getGlobalPlacement())
         )
     return facing_face(size, centre)
 
@@ -248,12 +236,10 @@ def check_through_parts(
     n'est pas permis) ; ``ValueError`` traduite si c'est la pièce découpée elle-même, une pièce
     d'un autre document ou qui dépend de la pièce usinée (ou de ``machining``) : boucle ;
     ou si leur nombre n'est pas de 1 à 20. N'écrit rien."""
-    from freecad.menuiserie.features.shaped_part import is_timber
-
-    own = _blank_of(host)
+    own = blank_or_self(host)
     blanks: list[DocumentObject] = []
     for part in parts:
-        blank = _blank_of(part)
+        blank = blank_or_self(part)
         label = quoted_value(getattr(blank, "Label", blank))
         if not is_timber(blank):
             raise TypeError(translated(_NOT_A_PART, {"label": label}))

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Formes d'autres objets (pièce traversante, esquisse) posées dans le repère local d'une pièce
-(empreinte, lot U-i ; découpe par esquisse, lot U-f ; ADR 0083).
+"""Formes d'autres objets (pièce traversante, esquisse) posées dans le repère local d'une pièce, et
+cotes de cette pièce (empreinte, lot U-i ; découpe par esquisse, lot U-f ; ADR 0083).
 
 Un objet est lu par sa ``Shape`` dans son propre repère (``Placement`` remis à zéro) puis posée par
 les ``Placement`` **globaux** des deux objets : la forme suit un Std Part déplacé ou tourné. La
@@ -13,7 +13,10 @@ from typing import Any
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.machining import PartSize
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.i18n import translated_errors
+from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = ["local_shape", "part_size", "placement_in_host", "shape_in_host_frame"]
 
@@ -46,13 +49,9 @@ def shape_in_host_frame(
     return shape
 
 
-def part_size(part: DocumentObject) -> Any:
+def part_size(part: DocumentObject) -> PartSize:
     """Cotes (``PartSize``) de la pièce de bois ``part`` ; ``ValueError`` traduite si elles sont
     invalides."""
-    from freecad.menuiserie.core.machining import PartSize
-    from freecad.menuiserie.features.i18n import translated_errors
-    from freecad.menuiserie.features.wood_part_record import dimensions_of
-
     with translated_errors():
         size = dimensions_of(part)
         return PartSize(size.length, size.width, size.thickness)

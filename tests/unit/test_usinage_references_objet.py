@@ -70,15 +70,13 @@ def install_refs(
 ) -> Iterator[SimpleNamespace]:
     """Module des références, prédicats de pièce et d'ensemble branchés sur les doublures."""
     module = importlib.import_module("freecad.menuiserie.features.part_machining_refs")
-    for name, predicate in (
-        ("shaped_part", {"is_timber": lambda obj: isinstance(obj, FakePart)}),
-        ("furniture", {"is_furniture": lambda obj: isinstance(obj, FakeFurniture)}),
-    ):
-        loaded = importlib.import_module(f"freecad.menuiserie.features.{name}")
-        for attribute, replacement in predicate.items():
-            monkeypatch.setattr(loaded, attribute, replacement)
+    footprint = importlib.import_module("freecad.menuiserie.features.part_machining_footprint")
     machined = SimpleNamespace(Name="Machined")
-    monkeypatch.setattr(workbench.machined_part, "machined_part_of", lambda _blank: machined)
+    # Les prédicats sont importés par nom dans chaque module : on les remplace là où ils sont lus.
+    monkeypatch.setattr(module, "is_timber", lambda obj: isinstance(obj, FakePart))
+    monkeypatch.setattr(footprint, "is_timber", lambda obj: isinstance(obj, FakePart))
+    monkeypatch.setattr(module, "is_furniture", lambda obj: isinstance(obj, FakeFurniture))
+    monkeypatch.setattr(module, "machined_part_of", lambda _blank: machined)
     yield SimpleNamespace(module=module, machined=machined, workbench=workbench)
 
 

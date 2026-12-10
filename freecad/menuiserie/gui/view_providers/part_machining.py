@@ -14,7 +14,6 @@ from typing import Any, Final
 
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.machining import (
-    is_contour_family,
     is_drilling_family,
     is_footprint_family,
 )
@@ -36,12 +35,10 @@ class ViewProviderPartMachining(NoGeometryView, PanelEditing):
 
     def getIcon(self) -> str:
         """Icône de l'arbre : « Percer » pour un perçage, « Empreinte » pour une empreinte,
-        « Découper » pour une découpe."""
+        « Découper » pour toute autre découpe (esquisse, contour : pas d'icône propre)."""
         family = str(getattr(self.vobj.Object, "Family", ""))
         if is_footprint_family(family):
             return icon_path(FOOTPRINT_ICON)
-        if is_contour_family(family):
-            return icon_path(CUT_ICON)  # pas d'icône propre : celle de « Découper »
         return icon_path(DRILL_ICON if is_drilling_family(family) else CUT_ICON)
 
     def open_panel(self, vobj: ViewObject) -> bool | None:

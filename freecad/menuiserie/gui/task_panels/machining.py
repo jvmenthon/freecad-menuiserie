@@ -38,6 +38,7 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_view import shown_object
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_drilling, read_values
 from freecad.menuiserie.features.part_machining_refs import (
     MachiningReference,
@@ -65,17 +66,12 @@ from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = [
     "CREATE_TRANSACTIONS",
-    "EDIT_TRANSACTION",
     "MachiningTaskPanel",
     "show_panel",
     "start_editing",
 ]
 
-CREATE_TRANSACTIONS: Final = {
-    Mode.DRILL: QT_TRANSLATE_NOOP("Menuiserie", "Percer"),
-    Mode.CUT: QT_TRANSLATE_NOOP("Menuiserie", "Découper"),
-}
-EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
+CREATE_TRANSACTIONS: Final = {Mode.DRILL: DRILL_TITLE, Mode.CUT: CUT_TITLE}
 _PICK_HINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Cliquez une face, une pièce ou un ensemble dans la vue 3D "
@@ -359,7 +355,7 @@ def start_editing(machining: DocumentObject) -> bool:
     mode = Mode.DRILL if is_drilling(machining) else Mode.CUT
     return base.start_editing(
         machining.Document,
-        EDIT_TRANSACTION,
+        MODIFY_TITLE,
         partial(MachiningTaskPanel, mode, (), machining),
         machining,
     )

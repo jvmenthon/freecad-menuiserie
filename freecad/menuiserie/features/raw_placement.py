@@ -11,7 +11,7 @@ import FreeCAD as App
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import writing
 from freecad.menuiserie.features.joints.base import is_joint
-from freecad.menuiserie.features.machined_part import is_machined_part, machined_part_of
+from freecad.menuiserie.features.machined_lookup import is_machined_part, machined_part_of
 from freecad.menuiserie.features.shaped_part import is_timber
 
 __all__ = ["carried_along", "place", "write_placement"]

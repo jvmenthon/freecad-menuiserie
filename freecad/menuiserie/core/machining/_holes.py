@@ -78,7 +78,7 @@ def _require_diameter_allowed(diameter: float) -> None:
     if diameter > MAX_DIAMETER_MM:
         raise MachiningError(
             DIAMETER_TOO_LARGE,
-            {"diameter": mm_text(diameter), "maximum": mm_text(MAX_DIAMETER_MM)},
+            {"diameter": mm_text(diameter, MAX_DIAMETER_MM), "maximum": mm_text(MAX_DIAMETER_MM)},
         )
 
 
@@ -168,7 +168,7 @@ def _hole_segments(params: HoleParams, through: float) -> tuple[tuple[Segment, .
     depth = params.depth
     if depth > through:
         raise MachiningError(
-            DEPTH_TOO_LARGE, {"depth": mm_text(depth), "through": mm_text(through)}
+            DEPTH_TOO_LARGE, {"depth": mm_text(depth, through), "through": mm_text(through)}
         )
     shaft = Segment(0.0, depth, radius, radius)
     if not params.pointed:
@@ -267,7 +267,7 @@ class _Countersink(_Widened):
         depth = (diameter - params.diameter) / 2 / math.tan(math.radians(angle / 2))
         if depth >= shaft:
             raise MachiningError(
-                COUNTERSINK_DEPTH, {"cone": mm_text(depth), "depth": mm_text(shaft)}
+                COUNTERSINK_DEPTH, {"cone": mm_text(depth, shaft), "depth": mm_text(shaft)}
             )
         return (*hole, Segment(0.0, depth, diameter / 2, params.diameter / 2))
 

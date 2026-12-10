@@ -15,7 +15,8 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import Face, SketchCut, SketchDatum
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.machined_part import blank_or_self
+from freecad.menuiserie.features.machined_lookup import blank_of
+from freecad.menuiserie.features.machining_titles import CUT_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_sketch_cut
 from freecad.menuiserie.features.part_machining_create import (
     check_creation,
@@ -35,7 +36,6 @@ from freecad.menuiserie.features.part_machining_sketch_edit import (
     new_sketch,
     set_datum,
 )
-from freecad.menuiserie.features.shaped_part import is_timber
 
 __all__ = [
     "clear_machining_sketch",
@@ -48,8 +48,6 @@ __all__ = [
     "sketch_face",
 ]
 
-_CUT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Découper")
-_EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier l'usinage")
 _SKETCH_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Esquisse de découpe")
 _NOT_A_SKETCH_CUT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -58,15 +56,6 @@ _NOT_A_SKETCH_CUT: Final = QT_TRANSLATE_NOOP(
 _NO_SKETCH: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Cette découpe n'a pas d'esquisse (supprimée ou pas encore choisie)."
 )
-_NOT_A_PART: Final = QT_TRANSLATE_NOOP("Menuiserie", "« {label} » n'est pas une pièce de bois.")
-
-
-def _blank(part: DocumentObject) -> DocumentObject:
-    """Brute de ``part`` (pièce de bois brute ou usinée) ; ``TypeError`` traduite sinon."""
-    blank = blank_or_self(part)
-    if not is_timber(blank):
-        raise TypeError(translated(_NOT_A_PART, {"label": str(getattr(blank, "Label", blank))}))
-    return blank
 
 
 def sketch_face(part: DocumentObject, sketch: DocumentObject) -> Face:
@@ -74,7 +63,7 @@ def sketch_face(part: DocumentObject, sketch: DocumentObject) -> Face:
     elle à 1° près ; du côté où l'esquisse se trouve (``Z+`` si elle est au milieu). ``TypeError``
     ou ``ValueError`` traduites si ``part`` n'est pas une pièce de bois, si ``sketch`` n'est pas
     une esquisse ou si elle n'est parallèle à aucune face."""
-    blank = _blank(part)
+    blank = blank_of(part)
     if not is_sketch(sketch):
         return check_sketch(blank, sketch)  # lève la TypeError traduite
     return deduced_face(blank, sketch)
@@ -101,11 +90,11 @@ def make_sketch_cut(
     pièce usinée (boucle) ou n'est parallèle à aucune face, si ``depth`` est négative ou si
     ``part`` porte déjà 500 usinages. Une seule transaction « Découper » ; avec
     ``transaction=False`` c'est à l'appelant de la ouvrir et de la valider."""
-    blank = _blank(part)
+    blank = blank_of(part)
     chosen = face if sketch is None else check_sketch(blank, sketch)
     description = SketchCut(chosen, depth)
     doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
-    with undoable(doc, _CUT_TRANSACTION, own=transaction):
+    with undoable(doc, CUT_TITLE, own=transaction):
         machining = create_machining(part, description)
         set_sketch(machining, sketch)
         show_machining(machining)
@@ -132,7 +121,7 @@ def set_sketch_cut(
         chosen = check_sketch(machining.Part, sketch, machining)
     description = SketchCut(chosen, machining.Depth.Value if depth is None else depth)
     check_update(machining, description)  # refus avant d'ouvrir la transaction
-    with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         update_machining(machining, description)
         if sketch is not None:
             set_sketch(machining, sketch)
@@ -144,7 +133,7 @@ def clear_machining_sketch(machining: DocumentObject, *, transaction: bool = Tru
     que :func:`set_sketch_cut`."""
     if not is_sketch_cut(machining):
         raise TypeError(translated(_NOT_A_SKETCH_CUT, {"label": machining.Label}))
-    with undoable(machining.Document, _EDIT_TRANSACTION, own=transaction):
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         set_sketch(machining, None)
 
 
@@ -183,7 +172,7 @@ def new_sketch_on_face(
     la dessine. ``TypeError`` ou ``ValueError`` traduites si ``part`` n'est pas une pièce de bois
     ou si c'est une pièce en bois de forme libre (ses faces ne se numérotent pas d'avance).
     Transaction « Esquisse de découpe »."""
-    blank = _blank(part)
+    blank = blank_of(part)
     with undoable(blank.Document, _SKETCH_TRANSACTION, own=transaction):
         sketch = new_sketch(blank, face)
     return sketch

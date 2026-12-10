@@ -38,6 +38,7 @@ from freecad.menuiserie.core.machining import (
     with_shape,
 )
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
 from freecad.menuiserie.gui.task_panels.error_label import error_label
 from freecad.menuiserie.gui.task_panels.machining_fields import (
@@ -55,10 +56,7 @@ from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
 
 FORM_NAME: Final = "MachiningTaskPanel"
-TITLES: Final = {
-    Mode.DRILL: QT_TRANSLATE_NOOP("Menuiserie", "Percer"),
-    Mode.CUT: QT_TRANSLATE_NOOP("Menuiserie", "Découper"),
-}
+TITLES: Final = {Mode.DRILL: DRILL_TITLE, Mode.CUT: CUT_TITLE}
 ICONS: Final = {Mode.DRILL: "Menuiserie_Drill.svg", Mode.CUT: "Menuiserie_Cutout.svg"}
 _TYPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Type")
 _SHAPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Forme")

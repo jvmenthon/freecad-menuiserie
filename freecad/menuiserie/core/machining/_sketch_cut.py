@@ -32,13 +32,16 @@ from freecad.menuiserie.core.machining._errors import (
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 
 __all__ = [
+    "MAX_SKETCH_GEOMETRIES",
     "PARALLEL_TOLERANCE_DEG",
     "SKETCH_FAMILY",
     "SKETCH_NOT_PARALLEL",
+    "SKETCH_TOO_COMPLEX",
     "DatumKind",
     "SketchCut",
     "SketchDatum",
     "SketchSpan",
+    "check_sketch_geometries",
     "datum_kind",
     "face_of_plane",
     "is_parallel_to",
@@ -46,11 +49,16 @@ __all__ = [
 ]
 
 SKETCH_FAMILY: Final = "sketch"  # valeur de ``Family``, persistée : jamais renommée
+MAX_SKETCH_GEOMETRIES: Final = 500  # plafond des géométries d'une esquisse découpante
 PARALLEL_TOLERANCE_DEG: Final = 1.0  # écart d'angle toléré entre le plan de l'esquisse et la face
 
 SKETCH_NOT_PARALLEL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "L'esquisse n'est parallèle à aucune face de la pièce : posez-la sur une face (à 1° près).",
+)
+SKETCH_TOO_COMPLEX: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "L'esquisse compte {count} géométries : une découpe en accepte {maximum} au plus.",
 )
 _COS_TOLERANCE: Final = math.cos(math.radians(PARALLEL_TOLERANCE_DEG))
 _AXES: Final = range(3)
@@ -104,6 +112,14 @@ def sketch_span(size: PartSize, cut: SketchCut) -> SketchSpan:
         OVERRUN_MM + cut_depth,
         -frame.outward,
     )
+
+
+def check_sketch_geometries(count: int) -> None:
+    """``MachiningError`` si une esquisse découpante compte plus de :data:`MAX_SKETCH_GEOMETRIES`
+    géométries : à contrôler avant de construire la face et la booléenne (temps de calcul)."""
+    if count > MAX_SKETCH_GEOMETRIES:
+        params = {"count": str(count), "maximum": str(MAX_SKETCH_GEOMETRIES)}
+        raise MachiningError(SKETCH_TOO_COMPLEX, params)
 
 
 def is_parallel_to(normal: Vec3, face: Face) -> bool:

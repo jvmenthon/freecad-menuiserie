@@ -138,7 +138,9 @@ def _axis_positions(
         first, sign = spacing.margin_start, 1
     minimum = footprint + MIN_WEB_MM
     if step < minimum - _ROUNDING_MM:
-        raise MachiningError(SERIES_STEP, {"step": mm_text(step), "minimum": mm_text(minimum)})
+        raise MachiningError(
+            SERIES_STEP, {"step": mm_text(step, minimum), "minimum": mm_text(minimum)}
+        )
     return tuple(first + sign * index * step for index in range(count))
 
 

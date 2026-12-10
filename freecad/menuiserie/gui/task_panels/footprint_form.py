@@ -21,6 +21,7 @@ from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import MAX_GAP_MM, MAX_SIZE_MM
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.machining_titles import FOOTPRINT_TITLE
 from freecad.menuiserie.gui.task_panels.base import connect, weak_callback
 from freecad.menuiserie.gui.task_panels.error_label import error_label
 from freecad.menuiserie.gui.task_panels.machining_fields import quantity
@@ -30,7 +31,7 @@ from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 __all__ = ["FORM_NAME", "TITLE", "FootprintForm"]
 
 FORM_NAME: Final = "FootprintTaskPanel"
-TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Empreinte")
+TITLE: Final = FOOTPRINT_TITLE
 _HOST_STEP: Final = QT_TRANSLATE_NOOP("Menuiserie", "① Pièce à découper")
 _THROUGH_STEP: Final = QT_TRANSLATE_NOOP("Menuiserie", "② Pièces traversantes")
 _SETTINGS_STEP: Final = QT_TRANSLATE_NOOP("Menuiserie", "③ Réglages")
