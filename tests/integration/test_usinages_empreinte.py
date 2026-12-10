@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.etat_objets import objet_casse
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.test_piece_en_bois import imported
 
 pytestmark = pytest.mark.integration
@@ -389,4 +389,5 @@ def test_faux_tenon_entre_la_planche_et_la_piece_traversante_garde_la_planche(
     assert 0.0 <= extra < 20_000.0, f"matière en plus enlevée à la planche : {extra:.0f} mm³"
     for x in (300.0, 500.0, 780.0):
         assert not is_hole(blank, x), f"trou inattendu à x = {x}"
-    assert not_broken(document)
+    broken = {o.Label: raison_casse(o) for o in document.Objects if objet_casse(o)}
+    assert not broken, broken
