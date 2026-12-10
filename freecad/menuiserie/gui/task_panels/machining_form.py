@@ -112,7 +112,7 @@ class MachiningForm:
         self._busy = False
         self._views: dict[Slot, ReferenceView] = {}
         self._shape_buttons: dict[str, Widget] = {}
-        self._shape_group: Widget = None  # posé par ``_shape_box``
+        self._shape_group: Widget | None = None  # posé par ``_shape_box``
         self._dimension_fields: tuple[Field, ...] = ()
         self._series_fields: tuple[Field, ...] = ()
         self.widget = QtGui.QWidget()
@@ -252,10 +252,7 @@ class MachiningForm:
             if self.sketch is not None:
                 self.sketch.box.setVisible(shown["Family"] == SKETCH_FAMILY)
             # forme sans vignette (polygone d'un ancien document) : aucune cochée, elle reste
-            self._shape_group.setExclusive(False)
-            for kind, button in self._shape_buttons.items():
-                button.setChecked(kind == shown["ShapeKind"])
-            self._shape_group.setExclusive(True)
+            self._check_shape(shown["ShapeKind"])
             self._dimension_fields = dimension_fields(shown)
             words = axis_words(str(shown["Face"]))
             self._dimension_rows.show(self._dimension_fields, words)
@@ -276,6 +273,19 @@ class MachiningForm:
             self._update_margins()
         finally:
             self._busy = False
+
+    def _check_shape(self, kind: str) -> None:
+        """Vignette de ``kind`` cochée ; aucune pour une forme sans vignette (polygone, arc… d'un
+        ancien document), le groupe redevenant exclusif même en cas d'erreur."""
+        group = self._shape_group
+        if group is None:
+            return
+        group.setExclusive(False)
+        try:
+            for shape, button in self._shape_buttons.items():
+                button.setChecked(shape == kind)
+        finally:
+            group.setExclusive(True)
 
     def set_references(
         self, views: dict[Slot, ReferenceView], values: dict[str, Any] | None = None

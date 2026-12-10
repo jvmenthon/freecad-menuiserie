@@ -9,7 +9,14 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.machining import DimKey, Mode, PartSize, ShapeEditor, default_values
+from freecad.menuiserie.core.machining import (
+    DimKey,
+    Mode,
+    PartSize,
+    ShapeEditor,
+    default_values,
+    with_shape,
+)
 from freecad.menuiserie.core.machining._shape_rotation import (
     angle_text,
     dragged_angle,
@@ -119,3 +126,13 @@ def test_angles_de_base() -> None:
     assert grab_offset(CENTRE, vers(10.0), 0.0) == pytest.approx(-10.0)
     assert dragged_angle(CENTRE, vers(10.0), -10.0, False) == 0.0
     assert (angle_text(15.0), angle_text(7.54), angle_text(-0.01)) == ("15°", "7.5°", "0°")
+
+
+@pytest.mark.parametrize("forme", ["polygon", "arc", "sector"])
+def test_forme_d_un_ancien_document_se_tourne_encore(forme: str) -> None:
+    """Formes retirées des vignettes (jv, 2026-12-10) : un ancien document les garde."""
+    edit, written = editeur(with_shape(lumiere(), forme))
+    layout = edit.layout()
+    assert layout is not None and layout.stem is not None and not layout.diameter
+    assert edit.type_value(DimKey.ANGLE, 30.0)
+    assert written[-1]["ShapeKind"] == forme and written[-1]["ShapeRotation"] == 30.0

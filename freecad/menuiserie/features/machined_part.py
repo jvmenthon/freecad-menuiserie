@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any, ClassVar, Final
+from typing import ClassVar, Final
 
+from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.naming import label_for_mark, mark_from_label
 from freecad.menuiserie.core.text import quoted_value
@@ -42,7 +43,7 @@ from freecad.menuiserie.features.machined_plans import (
     Machining,
     finishes_of,
     machining_of,
-    part_machinings_of,
+    split_machinings_of,
 )
 from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.part_names import (
@@ -273,12 +274,12 @@ def sync_machined_label(blank: DocumentObject) -> None:
 
 
 def _extra(
-    obj: DocumentObject, blank: DocumentObject, machining: Machining, profiles: Sequence[Any]
+    obj: DocumentObject, blank: DocumentObject, machining: Machining, profiles: Sequence[Extrusion]
 ) -> ExtraTools:
     """Parties retirées, profils d'arête, usinages et empreintes de la pièce usinée ``obj``."""
-    tools = part_machinings_of(obj, blank)
-    footprints = part_machinings_of(obj, blank, footprints=True)
-    return ExtraTools(machining[2], profiles, tools, footprints)
+    _additions, _cuts, trims = machining
+    tools, footprints = split_machinings_of(obj, blank)
+    return ExtraTools(trims, profiles, tools, footprints)
 
 
 def _checked_blank(obj: DocumentObject) -> DocumentObject:

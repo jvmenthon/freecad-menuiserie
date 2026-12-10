@@ -170,11 +170,13 @@ def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
     chevauchent pas, ou si aucune face ne la ramène au contact : le calcul au contact donne alors
     son message."""
     common = _common(host, guest)
-    entry = None if common is None else _entry(common, guest)
-    if entry is None or common is None:
+    if common is None:
+        return Bridge(guest)
+    entry = _entry(common, guest)
+    if entry is None:
         return Bridge(guest)
     face, depth = entry
-    bridge, _slab = _resized(guest, face, -depth)
+    bridge, _ = _resized(guest, face, -depth)
     # Seule la partie qui entre dans l'hôte est retirée : une invitée plus large que l'hôte garde
     # sa matière à côté de lui (planche traversée par une barre plus étroite, jv 2026-12-10).
     return replace(bridge, trim=common)

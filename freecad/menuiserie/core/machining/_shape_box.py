@@ -18,6 +18,7 @@ from freecad.menuiserie.core.machining._series import Series, spread
 from freecad.menuiserie.core.machining._shapes import ShapeKind, shape_section
 
 __all__ = [
+    "AXIS_PREFIX",
     "MIN_SIZE_MM",
     "ShapeBox",
     "anchored",
@@ -30,7 +31,7 @@ __all__ = [
 Values = dict[str, Any]
 MIN_SIZE_MM: Final = 1.0
 _MIN_MARGIN_MM: Final = 0.001  # une marge nulle serait automatique : la série glissée la garde
-_PREFIX: Final = ("U", "V")
+AXIS_PREFIX: Final = ("U", "V")  # préfixe des propriétés de position et de série par axe
 
 # Propriétés de taille d'une forme sur u et sur v, proportionnelles à sa boîte.
 _SIZE_PROPERTIES: Final = {
@@ -157,7 +158,7 @@ def _spread_on(
 def with_centre(values: Values, box: ShapeBox, axis: int, centre: float) -> Values:
     """``values`` dont le point de pose sur ``axis`` est ``centre``, mesuré depuis la même
     référence qu'avant."""
-    prefix, extent = _PREFIX[axis], box.extents[axis]
+    prefix, extent = AXIS_PREFIX[axis], box.extents[axis]
     if box.spread(axis):  # série répartie : ses marges la placent, l'écart entre ses bouts reste
         start = max(centre, _MIN_MARGIN_MM)
         end = max(extent - centre - box.span[axis], _MIN_MARGIN_MM)
@@ -181,7 +182,7 @@ def anchored(values: Values, box: ShapeBox, axis: int, centre: float, at_end: bo
     l'axe si ``at_end`` (« De la fin »), depuis le début sinon."""
     if box.spread(axis):  # la série se place par ses marges, pas par la cote ancrée
         return with_centre(values, box, axis, centre)
-    prefix = _PREFIX[axis]
+    prefix = AXIS_PREFIX[axis]
     reference = Anchor.END if at_end else Anchor.START
     offset = box.extents[axis] - centre if at_end else centre
     return {**values, f"{prefix}Reference": reference.value, f"{prefix}Offset": round(offset, 6)}

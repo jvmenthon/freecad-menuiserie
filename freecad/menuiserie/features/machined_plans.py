@@ -35,6 +35,7 @@ __all__ = [
     "finishes_of",
     "machining_of",
     "part_machinings_of",
+    "split_machinings_of",
 ]
 
 Machining = tuple[list[PlanSolid], list[PlanSolid], list[PlanSolid]]  # ajouts, coupes, retraits
@@ -137,19 +138,27 @@ def part_machinings_of(
     se signale lui-même dans la vue rapport et la pièce est calculée sans lui. ``ValueError``
     traduite s'il y a plus de :data:`MAX_MACHININGS` usinages, si l'un n'est pas un usinage de
     l'atelier ou ne porte pas sur ``blank`` (pièce modifiée par un script)."""
+    tools, found = split_machinings_of(obj, blank)
+    return found if footprints else tools
+
+
+def split_machinings_of(
+    obj: DocumentObject, blank: DocumentObject
+) -> tuple[list[MachiningSolid], list[MachiningSolid]]:
+    """Solides des usinages de ``obj`` en un seul parcours : ceux des usinages, puis ceux des
+    empreintes (voir :func:`part_machinings_of`, mêmes refus)."""
     items = list(obj.Machinings)
     if len(items) > MAX_MACHININGS:
         raise ValueError(translated(_TOO_MANY_MACHININGS, {"label": quoted_value(obj.Label)}))
-    solids: list[MachiningSolid] = []
+    tools: list[MachiningSolid] = []
+    footprints: list[MachiningSolid] = []
     for item in items:
         if not is_part_machining(item):
             raise ValueError(translated(_NOT_A_MACHINING, {"label": quoted_value(item.Label)}))
         if item.Part != blank:
             raise ValueError(translated(_MACHINING_MISMATCH, {"label": quoted_value(item.Label)}))
-        if is_footprint(item) != footprints:
-            continue
         try:
-            solids.extend(machining_solids(item))
+            (footprints if is_footprint(item) else tools).extend(machining_solids(item))
         except ValueError:
             continue
-    return solids
+    return tools, footprints

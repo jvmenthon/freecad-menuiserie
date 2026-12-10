@@ -42,6 +42,7 @@ from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._shape_box import (
+    AXIS_PREFIX,
     MIN_SIZE_MM,
     ShapeBox,
     anchored,
@@ -91,7 +92,6 @@ class DimKey(str, Enum):
 
 
 _POSITION_KEYS: Final = (DimKey.LEFT, DimKey.RIGHT, DimKey.BOTTOM, DimKey.TOP)
-_PREFIX: Final = ("U", "V")
 
 
 def _centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
@@ -126,6 +126,7 @@ class ShapeLayout:
     dims: tuple[tuple[DimKey, Dimension], ...]
     references: frozenset[DimKey]
     stem: tuple[Point2, Point2] | None = None
+    diameter: bool = False  # rond ou trou : une seule cote de taille, son diamètre
 
 
 @dataclass(frozen=True)
@@ -232,7 +233,10 @@ class ShapeEditor:
                 (DimKey.BOTTOM, (cu, v0)),
                 (DimKey.TOP, (cu, v1)),
             )
-        return ShapeLayout(((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn)
+        diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
+        return ShapeLayout(
+            ((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn, diameter
+        )
 
     @staticmethod
     def _stem(box: ShapeBox, screen: Screen | None, pixels: float) -> tuple[Point2, Point2] | None:
@@ -249,7 +253,7 @@ class ShapeEditor:
         for axis, (start, end) in enumerate(
             ((DimKey.LEFT, DimKey.RIGHT), (DimKey.BOTTOM, DimKey.TOP))
         ):
-            reference = self.values.get(f"{_PREFIX[axis]}Reference")
+            reference = self.values.get(f"{AXIS_PREFIX[axis]}Reference")
             if reference == Anchor.START.value:
                 found.add(start)
             elif reference == Anchor.END.value:

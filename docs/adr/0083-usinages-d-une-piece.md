@@ -116,6 +116,26 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    simple) et gestes (projection sur le plan de la face, aimantation, insertion, suppression) en
    `core/machining` pur ; Coin3D et Qt seulement dans `gui/contour_handles.py`.
 
+8. **Révision du 2026-12-10** (retours de jv) :
+   - **Empreinte et tenon** : jv a choisi « le tenon passe avant l'empreinte ». Les empreintes
+     sont retirées avec les parties retirées des assemblages (ADR 0016), **avant** les ajouts
+     (`ExtraTools.footprints` dans `features/solids.py`) : le tenon qui entre dans l'empreinte
+     reste entier.
+   - **Forme modifiée dans la vue 3D** (maquette D) : poignée du centre aimantée au millimètre,
+     aux bords et au milieu de la pièce (portée bornée au dixième de la face, un chant reste
+     libre) ; poignées des côtés ; cotes de position et de taille en étiquettes (ADR 0068), une
+     seule cote Ø pour un rond ou un trou ; une cote cliquée se tape dans la vue.
+   - **Série répartie** entre deux marges : dans la vue, sa boîte couvre toute la série et se
+     place par ses **marges** (la cote ancrée ne sert pas sur cet axe) ; glisser écrit les deux
+     marges et garde l'écart entre le premier et le dernier élément.
+   - **Rotation à la souris** (maquette E) : poignée ronde au bout d'une tige au-dessus de la
+     forme, tirée autour du point de pose, aimantée tous les 15° (Maj : au degré), cote d'angle
+     tapée dans les bornes du champ Rotation ; ni perçage ni rond. Contrôleur pur en
+     `core/machining` (`_shape_box`, `_shape_editor`, `_shape_rotation`), dessin et évènements
+     dans `gui/shape_handles.py`.
+   - **Formes proposées** : rectangle, rond, oblong et triangle ; polygone, arc, secteur et
+     polygone par points ne sont plus proposés mais restent lus dans les documents existants.
+
 ## Conséquences
 
 - Les documents existants s'ouvrent sans changement ; une version plus ancienne de l'atelier

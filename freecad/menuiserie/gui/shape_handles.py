@@ -76,7 +76,9 @@ def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badg
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
     lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
     where = port.to_global(dimension.middle)
-    axis = port.axes[key.axis]
+    u_axis, v_axis = port.axes
+    # l'angle tourne autour de la normale à la face : il en prend la couleur
+    axis = 3 - u_axis - v_axis if key is DimKey.ANGLE else port.axes[key.axis]
     return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
 
 
@@ -91,8 +93,6 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     """Dessin de ``layout`` : boîte de la forme, lignes de cote (bleues pour le bord de
     référence), textes des cotes, poignée du centre et des côtés."""
     glob = port.to_global
-    keys = {key for key, _dim in layout.dims}
-    round_shape = DimKey.SIZE_U in keys and DimKey.SIZE_V not in keys  # un seul Ø
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
     lines = [(key, dim) for key, dim in layout.dims if key is not DimKey.ANGLE]
@@ -120,7 +120,7 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
             Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
         ),
         badges=tuple(
-            _badge(key, dim, port, _badge_name(key, round_shape)) for key, dim in layout.dims
+            _badge(key, dim, port, _badge_name(key, layout.diameter)) for key, dim in layout.dims
         ),
     )
 
