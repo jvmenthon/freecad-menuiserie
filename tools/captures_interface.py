@@ -49,9 +49,6 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 faulthandler.enable(sys.__stderr__ or sys.stderr)  # trace Python d'un plantage de FreeCAD
-# Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils avant le délai de 300 s
-# du workflow, puis sortie, pour que le journal dise où FreeCAD attendait.
-faulthandler.dump_traceback_later(240, exit=True, file=sys.__stderr__ or sys.stderr)
 
 QUADRILLE = "chene-quadrille"
 # (longueur, largeur, épaisseur, matériau, repère, position en mm) : un petit caisson.
@@ -581,6 +578,10 @@ def fenetre_complete(fenetre, vue, devant=None):
 def main() -> None:
     dossier = Path(os.environ.get("CAPTURES", "captures")).resolve()
     dossier.mkdir(parents=True, exist_ok=True)
+    # Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils écrites dans
+    # ERREUR (affiché par le workflow) avant son délai de 300 s, puis sortie.
+    blocage = (dossier / "ERREUR").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
+    faulthandler.dump_traceback_later(240, exit=True, file=blocage)
     try:
         Gui.activateWorkbench("MenuiserieWorkbench")
         with bibliotheque_de_captures():
