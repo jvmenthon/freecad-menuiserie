@@ -191,7 +191,9 @@ class Empreinte(Etapes):
         vider_la_vue_rapport()
         self.gauche.Placement.Base = App.Vector(5000.0, 150.0, -300.0)
         self.doc.recompute()
-        self.assertAlmostEqual(self.enlevee(), 0.0, delta=0.1)  # plus rien n'est découpé
+        # l'empreinte du montant gauche (46 x 46 x 18 avec le jeu) disparaît ; celle du droit,
+        # posée au test 5, reste
+        self.assertAlmostEqual(self.enlevee(), enlevee - 46.0 * 46.0 * 18.0, delta=0.1)
         self.assertIn("ne se touchent plus", vue_rapport())
         self.assertNotIn("Invalid", empreinte.State)
         controler_le_document(self, self.doc)

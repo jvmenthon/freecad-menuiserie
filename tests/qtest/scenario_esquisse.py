@@ -207,8 +207,11 @@ class Esquisse(Etapes):
     def test_9_esquisse_supprimee_avertit_sans_erreur(self) -> None:
         usinage = self.usinages()[0]
         vider_la_vue_rapport()
+        # comme « Édition > Supprimer » : une transaction, validée
+        self.doc.openTransaction("Supprimer")
         for esquisse in self.esquisses():
             self.doc.removeObject(esquisse.Name)
+        self.doc.commitTransaction()
         self.doc.recompute()
         # la vue rapport reçoit les messages par la boucle d'événements : on la laisse tourner
         attendre(lambda: "est ignoré" in vue_rapport())
