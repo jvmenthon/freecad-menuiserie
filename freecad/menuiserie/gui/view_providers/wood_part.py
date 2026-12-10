@@ -195,7 +195,7 @@ def edit_by_double_click(vobj: ViewObject) -> bool:
     """Double-clic : mode d'édition 0 de ``vobj``. Refusé si un panneau de tâche est ouvert :
     ``setEdit`` quitterait d'abord l'édition en cours, fermant son panneau sans « OK » ni
     « Annuler »."""
-    if task_control.dialog_open():
+    if task_control.dialog_open(_document_of(vobj)):
         return False
     return bool(vobj.Document.setEdit(vobj.Object, 0))
 

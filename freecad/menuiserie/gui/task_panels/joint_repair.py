@@ -206,7 +206,7 @@ class RepairTaskPanel(TransactionTaskPanel):
         puis rouverte, vide ; sans effet si rien n'a été écrit ou une fois le panneau fermé."""
         if self.closed or not self._dirty:
             return
-        close_transaction(self._transaction, abort=True)
+        close_transaction(self._transaction, abort=True, doc=self.doc)
         self.doc.openTransaction(translated(REPAIR_TRANSACTION))
         self._transaction = App.getActiveTransaction()
         self._dirty = False
@@ -350,7 +350,7 @@ class RepairTaskPanel(TransactionTaskPanel):
         if self.closed:
             return
         try:
-            close_transaction(self._transaction, abort=True)
+            close_transaction(self._transaction, abort=True, doc=self.doc)
             self.doc.openTransaction(translated(ACCEPT_TRANSACTION))
             self._transaction = App.getActiveTransaction()
             accept_drawing(self._parts, transaction_open=True)

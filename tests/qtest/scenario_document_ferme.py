@@ -93,16 +93,31 @@ class DocumentFermeOuChange(unittest.TestCase):
         autre = App.newDocument("ScenarioPanneauAutreDocument")
         traiter_les_evenements()
         self.assertEqual(App.ActiveDocument.Name, autre.Name)
-        self.assertTrue(panneau_ouvert(), "panneau fermé par le changement de document")
-        for commande in (PIECE_EN_BOIS, QUEUE_D_ARONDE):
-            self.assertFalse(Gui.Command.get(commande).isActive(), f"{commande} active")
-        # FreeCAD 26.3 : le panneau appartient à son document, il réapparaît en y revenant.
+        if task_control.per_document_dialogs():
+            # FreeCAD 26.3 (ADR 0082) : un panneau par document ; l'autre document est libre,
+            # sa tâche a sa propre transaction et laisse intacte celle du premier.
+            self.assertFalse(panneau_ouvert(), "panneau du premier document dans l'autre")
+            self.assertTrue(task_control.dialog_open(doc), "panneau du premier document perdu")
+            self.assertTrue(Gui.Command.get(PIECE_EN_BOIS).isActive(), "pièce de bois grisée")
+            lancer(PIECE_EN_BOIS)
+            taper(enfant(formulaire(PANNEAU_PIECE), "lengthEdit"), "300 mm")
+            cliquer(bouton_ok())
+            self.assertFalse(panneau_ouvert())
+            self.assertEqual(len(autre.UndoNames), 1, "pièce de l'autre document sans annulation")
+            attendus_autre = 1
+        else:
+            self.assertTrue(panneau_ouvert(), "panneau fermé par le changement de document")
+            for commande in (PIECE_EN_BOIS, QUEUE_D_ARONDE):
+                self.assertFalse(Gui.Command.get(commande).isActive(), f"{commande} active")
+            attendus_autre = 0
         passer_a(doc)
         self.assertTrue(panneau_ouvert(), "panneau perdu au retour dans son document")
         taper(enfant(form, "Angle"), "15")
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
-        self.assertEqual(autre.Objects, [], "le panneau a écrit dans l'autre document")
+        self.assertEqual(
+            len(autre.Objects), attendus_autre, "le panneau a écrit dans l'autre document"
+        )
         (assemblage,) = (
             obj for obj in doc.Objects if getattr(obj.Proxy, "TYPE", "") == TYPE_QUEUE_D_ARONDE
         )

@@ -1,47 +1,61 @@
-# ADR 0082 — Un seul panneau de tâche à la fois, même avec FreeCAD 26.3
+# ADR 0082 — Un panneau de tâche par document avec FreeCAD 26.3
 
-- Statut : **accepté** (jv, 2026-12-09 : « Ok pour l'adr 82 » ; compatibilité FreeCAD 26.3)
-- Date : 2026-12-07
+- Statut : **accepté** (jv, 2026-12-09 : « Ok pour l'adr 82 » ; révisé le 2026-12-10 sur son
+  choix « Panneau par document dans #304 », la première version gardait un seul panneau à la fois)
+- Date : 2026-12-07, révisé le 2026-12-10
 - ADR liés : [0023](0023-freecad-1-1-minimum.md) (version minimale), [0046](0046-arbre-simplifie-mode-simple.md)
   (tâche en cours)
 
 ## Contexte
 
-FreeCAD 26.3 permet d'éditer plusieurs documents en même temps : chaque document a son propre
-panneau de tâche. `Gui.Control.activeDialog()`, `closeDialog()`, `showDialog()` et
-`activeTaskDialog()` prennent un document de l'interface en argument facultatif et, sans lui,
-agissent sur le **document actif** (source 26.3, `Gui/Control.cpp`, `docOrDefault`). Jusqu'à
-1.1, un seul panneau existait pour toute l'application et ces fonctions ne prenaient pas
-d'argument.
+FreeCAD 26.3 permet d'éditer plusieurs documents en même temps (source 26.3) :
 
-Conséquences constatées en CI sous 26.3 (scénario QTest `scenario_document_ferme`) : un panneau de
-l'atelier ouvert dans le document A n'est plus vu depuis le document B, les commandes de
-l'atelier y redeviennent actives (un second panneau, une seconde transaction pourraient s'ouvrir),
-et un `closeDialog()` lancé quand B est actif fermerait le panneau de B, pas celui de A.
+- chaque document a son panneau de tâche : `Gui.Control.activeDialog()`, `closeDialog()`,
+  `showDialog()` et `activeTaskDialog()` prennent un document de l'interface en argument
+  facultatif et, sans lui, agissent sur le **document actif** (`Gui/Control.cpp`, `docOrDefault`) ;
+- chaque document réserve sa transaction : `Document.openTransaction()` réserve une transaction
+  au document actif, `App.getActiveTransaction()` rend celle du document actif
+  (`getBookedTransactionID`) et `App.closeActiveTransaction(abort, id)` solde l'identifiant dans
+  tous les documents qui l'ont réservé (`App/AutoTransaction.cpp`).
+
+Jusqu'à 1.1, un seul panneau et une seule transaction existaient pour toute l'application.
+
+La première version de cet ADR gardait sous 26.3 la règle de 1.1 (un seul panneau, commandes
+grisées dans tous les documents). jv a jugé cela contraire à 26.3 et a choisi un panneau par
+document (2026-12-10).
 
 ## Décision
 
-1. L'atelier garde la règle de 1.1 : **un seul panneau de tâche à la fois**, tous documents
-   confondus. Une commande de l'atelier est grisée si un panneau (de l'atelier ou d'un autre
-   atelier) est ouvert dans n'importe quel document.
-2. Un panneau s'affiche, se ferme et lit sa boîte de tâche **dans son propre document**.
-3. Tout passe par `gui/task_control.py` (module sans état, réutilisable) : `dialog_open`,
-   `show_dialog`, `close_dialog`, `active_task_dialog`. La version est lue une fois par appel
-   (`App.Version()`, majeure ≥ 26) : sous 1.1, les appels restent ceux d'avant, sans argument.
-   Plus aucun appel direct à `Gui.Control` dans `freecad/`.
+1. **Sous FreeCAD 26.3, un panneau par document**, comme FreeCAD. Une commande de l'atelier n'est
+   grisée que si un panneau (de l'atelier ou d'un autre atelier) est ouvert dans le **document
+   actif**. Quitter un document laisse son panneau ouvert ; FreeCAD l'affiche de nouveau au
+   retour.
+2. **Chaque panneau travaille dans son document** : il s'y affiche, s'y ferme, y lit sa boîte de
+   tâche, et sa transaction y est lue par son identifiant (`doc.getBookedTransactionID()`) puis
+   soldée par `App.closeActiveTransaction(abort, id)`, quel que soit le document actif. Avant
+   d'ouvrir une transaction et un panneau sur un document qui n'est pas actif (double-clic dans
+   l'arbre), l'atelier rend ce document actif.
+3. **Registre des panneaux de l'atelier par document** (`task_panels/active.py`, une clé par
+   document sous 26.3, une seule clé vide avant) : « Structure » et l'affichage temporaire
+   interrogent le panneau du document actif.
+4. Tout passe par `gui/task_control.py` (module sans état, réutilisable) : `dialog_open(doc)`,
+   `show_dialog`, `close_dialog`, `active_task_dialog`, `transaction_open`, `panel_key`,
+   `activate`. La version est lue par `App.Version()` (≥ 26.3) ; **sous 1.1, rien ne change**
+   (appels sans argument, un panneau et une transaction pour l'application).
 
 ## Conséquences
 
-- Même comportement qu'en 1.1. Sous 26.3, revenir au document du panneau le fait réapparaître
-  (FreeCAD) ; le panneau reste le seul ouvert.
-- Les transactions et le registre de la tâche en cours (`task_panels/active.py`) restent
-  uniques : rien à changer.
-- Sous 26.3, un document fermé emporte son panneau : `close_dialog` ne fait alors rien (le
-  panneau du document actif n'est pas le sien) ; `show_dialog` refuse un document sans interface.
+- Sous 26.3, on peut créer une pièce dans un document pendant qu'un panneau reste ouvert dans
+  un autre : chacun garde sa transaction et son entrée d'annulation (scénario QTest
+  `scenario_document_ferme`).
+- Un document fermé emporte son panneau : `close_dialog` ne fait alors rien (le panneau du
+  document actif n'est pas le sien) ; `show_dialog` refuse un document sans interface.
+- Les observateurs de sélection des panneaux filtrent déjà par document.
 - Les scripts de vérification mono-document (`tests/gui/`, `tools/captures_interface.py`)
   gardent `Gui.Control` sans argument : avec un seul document ouvert, c'est le même panneau.
 - FreeCAD 26.3 n'importe à la réouverture d'un fichier que les modules de proxy déjà chargés ou
   situés dans un dossier de modules de FreeCAD (`Mod/`, extensions) : l'atelier s'installe donc
   dans `Mod/` ou par le gestionnaire d'extensions (README).
-- Autoriser un panneau par document (vraie édition multi-documents) reste possible plus tard,
-  dans un ADR à part : transactions et registre par document.
+- Limite : une tâche d'un document qui modifierait des objets liés depuis un autre document
+  ouvert (liens entre documents) n'est pas protégée contre un panneau ouvert dans cet autre
+  document ; l'atelier ne crée pas de tels liens.

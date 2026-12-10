@@ -436,7 +436,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         modifiée retrouve son réglage) puis rouverte, vide ; rien une fois le panneau fermé."""
         if self.closed:
             return
-        close_transaction(self._transaction, abort=True)
+        close_transaction(self._transaction, abort=True, doc=self.doc)
         title = CREATE_TRANSACTION if self.creating else EDIT_TRANSACTION
         self.doc.openTransaction(translated(title))
         self._transaction = App.getActiveTransaction()

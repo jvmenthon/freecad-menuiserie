@@ -51,8 +51,13 @@ def setup(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Control, dict[s
     version = request.param
     per_document = version is V263
     control = Control(per_document, active="B")
-    docs = {name: SimpleNamespace(Name=name) for name in ("A", "B")}
+    docs = {
+        name: SimpleNamespace(Name=name, getBookedTransactionID=lambda tid=tid: tid)
+        for name, tid in (("A", 7), ("B", 9))
+    }
     app = MagicMock()
+    app.ActiveDocument = docs["B"]
+    app.getActiveTransaction.return_value = ("Modifier B", 9)
     app.Version.return_value = version
     app.listDocuments.return_value = docs
     gui = MagicMock()
@@ -74,13 +79,49 @@ def test_version_a_panneau_par_document(version: list[str], expected: bool) -> N
 
 
 @pytest.mark.parametrize("setup", [V263], indirect=True)
-def test_panneau_d_un_autre_document_vu_depuis_le_document_actif(setup: Any) -> None:
+def test_un_panneau_par_document(setup: Any) -> None:
+    """26.3 : le panneau de A n'occupe pas B, où une autre tâche peut s'ouvrir."""
     module, control, docs = setup
     assert module.dialog_open() is False
+    module.show_dialog("panneau A", docs["A"])
+    assert control.dialogs == {"A": "panneau A"}
+    assert module.dialog_open() is False  # document actif : B
+    assert module.dialog_open(docs["A"]) is True
+    module.show_dialog("panneau B", docs["B"])
+    assert module.dialog_open() is True
+    assert control.dialogs == {"A": "panneau A", "B": "panneau B"}
+    assert (module.panel_key(), module.panel_key(docs["A"])) == ("B", "A")
+
+
+@pytest.mark.parametrize("setup", [V263], indirect=True)
+def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
+    """26.3 : la transaction de A (identifiant 7) est vue ouverte même quand B est actif."""
+    module, _control, docs = setup
+    assert module.transaction_open(("Modifier A", 7), docs["A"]) is True
+    assert module.transaction_open(("Modifier A", 7), docs["B"]) is False
+    assert module.transaction_open(("Modifier B", 9)) is True  # sans document : l'actif
+    assert module.transaction_open(None, docs["A"]) is False
+    docs["A"].getBookedTransactionID = MagicMock(side_effect=ReferenceError)
+    assert module.transaction_open(("Modifier A", 7), docs["A"]) is False
+
+
+@pytest.mark.parametrize("setup", [V263], indirect=True)
+def test_activer_le_document_du_panneau(setup: Any) -> None:
+    module, _control, docs = setup
+    module.activate(docs["B"])  # déjà actif
+    module.activate(docs["A"])
+    module.Gui.setActiveDocument.assert_called_once_with("A")
+
+
+@pytest.mark.parametrize("setup", [V11], indirect=True)
+def test_freecad_1_1_un_seul_panneau_une_seule_transaction(setup: Any) -> None:
+    module, _control, docs = setup
     module.show_dialog("panneau", docs["A"])
-    assert control.dialogs == {"A": "panneau"}
-    assert control.activeDialog() is None  # FreeCAD 26.3 ne voit que le document actif (B)
-    assert module.dialog_open() is True  # l'atelier : un seul panneau à la fois
+    assert module.dialog_open(docs["B"]) is True
+    assert module.panel_key(docs["A"]) == ""
+    assert module.transaction_open(("Modifier B", 9), docs["A"]) is True  # transaction globale
+    module.activate(docs["A"])
+    module.Gui.setActiveDocument.assert_not_called()
 
 
 @pytest.mark.parametrize("setup", [V263], indirect=True)
@@ -119,16 +160,17 @@ def test_document_ferme_ne_ferme_pas_le_panneau_du_document_actif(setup: Any) ->
 
 
 @pytest.mark.parametrize("setup", [V263], indirect=True)
-def test_document_sans_interface_ignore_par_dialog_open(setup: Any) -> None:
-    module, control, docs = setup
-    control.active = None
+def test_document_sans_interface(setup: Any) -> None:
+    module, _control, docs = setup
     module.Gui.getDocument.side_effect = lambda name: (
         None if name == "A" else SimpleNamespace(name=name)
     )
-    assert module.dialog_open() is False
+    assert module.dialog_open(docs["A"]) is False
     module.show_dialog("panneau", docs["B"])
-    assert module.dialog_open() is True
-    assert module.active_task_dialog(docs["B"]) == ("tâche", "B")
+    assert module.dialog_open(docs["A"]) is False
+    assert module.dialog_open(docs["B"]) is True
+    module.activate(docs["A"])
+    module.Gui.setActiveDocument.assert_not_called()
 
 
 @pytest.mark.parametrize(

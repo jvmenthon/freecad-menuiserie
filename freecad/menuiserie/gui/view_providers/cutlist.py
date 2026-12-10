@@ -32,7 +32,7 @@ class ViewProviderCutList(NoGeometryView, StatelessProxy):
         commande « Aperçu de la liste de débit » ; un refus de l'api est signalé de même.
         Refusé si un panneau de tâche est ouvert (sa transaction serait validée par le
         recalcul de l'aperçu)."""
-        if task_control.dialog_open():
+        if task_control.dialog_open(vobj.Object.Document):
             return False
         from freecad.menuiserie.gui.commands.base import report_refusal
         from freecad.menuiserie.gui.commands.cutlist import show_cut_list_preview

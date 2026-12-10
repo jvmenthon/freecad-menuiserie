@@ -125,11 +125,7 @@ class TransactionTaskPanel:
         l'ouverture : plus tard, rien ne dit que la transaction est vide, et l'abandonner
         défairait les modifications. En création, la pose reste dans la transaction de création."""
         transaction = self._transaction
-        reopen = (
-            not self.creating
-            and transaction is not None
-            and App.getActiveTransaction() == transaction
-        )
+        reopen = not self.creating and task_control.transaction_open(transaction, self.doc)
         if reopen:
             App.closeActiveTransaction(True, transaction[1])
         try:
@@ -215,7 +211,7 @@ class TransactionTaskPanel:
         if self._watcher is not None:
             App.addDocumentObserver(self._watcher)
         self._initial = snapshot_of(self.doc)
-        active.register(self)
+        active.register(self, task_control.panel_key(self.doc))
         self._apply_styles()  # en dernier : le panneau est affiché, plus rien ne peut échouer
 
     # --- Fermeture ------------------------------------------------------------------------
@@ -233,7 +229,7 @@ class TransactionTaskPanel:
             DISPLAY.withdraw()
         )  # sélection de ligne retirée de la transaction avant son solde
         abort = abort or (withdrawn and self._unchanged())
-        close_transaction(self._transaction, abort=abort)
+        close_transaction(self._transaction, abort=abort, doc=self.doc)
         self._restore_styles()  # modification : transaction close, aucune entrée d'annulation
         _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
         DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
@@ -261,7 +257,7 @@ class TransactionTaskPanel:
         if alive and not self.creating:
             App.getDocument(name).recompute()
         DISPLAY.withdraw()
-        close_transaction(self._transaction, abort=self.creating)
+        close_transaction(self._transaction, abort=self.creating, doc=self.doc)
         self._restore_styles()  # après la transaction : aucune entrée d'annulation
         DISPLAY.flush()
         if not alive:
@@ -343,8 +339,9 @@ def start_editing(
 ) -> bool:
     """Ouvre le panneau construit par ``build`` dans la transaction ``transaction`` (gabarit
     traduisible) ; faux si un autre panneau de tâche est déjà ouvert."""
-    if task_control.dialog_open():
+    if task_control.dialog_open(doc):
         return False
+    task_control.activate(doc)
     doc.openTransaction(translated(transaction))
     show_panel(build, edited)
     return True
@@ -355,12 +352,14 @@ def finish_editing(doc: Document | None) -> None:
     task_control.close_dialog(doc)
 
 
-def close_transaction(transaction: tuple[str, int] | None, *, abort: bool) -> None:
-    """Valide ou abandonne ``transaction`` (``(nom, identifiant)``) si elle est encore la
-    transaction active. Passe par l'application : une transaction encore vide est aussi
-    refermée, sans quoi le recalcul suivant y serait enregistré (entrée parasite)."""
-    active = App.getActiveTransaction()
-    if transaction is not None and active == transaction:
+def close_transaction(
+    transaction: tuple[str, int] | None, *, abort: bool, doc: Document | None = None
+) -> None:
+    """Valide ou abandonne ``transaction`` (``(nom, identifiant)``) si elle est encore ouverte
+    (dans ``doc`` sous FreeCAD 26.3, :func:`task_control.transaction_open`). Passe par
+    l'application : une transaction encore vide est aussi refermée, sans quoi le recalcul
+    suivant y serait enregistré (entrée parasite)."""
+    if transaction is not None and task_control.transaction_open(transaction, doc):
         App.closeActiveTransaction(abort, transaction[1])
 
 

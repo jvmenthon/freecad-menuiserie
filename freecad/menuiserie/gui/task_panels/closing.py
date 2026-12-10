@@ -217,7 +217,7 @@ class ClosingTaskPanel(TransactionTaskPanel):
             if self.doc.getObject(name) is not None:
                 self.doc.removeObject(name)
         self.furniture = None
-        close_transaction(self._transaction, abort=False)
+        close_transaction(self._transaction, abort=False, doc=self.doc)
         task_control.close_dialog(self.doc)
 
     def _preview_names(self) -> list[str]:
@@ -391,7 +391,7 @@ class ClosingTaskPanel(TransactionTaskPanel):
 
     def _restart(self) -> None:
         """Transaction abandonnée (l'aperçu disparaît, l'ancre est rétablie) puis rouverte."""
-        close_transaction(self._transaction, abort=True)
+        close_transaction(self._transaction, abort=True, doc=self.doc)
         self.doc.openTransaction(translated(CLOSE_TRANSACTION))
         self._transaction = App.getActiveTransaction()
 

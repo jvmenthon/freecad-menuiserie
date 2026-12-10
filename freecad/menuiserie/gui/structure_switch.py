@@ -67,7 +67,7 @@ def switch_to(
 ) -> None:
     """Ouvre le panneau de ``obj`` (par ``open_panel``) en réglant d'abord la tâche en cours ;
     ``choose`` demande quoi faire (appliquer, annuler, poursuivre) s'il y a des modifications."""
-    panel = active.current()
+    panel = active.current(task_control.panel_key())
     action = plan(
         task_open=bool(task_control.dialog_open()),
         ours=panel is not None,

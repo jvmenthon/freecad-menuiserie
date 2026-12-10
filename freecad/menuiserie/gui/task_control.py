@@ -19,11 +19,14 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 __all__ = [
+    "activate",
     "active_task_dialog",
     "close_dialog",
     "dialog_open",
+    "panel_key",
     "per_document_dialogs",
     "show_dialog",
+    "transaction_open",
 ]
 
 FIRST_PER_DOCUMENT = (26, 3)  # FreeCAD 26.3 : panneau de tâche par document
@@ -51,17 +54,38 @@ def _gui_document(doc: Any) -> Any:
         return None
 
 
-def dialog_open() -> bool:
-    """Vrai si un panneau de tâche (de l'atelier ou d'un autre) est ouvert dans un document."""
+def dialog_open(doc: Any = None) -> bool:
+    """Vrai si un panneau de tâche (de l'atelier ou d'un autre) est ouvert dans ``doc`` (le
+    document actif sans ``doc``). Avant 26.3, un panneau ouvert vaut pour tous les documents."""
     if not per_document_dialogs():
         return bool(Gui.Control.activeDialog())
-    if Gui.Control.activeDialog():
-        return True
-    for doc in App.listDocuments().values():
-        gui_doc = _gui_document(doc)
-        if gui_doc is not None and Gui.Control.activeDialog(gui_doc):
-            return True
-    return False
+    if doc is None:
+        return bool(Gui.Control.activeDialog())
+    gui_doc = _gui_document(doc)
+    return gui_doc is not None and bool(Gui.Control.activeDialog(gui_doc))
+
+
+def panel_key(doc: Any = None) -> str:
+    """Clé du panneau de ``doc`` (du document actif sans ``doc``) dans le registre des panneaux
+    de l'atelier : le nom du document sous 26.3, la chaîne vide avant (un seul panneau)."""
+    if not per_document_dialogs():
+        return ""
+    target = doc if doc is not None else App.ActiveDocument
+    return str(getattr(target, "Name", "") or "")
+
+
+def transaction_open(transaction: tuple[str, int] | None, doc: Any = None) -> bool:
+    """Vrai si ``transaction`` (``(nom, identifiant)``) est encore ouverte dans ``doc``. Sous
+    26.3, ``App.getActiveTransaction()`` ne voit que le document actif : la transaction réservée
+    par ``doc`` est lue par son identifiant."""
+    if transaction is None:
+        return False
+    if per_document_dialogs() and doc is not None:
+        try:
+            return bool(doc.getBookedTransactionID() == transaction[1])
+        except (AttributeError, ReferenceError, RuntimeError):
+            return False
+    return bool(App.getActiveTransaction() == transaction)
 
 
 def show_dialog(panel: Any, doc: Any) -> None:
@@ -95,3 +119,13 @@ def active_task_dialog(doc: Any) -> Any:
         return Gui.Control.activeTaskDialog()
     gui_doc = _gui_document(doc)
     return None if gui_doc is None else Gui.Control.activeTaskDialog(gui_doc)
+
+
+def activate(doc: Any) -> None:
+    """Sous 26.3, rend ``doc`` actif avant d'y ouvrir une transaction ou un panneau : FreeCAD
+    réserve la transaction ouverte au document actif. Sans effet avant 26.3 (une seule
+    transaction pour l'application) ou si ``doc`` est déjà actif."""
+    if not per_document_dialogs() or doc is None or App.ActiveDocument is doc:
+        return
+    if _gui_document(doc) is not None:
+        Gui.setActiveDocument(doc.Name)

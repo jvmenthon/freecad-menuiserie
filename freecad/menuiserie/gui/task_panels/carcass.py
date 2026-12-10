@@ -182,7 +182,7 @@ class CarcassTaskPanel(TransactionTaskPanel):
 
     def _restart(self) -> None:
         """Transaction abandonnée (l'aperçu disparaît) puis rouverte, vide."""
-        close_transaction(self._transaction, abort=True)
+        close_transaction(self._transaction, abort=True, doc=self.doc)
         self.doc.openTransaction(translated(CREATE_TRANSACTION))
         self._transaction = App.getActiveTransaction()
 
