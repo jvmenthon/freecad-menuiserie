@@ -14,17 +14,19 @@ unie n'a aucun écart.
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
-from contextlib import ExitStack
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any, ClassVar
 
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
 from tests.gui.temporaire import dossier_temporaire
-from tests.gui.verifier_atelier import bibliotheque, materiau
 from tests.qtest.aides import (
     DOSSIER_DES_CAPTURES,
     activer_faulthandler,
@@ -47,6 +49,42 @@ BANDE_Y = (0.48, 0.52)
 PAS_DE_MESURE = 3  # pixels
 ECART_TEXTURE = 60  # luminosité (0 à 255) : rayures noires et blanches bien au-delà
 ECART_UNI = 10  # pièce unie : seul le lissage des couleurs peut varier
+
+
+MATERIAU_RAYE = {
+    "id": "raye",
+    "kind": "solid",
+    "name": "Rayé",
+    "density": 650,
+    "thicknesses": [22],
+    "color": "#E8D2A8",
+    "texture": {"image": "textures/raye.png", "size": [600.0, 200.0]},
+}
+
+
+@contextmanager
+def bibliotheque_rayee() -> Iterator[Path]:
+    """Bibliothèque utilisateur temporaire du seul matériau rayé (``tests/gui/verifier_atelier``
+    s'exécute à l'import : sa version n'est pas réutilisable ici) ; renvoie son dossier."""
+    from freecad.menuiserie.features.library import reload_library
+    from freecad.menuiserie.features.settings import PARAM_PATH, USER_LIBRARY_PARAM
+
+    reglages = App.ParamGet(PARAM_PATH)
+    avant = reglages.GetString(USER_LIBRARY_PARAM, "")
+    dossier = dossier_temporaire()
+    fichier = dossier / "materiaux.json"
+    fichier.write_text(json.dumps({"format": 1, "materials": [MATERIAU_RAYE]}), encoding="utf-8")
+    ecrire_rayures(dossier / "textures" / "raye.png")
+    reglages.SetString(USER_LIBRARY_PARAM, str(fichier))
+    try:
+        reload_library()
+        yield dossier
+    finally:
+        if avant:
+            reglages.SetString(USER_LIBRARY_PARAM, avant)
+        else:
+            reglages.RemString(USER_LIBRARY_PARAM)
+        reload_library()
 
 
 def ecrire_rayures(chemin: Path) -> None:
@@ -103,8 +141,7 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
 
         pile = ExitStack()
         cls.addClassCleanup(pile.close)
-        fichier = pile.enter_context(bibliotheque(materiau("raye", "Rayé", "textures/raye.png")))
-        ecrire_rayures(fichier.parent / "textures" / "raye.png")
+        pile.enter_context(bibliotheque_rayee())
         cls.doc = preparer("ScenarioTexturesSelection")
         cls.addClassCleanup(fermer, cls.doc)
         cls.piece = make_wood_part(*COTES, "raye", doc=cls.doc)
