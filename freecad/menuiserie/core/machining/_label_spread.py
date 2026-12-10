@@ -113,7 +113,7 @@ def spread_dimensions(
     """``dims`` dont les étiquettes sont écartées les unes des autres et des poignées
     ``handles`` (points de la face) à l'écran ``screen`` ; ``size_of`` : taille en pixels de
     l'étiquette d'une cote d'après sa clé et son texte. Une étiquette qui ne bouge pas garde
-    son milieu."""
+    son milieu, comme celle dont la place ne se ramène pas sur la face (vue de chant)."""
     slots = []
     for key, dimension in dims:
         start, end = screen.to_screen(dimension.start), screen.to_screen(dimension.end)
