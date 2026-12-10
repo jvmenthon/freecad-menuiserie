@@ -176,6 +176,7 @@ from freecad.menuiserie.core.machining._series import (
     Spacing,
     series_points,
 )
+from freecad.menuiserie.core.machining._shape_box import fitted_on_face
 from freecad.menuiserie.core.machining._shape_editor import DimKey, ShapeEditor, ShapeLayout
 from freecad.menuiserie.core.machining._shapes import (
     MAX_ANGLE_DEG,
@@ -353,6 +354,7 @@ __all__ = [
     "face_of_normal",
     "face_of_plane",
     "facing_face",
+    "fitted_on_face",
     "footprint_limits",
     "footprint_plan",
     "format_points",

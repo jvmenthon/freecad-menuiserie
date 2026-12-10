@@ -19,7 +19,7 @@ from typing import Any, Final
 from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.machining import PartSize, ShapeEditor
+from freecad.menuiserie.core.machining import PartSize, ShapeEditor, fitted_on_face
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.part_machining_frames import part_size
@@ -69,6 +69,18 @@ class ShapeTool:
 
     def _toggled(self) -> None:
         self.editor.set_from_center(bool(self.check.isChecked()))
+
+    def on_new_face(
+        self, values: Values, before: Values | None, load: Callable[[Values], None]
+    ) -> Values:
+        """``values`` dont la forme, si elle vient de changer de face (``before`` : valeurs
+        d'avant), est ramenée sur cette face ; ``load`` remplit alors le formulaire."""
+        if before is None or values.get("Face") == before.get("Face"):
+            return values
+        fitted = fitted_on_face(values, self.editor.size)
+        if fitted != values:
+            load(fitted)
+        return fitted
 
     def reset(self, values: Values) -> None:
         """Valeurs saisies dans le panneau : poignées et cotes redessinées."""

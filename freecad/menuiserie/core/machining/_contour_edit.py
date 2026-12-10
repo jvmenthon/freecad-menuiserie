@@ -56,16 +56,23 @@ _REFERENCE_AT: Final = {Anchor.START: 0.0, Anchor.CENTER: 0.5, Anchor.END: 1.0} 
 @dataclass(frozen=True)
 class Dimension:
     """Cote affichée dans la vue : texte, bout de départ et d'arrivée de la ligne de cote (dans
-    le plan de la face, en mm) et point où écrire le texte (milieu)."""
+    le plan de la face, en mm) et point où écrire le texte (``at`` s'il a été écarté des autres
+    étiquettes, le milieu sinon)."""
 
     text: str
     start: Point2
     end: Point2
+    at: Point2 | None = None
 
     @property
     def middle(self) -> Point2:
-        """Milieu de la ligne de cote, où le texte s'écrit."""
+        """Milieu de la ligne de cote."""
         return (self.start[0] + self.end[0]) / 2, (self.start[1] + self.end[1]) / 2
+
+    @property
+    def label(self) -> Point2:
+        """Point où le texte s'écrit."""
+        return self.middle if self.at is None else self.at
 
 
 def dimension_text(value: float) -> str:

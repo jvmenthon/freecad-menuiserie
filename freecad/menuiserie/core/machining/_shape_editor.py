@@ -41,6 +41,7 @@ from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
+from freecad.menuiserie.core.machining._label_spread import spread_dimensions
 from freecad.menuiserie.core.machining._shape_box import (
     AXIS_PREFIX,
     MIN_SIZE_MM,
@@ -65,6 +66,7 @@ __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
+_LABEL_PX: Final = (2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1])
 SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
 ANGLE_GAP_PX: Final = 30.0  # écart entre la poignée de rotation et sa cote d'angle
 
@@ -91,7 +93,16 @@ class DimKey(str, Enum):
         return self in (DimKey.RIGHT, DimKey.TOP)
 
 
-_POSITION_KEYS: Final = (DimKey.LEFT, DimKey.RIGHT, DimKey.BOTTOM, DimKey.TOP)
+# ordre de pose des étiquettes : les premières gardent leur place
+_LABEL_ORDER: Final = (
+    DimKey.SIZE_U,
+    DimKey.SIZE_V,
+    DimKey.ANGLE,
+    DimKey.LEFT,
+    DimKey.RIGHT,
+    DimKey.BOTTOM,
+    DimKey.TOP,
+)
 
 
 def _centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
@@ -156,6 +167,8 @@ class ShapeEditor:
         self.message = ""
         self.changed: Callable[[], None] = lambda: None
         self.edit: Callable[[DimKey, float], None] = lambda _key, _value: None
+        # taille à l'écran (pixels) de l'étiquette d'une cote, d'après sa clé et son texte
+        self.label_size: Callable[[DimKey, str], Point2] = lambda _key, _text: _LABEL_PX
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
 
@@ -233,6 +246,10 @@ class ShapeEditor:
                 (DimKey.BOTTOM, (cu, v0)),
                 (DimKey.TOP, (cu, v1)),
             )
+        if screen is not None:  # étiquettes écartées : tailles et angle d'abord, puis positions
+            handles = [box.centre, *(point for _key, point in sides), *(turn or ())]
+            ordered = sorted(dims, key=lambda item: _LABEL_ORDER.index(item[0]))
+            dims = spread_dimensions(ordered, screen, self.label_size, handles)
         diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
         return ShapeLayout(
             ((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn, diameter
@@ -324,8 +341,9 @@ class ShapeEditor:
                 return True
         hits = []  # étiquettes sous le curseur : la plus proche l'emporte
         for key, dimension in layout.dims:
-            x, y = screen.to_screen(dimension.middle)
-            if abs(pixel[0] - x) <= LABEL_HALF_PX[0] and abs(pixel[1] - y) <= LABEL_HALF_PX[1]:
+            x, y = screen.to_screen(dimension.label)
+            width, height = self.label_size(key, dimension.text)
+            if abs(pixel[0] - x) <= width / 2 and abs(pixel[1] - y) <= height / 2:
                 hits.append((math.dist((x, y), pixel), key))
         if not hits:
             return False

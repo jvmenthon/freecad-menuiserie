@@ -22,6 +22,7 @@ __all__ = [
     "MIN_SIZE_MM",
     "ShapeBox",
     "anchored",
+    "fitted_on_face",
     "resized",
     "shape_bounds",
     "shape_box",
@@ -202,3 +203,24 @@ def resized(values: Values, box: ShapeBox, axis: int, new_size: float, keep: str
     else:
         centre = box.edge(axis, True) - box.high[axis] * factor
     return with_centre(resized, box, axis, centre)
+
+
+def fitted_on_face(values: Values, size: PartSize) -> Values:
+    """``values`` d'une forme qui vient de changer de face (retour de jv du 2026-12-10 : une
+    lumière de 72 mm passée sur un chant de 18 mm en sortait) : plus large que la nouvelle face
+    sur un axe, elle y prend la moitié de la face ; posée hors de la face, elle revient au
+    milieu. Une forme qui tient garde ses cotes ; une série répartie, ses marges."""
+    box = shape_box(values, size)
+    if box is None:
+        return values
+    for axis in (0, 1):
+        if box.sizes and box.size(axis) > box.extents[axis]:
+            values = resized(values, box, axis, box.extents[axis] / 2, "centre")
+    box = shape_box(values, size)
+    if box is None:
+        return values
+    for axis in (0, 1):
+        if not box.spread(axis) and not 0.0 <= box.centre[axis] <= box.extents[axis]:
+            prefix = AXIS_PREFIX[axis]
+            values = {**values, f"{prefix}Reference": Anchor.CENTER.value, f"{prefix}Offset": 0.0}
+    return values

@@ -2,12 +2,11 @@
 """Panneau « Percer » et « Découper » (spécification « Découpes et perçages » § 7, ADR 0083,
 maquette A de jv) : un seul panneau, réglé par le mode, qui crée ou modifie des « Usinage ».
 
-Un usinage par pièce sélectionnée est créé à l'ouverture (trou Ø 8 débouchant ou lumière de
-100 x 50 au centre du parement), puis modifié à chaque saisie finie ou geste dans la vue 3D
-(:mod:`machining_shape`) : l'aperçu est l'objet réel, dans la transaction de la commande ou de
-:func:`start_editing`. « OK » la valide en une entrée d'annulation, « Annuler » ne laisse rien ;
-un refus s'affiche et grise « OK ». Toute écriture passe par l'API ; les expressions des champs
-de cote sont liées à l'usinage de la première pièce.
+Un usinage par pièce sélectionnée est créé (trou Ø 8 débouchant ou lumière 100 x 50 au centre
+du parement), puis modifié à chaque saisie ou geste dans la vue 3D (:mod:`machining_shape`) :
+l'aperçu est l'objet réel, dans la transaction de la commande ou de :func:`start_editing`.
+« OK » la valide en une entrée d'annulation, « Annuler » ne laisse rien ; un refus grise « OK ».
+Écriture par l'API ; expressions des cotes liées à l'usinage de la première pièce.
 """
 
 from __future__ import annotations
@@ -176,6 +175,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         « OK »."""
         if self.closed or values == self._applied:
             return
+        if self._shape is not None:
+            values = self._shape.on_new_face(values, self._applied, self.view.load)
         try:
             self._write(values)
         except (TypeError, ValueError) as error:
@@ -317,8 +318,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         """Rubrique « Esquisse » remplie d'après l'usinage de la première pièce."""
         if self._sketching is None or self.closed:
             return
-        sketch = self._sketching.current()
-        name = "" if sketch is None else str(sketch.Name)
+        name = str(getattr(self._sketching.current(), "Name", ""))
         self.view.show_sketch(document_sketches(self.doc), name, self._sketching.datums())
 
     def _finish_with_sketch(self, name: str) -> None:

@@ -37,6 +37,7 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
+from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
 from freecad.menuiserie.gui.drag.drawing import Badge, BadgeState, Dots, Drawing, Stroke
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
@@ -46,6 +47,7 @@ NODE_NAME: Final = "MenuiserieShape"
 BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
 HANDLE_FILL: Final = (1.0, 1.0, 1.0)
 REFERENCE_COLOR: Final = (0.12, 0.43, 0.70)  # cote mesurée depuis son bord : bleue
+ROTATION_COLOR: Final = (0.12, 0.43, 0.70)  # tige et poignée de rotation : bleues (jv, 2026-12-10)
 OTHER_COLOR: Final = (0.48, 0.54, 0.63)  # autres cotes : grises
 LINE_WIDTH: Final = 1.6
 BOX_WIDTH: Final = 2.0
@@ -75,7 +77,7 @@ def parse_length(text: str) -> float | None:
 def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
     lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
-    where = port.to_global(dimension.middle)
+    where = port.to_global(dimension.label)
     u_axis, v_axis = port.axes
     # l'angle tourne autour de la normale à la face : il en prend la couleur
     axis = 3 - u_axis - v_axis if key is DimKey.ANGLE else port.axes[key.axis]
@@ -109,14 +111,15 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
         strokes=(
             Stroke(OTHER_COLOR, LINE_WIDTH, tuple(others)),
             Stroke(REFERENCE_COLOR, LINE_WIDTH, tuple(references)),
-            Stroke(BOX_COLOR, BOX_WIDTH, (outline, *stems)),
+            Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
+            Stroke(ROTATION_COLOR, BOX_WIDTH, stems),
         ),
         dots=(
             Dots(BOX_COLOR, CENTRE_PX, (glob(layout.centre),)),
             Dots(HANDLE_FILL, CENTRE_PX - 6, (glob(layout.centre),)),
             Dots(BOX_COLOR, HANDLE_PX + 3, sides),
             Dots(HANDLE_FILL, HANDLE_PX - 3, sides),
-            Dots(BOX_COLOR, CENTRE_PX, knobs),
+            Dots(ROTATION_COLOR, CENTRE_PX, knobs),
             Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
         ),
         badges=tuple(
@@ -169,11 +172,18 @@ class ShapeHandles(FaceHandles):
         self._size = size
         self._field: _ValueField | None = None
         editor.edit = self.ask
+        editor.label_size = self._label_size
 
     def stop(self) -> None:
         """Retire le filtre, le champ de saisie et l'incrustation."""
         self._close_field()
         super().stop()
+
+    def _label_size(self, key: DimKey, text: str) -> tuple[float, float]:
+        """Taille à l'écran (pixels) de l'étiquette de la cote ``key`` : la mesure du dessin."""
+        scale = 1.0 if self._port is None else self._port.scale()
+        _name, width = badge_width_px(_badge_name(key, True), text, False)
+        return width * scale, BADGE_H_PX * scale
 
     def port(self, view: Any) -> FacePort:
         """Plan de la face usinée dans ``view``."""
@@ -199,7 +209,7 @@ class ShapeHandles(FaceHandles):
         dimension = dict(layout.dims).get(key)
         if dimension is None:
             return
-        middle = dimension.middle
+        middle = dimension.label
         viewport = view.graphicsView().viewport()
         ratio = viewport.devicePixelRatioF()
         x, y = port.to_screen(middle)
