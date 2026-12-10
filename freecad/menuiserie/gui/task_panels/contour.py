@@ -16,8 +16,6 @@ from __future__ import annotations
 from functools import partial
 from typing import Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.machining import (
@@ -32,6 +30,7 @@ from freecad.menuiserie.features.i18n import templated_message
 from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
@@ -53,7 +52,11 @@ class ContourTaskPanel(TransactionTaskPanel):
     transaction, fermeture et surveillance du document : :mod:`base`."""
 
     def __init__(self, host: DocumentObject, machining: DocumentObject | None = None) -> None:
-        watcher = None if machining is None else DeletionWatcher(machining, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if machining is None
+            else DeletionWatcher(machining, partial(task_control.close_dialog, machining.Document))
+        )
         super().__init__(host.Document, creating=machining is None, watcher=watcher)
         if machining is None:
             machining = api.make_contour(host, transaction=False)

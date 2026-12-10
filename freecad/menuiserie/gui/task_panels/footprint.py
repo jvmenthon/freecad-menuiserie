@@ -19,8 +19,6 @@ from collections.abc import Sequence
 from functools import partial
 from typing import Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import DEFAULT_GAP_MM
@@ -30,6 +28,7 @@ from freecad.menuiserie.features.furniture_view import shown_object
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import FOOTPRINT_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_footprint
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     EDIT_TITLE,
@@ -63,7 +62,11 @@ class FootprintTaskPanel(TransactionTaskPanel):
         machining: DocumentObject | None = None,
     ) -> None:
         document = machining.Document if machining is not None else parts[0].Document
-        watcher = None if machining is None else DeletionWatcher(machining, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if machining is None
+            else DeletionWatcher(machining, partial(task_control.close_dialog, machining.Document))
+        )
         super().__init__(document, creating=machining is None, watcher=watcher)
         self._name: str | None = None  # usinage du panneau, relu dans le document à chaque usage
         self._failed = False

@@ -38,7 +38,7 @@ from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.interface_settings import export_folder
 from freecad.menuiserie.features.settings import PARAM_PATH
-from freecad.menuiserie.gui import cutlist_preview
+from freecad.menuiserie.gui import cutlist_preview, task_control
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 
 # Noms des commandes, aussi noms de leurs icônes (``<nom>.svg``) et contextes de traduction.
@@ -159,7 +159,7 @@ class CutListCommand(TransactionCommand):
 
     def IsActive(self) -> bool:
         """Active s'il y a un document et aucun panneau ouvert."""
-        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+        return App.ActiveDocument is not None and not task_control.dialog_open()
 
     def Activated(self) -> None:
         """Portée lue, document recalculé si besoin, puis action de la commande ; un refus de

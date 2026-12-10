@@ -321,8 +321,9 @@ def test_reouverture_avec_l_atelier_la_liste_reste_vivante(
 
 
 PROBE = """
-import json, sys
+# FreeCAD d'abord : depuis 26.3, l'import de FreeCAD retire de __main__ les modules déjà importés.
 import FreeCAD as App
+import json, sys
 doc = App.openDocument(sys.argv[1])
 by_label = {o.Label: o for o in doc.Objects}
 sheet = by_label["Liste de débit"]

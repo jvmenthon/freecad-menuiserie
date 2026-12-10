@@ -21,7 +21,7 @@ paramétrique : pièces de bois réelles, assemblages classiques et liste de dé
 
 ## Prérequis
 
-- FreeCAD **1.1** ou plus récent.
+- FreeCAD **26.3** ou plus récent.
 
 ## Installation (développement)
 
@@ -38,6 +38,10 @@ git clone https://github.com/jvmenthon/freecad-menuiserie.git <dossier Mod>/Menu
 ```
 
 L'atelier **Menuiserie** apparaît alors dans la liste des ateliers.
+
+Depuis FreeCAD 26.3, un fichier ne recharge que les modules situés dans un dossier `Mod` (ou
+installés par le gestionnaire d'extensions) : un atelier ajouté par `PYTHONPATH` ou `pip` ne
+retrouverait pas ses pièces à la réouverture d'un fichier.
 
 ## Pièce de bois (barre d'outils)
 

@@ -1,4 +1,4 @@
-# Revue du code Python de l'atelier « Menuiserie » (FreeCAD ≥ 1.1)
+# Revue du code Python de l'atelier « Menuiserie » (FreeCAD ≥ 26.3)
 
 Classe chaque point **[Bloquant]**, **[Majeur]** ou **[Mineur]** (voir
 `docs/revue/criteres-de-revue.md`) et rédige en français.

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
+from functools import partial
 from typing import Any, Final, Protocol
 
 import FreeCAD as App
@@ -26,6 +27,7 @@ from freecad.menuiserie.core.part_model import MAX_DIMENSION_MM
 from freecad.menuiserie.features.document_snapshot import snapshot_of
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.display_layers import DISPLAY, object_alive
 from freecad.menuiserie.gui.error_frames import release_last_error_frames
 from freecad.menuiserie.gui.task_panels import active
@@ -50,6 +52,7 @@ class Panel(Protocol):
     """Ce que FreeCAD et :func:`show_panel` attendent d'un panneau."""
 
     form: Widget
+    doc: Document
 
     def watch_document(self, edited: DocumentObject | None = None) -> None:
         """Surveillance du document une fois le panneau affiché."""
@@ -72,7 +75,7 @@ class TransactionTaskPanel:
         self._widgets_gone = False  # formulaire en cours de destruction
         self._edited_name: str | None = None
         self._document_name: str = doc.Name
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.booked_transaction(doc)
         self._watcher = watcher
         self._edit_transparency: PartsPreview | None = None
         self._tinted: PartsPreview | None = None
@@ -122,19 +125,22 @@ class TransactionTaskPanel:
         l'ouverture : plus tard, rien ne dit que la transaction est vide, et l'abandonner
         défairait les modifications. En création, la pose reste dans la transaction de création."""
         transaction = self._transaction
+        # Nom inconnu (document non actif à l'ouverture) : pas de réouverture.
         reopen = (
-            not self.creating
+            transaction
+            if not self.creating
             and transaction is not None
-            and App.getActiveTransaction() == transaction
+            and transaction[0]
+            and task_control.transaction_open(transaction, self.doc)
+            else None
         )
-        if reopen:
-            App.closeActiveTransaction(True, transaction[1])
+        if reopen is not None:
+            App.closeActiveTransaction(True, reopen[1])
         try:
             yield
         finally:
-            if reopen:
-                self.doc.openTransaction(transaction[0])
-                self._transaction = App.getActiveTransaction()
+            if reopen is not None:
+                self._transaction = task_control.open_transaction(self.doc, reopen[0])
 
     def _apply_styles(self) -> None:
         """Transparence d'édition posée sur :meth:`transparent_objects` (calque « édition », partagé
@@ -204,7 +210,7 @@ class TransactionTaskPanel:
         ``edited`` : objet mis en mode édition par le double-clic (la pièce usinée pour sa
         brute), mémorisé ici car il peut perdre son lien vers ``obj`` avant la fermeture."""
         self._edited_name = edited.Name if edited is not None else None
-        dialog = Gui.Control.activeTaskDialog()
+        dialog = task_control.active_task_dialog(self.doc)
         dialog.setDocumentName(self.doc.Name)
         dialog.setAutoCloseOnDeletedDocument(True)
         dialog.setAutoCloseOnTransactionChange(True)
@@ -212,7 +218,7 @@ class TransactionTaskPanel:
         if self._watcher is not None:
             App.addDocumentObserver(self._watcher)
         self._initial = snapshot_of(self.doc)
-        active.register(self)
+        active.register(self, task_control.panel_key(self.doc))
         self._apply_styles()  # en dernier : le panneau est affiché, plus rien ne peut échouer
 
     # --- Fermeture ------------------------------------------------------------------------
@@ -230,7 +236,7 @@ class TransactionTaskPanel:
             DISPLAY.withdraw()
         )  # sélection de ligne retirée de la transaction avant son solde
         abort = abort or (withdrawn and self._unchanged())
-        close_transaction(self._transaction, abort=abort)
+        close_transaction(self._transaction, abort=abort, doc=self.doc)
         self._restore_styles()  # modification : transaction close, aucune entrée d'annulation
         _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
         DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
@@ -255,10 +261,14 @@ class TransactionTaskPanel:
         self._remove_watcher()
         name = self._document_name
         alive = name in App.listDocuments()
-        if alive and not self.creating:
-            App.getDocument(name).recompute()
-        DISPLAY.withdraw()
-        close_transaction(self._transaction, abort=self.creating)
+        try:
+            if alive and not self.creating:
+                App.getDocument(name).recompute()
+        finally:  # une erreur de recalcul ne laisse pas la transaction ouverte
+            DISPLAY.withdraw()
+            close_transaction(
+                self._transaction, abort=self.creating, doc=self.doc if alive else None
+            )
         self._restore_styles()  # après la transaction : aucune entrée d'annulation
         DISPLAY.flush()
         if not alive:
@@ -283,7 +293,7 @@ class ObjectTaskPanel(TransactionTaskPanel):
     panneau se ferme aussi quand ``obj`` est supprimé."""
 
     def __init__(self, obj: DocumentObject, *, creating: bool) -> None:
-        watcher = DeletionWatcher(obj, Gui.Control.closeDialog)
+        watcher = DeletionWatcher(obj, partial(task_control.close_dialog, obj.Document))
         super().__init__(obj.Document, creating=creating, watcher=watcher)
         self.obj = obj
 
@@ -318,14 +328,16 @@ def set_ok_enabled(form: Widget, enabled: bool) -> None:
             return
 
 
-def show_panel(build: Callable[[], Panel], edited: DocumentObject | None = None) -> None:
-    """Construit le panneau par ``build`` puis l'affiche, dans la transaction déjà ouverte.
-    Une exception abandonne cette transaction (objet en création compris) avant d'être
-    propagée."""
+def show_panel(
+    build: Callable[[], Panel], edited: DocumentObject | None = None, doc: Document | None = None
+) -> None:
+    """Construit le panneau par ``build`` puis l'affiche, dans la transaction déjà ouverte dans
+    ``doc`` (le document actif sans ``doc``). Une exception abandonne cette transaction (objet
+    en création compris) avant d'être propagée."""
     release_last_error_frames()
-    with aborted_on_error(App.getActiveTransaction()):
+    with aborted_on_error(task_control.booked_transaction(doc), doc):
         panel = build()
-        Gui.Control.showDialog(panel)
+        task_control.show_dialog(panel, panel.doc)
         panel.watch_document(edited)
 
 
@@ -340,35 +352,39 @@ def start_editing(
 ) -> bool:
     """Ouvre le panneau construit par ``build`` dans la transaction ``transaction`` (gabarit
     traduisible) ; faux si un autre panneau de tâche est déjà ouvert."""
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open(doc):
         return False
     doc.openTransaction(translated(transaction))
-    show_panel(build, edited)
+    show_panel(build, edited, doc)
     return True
 
 
-def finish_editing() -> None:
-    """Fin de l'édition (``unsetEdit``) : le panneau est fermé."""
-    Gui.Control.closeDialog()
+def finish_editing(doc: Document) -> None:
+    """Fin de l'édition (``unsetEdit``) : le panneau du document ``doc`` est fermé."""
+    task_control.close_dialog(doc)
 
 
-def close_transaction(transaction: tuple[str, int] | None, *, abort: bool) -> None:
-    """Valide ou abandonne ``transaction`` (``(nom, identifiant)``) si elle est encore la
-    transaction active. Passe par l'application : une transaction encore vide est aussi
-    refermée, sans quoi le recalcul suivant y serait enregistré (entrée parasite)."""
-    active = App.getActiveTransaction()
-    if transaction is not None and active == transaction:
+def close_transaction(
+    transaction: tuple[str, int] | None, *, abort: bool, doc: Document | None = None
+) -> None:
+    """Valide ou abandonne ``transaction`` (``(nom, identifiant)``) si elle est encore ouverte
+    (dans ``doc``, :func:`task_control.transaction_open`). Passe par
+    l'application : une transaction encore vide est aussi refermée, sans quoi le recalcul
+    suivant y serait enregistré (entrée parasite)."""
+    if transaction is not None and task_control.transaction_open(transaction, doc):
         App.closeActiveTransaction(abort, transaction[1])
 
 
 @contextmanager
-def aborted_on_error(transaction: tuple[str, int] | None) -> Iterator[None]:
-    """Toute exception du bloc abandonne ``transaction`` (:func:`close_transaction`) avant
-    d'être propagée."""
+def aborted_on_error(
+    transaction: tuple[str, int] | None, doc: Document | None = None
+) -> Iterator[None]:
+    """Toute exception du bloc abandonne ``transaction`` de ``doc`` (le document actif sans
+    ``doc`` : commande synchrone, :func:`close_transaction`) avant d'être propagée."""
     try:
         yield
     except BaseException:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         raise
 
 
@@ -455,4 +471,4 @@ def _close(doc: Document) -> None:
     """Recalcule le document, quitte le mode édition et ferme le panneau."""
     doc.recompute()
     Gui.getDocument(doc.Name).resetEdit()
-    Gui.Control.closeDialog()
+    task_control.close_dialog(doc)

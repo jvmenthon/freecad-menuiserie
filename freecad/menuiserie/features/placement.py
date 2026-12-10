@@ -77,7 +77,9 @@ class SnapSession:
     ``container`` : Std Part qui reçoit la pièce (son ``Placement`` est alors exprimé dans le
     repère du conteneur) ; ``furniture`` : ensemble candidat de la case « Ajouter à l'ensemble » ;
     ``free`` : test de chevauchement d'un sommet ; ``shapes`` : formes des éléments retenus ;
-    ``ignored`` : messages des éléments ignorés. ``used`` et ``notices`` sont ceux du dernier
+    ``ignored`` : messages des éléments ignorés ; ``section_fixed`` : largeur et épaisseur
+    données par la face d'appui (pièce perpendiculaire : la largeur est la longueur du chant),
+    seule la longueur est limitée par les collisions. ``used`` et ``notices`` sont ceux du dernier
     calcul de :func:`snap_part`."""
 
     targets: tuple[Target, ...] = ()
@@ -88,6 +90,7 @@ class SnapSession:
     free: FreeTest | None = None
     shapes: tuple[Any, ...] = ()
     ignored: tuple[str, ...] = ()
+    section_fixed: bool = False
     used: tuple[str, ...] = ()
     notices: tuple[SnapNotice, ...] = ()
 

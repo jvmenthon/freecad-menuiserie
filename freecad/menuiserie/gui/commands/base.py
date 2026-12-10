@@ -23,6 +23,7 @@ from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import Document
 from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels.base import close_transaction
 
 REFUSAL_DISPLAY_MS: Final = 15_000  # durée d'affichage d'un refus dans la barre d'état
@@ -70,18 +71,17 @@ def refusable_transaction(doc: Document, title: str) -> Iterator[None]:
     (une entrée d'annulation) à la sortie normale ; sur un refus de l'api (``TypeError`` ou
     ``ValueError``), abandonnée et signalée par :func:`report_refusal`, le bloc étant alors
     interrompu sans exception ; toute autre exception l'abandonne et se propage."""
-    doc.openTransaction(translated(title))
-    transaction = App.getActiveTransaction()
+    transaction = task_control.open_transaction(doc, translated(title))
     try:
         yield
     except (TypeError, ValueError) as error:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         report_refusal(str(error))
         return
     except BaseException:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         raise
-    close_transaction(transaction, abort=False)
+    close_transaction(transaction, abort=False, doc=doc)
 
 
 def report_refusal(message: str) -> None:

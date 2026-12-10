@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
+from freecad.menuiserie.gui import task_control
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.gui.verifications_panneau import formulaire_nomme
 from tests.qtest.qttest import QTest
@@ -91,8 +92,9 @@ def passer_a(doc: Any) -> None:
 
 def fermer(doc: Any) -> None:
     """Panneau éventuel annulé, sélection vidée, document fermé."""
-    if Gui.Control.activeDialog():
-        Gui.Control.activeTaskDialog().reject()
+    tache = task_control.active_task_dialog(doc)
+    if tache is not None:
+        tache.reject()
     Gui.Selection.clearSelection()
     App.closeDocument(doc.Name)
     traiter_les_evenements()
@@ -226,7 +228,7 @@ def appuyer_sur_echap(widget: Widget) -> None:
 
 
 def panneau_ouvert() -> bool:
-    return bool(Gui.Control.activeDialog())
+    return task_control.dialog_open()
 
 
 def attendre(condition: Callable[[], bool], delai_ms: int = DELAI_MS) -> bool:

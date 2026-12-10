@@ -46,6 +46,7 @@ from freecad.menuiserie.features.part_machining_refs import (
     check_reference_target,
     resolve_references,
 )
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     EDIT_TITLE,
@@ -95,7 +96,11 @@ class MachiningTaskPanel(TransactionTaskPanel):
     ) -> None:
         document = machining.Document if machining is not None else parts[0].Document
         # Usinage modifié supprimé pendant la tâche (console, Édition > Supprimer) : fermeture.
-        watcher = None if machining is None else DeletionWatcher(machining, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if machining is None
+            else DeletionWatcher(machining, partial(task_control.close_dialog, machining.Document))
+        )
         super().__init__(document, creating=machining is None, watcher=watcher)
         self.mode = mode
         self._names: list[str] = []  # usinages du panneau, relus dans le document à chaque usage

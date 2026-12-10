@@ -48,7 +48,7 @@ from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat import repeats_of
 from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
-from freecad.menuiserie.gui import dissociate_confirm
+from freecad.menuiserie.gui import dissociate_confirm, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.commands.furniture import refresh_tree, show_notices
 from freecad.menuiserie.gui.structure_dnd import DropTree
@@ -78,7 +78,7 @@ def current_facts() -> MoveFacts | None:
     doc = App.ActiveDocument
     if doc is None:
         return None
-    return replace(facts_of(doc), busy=bool(Gui.Control.activeDialog()))
+    return replace(facts_of(doc), busy=bool(task_control.dialog_open()))
 
 
 def decision_text(decision: Decision) -> str:
@@ -92,15 +92,14 @@ def run_in_transaction(
     """Exécute ``action`` dans une transaction ``name`` (une entrée d'annulation). Un refus de
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
-    doc.openTransaction(translated(name))
-    transaction = App.getActiveTransaction()
+    transaction = task_control.open_transaction(doc, translated(name))
     try:
-        with aborted_on_error(transaction):
+        with aborted_on_error(transaction, doc):
             messages = action()
     except (TypeError, ValueError) as error:
         report_refusal(str(error))
         return None
-    close_transaction(transaction, abort=False)
+    close_transaction(transaction, abort=False, doc=doc)
     show_notices(messages)
     return messages
 

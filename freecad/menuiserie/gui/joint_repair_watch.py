@@ -53,6 +53,7 @@ from freecad.menuiserie.features.joint_repair_check import (
     modified_parts,
 )
 from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels.joint_repair import RefusedCallback, open_panel
 
 __all__ = ["RepairWatch", "refusal_callback", "remember_refusal"]
@@ -275,7 +276,7 @@ class RepairWatch:
 def _busy(doc: Any) -> bool:
     """Vrai si la proposition doit attendre : objet en édition, panneau de tâche ouvert,
     transaction ou recalcul en cours."""
-    if Gui.Control.activeDialog() or App.getActiveTransaction() is not None:
+    if task_control.dialog_open(doc) or task_control.booked_transaction(doc) is not None:
         return True
     if doc.Recomputing or doc.Transacting:
         return True

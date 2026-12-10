@@ -40,8 +40,9 @@ VERSION = shaped_part.ShapedPart.VERSION
 
 # Interpréteur sans l'atelier : ouvre le document, modifie le dessin de la source et recalcule.
 EDIT_WITHOUT_WORKBENCH = """
-import importlib.util, json, sys
+# FreeCAD d'abord : depuis 26.3, l'import de FreeCAD retire de __main__ les modules déjà importés.
 import FreeCAD, Part, PartDesign, Sketcher
+import importlib.util, json, sys
 found = importlib.util.find_spec("freecad.menuiserie") is not None
 doc = FreeCAD.openDocument(sys.argv[1])
 part, body, pad = (doc.getObject(name) for name in sys.argv[2:5])

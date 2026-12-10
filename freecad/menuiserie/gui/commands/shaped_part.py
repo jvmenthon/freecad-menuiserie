@@ -30,6 +30,7 @@ from freecad.menuiserie.features.shaped_create import converted_part_of
 from freecad.menuiserie.features.shaped_sources import is_workshop_object
 from freecad.menuiserie.features.snap_targets import TargetReading, new_session, read_targets
 from freecad.menuiserie.features.wood_part_record import dimensions_of
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import frame_view
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import report_refusal, tool_tip
@@ -145,7 +146,7 @@ class ConvertToShapedPartCommand:
     def IsActive(self) -> bool:
         """Active s'il y a un document, au moins un matériau, aucun panneau de tâche et une
         source acceptable dans la sélection."""
-        if App.ActiveDocument is None or Gui.Control.activeDialog() or not len(get_library()):
+        if App.ActiveDocument is None or task_control.dialog_open() or not len(get_library()):
             return False
         sources, _targets = split_selection(picked_elements())
         return any(is_candidate(source) for source in sources)
@@ -160,9 +161,8 @@ class ConvertToShapedPartCommand:
         sources, extras = split_selection(picked_elements())
         reading = read_targets(extras, view_direction())
         doc: Document = App.ActiveDocument
-        doc.openTransaction(translated(TRANSACTION))
-        transaction = App.getActiveTransaction()
-        with frame_view(), aborted_on_error(transaction):
+        transaction = task_control.open_transaction(doc, translated(TRANSACTION))
+        with frame_view(), aborted_on_error(transaction, doc):
             parts, refusals = convert_sources(sources)
             session = snap_converted(parts[0], reading) if len(parts) == 1 else None
         if refusals:
@@ -170,7 +170,7 @@ class ConvertToShapedPartCommand:
         if len(parts) == 1:
             show_panel(parts[0], creating=True, session=session)
         else:
-            close_transaction(transaction, abort=not parts)
+            close_transaction(transaction, abort=not parts, doc=doc)
 
 
 def register() -> None:
