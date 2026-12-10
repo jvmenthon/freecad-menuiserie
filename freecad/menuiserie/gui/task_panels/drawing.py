@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
-import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie import api
@@ -23,7 +22,7 @@ from freecad.menuiserie.features.drawing import drawing_sources, find_overall_dr
 from freecad.menuiserie.features.drawing_title import STORED
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.gui import drawing_pdf
+from freecad.menuiserie.gui import drawing_pdf, task_control
 from freecad.menuiserie.gui.drawing_hlr import HlrWait
 from freecad.menuiserie.gui.task_panels.base import ok_cancel_buttons
 
@@ -125,7 +124,7 @@ class DrawingTaskPanel:
             report_refusal(str(error))
             return False
         drawing_settings.record_format(str(options.page_format))  # « Dernier utilisé »
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         drawing_pdf.show_page(self.page)
         if wants_pdf:
             drawing_pdf.export_with_dialog(self.page)
@@ -133,7 +132,7 @@ class DrawingTaskPanel:
 
     def reject(self) -> bool:
         """Ferme sans rien créer."""
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         return True
 
     def getStandardButtons(self) -> int:

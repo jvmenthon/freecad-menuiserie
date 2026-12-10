@@ -20,6 +20,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.joint_repair import settle_references
 from freecad.menuiserie.features.joint_repair_check import DrawingKey, modified_parts, scope_of
 from freecad.menuiserie.features.joint_repair_text import REPAIR_TRANSACTION
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.joint_repair_watch import refusal_callback
@@ -57,7 +58,7 @@ class RepairJointsCommand(TransactionCommand):
 
     def IsActive(self) -> bool:
         """Active avec un document, aucun panneau ouvert et une pièce en bois modifiée."""
-        return not Gui.Control.activeDialog() and bool(parts_to_repair())
+        return not task_control.dialog_open() and bool(parts_to_repair())
 
     def Activated(self) -> None:
         """Références initialisées ou recalées (sans panneau), puis panneau ouvert sur les pièces

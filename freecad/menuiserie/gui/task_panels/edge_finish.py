@@ -21,7 +21,6 @@ from functools import partial
 from typing import Final
 
 import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -33,6 +32,7 @@ from freecad.menuiserie.features.edge_profile_native import part_refusal
 from freecad.menuiserie.features.edge_settings import record_profile_used
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.edge_highlight import EdgeHighlight, Entry
 from freecad.menuiserie.gui.pick_edge import EdgePicker, Pick
 from freecad.menuiserie.gui.task_panels import base
@@ -87,7 +87,11 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             else App.ActiveDocument
         )
         # Profil modifié supprimé pendant la tâche (console, Édition > Supprimer) : fermeture.
-        watcher = None if profile is None else DeletionWatcher(profile, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if profile is None
+            else DeletionWatcher(profile, partial(task_control.close_dialog, document))
+        )
         super().__init__(document, creating=profile is None, watcher=watcher)
         self.profile = profile  # profil modifié (double-clic), ``None`` en création
         # Nom de pièce → nom de son profil du panneau ; les objets sont relus dans le document

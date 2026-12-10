@@ -19,6 +19,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.distance_move import DistanceMove
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.picked import PickedElement
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.selection import picked_elements, view_direction
@@ -58,7 +59,7 @@ class SetDistanceCommand(TransactionCommand):
         examinée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_pair() is not None
         )
 

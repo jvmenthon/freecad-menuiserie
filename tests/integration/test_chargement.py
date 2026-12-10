@@ -12,7 +12,7 @@ App = pytest.importorskip("FreeCAD")
 
 def test_version_freecad_minimale() -> None:
     major, minor = (int(x) for x in App.Version()[:2])
-    assert (major, minor) >= (1, 0)
+    assert (major, minor) >= (26, 3)  # ADR 0084
 
 
 @pytest.mark.parametrize(

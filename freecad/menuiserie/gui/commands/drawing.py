@@ -19,7 +19,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.drawing import document_scope, is_page, techdraw_available
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.gui import drawing_pdf
+from freecad.menuiserie.gui import drawing_pdf, task_control
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.commands.cutlist import selected_objects, show_status
 from freecad.menuiserie.gui.drawing_hlr import HlrWait
@@ -43,7 +43,7 @@ class _PlanCommand(TransactionCommand):
         """Active s'il y a un document, TechDraw et aucun panneau ouvert."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and techdraw_available()
         )
 
@@ -78,7 +78,7 @@ class DrawingCommand(_PlanCommand):
         except (TypeError, ValueError) as error:
             report_refusal(str(error))
             return
-        Gui.Control.showDialog(panel)
+        task_control.show_dialog(panel, doc)
 
 
 class PartDrawingsCommand(_PlanCommand):
@@ -103,7 +103,7 @@ class PartDrawingsCommand(_PlanCommand):
         if not objects:  # rien de sélectionné : choix des pièces dans un panneau (maquette A)
             from freecad.menuiserie.gui.task_panels.part_drawings import PartDrawingsTaskPanel
 
-            Gui.Control.showDialog(PartDrawingsTaskPanel(doc))
+            task_control.show_dialog(PartDrawingsTaskPanel(doc), doc)
             return
         try:
             pages = api.make_part_drawings(doc, objects, api.DrawingOptions(settle=HlrWait()))
@@ -162,7 +162,7 @@ class DrawingPdfCommand(_PlanCommand):
         except (TypeError, ValueError) as error:
             report_refusal(str(error))
             return
-        Gui.Control.showDialog(panel)
+        task_control.show_dialog(panel, doc)
 
 
 def register() -> None:

@@ -33,7 +33,7 @@ from freecad.menuiserie.features.machined_part import (
     machined_part_of,
 )
 from freecad.menuiserie.features.shaped_part import is_timber
-from freecad.menuiserie.gui import drawing_pdf
+from freecad.menuiserie.gui import drawing_pdf, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.commands.cutlist import show_status
 from freecad.menuiserie.gui.display_io import later
@@ -316,7 +316,7 @@ class PartDrawingsTaskPanel:
             report_refusal(str(error))
             return False
         self.detach()
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         if self.pages:
             drawing_pdf.show_page(self.pages[0])
         show_status(counted(len(self.pages), _DONE_ONE, _DONE))
@@ -325,7 +325,7 @@ class PartDrawingsTaskPanel:
     def reject(self) -> bool:
         """Ferme sans rien créer."""
         self.detach()
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         return True
 
     def getStandardButtons(self) -> int:

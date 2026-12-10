@@ -39,6 +39,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.structure_alerts import row_alerts
 from freecad.menuiserie.features.structure_source import row_key_of, structure_of
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.drawing_pdf import show_page
 from freecad.menuiserie.gui.structure_highlight import RowHighlight
 from freecad.menuiserie.gui.structure_switch import ask_user, switch_to
@@ -77,7 +78,7 @@ def open_object_panel(obj: Any) -> bool:
     double_click = getattr(getattr(vobj, "Proxy", None), "doubleClicked", None)
     if callable(double_click):
         return bool(double_click(vobj))
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open():
         return False
     return bool(vobj.Document.setEdit(obj, 0))
 
