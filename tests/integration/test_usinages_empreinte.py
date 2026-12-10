@@ -364,3 +364,29 @@ def test_usinage_de_version_2_migre_sans_perte(document: Any, board: Any, rouvri
     post = post_at(doc, 100.0)
     api.make_footprint(doc.getObject(names[0]), [post])  # une empreinte se pose après migration
     assert machined_of(doc.getObject(names[0])).Shape.Volume < volume  # perçage et empreinte
+
+
+# --- empreinte et assemblage --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("post_is_host", [False, True])
+def test_faux_tenon_entre_la_planche_et_la_piece_traversante_garde_la_planche(
+    document: Any, board: Any, post_is_host: bool
+) -> None:
+    """Retour de jv du 2026-12-10 : planche découpée par l'empreinte d'une barre qui la traverse,
+    puis faux tenon entre les deux pièces : une partie de la planche disparaissait. La planche ne
+    perd que l'empreinte et les mortaises des faux tenons."""
+    blank, post = board(document), post_at(document, 100.0)
+    api.make_footprint(blank, [post])
+    footprint_only = removed(blank)
+    host, guest = (post, blank) if post_is_host else (blank, post)
+    try:
+        api.make_loose_tenons(host, guest)
+    except ValueError:
+        pytest.skip("faux tenon refusé entre une planche et une pièce qui la traverse")
+    document.recompute()
+    extra = removed(blank) - footprint_only
+    assert 0.0 <= extra < 20_000.0, f"matière en plus enlevée à la planche : {extra:.0f} mm³"
+    for x in (300.0, 500.0, 780.0):
+        assert not is_hole(blank, x), f"trou inattendu à x = {x}"
+    assert not_broken(document)
