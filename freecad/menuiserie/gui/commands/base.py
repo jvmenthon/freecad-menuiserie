@@ -70,8 +70,7 @@ def refusable_transaction(doc: Document, title: str) -> Iterator[None]:
     (une entrée d'annulation) à la sortie normale ; sur un refus de l'api (``TypeError`` ou
     ``ValueError``), abandonnée et signalée par :func:`report_refusal`, le bloc étant alors
     interrompu sans exception ; toute autre exception l'abandonne et se propage."""
-    doc.openTransaction(translated(title))
-    transaction = task_control.booked_transaction(doc, translated(title))
+    transaction = task_control.open_transaction(doc, translated(title))
     try:
         yield
     except (TypeError, ValueError) as error:

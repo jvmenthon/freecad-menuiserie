@@ -207,10 +207,7 @@ class RepairTaskPanel(TransactionTaskPanel):
         if self.closed or not self._dirty:
             return
         close_transaction(self._transaction, abort=True, doc=self.doc)
-        self.doc.openTransaction(translated(REPAIR_TRANSACTION))
-        self._transaction = task_control.booked_transaction(
-            self.doc, translated(REPAIR_TRANSACTION)
-        )
+        self._transaction = task_control.open_transaction(self.doc, translated(REPAIR_TRANSACTION))
         self._dirty = False
         self.reapply_styles()
 
@@ -353,8 +350,7 @@ class RepairTaskPanel(TransactionTaskPanel):
             return
         try:
             close_transaction(self._transaction, abort=True, doc=self.doc)
-            self.doc.openTransaction(translated(ACCEPT_TRANSACTION))
-            self._transaction = task_control.booked_transaction(
+            self._transaction = task_control.open_transaction(
                 self.doc, translated(ACCEPT_TRANSACTION)
             )
             accept_drawing(self._parts, transaction_open=True)

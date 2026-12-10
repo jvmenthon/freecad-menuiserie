@@ -58,6 +58,11 @@ document (2026-12-10).
 - FreeCAD 26.3 n'importe à la réouverture d'un fichier que les modules de proxy déjà chargés ou
   situés dans un dossier de modules de FreeCAD (`Mod/`, extensions) : l'atelier s'installe donc
   dans `Mod/` ou par le gestionnaire d'extensions (README).
+- Un panneau construit pendant que son document n'est pas actif ne connaît pas le nom de sa
+  transaction : la pose sans entrée d'annulation de l'ouverture (`_without_transaction`) n'est
+  alors pas faite (une entrée « vide » peut rester après « OK » sans changement).
+- `unsetEdit` d'un objet déjà détruit ne ferme rien sous 26.3 (le panneau est parti avec son
+  document).
 - Limite : l'affichage temporaire (transparence, teinte, `display_io`) juge la transaction du
   document actif ; un style posé sur un objet d'un autre document que l'actif serait traité
   comme hors panneau (retiré plus tard, sans entrée d'annulation). Aucune commande de l'atelier

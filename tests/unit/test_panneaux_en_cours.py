@@ -58,5 +58,7 @@ def test_panneau_ferme_oublie() -> None:
     a = Panneau()
     active.register(a, "A")
     a.closed = True
-    assert active.current("A") is None
-    assert active.current("A") is None
+    assert active.current("A") is None  # et oublié : un nouveau panneau peut prendre la clé
+    b = Panneau()
+    active.register(b, "A")
+    assert active.current("A") is b

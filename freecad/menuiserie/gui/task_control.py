@@ -23,6 +23,7 @@ __all__ = [
     "booked_transaction",
     "close_dialog",
     "dialog_open",
+    "open_transaction",
     "panel_key",
     "per_document_dialogs",
     "show_dialog",
@@ -138,3 +139,9 @@ def booked_transaction(doc: Any = None, name: str = "") -> tuple[str, int] | Non
     if active is not None and active[1] == tid:
         return (str(active[0]), tid)
     return (name, tid)
+
+
+def open_transaction(doc: Any, name: str) -> tuple[str, int] | None:
+    """Ouvre la transaction ``name`` dans ``doc`` et la rend (:func:`booked_transaction`)."""
+    doc.openTransaction(name)
+    return booked_transaction(doc, name)

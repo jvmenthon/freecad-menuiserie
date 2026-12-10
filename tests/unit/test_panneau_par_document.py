@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -184,6 +184,24 @@ def test_version_courte_ou_vide(version: list[str], expected: bool) -> None:
     stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock()}
     with imported_with_stubs("freecad.menuiserie.gui.task_control", stubs) as module:
         assert module.per_document_dialogs(version) is expected
+
+
+@pytest.mark.parametrize("ferme", [False, True])
+def test_fin_d_edition_sans_document(ferme: bool) -> None:
+    """``unsetEdit`` d'une pièce détruite : sous 26.3 (``ferme`` faux), le panneau est parti avec
+    son document et celui du document actif n'est pas fermé ; sous 1.1, le panneau unique est
+    fermé."""
+    base = MagicMock()
+    stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock(), "PySide": MagicMock()}
+    stubs |= {"Part": MagicMock(), "pivy": MagicMock()}
+    stubs["freecad.menuiserie.gui.task_panels.base"] = base
+    with imported_with_stubs("freecad.menuiserie.gui.view_providers.wood_part", stubs) as module:
+        control = MagicMock()
+        control.per_document_dialogs.return_value = not ferme
+        with patch.object(module, "task_control", control):
+            assert module.end_panel_edit(0, None) is True
+        assert base.finish_editing.called is ferme
+        assert module.end_panel_edit(1, None) is None
 
 
 def test_fin_d_edition_d_un_objet_detruit() -> None:

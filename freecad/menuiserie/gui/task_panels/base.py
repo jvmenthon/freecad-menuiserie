@@ -140,8 +140,7 @@ class TransactionTaskPanel:
             yield
         finally:
             if reopen is not None:
-                self.doc.openTransaction(reopen[0])
-                self._transaction = task_control.booked_transaction(self.doc, reopen[0])
+                self._transaction = task_control.open_transaction(self.doc, reopen[0])
 
     def _apply_styles(self) -> None:
         """Transparence d'édition posée sur :meth:`transparent_objects` (calque « édition », partagé

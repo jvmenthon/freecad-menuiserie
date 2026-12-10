@@ -92,8 +92,7 @@ def run_in_transaction(
     """Exécute ``action`` dans une transaction ``name`` (une entrée d'annulation). Un refus de
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
-    doc.openTransaction(translated(name))
-    transaction = task_control.booked_transaction(doc, translated(name))
+    transaction = task_control.open_transaction(doc, translated(name))
     try:
         with aborted_on_error(transaction, doc):
             messages = action()

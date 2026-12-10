@@ -161,8 +161,7 @@ class ConvertToShapedPartCommand:
         sources, extras = split_selection(picked_elements())
         reading = read_targets(extras, view_direction())
         doc: Document = App.ActiveDocument
-        doc.openTransaction(translated(TRANSACTION))
-        transaction = task_control.booked_transaction(doc, translated(TRANSACTION))
+        transaction = task_control.open_transaction(doc, translated(TRANSACTION))
         with frame_view(), aborted_on_error(transaction, doc):
             parts, refusals = convert_sources(sources)
             session = snap_converted(parts[0], reading) if len(parts) == 1 else None

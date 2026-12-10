@@ -437,8 +437,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
             return
         close_transaction(self._transaction, abort=True, doc=self.doc)
         title = CREATE_TRANSACTION if self.creating else EDIT_TRANSACTION
-        self.doc.openTransaction(translated(title))
-        self._transaction = task_control.booked_transaction(self.doc, translated(title))
+        self._transaction = task_control.open_transaction(self.doc, translated(title))
         if self.creating:
             self._repeat_name = None
         self.reapply_styles()

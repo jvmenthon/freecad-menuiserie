@@ -391,8 +391,7 @@ class ClosingTaskPanel(TransactionTaskPanel):
     def _restart(self) -> None:
         """Transaction abandonnée (l'aperçu disparaît, l'ancre est rétablie) puis rouverte."""
         close_transaction(self._transaction, abort=True, doc=self.doc)
-        self.doc.openTransaction(translated(CLOSE_TRANSACTION))
-        self._transaction = task_control.booked_transaction(self.doc, translated(CLOSE_TRANSACTION))
+        self._transaction = task_control.open_transaction(self.doc, translated(CLOSE_TRANSACTION))
 
     # --- Cycle de vie (FreeCAD) -----------------------------------------------------------
 
