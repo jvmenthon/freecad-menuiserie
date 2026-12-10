@@ -175,9 +175,22 @@ class ContourHandles:
         self._filter: _Filter | None = None
         self._port: FacePort | None = None
 
+    def _view(self) -> Any:
+        """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui
+        n'est pas forcément le document actif) ; ``None`` sans vue."""
+        try:
+            gui_document = Gui.getDocument(self._host.Document.Name)
+        except (AttributeError, ReferenceError, RuntimeError, NameError):
+            return None
+        return None if gui_document is None else getattr(gui_document, "ActiveView", None)
+
+    def shown(self) -> bool:
+        """Vrai si les poignées sont posées dans la vue 3D de la pièce."""
+        return self._overlay is not None and self._overlay.shows()
+
     def start(self) -> None:
         """Pose l'incrustation et le filtre ; sans vue 3D du document, ne fait rien."""
-        view = Gui.activeView()
+        view = self._view()
         if self._filter is not None or not hasattr(view, "getSceneGraph"):
             return
         self._overlay = Overlay(ViewPort(view).scene_graph(), NODE_NAME)
@@ -198,7 +211,7 @@ class ContourHandles:
 
     def refresh(self) -> None:
         """Contour, poignées et cotes redessinés d'après l'état du contrôleur."""
-        view = Gui.activeView()
+        view = self._view()
         if self._overlay is None or not hasattr(view, "getSceneGraph"):
             return
         editor = self.editor

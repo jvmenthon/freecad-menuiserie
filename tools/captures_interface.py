@@ -461,6 +461,10 @@ def capturer_contour(dossier: Path) -> None:
     panneau = active.current(task_control.panel_key(doc))
     if panneau is None:
         raise RuntimeError("panneau « Contour » non inscrit pour le document")
+    if not panneau.handles.shown():
+        raise RuntimeError(
+            f"poignées du contour absentes de la vue 3D (vue active : {type(Gui.activeView())})"
+        )
     editeur = panneau.editor
     depart = api.ContourPoint(
         api.Anchored(api.Anchor.START, 0.0), api.Anchored(api.Anchor.START, 0.0)
