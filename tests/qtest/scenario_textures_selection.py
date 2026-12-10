@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Scénario QTest : la texture du bois reste affichée quand la pièce est survolée ou sélectionnée
+(ADR 0086).
+
+FreeCAD 26.3 désactive l'unité de texture 0 de toute la forme dès qu'une de ses faces est
+survolée ou sélectionnée : une texture posée sur cette unité disparaissait et la pièce devenait
+unie. La vue 3D est rendue (softpipe en CI) puis mesurée : sur le parement d'une pièce texturée
+de rayures noires et blanches, l'écart de luminosité reste grand dans chaque état ; une pièce
+unie n'a aucun écart.
+
+    SCENARIO=tests.qtest.scenario_textures_selection RAPPORT_QTEST=rapport.txt \\
+        xvfb-run -a freecad tests/qtest/lanceur.py
+"""
+
+from __future__ import annotations
+
+import os
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Any, ClassVar
+
+import FreeCADGui as Gui
+from PySide import QtGui
+
+from tests.gui.temporaire import dossier_temporaire
+from tests.gui.verifier_atelier import bibliotheque, materiau
+from tests.qtest.aides import (
+    DOSSIER_DES_CAPTURES,
+    activer_faulthandler,
+    fermer,
+    preparer,
+    selectionner,
+    selectionner_des_faces,
+    traiter_les_evenements,
+)
+from tests.qtest.pieces import AXE_Z, face_vers
+
+COTES = (1200.0, 200.0, 22.0)  # longueur, largeur, épaisseur : parement vu de dessus
+IMAGE_PIXELS = (64, 32)
+LARGEUR_DE_RAYURE = 4  # pixels de l'image : 32 rayures sur la longueur de la pièce
+RENDU = (1200, 800)
+# Bande centrée du rendu, dans le parement (la pièce, six fois plus longue que large, occupe
+# toute la largeur de l'image après « Tout afficher »).
+BANDE_X = (0.3, 0.7)
+BANDE_Y = (0.48, 0.52)
+PAS_DE_MESURE = 3  # pixels
+ECART_TEXTURE = 60  # luminosité (0 à 255) : rayures noires et blanches bien au-delà
+ECART_UNI = 10  # pièce unie : seul le lissage des couleurs peut varier
+
+
+def ecrire_rayures(chemin: Path) -> None:
+    """Image PNG de rayures verticales noires et blanches."""
+    largeur, hauteur = IMAGE_PIXELS
+    image = QtGui.QImage(largeur, hauteur, QtGui.QImage.Format.Format_RGB888)
+    for x in range(largeur):
+        gris = 255 if (x // LARGEUR_DE_RAYURE) % 2 else 0
+        for y in range(hauteur):
+            image.setPixelColor(x, y, QtGui.QColor(gris, gris, gris))
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    if not image.save(str(chemin), "PNG"):
+        raise OSError(f"image non écrite : {chemin}")
+
+
+def ecart_de_luminosite(nom: str) -> int:
+    """Rend la vue 3D vue de dessus, puis mesure l'écart de luminosité (maximum moins minimum)
+    dans la bande centrale du parement. Le rendu est gardé dans ``CAPTURES_QTEST`` s'il est
+    défini, sinon dans un dossier temporaire."""
+    dossier = Path(os.environ.get(DOSSIER_DES_CAPTURES) or dossier_temporaire())
+    dossier.mkdir(parents=True, exist_ok=True)
+    chemin = dossier / f"textures-{nom}.png"
+    vue = Gui.activeView()
+    vue.viewTop()
+    vue.fitAll()
+    traiter_les_evenements()
+    vue.saveImage(str(chemin), *RENDU, "White")
+    image = QtGui.QImage(str(chemin))
+    if image.isNull():
+        raise AssertionError(f"rendu illisible : {chemin}")
+    largeur, hauteur = image.width(), image.height()
+    valeurs = [
+        QtGui.qGray(image.pixel(x, y))
+        for x in range(int(largeur * BANDE_X[0]), int(largeur * BANDE_X[1]), PAS_DE_MESURE)
+        for y in range(int(hauteur * BANDE_Y[0]), int(hauteur * BANDE_Y[1]), PAS_DE_MESURE)
+    ]
+    return int(max(valeurs) - min(valeurs))
+
+
+def setUpModule() -> None:
+    unittest.addModuleCleanup(activer_faulthandler())
+
+
+class TextureAuSurvolEtALaSelection(unittest.TestCase):
+    """Une pièce texturée de rayures, rendue dans chaque état de survol et de sélection."""
+
+    doc: ClassVar[Any]
+    piece: ClassVar[Any]
+    parement: ClassVar[str]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from freecad.menuiserie.api import make_wood_part
+
+        pile = ExitStack()
+        cls.addClassCleanup(pile.close)
+        fichier = pile.enter_context(bibliotheque(materiau("raye", "Rayé", "textures/raye.png")))
+        ecrire_rayures(fichier.parent / "textures" / "raye.png")
+        cls.doc = preparer("ScenarioTexturesSelection")
+        cls.addClassCleanup(fermer, cls.doc)
+        cls.piece = make_wood_part(*COTES, "raye", doc=cls.doc)
+        cls.doc.recompute()
+        cls.parement = face_vers(cls.piece, AXE_Z)
+        traiter_les_evenements()
+
+    def setUp(self) -> None:
+        Gui.Selection.clearPreselection()
+        Gui.Selection.clearSelection()
+        traiter_les_evenements()
+
+    def verifier_texture(self, etat: str) -> None:
+        ecart = ecart_de_luminosite(etat)
+        self.assertGreater(ecart, ECART_TEXTURE, f"{etat} : texture absente (écart {ecart})")
+
+    def test_sans_selection(self) -> None:
+        self.verifier_texture("sans-selection")
+
+    def test_face_survolee(self) -> None:
+        Gui.Selection.setPreselection(self.piece, self.parement)
+        traiter_les_evenements()
+        self.verifier_texture("face-survolee")
+
+    def test_face_selectionnee(self) -> None:
+        selectionner_des_faces((self.piece, self.parement))
+        self.verifier_texture("face-selectionnee")
+
+    def test_piece_selectionnee(self) -> None:
+        selectionner(self.piece)
+        self.verifier_texture("piece-selectionnee")
+
+    def test_mesure_d_une_piece_unie(self) -> None:
+        """Témoin de la mesure : sans texture, le parement est uni."""
+        vobj = self.piece.ViewObject
+        switch = next(
+            vobj.RootNode.getChild(rang)
+            for rang in range(vobj.RootNode.getNumChildren())
+            if vobj.RootNode.getChild(rang).getName().getString() == "MenuiserieTexture"
+        )
+        visible = switch.whichChild.getValue()
+        switch.whichChild = -1
+        try:
+            ecart = ecart_de_luminosite("piece-unie")
+        finally:
+            switch.whichChild = visible
+        self.assertLess(ecart, ECART_UNI, f"pièce unie : écart {ecart}")
