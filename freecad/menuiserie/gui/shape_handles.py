@@ -104,10 +104,12 @@ def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, P
     """Pointe de flèche en ``tip``, ouverte vers ``back`` (points de la face)."""
     du, dv = back[0] - tip[0], back[1] - tip[1]
     length = math.hypot(du, dv)
-    if length < 1e-9:
+    if not length > 1e-9:  # bouts confondus ou non finis (vue dégénérée) : pas de flèche
         return tip, tip, tip
     du, dv = du / length, dv / length
     reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
+    if not (math.isfinite(reach) and math.isfinite(half)):
+        return tip, tip, tip
     base = (tip[0] + du * reach, tip[1] + dv * reach)
     return (
         (base[0] - dv * half, base[1] + du * half),
@@ -235,6 +237,7 @@ class ShapeHandles(FaceHandles):
 
     def stop(self) -> None:
         """Retire le filtre, le champ de saisie et l'incrustation."""
+        self._pressed = False
         self._close_field()
         super().stop()
 
@@ -255,6 +258,7 @@ class ShapeHandles(FaceHandles):
 
     def cancel(self) -> None:
         """Glissement en cours annulé."""
+        self._pressed = False
         self.editor.escape()
 
     # --- Saisie d'une cote ------------------------------------------------------------------
@@ -314,6 +318,8 @@ class ShapeHandles(FaceHandles):
             return self._key(kind, event)
         port = self._port
         if kind not in _MOUSE or port is None or not is_viewport_3d(watched):
+            if kind == QtCore.QEvent.MouseButtonRelease:  # relâché ailleurs : rien n'est gardé
+                self._pressed = False
             return False
         return self._mouse(port, watched, event)
 
@@ -339,6 +345,7 @@ class ShapeHandles(FaceHandles):
         if kind == QtCore.QEvent.MouseButtonRelease:
             pressed, self._pressed = self._pressed, False
             return self.editor.release() or pressed  # relâchement d'un clic consommé : gardé
+        self._pressed = False  # un clic de navigation ne doit jamais garder son relâchement
         if event.modifiers() & (QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier):
             return False
         self._pressed = self.editor.press(port, at)

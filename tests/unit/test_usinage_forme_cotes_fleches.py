@@ -216,6 +216,28 @@ def test_clic_droit_ou_avec_alt_n_est_pas_consomme(handles_module: Any) -> None:
     assert send(shape, mouse(_Qt.MouseButtonRelease)) is False
 
 
+def test_clic_alt_apres_un_relachement_perdu_rend_son_relachement(handles_module: Any) -> None:
+    """Revue sécurité : un relâchement perdu ne doit pas bloquer la navigation suivante."""
+    shape = make_handles(handles_module, consumes=True)
+    send(shape, mouse(_Qt.MouseButtonPress))  # relâchement jamais vu
+    assert send(shape, mouse(_Qt.MouseButtonPress, modifiers=_Qt.AltModifier)) is False
+    assert send(shape, mouse(_Qt.MouseButtonRelease)) is False
+
+
+def test_annuler_oublie_le_clic_garde(handles_module: Any) -> None:
+    shape = make_handles(handles_module, consumes=True)
+    shape.editor.escape = lambda: False
+    send(shape, mouse(_Qt.MouseButtonPress))
+    shape.cancel()
+    assert send(shape, mouse(_Qt.MouseButtonRelease)) is False
+
+
+def test_fleche_non_finie_sans_erreur(handles_module: Any) -> None:
+    port = SimpleNamespace(mm=lambda pixels: pixels)
+    tip = (float("nan"), 0.0)
+    assert handles_module._arrow(tip, (1.0, 0.0), port) == (tip, tip, tip)  # pylint: disable=protected-access
+
+
 # --- Champ de saisie : focus différé ---------------------------------------------------------
 
 
