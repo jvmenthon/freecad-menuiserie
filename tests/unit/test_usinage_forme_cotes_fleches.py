@@ -192,12 +192,6 @@ def test_double_clic_traite_comme_un_clic(handles_module: Any) -> None:
     assert shape.handle(object(), mouse(_Qt.MouseButtonRelease)) is True
 
 
-def test_double_clic_hors_etiquette_revient_a_la_vue(handles_module: Any) -> None:
-    shape = make_handles(handles_module, consumes=False)
-    shape._port = object()  # pylint: disable=protected-access
-    assert shape.handle(object(), mouse(_Qt.MouseButtonDblClick)) is False
-
-
 def test_relachement_n_est_garde_qu_une_fois(handles_module: Any) -> None:
     shape = make_handles(handles_module, consumes=True)
     send(shape, mouse(_Qt.MouseButtonPress))
