@@ -1,0 +1,144 @@
+# Vérifier les collisions et les assemblages manquants
+
+- Statut : **brouillon**, en attente des choix de jv (questions Q1 à Q6, maquettes)
+- Date : 2026-12-10
+- Issue : #307
+- Demande de jv (2026-12-10) : « un outil qui permette de valider si deux pièces sont en
+  collision (il manque alors un assemblage, une découpe) et s'il manque des assemblages (deux
+  pièces qui se touchent sans assemblage) »
+- ADR : [0085 — Vérification des collisions et des contacts](../adr/0085-verification-des-collisions-et-des-contacts.md) (proposé)
+- ADR liés : [0006](../adr/0006-piece-brute-et-piece-usinee.md) (pièce usinée),
+  [0007](../adr/0007-compatibilite-avec-les-autres-ateliers.md) (compatibilité),
+  [0024](../adr/0024-assemblages-entre-pieces-en-biais.md) (contact en biais),
+  [0044](../adr/0044-repetition-d-ensembles-et-liaisons-des-copies.md) (copies),
+  [0046](../adr/0046-arbre-simplifie-mode-simple.md) (Structure),
+  [0069](../adr/0069-configuration-de-l-atelier-modules-et-dossier.md) (configuration),
+  [0074](../adr/0074-reparer-les-assemblages.md) (réparer), [0077](../adr/0077-assemblage-defait-sans-erreur-freecad.md)
+  (assemblage défait), [0082](../adr/0082-panneau-de-tache-par-document.md) (panneau par
+  document), 0083 (usinages d'une pièce, Empreinte : PR #300, pas encore fusionnée),
+  [0084](../adr/0084-freecad-26-3-minimum.md) (FreeCAD 26.3)
+
+## Besoin
+
+Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent :
+
+1. **Collision** : deux pièces occupent le même volume. En atelier, c'est impossible : il manque
+   un assemblage (tenon, feuillure…), une découpe (Empreinte, ADR 0083) ou une cote est fausse.
+2. **Contact sans assemblage** : deux pièces se touchent par une face sans assemblage déclaré.
+   Le meuble ne tiendra pas, ou l'assemblage oublié manquera au débit et aux plans.
+
+## Définitions
+
+| Terme | Définition (valeurs par défaut réglables, voir « Réglages ») |
+| --- | --- |
+| Pièce vérifiée | Forme **affichée** d'une pièce de l'atelier : pièce usinée si elle existe, sinon pièce de bois brute ; pièce en bois (`ShapedPart`) ; copie de répétition (`App::Link`), à sa position globale. |
+| Exclu | Quincaillerie (pieds, coulisses, taquets…), pièces rapportées des assemblages (tourillons, lamellos, faux tenons), objets d'autres ateliers (Q4), brute remplacée par sa pièce usinée, pièce marquée « Ne pas vérifier ». |
+| Collision | Volume commun des deux formes > **1 mm³** et sa plus petite dimension > **0,01 mm** (`CONTACT_TOLERANCE_MM`) : écarte les faux positifs d'arrondi sur des faces jointives. |
+| Contact | Pas de collision, distance entre les formes ≤ **0,01 mm**, et surface de contact ≥ **100 mm²**. Un contact sur une arête ou un point (surface nulle) est ignoré. |
+| Contact déclaré | Les deux pièces sont reliées par un assemblage de l'atelier (même défait), une Empreinte (ADR 0083), ou un « contact voulu » (Q1). |
+| Contact sans assemblage | Contact non déclaré. |
+
+### Natures signalées
+
+| Nature | Cas | Proposition |
+| --- | --- | --- |
+| Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
+| Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
+| Contact sans assemblage | contact non déclaré | « Assembler… » ou « Contact voulu » |
+
+## Portée (Q2)
+
+- Avec une sélection (pièces, ensembles, répétitions) : paires dont **au moins une** pièce est
+  dans la sélection (on vérifie une pièce contre tout le document).
+- Sans sélection : tout le document actif.
+- Pièces de Std Parts différents comparées à leur position globale ([ADR 0054](../adr/0054-assemblage-entre-std-parts-imbriques.md)).
+- Copies de répétition : une paire répétée à l'identique sur N copies est **une seule ligne**
+  « et N copies » (les assemblages recopiés comptent pour chaque copie, ADR 0044).
+
+## Résultat
+
+1. **Rapport** dans un panneau de tâche (maquettes), groupé par nature, une ligne par paire :
+   pièce A, pièce B, nature, mesure (volume commun et ses dimensions L × l × e, ou surface de
+   contact), action proposée. Résumé en tête (« 2 collisions, 3 contacts sans assemblage ») ;
+   « Aucun problème trouvé » sinon. Copie du résumé dans la vue rapport.
+2. **Mise en évidence dans la vue 3D** de la ligne choisie : les autres pièces en transparence
+   (comme Structure, ADR 0046), le volume commun en **rouge**, la face de contact en **orange**.
+   Nœuds Coin temporaires : rien n'est écrit dans le document, aucune entrée d'annulation,
+   tout est retiré à la fermeture du panneau, du document, ou au changement de ligne.
+3. **Actions** de la ligne choisie :
+   - « Assembler… » : sélectionne les deux pièces et ouvre le choix du type d'assemblage
+     (commandes existantes, rien de nouveau dans le calcul des assemblages) ;
+   - « Empreinte… » (collision) : ouvre la commande Empreinte (ADR 0083) sur la paire ;
+   - « Contact voulu » (Q1) : la paire n'est plus signalée, annulable (Ctrl+Z) ;
+   - double-clic : centre la vue sur la paire.
+   Après une action et à chaque recalcul pendant que le panneau est ouvert, la vérification
+   est refaite sur les seules paires des objets modifiés.
+4. **API** pour les scripts et autres ateliers : `api.check_interferences(doc, objects=None,
+   settings=None) -> InterferenceReport` (lecture seule).
+
+## Réglages (configuration de l'atelier, ADR 0069)
+
+Tolérance de contact (0,01 mm), volume minimal de collision (1 mm³), surface minimale de
+contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans « Avancé ».
+
+## Performance
+
+- **Pré-filtre par boîtes englobantes** globales élargies de la tolérance, triées sur un axe
+  (balayage et élagage, « sweep and prune ») : O(n log n + k), k paires candidates.
+- **Chemin rapide sans OCC** pour deux planches brutes sans usinage (d'équerre ou en biais) :
+  `core.contact.relation` existant (contact, chevauchement, écart) donne la réponse exacte.
+- **Calcul OCC** (`common`, `distToShape`, faces coplanaires) seulement pour les pièces usinées,
+  pièces en bois et formes quelconques.
+- **Cache** par paire (identité des formes `isPartner` et placements) : revérifier après une
+  modification ne recalcule que les paires touchées.
+- Objectif : 500 pièces en moins de 2 s sur un PC courant, hors formes très complexes ; au-delà
+  d'une seconde, barre de progression et bouton « Arrêter » dans le panneau (calcul par paquets
+  dans la boucle Qt, sans fil d'exécution : OCC et le document ne sont pas sûrs entre fils).
+
+## Contraintes
+
+- FreeCAD 26.3 minimum (ADR 0084) ; un panneau par document (ADR 0082) : le panneau vérifie et
+  met en évidence dans **son** document.
+- Modularité : `core/interference/` sans FreeCAD (candidats, classement, regroupement des
+  copies, modèle du rapport), `features/interference.py` (lecture du document, calculs OCC
+  derrière un protocole remplaçable par un faux en test), `gui/task_panels/interference.py`,
+  `gui/commands/interference.py`. Le cœur est réutilisable dans un autre atelier.
+- Compatibilité (ADR 0007) : aucune modification globale, aucun objet ajouté au document pour
+  la vérification ; seul « Contact voulu » écrit une propriété dans nos propres objets.
+- Textes GUI professionnels, concis, clairs.
+
+## Questions à jv
+
+| | Question | Recommandation ★ | Autre choix |
+| --- | --- | --- | --- |
+| Q1 | Contact voulu sans usinage (pièce posée, vissée, collée bout à bout) | ★ A : « Contact voulu », propriété sur la pièce, plus signalé | B : nouveau type d'assemblage « Bout à bout » (sans usinage, visible dans Structure, au débit et aux plans) |
+| Q2 | Portée | ★ sélection, sinon tout le document | toujours tout le document |
+| Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le panneau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
+| Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
+| Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
+| Q6 | Quincaillerie | ★ exclue (plus tard : coulisse qui traverse une joue, etc.) | incluse dès maintenant |
+
+## Lots prévus (après choix de jv)
+
+- **IC-a** `core/interference/` : candidats (balayage et élagage), classement, regroupement des
+  copies, modèle du rapport ; tests unitaires.
+- **IC-b** `features/interference.py` + API : formes affichées, exclusions, contacts déclarés,
+  calculs OCC, cache ; tests d'intégration (cadre tenon-mortaise sans collision ; planches qui se
+  croisent ; contact oublié ; copies ; Std Parts imbriqués ; 500 pièces < 2 s).
+- **IC-c** panneau, commande, icône, mise en évidence 3D, « Contact voulu » ; tests QTest ;
+  captures.
+- **IC-d** réglages dans la configuration de l'atelier, traductions, doc utilisateur.
+
+## Critères d'acceptation (extraits)
+
+| # | Critère |
+| --- | --- |
+| V1 | Cadre tenon-mortaise et tourillons complet : « Aucun problème trouvé ». |
+| V2 | Deux planches qui se croisent sans assemblage : une collision, volume et dimensions justes. |
+| V3 | Étagère posée entre deux joues sans assemblage : deux contacts sans assemblage. |
+| V4 | Faces jointives à 1e-7 mm près, ou contact sur une arête : rien de signalé. |
+| V5 | Pieds, coulisses, tourillons et solides d'autres ateliers ignorés (Q4, Q6). |
+| V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies ». |
+| V7 | Mise en évidence retirée à la fermeture du panneau ou du document ; aucun objet ajouté, aucune entrée d'annulation (sauf « Contact voulu »). |
+| V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
+| V9 | Panneau ouvert dans un document : un autre document garde ses commandes actives (ADR 0082). |
