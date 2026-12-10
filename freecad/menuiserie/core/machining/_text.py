@@ -22,6 +22,7 @@ from freecad.menuiserie.core.machining._footprint import Footprint
 from freecad.menuiserie.core.machining._holes import COUNTERBORE_DEPTH_MM, HoleFamily
 from freecad.menuiserie.core.machining._series import Series, SeriesKind
 from freecad.menuiserie.core.machining._shapes import ArcMode, ShapeKind, ShapeParams
+from freecad.menuiserie.core.machining._sketch_cut import SketchCut
 from freecad.menuiserie.core.machining._summary import element_count
 
 __all__ = ["FACE_NAMES", "machining_text"]
@@ -138,6 +139,8 @@ _CHORD: Final = QT_TRANSLATE_NOOP("Menuiserie", "corde {chord}, flèche {sagitta
 _POINTS: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} points")
 _FOOTPRINT: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte de {names}, jeu {gap}")
 _FOOTPRINT_ALONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "empreinte, jeu {gap}")
+_SKETCH: Final = QT_TRANSLATE_NOOP("Menuiserie", "découpe d'après esquisse {name}")
+_SKETCH_ALONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "découpe d'après esquisse")
 _AND: Final = QT_TRANSLATE_NOOP("Menuiserie", "{head} et {last}")
 _TIMES: Final = " \u00d7 "
 _DIAMETER: Final = "\u00d8"
@@ -349,6 +352,17 @@ def _footprint_text(description: Footprint, translate: Translate) -> str:
     return f"{head}, {depth} ({translate(FACE_NAMES[description.face])})"
 
 
+def _sketch_text(description: SketchCut, translate: Translate) -> str:
+    """« découpe d'après esquisse Rosace, prof. 10 (Parement) » ; sans profondeur : débouchante."""
+    if description.sketch:
+        head = _fill(_SKETCH, translate, name=description.sketch)
+    else:
+        head = translate(_SKETCH_ALONE)
+    if description.depth > 0.0:
+        head = f"{head}, {_fill(_DEPTH, translate, depth=_mm(description.depth))}"
+    return f"{head} ({translate(FACE_NAMES[description.face])})"
+
+
 _CUTOUT_TEXTS: Final = {
     CutoutFamily.OPENING: _opening_text,
     CutoutFamily.EDGE_CUT: _opening_text,
@@ -359,7 +373,7 @@ _CUTOUT_TEXTS: Final = {
 
 
 def machining_text(
-    description: Drilling | Cutout | Footprint,
+    description: Drilling | Cutout | Footprint | SketchCut,
     translate: Translate = str,
     size: PartSize | None = None,
 ) -> str:
@@ -367,6 +381,8 @@ def machining_text(
     (Parement) ». ``translate`` traduit chaque mot (gabarit français marqué pour lupdate) ;
     ``size`` : cotes de la pièce, pour écrire la position d'un perçage seul et le pas d'une
     série répartie entre deux marges."""
+    if isinstance(description, SketchCut):
+        return _sketch_text(description, translate)
     if isinstance(description, Footprint):
         return _footprint_text(description, translate)
     if isinstance(description, Drilling):

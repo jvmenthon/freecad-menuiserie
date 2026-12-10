@@ -20,11 +20,11 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Final
 
-import FreeCAD as App
 import Part
 
 from freecad.menuiserie.core.machining import FootprintLimits
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.part_machining_frames import local_shape, shape_in_host_frame
 from freecad.menuiserie.features.solids import NativeSolid, offset_solid, solid_shape
 
 __all__ = ["Outcome", "ShapeFootprint", "shape_footprint"]
@@ -48,27 +48,6 @@ class ShapeFootprint:
 
     outcome: Outcome
     solid: NativeSolid | None = None
-
-
-def _local_shape(part: DocumentObject) -> Any | None:
-    """Copie de la forme brute de ``part`` dans son propre repère (``Placement`` remis à zéro),
-    ``None`` si elle n'en a pas (encore)."""
-    shape = getattr(part, "Shape", None)
-    if shape is None or shape.isNull() or not shape.Solids:
-        return None
-    local = shape.copy()
-    local.Placement = App.Placement()
-    return local
-
-
-def _in_host_frame(through: DocumentObject, host: DocumentObject) -> Any | None:
-    """Forme de ``through`` posée dans le repère local de ``host`` (``Placement`` globaux)."""
-    shape = _local_shape(through)
-    if shape is None:
-        return None
-    to_host = host.getGlobalPlacement().inverse().multiply(through.getGlobalPlacement())
-    shape.transformShape(to_host.toMatrix())
-    return shape
 
 
 def _volume(shape: Any) -> float:
@@ -97,8 +76,8 @@ def shape_footprint(
 ) -> ShapeFootprint:
     """Empreinte de la forme réelle de ``through`` (brute) de jeu ``gap`` dans la pièce ``host``
     (brute), bornée par ``limits``. Jamais d'exception OCC : un échec est ``APPROXIMATED``."""
-    raw = _in_host_frame(through, host)
-    matter = _local_shape(host)
+    raw = shape_in_host_frame(through, host)
+    matter = local_shape(host)
     if raw is None or matter is None:
         return ShapeFootprint(Outcome.NO_SHAPE)
     try:

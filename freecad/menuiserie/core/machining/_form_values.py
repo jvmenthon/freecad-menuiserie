@@ -32,6 +32,7 @@ from freecad.menuiserie.core.machining._properties import (
 )
 from freecad.menuiserie.core.machining._series import SeriesDirection
 from freecad.menuiserie.core.machining._shapes import ShapeKind
+from freecad.menuiserie.core.machining._sketch_cut import SketchCut
 
 __all__ = [
     "GROOVE_DEPTH_MM",
@@ -120,9 +121,10 @@ def system32_values(values: Values, count: int = SYSTEM32_COUNT) -> Values:
     return {**values, **values_from_description(preset)}
 
 
-def description_of(values: Values) -> Drilling | Cutout:
-    """Description du calcul d'après ``values`` ; ``MachiningError`` si une valeur est refusée ou
-    si ``values`` décrit une empreinte (elle a sa propre commande)."""
+def description_of(values: Values) -> Drilling | Cutout | SketchCut:
+    """Description du calcul d'après ``values`` (une ``SketchCut`` pour la découpe par esquisse) ;
+    ``MachiningError`` si une valeur est refusée ou si ``values`` décrit une empreinte (elle a sa
+    propre commande)."""
     description = description_from_values(normalized(values))
     if isinstance(description, Footprint):
         raise MachiningError(_NOT_IN_FORM, {})

@@ -20,13 +20,16 @@ from functools import partial
 from typing import Any, Final
 
 import FreeCADGui as Gui
+from PySide import QtCore
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     Cutout,
     Drilling,
+    Face,
     Mode,
+    SketchCut,
     Slot,
     default_values,
     description_of,
@@ -54,6 +57,11 @@ from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
 from freecad.menuiserie.gui.task_panels.machining_position import face_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
+from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
+    SketchActions,
+    document_sketches,
+)
+from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = [
     "CREATE_TRANSACTIONS",
@@ -107,9 +115,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
             self._names = [machining.Name]
         self._applied = initial
         hooks = (self.pick_reference, self.detach_reference)
-        self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks)
+        self._sketching = self._sketch_actions() if mode is Mode.CUT else None
+        sketch_hooks = None if self._sketching is None else self._sketching.hooks()
+        self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks, sketch_hooks)
         self.form: Widget = self.view.widget
         self._show_references()
+        self._show_sketch()
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -130,6 +141,10 @@ class MachiningTaskPanel(TransactionTaskPanel):
         for part in parts:
             if isinstance(description, Drilling):
                 created = api.make_drilling(part, description, transaction=False)
+            elif isinstance(description, SketchCut):
+                created = api.make_sketch_cut(
+                    part, depth=description.depth, face=description.face, transaction=False
+                )
             else:
                 created = api.make_cutout(part, description, transaction=False)
             self._names.append(created.Name)
@@ -167,12 +182,13 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._applied = values
         self.view.show_message("")
         set_ok_enabled(self.form, True)
+        self._show_sketch()
         self.sync_styles()  # une pièce usinée a pu apparaître au recalcul
 
     def _write(self, values: dict[str, Any]) -> None:
         """``values`` écrites dans chaque usinage du panneau, par l'API."""
         with translated_errors():
-            description: Drilling | Cutout = description_of(values)
+            description: Drilling | Cutout | SketchCut = description_of(values)
         for obj in self.machinings():
             api.set_machining(obj, description, transaction=False)
             self._write_gaps(obj, values)
@@ -257,7 +273,46 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self.view.show_message("")
         set_ok_enabled(self.form, True)
         self._show_references(self._applied)
+        self._show_sketch()
         self.sync_styles()
+
+    # --- Esquisse (découpe libre, lot U-f) -------------------------------------------------
+
+    def _sketch_actions(self) -> SketchActions:
+        return SketchActions(
+            self.doc,
+            self.machinings,
+            self._chosen_face,
+            self._after_reference,
+            self._refuse,
+            self._finish_with_sketch,
+        )
+
+    def _chosen_face(self) -> Face:
+        """Face choisie dans le panneau (celle d'une esquisse neuve)."""
+        return Face(str((self._applied or {}).get("Face", Face.Z_POS.value)))
+
+    def _refuse(self, text: str) -> None:
+        """Refus affiché sous le formulaire ; « OK » reste possible (rien n'a changé)."""
+        if not self.closed:
+            self.view.show_message(text)
+
+    def _show_sketch(self) -> None:
+        """Rubrique « Esquisse » remplie d'après l'usinage de la première pièce."""
+        if self._sketching is None or self.closed:
+            return
+        sketch = self._sketching.current()
+        name = "" if sketch is None else str(sketch.Name)
+        self.view.show_sketch(document_sketches(self.doc), name, self._sketching.datums())
+
+    def _finish_with_sketch(self, name: str) -> None:
+        """« OK » du panneau, puis édition de l'esquisse ``name`` : différé, hors du clic qui
+        détruit le formulaire."""
+        QtCore.QTimer.singleShot(0, partial(weak_method(self._accept_then_edit), name))
+
+    def _accept_then_edit(self, name: str) -> None:
+        if not self.closed and name and self.accept():
+            Gui.getDocument(self.doc.Name).setEdit(name)
 
     def _show_references(self, values: dict[str, Any] | None = None) -> None:
         """Légendes des cotes référencées de la première pièce (« = Étagère : milieu »)."""

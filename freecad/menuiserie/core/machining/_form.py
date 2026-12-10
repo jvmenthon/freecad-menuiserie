@@ -41,6 +41,7 @@ from freecad.menuiserie.core.machining._shapes import (
     ArcMode,
     ShapeKind,
 )
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY
 
 __all__ = [
     "ANCHOR_CHOICES",
@@ -110,11 +111,12 @@ FAMILY_CHOICES: Final[dict[Mode, Choices]] = {
         (CutoutFamily.EDGE_CUT.value, QT_TRANSLATE_NOOP("Menuiserie", "Découpe de bord")),
         (CutoutFamily.GROOVE.value, QT_TRANSLATE_NOOP("Menuiserie", "Rainure arrêtée")),
         (CutoutFamily.CORNER.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin")),
+        (SKETCH_FAMILY, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),
     ),
 }
 # Familles dont la forme se choisit sur les vignettes.
 _SHAPED: Final = frozenset({CutoutFamily.OPENING.value, CutoutFamily.EDGE_CUT.value})
-# Vignettes de forme, dans l'ordre de la maquette A (Esquisse et Empreinte : lots U-f et U-i).
+# Vignettes de forme, dans l'ordre de la maquette A (l'Esquisse est la dernière, voir le panneau).
 SHAPE_CHOICES: Final[Choices] = (
     (ShapeKind.RECTANGLE.value, QT_TRANSLATE_NOOP("Menuiserie", "Rectangle")),
     (ShapeKind.ROUND.value, QT_TRANSLATE_NOOP("Menuiserie", "Rond")),
@@ -379,6 +381,8 @@ def dimension_fields(values: dict[str, Any]) -> tuple[Field, ...]:
         return _hole_fields(family)
     if family in _SHAPED:
         return _shape_fields(values)
+    if family == SKETCH_FAMILY:
+        return ()  # les cotes sont celles de l'esquisse (cotes nommées, panneau)
     if family == CutoutFamily.NOTCH.value:
         return _notch_fields()
     if family == CutoutFamily.GROOVE.value:

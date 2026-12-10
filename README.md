@@ -176,6 +176,26 @@ traversante qui dépend de la pièce découpée, ou la pièce découpée elle-m�
 de la pièce écrit « empreinte de Montant gauche, jeu 0,5 » et le débit compte les empreintes. Depuis
 un script : `api.make_footprint(etagere, [montant], gap=0.5, depth=0)` et `api.set_footprint`.
 
+### Découper d'après une esquisse
+
+Dans **Découper**, la vignette **Esquisse** découpe le contour fermé d'une esquisse Sketcher posée
+sur une face de la pièce (rosace, forme libre). Trois façons de l'obtenir : choisir une esquisse
+du document dans la liste ; **Nouvelle esquisse sur cette face**, qui crée une esquisse rattachée à
+la face choisie de la pièce (brute), valide le panneau et l'ouvre pour la dessiner ; ou en poser une
+vous-même (Sketcher, rattachement à une face). Son plan doit être **parallèle à une face de la
+pièce** (à 1° près) : la face est déduite de l'endroit où se trouve l'esquisse, sinon un message
+l'explique. Tous les contours doivent être **fermés** ; un contour dans un autre est un **îlot** de
+matière. La profondeur se règle comme ailleurs (**Débouchant** ou une profondeur depuis la face).
+Les **cotes nommées** de l'esquisse (donnez un nom à une cote dans Sketcher) sont montrées dans le
+panneau et se règlent là ; la pièce suit l'esquisse quand on la modifie. Esquisse supprimée, vide,
+ouverte ou qui n'est plus parallèle à la face : un avertissement dans la vue rapport, la pièce est
+calculée sans cette découpe, jamais une erreur. Le plan de la pièce écrit « découpe d'après
+esquisse Rosace, prof. 10 (Parement) » et le débit compte « 1 découpe par esquisse ». Depuis un
+script : `api.make_sketch_cut(planche, esquisse, depth=10)`, `api.set_sketch_cut`,
+`api.sketch_datums` et `api.set_sketch_datum(decoupe, "largeur", 150)`, `api.new_sketch_on_face`.
+Limite : « Nouvelle esquisse » ne sert pas pour une pièce en bois de forme libre (posez l'esquisse
+vous-même sur sa face) ; une face oblique ou courbe d'une telle pièce n'est pas prise en charge.
+
 ## Définir une distance
 
 Sélectionnez **deux éléments** (face, arête ou sommet) de **deux objets différents**, dans la vue

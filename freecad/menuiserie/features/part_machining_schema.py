@@ -10,8 +10,9 @@ pour ``Depth``, ``CounterboreDiameter``, ``CounterboreDepth``, ``CountersinkDiam
 ``StepU`` / ``StepV`` (0 : série répartie entre les marges). ``Version`` 2 ajoute les références à
 une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthLink``,
 ``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; ``Version`` 3 ajoute l'empreinte de pièces
-traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ; un
-usinage d'une version plus ancienne reçoit les propriétés manquantes vides.
+traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ;
+``Version`` 4 ajoute la découpe par esquisse (``Sketch``, famille ``sketch``) ; un usinage d'une
+version plus ancienne reçoit les propriétés manquantes vides.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from freecad.menuiserie.features.part_machining_cutout_schema import (
 )
 from freecad.menuiserie.features.part_machining_footprint_schema import FOOTPRINT_PROPERTIES
 from freecad.menuiserie.features.part_machining_reference_schema import REFERENCE_PROPERTIES
+from freecad.menuiserie.features.part_machining_sketch_schema import SKETCH_PROPERTIES
 from freecad.menuiserie.features.schema import (
     ANGLE,
     DISTANCE,
@@ -40,7 +42,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 3
+MODEL_VERSION: Final = 4
 
 PROPERTIES: Final = (
     PropertySpec(
@@ -247,6 +249,7 @@ PROPERTIES: Final = (
     ),
     *REFERENCE_PROPERTIES,
     *FOOTPRINT_PROPERTIES,
+    *SKETCH_PROPERTIES,
     version_spec(
         QT_TRANSLATE_NOOP(
             "App::Property",

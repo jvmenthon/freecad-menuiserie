@@ -66,8 +66,8 @@ confusion. Règle retenue, visible partout (aide, infobulles, messages) :
 - **PartDesign n'est qu'une source de forme brute**, comme aujourd'hui (« pièce en bois »,
   ADR 0020) : pour une forme de départ qu'on ne sait pas faire avec un contour (pièce tournée,
   galbée en 3D). Les usinages se posent ensuite par-dessus avec les mêmes commandes.
-- La forme « Esquisse » (lot U-f) utilise Sketcher comme simple dessin d'un contour, sans corps
-  ni opération PartDesign ; elle est rangée avec les autres formes, sous les mêmes commandes.
+- La découpe par esquisse (lot U-f, § 4.5) utilise Sketcher comme simple dessin d'un contour, sans
+  corps ni opération PartDesign ; elle est rangée avec les autres usinages, sous la commande Découper.
 - Un message l'explique si l'utilisateur sélectionne un corps PartDesign et lance Percer :
   « Convertissez d'abord ce corps en pièce en bois, puis percez-la. » (bouton Convertir).
 
@@ -134,7 +134,7 @@ avec ses cotes dans le panneau et un point d'ancrage (centre, ou coin, ou milieu
 | Arc (segment de disque) | corde et flèche, ou rayon et angle |
 | Secteur, demi-rond | rayon, angle |
 | Polygone par points | liste de points (u, v) cotés, rayon facultatif à chaque sommet |
-| Esquisse | contour fermé d'une esquisse Sketcher (lot U-f), pour tout le reste |
+| Esquisse | contour fermé d'une esquisse Sketcher (lot U-f, § 4.5), pour tout le reste |
 
 Une rotation de la forme dans la face (angle libre) est permise. Le registre de formes est
 extensible (une stratégie par forme), comme celui des profils d'arête.
@@ -146,6 +146,64 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 - **ligne** : nombre et pas, ou nombre réparti entre deux marges (`core/joints/_spacing.py`) ;
 - **grille** : ligne × colonnes, mêmes réglages sur les deux sens ;
 - **système 32** : préréglage de ligne (pas 32, premier trou à 37 mm du chant choisi, Ø 5).
+
+### 4.5 Découpe libre par esquisse (lot U-f)
+
+**Choix du lot U-f** (développeur, 2026-12-10, à contester) :
+
+- **Famille `sketch`** de l'objet `PartMachining` (valeur de `Family` ajoutée à la fin, après
+  `footprint`), pas une forme de plus du § 4.3 : une forme se cote dans le panneau et se place par
+  une cote ancrée, une esquisse se dessine et se place elle-même. Vignette « Esquisse » du panneau
+  Découper (grisée avant ce lot) : elle choisit cette famille ; la rubrique « Esquisse » remplace
+  les cotes de forme, la position et la série.
+- **Propriétés** (`PartMachining` `Version` 4, ajoutée à la migration depuis la version 3, vide) :
+  `Sketch` (`App::PropertyLinkGlobal` vers une `Sketcher::SketchObject`, globale comme les autres
+  liens de l'usinage ; lien sur l'esquisse entière, jamais sur un élément : aucun numéro). `Face`
+  et `Depth` (0 : débouchant) sont les propriétés existantes.
+- **Contour** : les fils de l'esquisse (géométrie de construction exclue) doivent être **tous
+  fermés** ; un fil dans un autre est un trou de la découpe donc un **îlot** de matière, un fil
+  dans un îlot est de nouveau découpé (`Part::FaceMakerBullseye`). Les contours qui se croisent
+  sont refusés avec la raison. Le contour est posé dans le repère local de la pièce par les
+  `Placement` globaux (l'esquisse peut être dans un corps ou un autre Std Part), projeté sur la
+  face, puis extrudé vers l'intérieur sur la profondeur ou de part en part (même dépassement de
+  0,01 mm que les perçages). C'est un solide FreeCAD déjà calculé (`NativeSolid`, voir § 5 bis
+  point 3), étiqueté dans la carte d'éléments (ADR 0056), sans cache de forme.
+- **Face déduite** : l'esquisse est **posée par l'utilisateur**. Son plan doit être parallèle à
+  une face de la pièce (1° près) ; la face est celle du côté duquel l'esquisse se trouve (`Z+` si
+  elle est au milieu de la pièce). La position le long de la normale ne compte pas. Plan en biais :
+  « L'esquisse n'est parallèle à aucune face de la pièce » (refus à la pose, avant toute création).
+  `Face` est écrite à la pose ; au calcul, une esquisse qui a tourné et n'est plus parallèle à
+  `Face` donne un avertissement et l'usinage est ignoré (l'utilisateur la rechoisit).
+- **Esquisse perdue, vide, ouverte, qui a tourné, contours qui se croisent** : avertissement
+  « L'usinage « … » est ignoré : … » dans la vue rapport, pièce usinée calculée sans la découpe,
+  jamais d'erreur de recalcul (comme l'arête perdue, ADR 0063). Sans esquisse choisie : même chose.
+- **Graphe** : brute, esquisse → usinage → pièce usinée. Une esquisse qui dépend de la pièce usinée
+  ou de l'usinage (rattachée à sa face) est refusée (boucle) ; une esquisse d'un autre document
+  aussi.
+- **Cotes nommées** : les contraintes **pilotantes qui portent un nom** (`largeur`, `rayon`…, de
+  type distance, distance X ou Y, rayon, diamètre, angle) sont montrées dans le panneau, en mm ou
+  en degrés, et réglées par `setDatum` (API `sketch_datums`, `set_sketch_datum`). Un conflit refusé
+  par le solveur s'affiche dans le panneau sans rien changer. Sans cote nommée, le panneau dit
+  de nommer une cote de l'esquisse.
+- **Bouton « Nouvelle esquisse sur cette face »** : crée une esquisse vide rattachée (`Support`,
+  ou `AttachmentSupport` depuis FreeCAD 1.0, et `MapMode` `FlatFace`) à la face choisie de la
+  **brute** (jamais la pièce usinée), la lie à l'usinage, valide le panneau (une seule entrée
+  d'annulation) puis ouvre l'esquisse en édition ; à la fermeture de l'esquisse, la pièce est
+  découpée. Les numéros de face (`Face1`…`Face6`) sont ceux de la boîte `Part::makeBox` de la brute ;
+  une pièce en bois de forme libre n'en a pas : refus clair (voir « Faces natives »).
+- **Plan et débit** : « découpe d'après esquisse Rosace, prof. 10 (Parement) » ; le débit compte
+  « 1 découpe par esquisse ». Version 4 : une pièce enregistrée par cette version est refusée par
+  les versions plus anciennes (ADR 0003).
+- **Faces natives des pièces en bois** (ce que le lot fait, et ce qui reste). Fait : une esquisse
+  rattachée par l'utilisateur à une face **native plane** d'une pièce dessinée ou convertie
+  découpe cette pièce dès que son plan est parallèle à une face de l'enveloppe (le cas des poches,
+  rainures, évidements d'une pièce dessinée), sans numéro dans les propriétés de l'usinage : seul
+  le lien sur l'esquisse est persisté. **Reste** (hors de ce lot, à ouvrir en issues) : (1) choisir
+  comme face usinée une face native **oblique ou courbe** (le repère de l'usinage est celui de
+  l'enveloppe, § 7) ; (2) références de position et de taille vers une face native d'une pièce
+  dessinée (`PropertyLinkSub` avec carte d'éléments obligatoire, ADR 0063) ; (3) « Nouvelle
+  esquisse sur cette face » sur une pièce dessinée (il faut désigner la face native dans la vue 3D) ;
+  (4) une esquisse dont la face est oblique à l'enveloppe.
 
 ## 5. Placement (positionnement)
 
@@ -175,7 +233,7 @@ Chaque usinage peut être répété **dans le même objet** (pas de copie de pi�
 6. **Pièces en bois de forme libre** (`ShapedPart`) : les 6 faces de la boîte d'encombrement
    d'abord (comme ADR 0020 § 7, avertissement si l'usinage tombe hors matière) ; faces
    **natives** désignées par `PropertyLinkSub` avec carte d'éléments obligatoire, comme les arêtes
-   de l'ADR 0063, dans un lot à part (§ 11, U-f).
+   de l'ADR 0063, dans un lot à part (§ 11, U-f : ce qui est fait et ce qui reste, § 4.5).
 
 ## 5 bis. Références à d'autres pièces
 
@@ -203,7 +261,8 @@ Règles :
 
 - La référence désigne la **pièce brute** de l'autre pièce et une face par code local (`"X+"`…),
   jamais par numéro : elle survit aux cotes, rotations et assemblages de l'autre pièce
-  (ADR 0029, 0056). Faces natives d'une pièce en bois de forme libre : lot U-f.
+  (ADR 0029, 0056). Faces natives d'une pièce en bois de forme libre : lot U-f, partiel (§ 4.5, ce qui
+  reste).
 - Un **ensemble** est lu par ses seules propriétés de cotes (longueur, largeur, hauteur) et son
   `Placement` ; ses faces d'enveloppe en sont déduites. L'usinage ne lit jamais la forme de ses
   membres : sinon pièce usinée → enveloppe → usinage → pièce usinée ferait un cycle.
@@ -384,7 +443,7 @@ par jv). Parcours :
 
 1. sélectionner une face de la pièce dans la vue 3D (ou la pièce : face `Z+` par défaut) ; la
    face cliquée est traduite en code local par sa normale dans le repère de la pièce (face non
-   plane ou en biais d'une pièce en bois : face `Z+`, ou face native au lot U-f) ; plusieurs
+   plane ou en biais d'une pièce en bois : face `Z+`, ou face native : reste du lot U-f, § 4.5) ; plusieurs
    pièces sélectionnées : un usinage par pièce, mêmes réglages, une seule transaction (comme les
    profils d'arête) ;
 2. le panneau s'ouvre avec la famille, la forme (vignettes), la face, les cotes ancrées et la
@@ -437,7 +496,8 @@ sont proposées à jv avant tout code d'interface.
 ## 10. Contraintes et persistance
 
 - Chemins figés : `freecad.menuiserie.features.part_machining.PartMachining` et le view provider
-  correspondant ; proxy sans état ; `Version` = 2 (références, § 5 bis) ; noms des propriétés jamais renommés.
+  correspondant ; proxy sans état ; `Version` = 4 (références v2, § 5 bis ; empreinte v3 ; esquisse v4, § 4.5) ; noms des
+  propriétés jamais renommés.
 - Bornes : 500 usinages par pièce, 1 000 éléments par série (temps de calcul des booléennes),
   diamètre ≥ 1 mm et ≤ 200 mm (trou, lamage, fraisure, y compris la valeur par défaut
   résolue), décalages, marges et pas ≤ 10 000 mm, écart minimal de 0,1 mm entre fraisure et
@@ -457,7 +517,7 @@ sont proposées à jv avant tout code d'interface.
 | **U-c** | objet `PartMachining`, `MachinedPart` v3, API `make_drilling` / `make_cutout`, persistance | U-a |
 | **U-d** | commandes Percer / Découper, panneau, icônes (après choix des maquettes), Structure | U-c, choix de jv |
 | **U-e** | plan de pièce et liste de débit | U-c |
-| **U-f** | découpe libre par esquisse ; faces natives des pièces en bois | U-c |
+| **U-f** (fait, #299) | découpe libre par esquisse (§ 4.5) ; faces natives : esquisse sur une face plane parallèle à l'enveloppe, le reste est listé au § 4.5 | U-c |
 | **U-g** | contour modifiable : famille Contour, poignées de points et d'arêtes dans la vue 3D, arcs (§ 5 ter) ; maquettes à part | U-b, U-c, U-d |
 | **U-h** (après le jalon, #305) | assemblages, aimantation, distances sur le contour réel : aimantation d'abord, puis feuillure / rainure (ADR 0077), puis les autres | jalon terminé |
 | plus tard | préréglages du catalogue de quincaillerie, export CNC | Q5, Q7 |

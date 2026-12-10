@@ -64,6 +64,7 @@ __all__ = [
     "set_footprint",
     "set_machining",
     "set_machining_reference",
+    "show_machining",
     "through_parts",
 ]
 
@@ -149,7 +150,7 @@ def make_footprint(
         machining = create_machining(part, description)
         machining.Label = translated(FOOTPRINT_LABEL)
         set_through_parts(machining, blanks)
-        _show(machining)
+        show_machining(machining)
     return machining
 
 
@@ -199,7 +200,7 @@ def _make(
     doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
     with undoable(doc, title, own=transaction):
         machining = create_machining(part, description)
-        _show(machining)
+        show_machining(machining)
     return machining
 
 
@@ -263,7 +264,7 @@ def remove_machining(machining: DocumentObject, *, transaction: bool = True) -> 
         _remove_machining(machining)
 
 
-def _show(machining: DocumentObject) -> None:
+def show_machining(machining: DocumentObject) -> None:
     """Pose les ViewProviders de l'usinage et de sa pièce usinée si l'interface est chargée."""
     if App.GuiUp:
         from freecad.menuiserie.gui.view_providers.machined_part import ViewProviderMachinedPart

@@ -21,6 +21,7 @@ from freecad.menuiserie.core.machining._form import (
     free_field,
 )
 from freecad.menuiserie.core.machining._series import MAX_SERIES_ELEMENTS, SeriesKind
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY
 
 __all__ = ["series_axis", "series_fields", "uses_depth", "uses_position"]
 
@@ -35,8 +36,8 @@ def uses_position(values: dict[str, Any]) -> tuple[bool, bool]:
     coin ou une encoche de coin, l'axe libre d'une encoche de bord, l'axe de travers d'une
     rainure."""
     family = str(values["Family"])
-    if family == CutoutFamily.CORNER.value:
-        return False, False
+    if family in (CutoutFamily.CORNER.value, SKETCH_FAMILY):
+        return False, False  # le contour de l'esquisse est posé par l'esquisse elle-même
     if family == CutoutFamily.NOTCH.value:
         axis = NotchSide(values["NotchSide"]).free_axis
         return axis == 0, axis == 1

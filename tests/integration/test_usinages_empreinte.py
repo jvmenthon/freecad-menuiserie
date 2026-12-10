@@ -327,7 +327,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     names = (blank.Name, post.Name, footprint.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[2])
-    assert restored.Version == 3 and restored.Family == "footprint"
+    assert restored.Version == 4 and restored.Family == "footprint"
     assert api.through_parts(restored) == [doc.getObject(names[1])]
     assert (restored.FootprintGap.Value, restored.Depth.Value) == (1.0, 8.0)
     assert restored.ThroughCount == 1
@@ -350,7 +350,7 @@ def test_usinage_de_version_2_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 3
+    assert restored.Version == 4
     assert all(name in restored.PropertiesList for name in FOOTPRINT_PROPERTIES)
     assert restored.ThroughParts == [] and restored.ThroughCount == 0
     assert restored.FootprintGap.Value == pytest.approx(0.5)

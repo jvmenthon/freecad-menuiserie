@@ -55,6 +55,7 @@ from freecad.menuiserie.core.machining._shapes import (
     ShapeParams,
     Vertex,
 )
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchCut
 
 __all__ = [
     "PROPERTY_CHOICES",
@@ -65,14 +66,16 @@ __all__ = [
     "description_solids",
     "is_drilling_family",
     "is_footprint_family",
+    "is_sketch_family",
     "values_from_description",
 ]
 
-Description = Drilling | Cutout | Footprint
+Description = Drilling | Cutout | Footprint | SketchCut
 
 PROPERTY_FAMILIES: Final = (
     *(family.value for family in (*HoleFamily, *CutoutFamily)),
     FOOTPRINT_FAMILY,  # lot U-i : ajoutée à la fin, jamais renommée
+    SKETCH_FAMILY,  # lot U-f : de même
 )
 _DRILLING_FAMILIES: Final = frozenset(family.value for family in HoleFamily)
 
@@ -184,6 +187,11 @@ def is_footprint_family(family: str) -> bool:
     return family == FOOTPRINT_FAMILY
 
 
+def is_sketch_family(family: str) -> bool:
+    """Vrai si ``family`` (valeur de ``Family``) est la découpe par esquisse."""
+    return family == SKETCH_FAMILY
+
+
 def _read(cls: Callable[..., Any], fields: tuple[_Field, ...], values: Mapping[str, Any]) -> Any:
     """Instance de ``cls`` dont chaque champ est lu dans sa propriété."""
     return cls(**{field.attr: field.decode(values[field.prop]) for field in fields})
@@ -228,6 +236,8 @@ def description_from_values(values: Mapping[str, Any]) -> Description:
         return Footprint(
             Face(values["Face"]), float(values["Depth"]), float(values["FootprintGap"])
         )
+    if is_sketch_family(family):
+        return SketchCut(Face(values["Face"]), float(values["Depth"]))
     face, u, v = Face(values["Face"]), _anchored(values, "U"), _anchored(values, "V")
     if is_drilling_family(family):
         params = _read(HoleParams, _HOLE, values)
@@ -275,6 +285,12 @@ def values_from_description(description: Description) -> dict[str, Any]:
             "Depth": description.depth,
             "FootprintGap": description.gap,
         }
+    if isinstance(description, SketchCut):
+        return {
+            "Family": SKETCH_FAMILY,
+            "Face": description.face.value,
+            "Depth": description.depth,
+        }
     values = _common_values(description)
     if isinstance(description, Drilling):
         return {**values, **_write(description.params, _HOLE)}
@@ -302,8 +318,9 @@ PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
 def description_solids(size: PartSize, description: Description) -> tuple[PlanSolid, ...]:
     """Solides à retirer d'une pièce de cotes ``size`` pour ``description``, dans son repère
     local (``MachiningError`` si l'usinage est impossible). Une empreinte n'en a pas ici : ses
-    solides dépendent de la position des pièces traversantes (:func:`footprint_plan`)."""
-    if isinstance(description, Footprint):
+    solides dépendent de la position des pièces traversantes (:func:`footprint_plan`) ; une découpe
+    par esquisse non plus : son contour est lu dans l'esquisse (``features/``)."""
+    if isinstance(description, Footprint | SketchCut):
         return ()
     if isinstance(description, Drilling):
         return drilling_solids(size, description)

@@ -65,12 +65,13 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    local. Entrée : cotes de la pièce et description de l'usinage, sans dépendance à `WoodPart`,
    pour être réutilisable dans un autre atelier.
 6. **Persistance** (règles de l'ADR 0003) : chemin figé
-   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 3
+   `freecad.menuiserie.features.part_machining.PartMachining`, proxy sans état, `Version` = 4
    (1 : sans références ; 2 : `PositionLinkU`, `PositionLinkV`, `LengthLink`, `WidthLink`
    en `App::PropertyLinkSubGlobal`, `LengthGap`, `WidthGap`, `ReferenceCache`, lot U-b2 ; 3 :
    `ThroughParts` en `App::PropertyLinkListGlobal`, `FootprintGap`, `ThroughCount` et la famille
    `footprint`, lot U-i ; chaque version ajoute ses propriétés vides à la migration),
-   noms de propriétés et valeurs d'énumération jamais renommés. Convention figée : « 0 = valeur par
+   noms de propriétés et valeurs d'énumération jamais renommés. **`Version` 4** (lot U-f) : `Sketch`
+   (`App::PropertyLinkGlobal` vers une esquisse) et la famille `sketch`, propriété vide à la migration. Convention figée : « 0 = valeur par
    défaut ou débouchant » pour `depth`, les diamètres de lamage et de fraisure et `step` (contrat
    de persistance, jamais changé).
    **Empreinte** (lot U-i, révisée le 2026-12-09) : la famille `footprint` est un usinage comme un
@@ -85,6 +86,17 @@ dans `core/`, réutilisable hors de l'atelier (jv, 2026-11-25) ; formes `Part` o
    mise en cache. Repli : sans forme lisible, la boîte grossie (polyèdre pur) ; si l'offset ou une
    booléenne échoue, la boîte et un avertissement. Le même chemin servira la découpe par esquisse
    (lot U-f).
+
+   **Découpe par esquisse** (lot U-f) : la famille `sketch` extrude le contour fermé d'une esquisse
+   Sketcher posée par l'utilisateur (fils intérieurs : îlots, `FaceMakerBullseye`) dans le repère
+   de la face que son plan désigne (parallèle à 1° près, du côté où elle se trouve), sur la
+   profondeur ou de part en part. Même chemin « solide FreeCAD déjà calculé » (`NativeSolid`) que
+   l'empreinte. L'esquisse est seulement lue ; elle ne dépend jamais de la pièce usinée (une
+   esquisse neuve se rattache à la **brute**, refus si elle dépend de la pièce usinée) ; perdue,
+   vide, ouverte ou qui a tourné, elle est avertie et l'usinage est ignoré. Les cotes nommées
+   de l'esquisse se règlent par `setDatum`. Faces natives des pièces dessinées : seule l'esquisse
+   sur une face plane parallèle à l'enveloppe est prise en charge, le reste est dans la
+   spécification § 4.5.
 
 7. **Contour** (jv, « modifier une pièce dans la vue 3D en déplaçant des points ou des arêtes ») :
    la pièce reste une brute en boîte ; son contour plan est un usinage dont les points sont des

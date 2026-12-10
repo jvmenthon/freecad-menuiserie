@@ -76,7 +76,8 @@ def test_chaque_famille_de_chaque_mode_a_ses_champs() -> None:
         for family, _label in choices:
             values = with_family(default_values(mode), family)
             fields = dimension_fields(values)
-            assert fields, family
+            # la découpe par esquisse n'a pas de cotes ici : ce sont celles de l'esquisse
+            assert fields or family == "sketch", family
             assert len({field.prop for field in fields}) == len(fields), family
             description_of(values)  # chaque famille de départ est une description valide
             check_values(values, PLATE)
@@ -185,13 +186,15 @@ def test_une_rainure_ne_se_repete_qu_en_ligne_sur_son_axe_libre() -> None:
     assert [value for value, _ in fields[0].choices] == ["single", "line"]
     assert series_axis(rainure) == "v"
     norm = description_of(rainure)  # la grille est ramenée à une ligne
+    assert isinstance(norm, Cutout)
     assert norm.series.kind.value == "line"
     assert norm.series.direction.value == "v"
 
 
 def test_un_coin_n_a_pas_de_serie() -> None:
     coin = {**with_family(default_values(Mode.CUT), "corner"), "SeriesKind": "line"}
-    assert description_of(coin).series.kind.value == "single"
+    description = description_of(coin)
+    assert isinstance(description, Cutout) and description.series.kind.value == "single"
 
 
 def test_legende_des_axes_d_une_grille() -> None:

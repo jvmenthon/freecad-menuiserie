@@ -12,7 +12,7 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Final
 
 from PySide import QtCore, QtGui
@@ -22,8 +22,10 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     FAMILY_CHOICES,
     SHAPE_CHOICES,
+    SKETCH_FAMILY,
     Field,
     Mode,
+    SketchDatum,
     Slot,
     dimension_fields,
     normalized,
@@ -46,6 +48,7 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
 )
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
+from freecad.menuiserie.gui.task_panels.machining_sketch import SketchBox, SketchHooks
 from freecad.menuiserie.gui.task_panels.machining_thumbs import ICON_SIZE, SKETCH, shape_icon
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
@@ -66,7 +69,9 @@ _SYSTEM32_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Ligne de trous Ø 5 borgnes de 12 mm au pas de 32 mm, le premier à 37 mm du chant.",
 )
-_SOON: Final = QT_TRANSLATE_NOOP("Menuiserie", "Bientôt disponible.")
+_SKETCH_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Découpe le contour fermé d'une esquisse Sketcher posée sur la face."
+)
 _LEGEND: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
@@ -98,6 +103,7 @@ class MachiningForm:
         on_change: Callable[[dict[str, Any]], None],
         bind: Binder | None = None,
         hooks: Hooks | None = None,
+        sketch_hooks: SketchHooks | None = None,
     ) -> None:
         bind = None if bind is None else weak_method(bind)
         self.mode = mode
@@ -117,7 +123,10 @@ class MachiningForm:
         layout.setSpacing(4)
         changed = weak_callback(self.changed)
         self._type_row(layout)
-        self._shapes = self._shape_box(layout)
+        self._shapes = self._shape_box(layout, sketch_hooks is not None)
+        self.sketch = None if sketch_hooks is None else SketchBox(sketch_hooks)
+        if self.sketch is not None:
+            layout.addWidget(self.sketch.box)
         self._dimensions, self._dimension_rows = self._grid_box(
             layout, _DIMENSIONS, changed, bind, hooks
         )
@@ -149,9 +158,10 @@ class MachiningForm:
         row.addWidget(self.family, 1)
         layout.addLayout(row)
 
-    def _shape_box(self, layout: QtGui.QVBoxLayout) -> QtGui.QGroupBox:
-        """Vignettes de forme (« Forme ») ; l'esquisse est grisée (lot à venir). L'empreinte d'une
-        autre pièce a sa propre commande « Empreinte »."""
+    def _shape_box(self, layout: QtGui.QVBoxLayout, sketching: bool) -> QtGui.QGroupBox:
+        """Vignettes de forme (« Forme ») ; « Esquisse » choisit la famille de la découpe par
+        esquisse (grisée sans rubrique d'esquisse). L'empreinte d'une autre pièce a sa propre
+        commande « Empreinte »."""
         box = QtGui.QGroupBox(translated(_SHAPE))
         grid = QtGui.QGridLayout(box)
         grid.setContentsMargins(4, 4, 4, 4)
@@ -161,8 +171,10 @@ class MachiningForm:
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
             button = self._thumb(kind, text)
             if kind == SKETCH:
-                button.setEnabled(False)
-                button.setToolTip(translated(_SOON))
+                button.setCheckable(False)  # une action : elle change la famille
+                button.setEnabled(sketching)
+                button.setToolTip(translated(_SKETCH_TIP))
+                connect(button, "clicked()", weak_callback(self._sketch_chosen))
             else:
                 group.addButton(button)
                 self._shape_buttons[kind] = button
@@ -233,6 +245,8 @@ class MachiningForm:
         try:
             self.family.setCurrentIndex(max(self.family.findData(shown["Family"]), 0))
             self._shapes.setVisible(shape_family(shown))
+            if self.sketch is not None:
+                self.sketch.box.setVisible(shown["Family"] == SKETCH_FAMILY)
             for kind, button in self._shape_buttons.items():
                 button.setChecked(kind == shown["ShapeKind"])
             self._dimension_fields = dimension_fields(shown)
@@ -244,6 +258,8 @@ class MachiningForm:
             self._series_rows.write(shown, self._series_fields)
             self.position.write(shown)
             self.position.show_axes(*uses_position(shown))
+            if shown["Family"] == SKETCH_FAMILY:
+                self.position.box.setVisible(True)  # la face seule : « Nouvelle esquisse » s'y pose
             self.position.show_references(self._views, shown)
             self.depth.box.setVisible(uses_depth(shown))
             self.depth.write(float(shown["Depth"]))
@@ -324,6 +340,19 @@ class MachiningForm:
         values = with_shape(self._safe_values(), self._checked_shape())
         self.load(values)
         self._on_change(values)
+
+    def _sketch_chosen(self) -> None:
+        """Vignette « Esquisse » : la famille devient la découpe par esquisse."""
+        values = with_family(self._safe_values(), SKETCH_FAMILY)
+        self.load(values)
+        self._on_change(values)
+
+    def show_sketch(
+        self, sketches: Sequence[tuple[str, str]], current: str, datums: Sequence[SketchDatum]
+    ) -> None:
+        """Rubrique « Esquisse » remplie (sans effet hors du mode « Découper »)."""
+        if self.sketch is not None:
+            self.sketch.show(sketches, current, datums)
 
     def _system32_chosen(self) -> None:
         values = system32_values(self._safe_values())

@@ -27,10 +27,12 @@ from freecad.menuiserie.core.machining import (
     Description,
     Footprint,
     PartSize,
+    SketchCut,
     description_from_values,
     description_solids,
     is_drilling_family,
     is_footprint_family,
+    is_sketch_family,
     values_from_description,
 )
 from freecad.menuiserie.core.text import quoted_value
@@ -54,6 +56,7 @@ from freecad.menuiserie.features.part_machining_schema import (
     PROPERTIES,
     PROPERTY_NAMES,
 )
+from freecad.menuiserie.features.part_machining_sketch import sketch_label, sketch_solid
 from freecad.menuiserie.features.solids import MachiningSolid
 from freecad.menuiserie.features.wood_part_record import dimensions_of
 
@@ -67,6 +70,7 @@ __all__ = [
     "is_drilling",
     "is_footprint",
     "is_part_machining",
+    "is_sketch_cut",
     "machining_solids",
     "read_values",
     "referenced_description",
@@ -126,13 +130,19 @@ def is_part_machining(obj: object) -> bool:
 
 
 def is_drilling(obj: DocumentObject) -> bool:
-    """Vrai si l'usinage ``obj`` est un perçage, faux si c'est une découpe ou une empreinte."""
+    """Vrai si l'usinage ``obj`` est un perçage, faux si c'est une découpe, une découpe par
+    esquisse ou une empreinte."""
     return is_drilling_family(obj.Family)
 
 
 def is_footprint(obj: DocumentObject) -> bool:
     """Vrai si l'usinage ``obj`` est l'empreinte de pièces traversantes."""
     return is_footprint_family(obj.Family)
+
+
+def is_sketch_cut(obj: DocumentObject) -> bool:
+    """Vrai si l'usinage ``obj`` est une découpe d'après une esquisse (lot U-f)."""
+    return is_sketch_family(obj.Family)
 
 
 def _plain(value: Any) -> Any:
@@ -192,6 +202,8 @@ def description_of_machining(obj: DocumentObject) -> Description:
         description = description_from_values(values)
     if isinstance(description, Footprint):
         return replace(description, through=through_labels(obj))
+    if isinstance(description, SketchCut):
+        return replace(description, sketch=sketch_label(obj))
     return description
 
 
@@ -238,4 +250,6 @@ def machining_solids(obj: DocumentObject) -> tuple[MachiningSolid, ...]:
         description = description_from_values(values)
         if isinstance(description, Footprint):
             return read_footprint(obj, size, description).solids
+        if isinstance(description, SketchCut):
+            return (sketch_solid(obj, size, description),)
         return description_solids(size, description)
