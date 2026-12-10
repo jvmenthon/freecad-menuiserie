@@ -40,7 +40,7 @@ jobs:
         with:
           environment-name: freecad
           create-args: >-
-            freecad=1.1.*
+            freecad=26.3.*  # dernière version stable (la 1.1 reste testée dans ci.yml)
           condarc: |
             channels:
               - conda-forge
@@ -121,7 +121,7 @@ jobs:
           corps="$RUNNER_TEMP/commentaire.md"
           {
             echo "<!-- captures-interface -->"
-            echo "## Captures de l'interface (FreeCAD 1.1, commit ${SHA:0:7})"
+            echo "## Captures de l'interface (FreeCAD 26.3, commit ${SHA:0:7})"
             echo
             echo "![Fenêtre de FreeCAD avec l'atelier]($base/fenetre.png?raw=true)"
             echo
