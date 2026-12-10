@@ -24,4 +24,3 @@ def test_captures_create_args_sans_commentaire() -> None:
     bloc = re.search(r"create-args:\s*>-\n((?:\s+.*\n)+?)\s*condarc:", texte)
     assert bloc is not None
     assert "#" not in bloc.group(1)
-
