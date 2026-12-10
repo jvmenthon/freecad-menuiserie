@@ -69,6 +69,13 @@ pourquoi elle manquait. jv a demandé (2026-11-24) :
 6. Les poignées grisées n'apparaissent que là où les poignées apparaissent (panneau de la pièce
    ouvert) ; hors panneau, rien ne change.
 
+**Retours de jv du 2026-12-10 (cotes de la forme d'un usinage dans la vue 3D, ADR 0083)** : les
+étiquettes de ce style y servent aussi de cotes. Leur ligne, leurs flèches, leurs traits de rappel
+et le trait vers une étiquette écartée de sa ligne prennent la couleur de l'axe de la pièce
+qu'elles mesurent, comme l'étiquette ; la cote depuis le bord de laquelle une position se mesure
+est plus épaisse. Les étiquettes qui se touchent à l'écran s'écartent (de leur ligne, puis le long
+d'elle) ; un clic vise l'étiquette là où elle a été dessinée.
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

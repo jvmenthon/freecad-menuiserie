@@ -28,6 +28,7 @@ import FreeCAD as App
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core._extrusion import Point2
+from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.machining import (
     HANDLE_PX,
     Dimension,
@@ -104,12 +105,11 @@ def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, P
     """Pointe de flèche en ``tip``, ouverte vers ``back`` (points de la face)."""
     du, dv = back[0] - tip[0], back[1] - tip[1]
     length = math.hypot(du, dv)
-    if not length > 1e-9:  # bouts confondus ou non finis (vue dégénérée) : pas de flèche
+    reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
+    # bouts confondus ou non finis, vue dégénérée : pas de flèche
+    if not (length > 1e-9 and math.isfinite(reach + half)):
         return tip, tip, tip
     du, dv = du / length, dv / length
-    reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
-    if not (math.isfinite(reach) and math.isfinite(half)):
-        return tip, tip, tip
     base = (tip[0] + du * reach, tip[1] + dv * reach)
     return (
         (base[0] - dv * half, base[1] + du * half),
@@ -143,7 +143,7 @@ def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...
     """Cotes à la couleur de l'axe de la pièce qu'elles mesurent, comme leur étiquette (retour
     de jv du 2026-12-10 : « ajoute les flèches et les traits de la même couleur ») ; celle
     depuis le bord de laquelle la position se mesure est plus épaisse."""
-    groups: dict[tuple[int, bool], list[tuple[Any, ...]]] = {}
+    groups: dict[tuple[int, bool], list[tuple[Vec3, ...]]] = {}
     for key, dim in layout.dims:
         if key is DimKey.ANGLE:
             continue
