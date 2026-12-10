@@ -47,7 +47,7 @@ jobs:
               - conda-forge
             channel_priority: strict
       - name: Serveur X virtuel
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb gdb
       - name: Captures dans FreeCAD
         # Pas de « exit » explicite : dans ce shell de connexion (bash -l), il exécute
         # ~/.bash_logout, dont le code de retour remplace celui du script.
@@ -65,7 +65,20 @@ jobs:
           export CAPTURES="$RUNNER_TEMP/captures"
           journal="$RUNNER_TEMP/freecad-captures.log"
           timeout 300 xvfb-run -a -s "-screen 0 1600x1000x24" \
-            freecad "$GITHUB_WORKSPACE/tools/captures_interface.py" > "$journal" 2>&1 || true
+            freecad "$GITHUB_WORKSPACE/tools/captures_interface.py" > "$journal" 2>&1 &
+          lanceur=$!
+          # Blocage : piles C++ de FreeCAD (gdb) avant que le script ne s'arrête de lui-même à 240 s.
+          for _ in $(seq 200); do
+            kill -0 "$lanceur" 2> /dev/null || break
+            sleep 1
+          done
+          if kill -0 "$lanceur" 2> /dev/null; then
+            for pid in $(pgrep -x freecad); do
+              sudo gdb -p "$pid" -batch -ex "thread apply all bt 25" 2>&1 \
+                | grep -E "^#|^Thread" | head -n 150 | sed 's/^/::warning title=Pile C++::/'
+            done
+          fi
+          wait "$lanceur" || true
           if [ -f "$CAPTURES/ERREUR-PLANS" ]; then
             sed 's/^/::warning title=Plans::/' "$CAPTURES/ERREUR-PLANS"
           fi
