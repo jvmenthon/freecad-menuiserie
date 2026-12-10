@@ -137,15 +137,22 @@ def _entry_faces(common: Box, guest: PlacedBlock) -> Iterator[Axis]:
             yield Axis.of(axis, -1)
 
 
+def _common(host: PlacedBlock, guest: PlacedBlock) -> Box | None:
+    """Partie commune des deux pièces dans le repère de l'invitée ; ``None`` sans chevauchement."""
+    relation = square_relation(host, guest)
+    if not isinstance(relation, Overlap):
+        return None
+    return moved_box(relation.common, relative_transform(host, guest).inverse())
+
+
 def entry_of(host: PlacedBlock, guest: PlacedBlock) -> tuple[Axis, float] | None:
     """Face de l'invitée par où elle entre dans l'hôte et profondeur de la partie qui y entre,
     quand les pièces se chevauchent : la face qui perd le moins de matière (bout d'une traverse
     dessinée hors tout). ``None`` si les pièces ne se chevauchent pas ou si aucune face ne ramène
     l'invitée au contact."""
-    relation = square_relation(host, guest)
-    if not isinstance(relation, Overlap):
+    common = _common(host, guest)
+    if common is None:
         return None
-    common = moved_box(relation.common, relative_transform(host, guest).inverse())
     box = guest.local_box()
     faces = sorted(
         _entry_faces(common, guest),
@@ -160,11 +167,14 @@ def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
     chevauchent pas, ou si aucune face ne la ramène au contact : le calcul au contact donne alors
     son message."""
     entry = entry_of(host, guest)
-    if entry is None:
+    common = _common(host, guest)
+    if entry is None or common is None:
         return Bridge(guest)
     face, depth = entry
-    bridge, trim = _resized(guest, face, -depth)
-    return replace(bridge, trim=trim)
+    bridge, _slab = _resized(guest, face, -depth)
+    # Seule la partie qui entre dans l'hôte est retirée : une invitée plus large que l'hôte garde
+    # sa matière à côté de lui (planche traversée par une barre plus étroite, jv 2026-12-10).
+    return replace(bridge, trim=common)
 
 
 def cut_plan(host_cut: PlanSolid, guest_cut: PlanSolid, bridge: Bridge) -> JointPlan:
