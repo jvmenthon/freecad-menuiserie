@@ -346,6 +346,8 @@ class Usinages(Etapes):
         """jv (2026-12-10) : un second clic rapide sur une étiquette arrive en double-clic ; il
         ouvre la saisie de la cote comme un clic, au lieu de la refermer."""
         self.ouvrir(DECOUPER)
+        self.addCleanup(self.annuler_si_ouvert)
+        self.assertFalse(self.saisie_ouverte(), "aucune saisie restée d'une étape précédente")
         panneau: Any = active.current(task_control.panel_key(self.doc))
         outil = panneau._shape  # pylint: disable=protected-access
         port = outil.handles._port  # pylint: disable=protected-access
@@ -359,7 +361,12 @@ class Usinages(Etapes):
                 zone, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, point
             )
             self.assertTrue(attendre(self.saisie_ouverte), cle)
-        cliquer(bouton_annuler())
+
+    @staticmethod
+    def annuler_si_ouvert() -> None:
+        """Panneau refermé même si l'étape échoue, pour ne pas gêner les suivantes."""
+        if panneau_ouvert():
+            cliquer(bouton_annuler())
 
     @staticmethod
     def saisie_ouverte() -> bool:
