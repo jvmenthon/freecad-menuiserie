@@ -7,7 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Corrigé
 
-- Textures du bois perdues sous FreeCAD 26.3 quand une face est survolée ou sélectionnée (toute la pièce devenait unie) : FreeCAD 26.3 coupe alors l'unité de texture 0 de la forme ; la texture de l'atelier passe sur l'unité 1 (ADR 0086). La face survolée ou sélectionnée est teintée de la couleur de surbrillance, texture visible. Scénario QTest `scenario_textures_selection` qui mesure le rendu.
+- Textures du bois perdues sous FreeCAD 26.3 quand une face est survolée ou sélectionnée (toute la pièce devenait unie) : FreeCAD 26.3 coupe alors l'unité de texture 0 de la forme ; la texture de l'atelier passe sur l'unité 1 (ADR 0086). La face survolée ou sélectionnée est teintée de la couleur de surbrillance, texture visible. Projection posée aussi sur l'unité 0 (sinon Coin plante au clic et en transparence). Scénario QTest `scenario_textures_selection` qui mesure le rendu.
 - Pièce de bois créée contre une face à arête biaise (pièce dessinée non rectangulaire) : le repère de la face, calé sur son rectangle englobant en biais, est redressé sur les axes de la pièce qui la porte. La pièce se dresse contre la face le long de l'arête la plus proche du clic, au lieu de partir à plat, en biais et hors de la face, réduite à 0,1 mm.
 - Taille initiale d'une nouvelle pièce : une pièce déjà chevauchée au départ (montant au même endroit) n'empêche plus l'arrêt à la planche suivante ; la longueur s'arrête à l'intersection au lieu de garder sa valeur par défaut. Pour une pièce posée perpendiculairement à une face, seule la longueur est limitée : la largeur reste la longueur du chant suivi.
 

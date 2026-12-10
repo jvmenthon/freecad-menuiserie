@@ -145,6 +145,9 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         cls.doc = preparer("ScenarioTexturesSelection")
         cls.addClassCleanup(fermer, cls.doc)
         cls.piece = make_wood_part(*COTES, "raye", doc=cls.doc)
+        # Pièce cachée sous la première : transparente quand la première est en édition.
+        dessous = make_wood_part(600.0, 100.0, 18.0, "raye", doc=cls.doc)
+        dessous.Placement = App.Placement(App.Vector(300, 50, -200), App.Rotation())
         cls.doc.recompute()
         cls.parement = face_vers(cls.piece, AXE_Z)
         traiter_les_evenements()
@@ -173,6 +176,39 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
     def test_piece_selectionnee(self) -> None:
         selectionner(self.piece)
         self.verifier_texture("piece-selectionnee")
+
+    def test_clic_sur_la_piece(self) -> None:
+        """Le pick de la souris calcule les primitives de la face texturée (plantage de Coin
+        sans projection sur l'unité 0)."""
+        ecart_de_luminosite("avant-clic")
+        vue = Gui.activeView()
+        centre = tuple(cote // 2 for cote in vue.getSize())
+        info = vue.getObjectInfo(centre)
+        self.assertIsNotNone(info, "rien sous la souris au centre de la vue")
+        self.assertEqual(info["Object"], self.piece.Name)
+
+    def test_piece_en_edition(self) -> None:
+        """Panneau ouvert : les autres pièces passent en transparence (rendu trié, qui calcule
+        aussi les primitives) ; la pièce éditée reste texturée."""
+        from freecad.menuiserie.gui import task_control
+
+        Gui.ActiveDocument.setEdit(self.piece, 0)
+        traiter_les_evenements()
+        try:
+            self.verifier_texture("piece-en-edition")
+        finally:
+            tache = task_control.active_task_dialog(self.doc)
+            if tache is not None:
+                tache.reject()
+            traiter_les_evenements()
+
+    def test_piece_transparente(self) -> None:
+        vobj = self.piece.ViewObject
+        vobj.Transparency = 50
+        try:
+            self.verifier_texture("piece-transparente")
+        finally:
+            vobj.Transparency = 0
 
     def test_mesure_d_une_piece_unie(self) -> None:
         """Témoin de la mesure : sans texture, le parement est uni."""

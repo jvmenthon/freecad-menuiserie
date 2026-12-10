@@ -460,11 +460,17 @@ def noeud_texture(vobj: Any) -> Any:
     return noeud if noeud.isOfType(coin.SoTexture2.getClassTypeId()) else None
 
 
-def unites_de_texture(switch: Any) -> tuple[int, int]:
-    """Unités choisies au début et à la fin du groupe du switch (ADR 0086 : 1, puis 0)."""
+def unites_de_texture(switch: Any) -> tuple[int, int, bool]:
+    """Unité choisie avant la texture, unité rétablie à la fin du groupe, et projection posée
+    aussi sur l'unité 0 (ADR 0086 : 1, 0, vrai)."""
+    from freecad.menuiserie.gui.textures import PLANE_INDEX, TEXTURE_INDEX, UNIT_INDEX
+
     groupe = switch.getChild(0)
     dernier = groupe.getChild(groupe.getNumChildren() - 1)
-    return groupe.getChild(0).unit.getValue(), dernier.unit.getValue()
+    deux_fois = (
+        groupe.getChild(PLANE_INDEX).getNodeId() == groupe.getChild(TEXTURE_INDEX - 1).getNodeId()
+    )
+    return groupe.getChild(UNIT_INDEX).unit.getValue(), dernier.unit.getValue(), deux_fois
 
 
 def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
@@ -483,7 +489,7 @@ def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
             True,
         ),
         *ecarts(f"{etape}, switch actif", switch.whichChild.getValue(), 0),
-        *ecarts(f"{etape}, unités de texture", unites_de_texture(switch), (1, 0)),
+        *ecarts(f"{etape}, unités de texture", unites_de_texture(switch), (1, 0, True)),
         *projection(etape, plan_de(switch), grain),
         *ecarts(f"{etape}, modèle", texture.model.getValue(), coin.SoTexture2.MODULATE),
         *ecarts(f"{etape}, répétition S", texture.wrapS.getValue(), coin.SoTexture2.REPEAT),

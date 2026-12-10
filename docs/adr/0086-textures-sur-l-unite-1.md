@@ -34,9 +34,16 @@ chemin n'était pris qu'avec de la transparence ou des couleurs par face, et le 
 
 ## Décision
 
-Option 3. Le groupe du switch `MenuiserieTexture` devient : `SoTextureUnit` (unité 1),
-`SoTextureCoordinatePlane`, `SoTexture2` partagé (absent quand la texture est masquée), puis
-`SoTextureUnit` (unité 0). Le `SoSwitch` et le `SoGroup` ne sauvegardent pas l'état de Coin :
+Option 3. Le groupe du switch `MenuiserieTexture` devient : `SoTextureCoordinatePlane` (unité
+0), `SoTextureUnit` (unité 1), le même `SoTextureCoordinatePlane` (unité 1), `SoTexture2`
+partagé (absent quand la texture est masquée), puis `SoTextureUnit` (unité 0).
+
+La projection reste aussi sur l'unité 0 à cause d'un défaut de Coin 4.0
+(`SoTextureCoordinateBundle::get`) : quand Coin calcule les primitives d'une forme
+(`generatePrimitives` : pick de la souris, rendu trié de la transparence, pièce en édition), il
+lit la fonction de coordonnées de l'unité 0 dès qu'une unité active utilise une fonction ; sans
+fonction sur l'unité 0, appel d'un pointeur nul et plantage de FreeCAD (constaté en CI à
+l'ouverture du panneau d'une pièce, pile `SoIndexedFaceSet::generatePrimitives`). Le `SoSwitch` et le `SoGroup` ne sauvegardent pas l'état de Coin :
 l'unité 0 est rétablie pour que les nœuds de texture placés après par FreeCAD (apparence native)
 restent sur leur unité.
 
@@ -50,7 +57,8 @@ restent sur leur unité.
   (couleur foncée × bois clair).
 - Vérifié par un rendu réel : scénario QTest `scenario_textures_selection` (softpipe en CI), qui
   mesure l'écart de luminosité d'une texture rayée sans sélection, face survolée, face
-  sélectionnée et pièce sélectionnée, avec un témoin uni. La structure du switch est vérifiée par
+  sélectionnée, pièce sélectionnée, pièce en édition et pièce transparente, avec un témoin uni,
+  et clique (pick) sur la pièce texturée. La structure du switch est vérifiée par
   `tests/gui/verifier_atelier.py` (unités 1 puis 0).
 - Si FreeCAD corrige `SoBrepFaceSet`, l'unité 1 reste valable ; revenir à l'unité 0 n'apporterait
   rien.
