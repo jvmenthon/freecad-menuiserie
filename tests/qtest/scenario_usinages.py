@@ -85,14 +85,14 @@ class Usinages(Etapes):
     def champ(self, form: Any, propriete: str) -> Any:
         return enfant(form, f"field_{propriete}")
 
-    def test_1_les_commandes_demandent_une_piece(self) -> None:
+    def test_01_les_commandes_demandent_une_piece(self) -> None:
         selectionner()
         for commande in (PERCER, DECOUPER):
             action = Gui.Command.get(commande).getAction()[0]
             attendre(partial(self.grisee, action))
             self.assertFalse(action.isEnabled(), commande)
 
-    def test_2_percer_un_trou(self) -> None:
+    def test_02_percer_un_trou(self) -> None:
         pleine = self.matiere()
         form = self.ouvrir(PERCER)
         self.assertEqual(len(self.usinages()), 1, "aperçu : l'usinage existe dès l'ouverture")
@@ -110,14 +110,14 @@ class Usinages(Etapes):
         self.assertLess(self.matiere(), pleine)
         controler_le_document(self, self.doc)
 
-    def test_3_une_seule_entree_d_annulation(self) -> None:
+    def test_03_une_seule_entree_d_annulation(self) -> None:
         lancer("Std_Undo")
         self.assertEqual(self.usinages(), [], "un seul Ctrl+Z défait le perçage")
         self.assertAlmostEqual(self.matiere(), volume(self.planche))
         retablir_tout(self.doc)
         self.assertEqual(len(self.usinages()), 1)
 
-    def test_4_annuler_ne_laisse_rien(self) -> None:
+    def test_04_annuler_ne_laisse_rien(self) -> None:
         avant, matiere = len(self.doc.Objects), self.matiere()
         form = self.ouvrir(DECOUPER)
         cliquer(enfant(form, "shape_triangle"))
@@ -129,7 +129,7 @@ class Usinages(Etapes):
         self.assertAlmostEqual(self.matiere(), matiere)
         controler_le_document(self, self.doc)
 
-    def test_5_decouper_un_triangle(self) -> None:
+    def test_05_decouper_un_triangle(self) -> None:
         matiere = self.matiere()
         form = self.ouvrir(DECOUPER)
         cliquer(enfant(form, "shape_triangle"))
@@ -144,7 +144,7 @@ class Usinages(Etapes):
         self.assertLess(self.matiere(), matiere)
         controler_le_document(self, self.doc)
 
-    def test_6_position_hors_de_la_piece_refusee(self) -> None:
+    def test_06_position_hors_de_la_piece_refusee(self) -> None:
         matiere = self.matiere()
         form = self.ouvrir(PERCER)
         choisir(enfant(form, "reference_U"), 0)
@@ -159,7 +159,7 @@ class Usinages(Etapes):
         cliquer(bouton_annuler())
         self.assertAlmostEqual(self.matiere(), matiere)
 
-    def test_7_double_clic_rouvre_le_panneau(self) -> None:
+    def test_07_double_clic_rouvre_le_panneau(self) -> None:
         usinage = self.usinages()[-1]  # le triangle
         selectionner()
         Gui.ActiveDocument.setEdit(usinage, 0)
@@ -171,7 +171,7 @@ class Usinages(Etapes):
         self.assertFalse(panneau_ouvert())
         controler_le_document(self, self.doc)
 
-    def test_8_double_clic_puis_annuler(self) -> None:
+    def test_08_double_clic_puis_annuler(self) -> None:
         usinage = self.usinages()[-1]
         Gui.ActiveDocument.setEdit(usinage, 0)
         form = formulaire(PANNEAU)
@@ -179,7 +179,7 @@ class Usinages(Etapes):
         cliquer(bouton_annuler())
         self.assertAlmostEqual(usinage.ShapeLength.Value, 120.0)
 
-    def test_9_serie_en_ligne_et_systeme_32(self) -> None:
+    def test_09_serie_en_ligne_et_systeme_32(self) -> None:
         form = self.ouvrir(PERCER)
         cliquer(enfant(form, "system32"))
         usinage = self.usinages()[-1]

@@ -53,6 +53,7 @@ DES_PIECES = frozenset(
         "Menuiserie_Drill",
         "Menuiserie_Cutout",
         "Menuiserie_Footprint",
+        "Menuiserie_Contour",
     }
 )
 SANS_SELECTION = frozenset(

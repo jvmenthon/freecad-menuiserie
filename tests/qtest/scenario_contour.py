@@ -99,13 +99,13 @@ class Contour(Etapes):
         assert courant is not None, "aucun panneau de l'atelier ouvert"
         return courant
 
-    def test_1_la_commande_demande_une_piece(self) -> None:
+    def test_01_la_commande_demande_une_piece(self) -> None:
         selectionner()
         action = Gui.Command.get(CONTOUR).getAction()[0]
         attendre(lambda: not action.isEnabled())
         self.assertFalse(action.isEnabled())
 
-    def test_2_le_panneau_s_ouvre_sur_un_contour_a_quatre_coins(self) -> None:
+    def test_02_le_panneau_s_ouvre_sur_un_contour_a_quatre_coins(self) -> None:
         selectionner(self.etagere)
         lancer(CONTOUR)
         form = formulaire(PANNEAU)
@@ -121,7 +121,7 @@ class Contour(Etapes):
         self.assertEqual(enfant(form, "reference_U").currentData(), "start")
         capturer("panneau-contour")
 
-    def test_3_glisser_un_point_enleve_de_la_matiere(self) -> None:
+    def test_03_glisser_un_point_enleve_de_la_matiere(self) -> None:
         editeur = self.panneau().editor
         vue = Dessus()
         self.assertTrue(editeur.press(vue, pixel(600, 400)))  # le point 3 (fin, fin)
@@ -132,7 +132,7 @@ class Contour(Etapes):
         self.assertEqual(enfant(formulaire(PANNEAU), "pointBox").title(), "Point 3")
         self.assertAlmostEqual(self.enlevee(), 50.0 * 400.0 / 2 * EPAISSEUR, delta=0.5)
 
-    def test_4_les_champs_du_panneau_reglent_le_point_actif(self) -> None:
+    def test_04_les_champs_du_panneau_reglent_le_point_actif(self) -> None:
         form = formulaire(PANNEAU)
         self.assertEqual(enfant(form, "reference_U").currentData(), "end")  # point 3 : fin, fin
         self.assertAlmostEqual(float(enfant(form, "offset_U").property("rawValue")), 50.0)
@@ -146,7 +146,7 @@ class Contour(Etapes):
         taper(enfant(form, "offset_V"), "350 mm")  # à 350 mm du chant de fin, soit v = 50
         self.assertEqual(self.panneau().editor.points()[2], (520.0, 50.0))
 
-    def test_5_un_contour_qui_se_recoupe_est_refuse(self) -> None:
+    def test_05_un_contour_qui_se_recoupe_est_refuse(self) -> None:
         form = formulaire(PANNEAU)
         avant = self.enlevee()
         taper(enfant(form, "offset_V"), "-100 mm")  # v = 500 : hors de la brute
@@ -155,7 +155,7 @@ class Contour(Etapes):
         taper(enfant(form, "offset_V"), "350 mm")
         self.assertEqual(enfant(form, "messageLabel").text(), "")
 
-    def test_6_double_clic_sur_un_cote_ajoute_un_point_et_suppr_le_retire(self) -> None:
+    def test_06_double_clic_sur_un_cote_ajoute_un_point_et_suppr_le_retire(self) -> None:
         editeur = self.panneau().editor
         self.assertTrue(editeur.double_click(Dessus(), pixel(0, 200)))  # le côté gauche
         self.assertEqual(len(self.contours()[0].ShapePoints), 5)
@@ -163,7 +163,7 @@ class Contour(Etapes):
         self.assertTrue(editeur.delete_active())
         self.assertEqual(len(self.contours()[0].ShapePoints), 4)
 
-    def test_7_rayon_et_echap(self) -> None:
+    def test_07_rayon_et_echap(self) -> None:
         form = formulaire(PANNEAU)
         editeur = self.panneau().editor
         vue = Dessus()
@@ -178,7 +178,7 @@ class Contour(Etapes):
         self.assertEqual(editeur.points()[3], (0.0, 400.0))
         self.assertAlmostEqual(self.enlevee(), avant, delta=0.5)
 
-    def test_8_ok_est_une_seule_entree_d_annulation(self) -> None:
+    def test_08_ok_est_une_seule_entree_d_annulation(self) -> None:
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         self.assertGreater(self.enlevee(), 0.0)
@@ -188,7 +188,7 @@ class Contour(Etapes):
         retablir_tout(self.doc)
         self.assertEqual(len(self.contours()), 1)
 
-    def test_9_double_clic_rouvre_le_panneau_prerempli_et_annuler_ne_laisse_rien(self) -> None:
+    def test_09_double_clic_rouvre_le_panneau_prerempli_et_annuler_ne_laisse_rien(self) -> None:
         usinage = self.contours()[0]
         points = [tuple(p) for p in usinage.ShapePoints]
         enlevee = self.enlevee()
