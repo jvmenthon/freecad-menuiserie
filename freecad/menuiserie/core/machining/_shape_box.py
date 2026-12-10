@@ -211,13 +211,12 @@ def fitted_on_face(values: Values, size: PartSize) -> Values:
     """``values`` d'une forme qui vient de changer de face (retour de jv du 2026-12-10 : une
     lumière de 72 mm passée sur un chant de 18 mm en sortait) : plus large que la nouvelle face
     sur un axe, elle y prend la moitié de la face ; posée hors de la face, elle revient au
-    milieu. Une forme qui tient garde ses cotes ; une série répartie, ses marges."""
-    box = shape_box(values, size)
-    if box is None:
-        return values
-    for axis in (0, 1):
-        if box.sizes and box.size(axis) > box.extents[axis]:
-            values = resized(values, box, axis, box.extents[axis] / 2, "centre")
+    milieu. Une forme tournée garde ses proportions. Une forme qui tient garde ses cotes ; une
+    série répartie, ses marges (seul un élément est comparé à la face)."""
+    for axis in (0, 1):  # boîte relue à chaque axe : un rond a une seule cote pour les deux
+        box = shape_box(values, size)
+        if box is not None and box.size(axis) > box.extents[axis]:
+            values = _shrunk(values, box, axis, box.extents[axis] / 2)
     box = shape_box(values, size)
     if box is None:
         return values
@@ -226,6 +225,19 @@ def fitted_on_face(values: Values, size: PartSize) -> Values:
             prefix = AXIS_PREFIX[axis]
             values = {**values, f"{prefix}Reference": Anchor.CENTER.value, f"{prefix}Offset": 0.0}
     return values
+
+
+def _shrunk(values: Values, box: ShapeBox, axis: int, new_size: float) -> Values:
+    """``values`` dont la boîte mesure ``new_size`` sur ``axis``, autour du point de pose : la
+    cote de l'axe, ou toutes les cotes d'une forme tournée (sa boîte suit leur proportion)."""
+    if box.sizes:
+        return resized(values, box, axis, new_size, "centre")
+    kind = values.get("ShapeKind")
+    if box.rotation is None or kind not in {shape.value for shape in _SIZE_PROPERTIES}:
+        return values
+    factor = new_size / box.size(axis)
+    props = set(_SIZE_PROPERTIES[ShapeKind(kind)])
+    return {**values, **{prop: round(float(values[prop]) * factor, 6) for prop in props}}
 
 
 def centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:

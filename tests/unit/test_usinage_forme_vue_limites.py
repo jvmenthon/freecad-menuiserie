@@ -138,8 +138,9 @@ def test_rond_plus_grand_que_la_face_tient_sur_les_deux_axes() -> None:
     box = shape_box(fitted, taille)
     assert box is not None
     assert box.size(0) <= box.extents[0] and box.size(1) <= box.extents[1]
-    # défaut attendu : la moitié de la plus petite face (9 mm), pas 1,35 mm
-    assert fitted["ShapeDiameter"] == pytest.approx(9.0)
+    # la moitié de la face sur l'axe qui déborde (15 mm), qui tient aussi sur l'autre ; jamais
+    # réduit deux fois (1,35 mm avant la revue)
+    assert fitted["ShapeDiameter"] == pytest.approx(15.0)
 
 
 def test_rond_plus_grand_sur_un_seul_axe_prend_la_moitie_du_chant() -> None:
