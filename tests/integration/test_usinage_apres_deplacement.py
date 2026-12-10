@@ -80,6 +80,7 @@ def test_pieces_usinees_apres_un_glissement(document: Any, case: str) -> None:
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_pieces_usinees_apres_annulation_du_glissement(document: Any, case: str) -> None:
     """Annuler la transaction (Ctrl+Z) rend l'état d'avant, tout visible."""
+    document.UndoMode = 1  # sans lui, undo() ne fait rien et le test passerait à vide
     mark, local, _ = CASES[case]
     montage, volumes = assembled(document)
     document.openTransaction(TRANSACTION)

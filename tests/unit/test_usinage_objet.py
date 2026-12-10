@@ -222,6 +222,7 @@ def test_un_usinage_en_erreur_ne_bloque_pas_la_piece(workbench: SimpleNamespace)
 
 
 def test_plafond_de_500_usinages(workbench: SimpleNamespace) -> None:
+    # plafond testé par le compteur : 500 recalculs réels dans FreeCAD seraient trop lents
     blank = board()
     item = machining(workbench, blank)
     limit = workbench.machined_plans.MAX_MACHININGS

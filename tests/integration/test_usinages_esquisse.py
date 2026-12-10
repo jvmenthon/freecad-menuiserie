@@ -107,7 +107,7 @@ def rectangle_sketch(document: Any, x: float, y: float, width: float, height: fl
 def test_esquisse_rectangle_enleve_son_contour_de_part_en_part(document: Any, board: Any) -> None:
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
     cut = api.make_sketch_cut(blank, sketch)
-    assert (cut.Family, cut.Face, cut.Depth.Value, cut.Version) == ("sketch", "Z+", 0.0, 4)
+    assert (cut.Family, cut.Face, cut.Depth.Value, cut.Version) == ("sketch", "Z+", 0.0, 5)
     assert cut.Sketch == sketch and api.machining_sketch(cut) == sketch
     assert removed(blank) == pytest.approx(120.0 * 60.0 * THICKNESS, rel=1e-6)
     assert is_hole(blank, 160.0, 80.0) and not is_hole(blank, 300.0, 80.0)
