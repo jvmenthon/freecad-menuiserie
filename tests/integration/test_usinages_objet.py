@@ -432,7 +432,10 @@ def test_enumeration_ajoutee_par_une_version_plus_recente(
     drilling.Family = ["hole", "counterbore", "countersink", "opening", "futur"]
     doc = rouvrir(document)
     restored = doc.getObject(name)
-    assert restored.getEnumerationsOfProperty("Family")[-1] == "corner"
+    families = restored.getEnumerationsOfProperty("Family")
+    assert "futur" not in families
+    assert families[:4] == ["hole", "counterbore", "countersink", "opening"]
+    assert len(families) == len(set(families)) > 4
 
 
 def test_document_ouvert_sans_l_atelier(document: Any, board: Any, tmp_path: Path) -> None:

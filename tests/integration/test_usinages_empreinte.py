@@ -169,7 +169,9 @@ def test_piece_traversante_tournee_de_30_degres_laisse_une_empreinte_en_biais(
     blank, post = board(document), turned_post(document, (300.0, 100.0), 30.0)
     api.make_footprint(blank, [post])
     assert removed(blank) == pytest.approx(46.0 * 46.0 * THICKNESS, rel=1e-4)
-    assert is_hole(blank, 300.0) and is_hole(blank, 300.0 + 20.0, 100.0 + 20.0 * 0.58)
+    # 20 mm du centre le long de l'axe tourné (demi-côté du trou : 23 mm) : dans le trou en biais
+    along = (20.0 * math.cos(math.radians(30.0)), 20.0 * math.sin(math.radians(30.0)))
+    assert is_hole(blank, 300.0) and is_hole(blank, 300.0 + along[0], 100.0 + along[1])
     # coin de la boîte d'encombrement (31 mm du centre sur x et y) : hors du montant tourné
     assert not is_hole(blank, 330.0, 130.0) and not is_hole(blank, 270.0, 70.0)
     assert not_broken(document)
@@ -298,6 +300,7 @@ def test_deux_pieces_qui_s_empreintent_mutuellement_sans_boucle(document: Any, b
 
 
 def test_annuler_l_empreinte(document: Any, board: Any) -> None:
+    document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank, post = board(document), post_at(document, 100.0)
     api.make_footprint(blank, [post])
     document.undo()

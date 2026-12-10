@@ -204,6 +204,7 @@ def test_cote_nommee_changee_par_l_api(document: Any, board: Any) -> None:
 
 
 def test_cote_nommee_changee_est_annulable(document: Any, board: Any) -> None:
+    document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
     cut = api.make_sketch_cut(blank, sketch)
     api.set_sketch_datum(cut, "largeur", 200.0)

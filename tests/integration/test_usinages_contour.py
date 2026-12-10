@@ -184,6 +184,7 @@ def test_deplacer_un_point_recalcule_la_pieces(document: Any, board: Any) -> Non
 
 
 def test_annuler_le_contour(document: Any, board: Any) -> None:
+    document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank = board(document)
     api.make_contour(blank, chamfer())
     document.undo()

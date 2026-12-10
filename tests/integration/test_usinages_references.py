@@ -6,6 +6,7 @@ refus de la boucle, annulation, réouverture et document de la version 1 de l'us
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -177,7 +178,9 @@ def test_reference_perdue_garde_sa_derniere_valeur(document: Any, board: Any) ->
     document.recompute()  # ni erreur ni pièce cassée
     assert api.machining_reference(drilling, api.Slot.U) is None
     assert is_hole(blank, 122.5)  # dernière valeur gardée
-    assert drilling.PositionLinkU is None and "122.5" in drilling.ReferenceCache
+    assert drilling.PositionLinkU is None
+    # le cache garde les bornes lues (début, fin) de la pièce disparue, dont le centre est 122,5
+    assert json.loads(drilling.ReferenceCache)["U"][:2] == [100.0, 145.0]
     assert not_broken(document)
 
 
@@ -190,11 +193,11 @@ def test_la_valeur_gardee_survit_a_la_reouverture(
     api.set_machining_reference(drilling, api.Slot.U, post)
     document.removeObject(post.Name)
     document.recompute()
-    names = (blank.Name, drilling.Name)
-    doc = rouvrir(document)
+    names, cache = (blank.Name, drilling.Name), drilling.ReferenceCache
+    doc = rouvrir(document)  # ferme ``document`` : ses objets ne se lisent plus ensuite
     doc.recompute()
     assert is_hole(doc.getObject(names[0]), 122.5)
-    assert doc.getObject(names[1]).ReferenceCache == drilling.ReferenceCache
+    assert doc.getObject(names[1]).ReferenceCache == cache
     assert not_broken(doc)
 
 
@@ -255,6 +258,7 @@ def test_deux_usinages_peuvent_se_referencer_des_pieces_differentes_sans_boucle(
 
 
 def test_annuler_la_reference(document: Any, board: Any) -> None:
+    document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank = board(document)
     post = post_at(document, board, 100.0)
     drilling = api.make_drilling(blank)

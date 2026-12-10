@@ -45,6 +45,7 @@ def test_plan_et_debit(document: Any, board: Any) -> None:
 
 
 def test_annuler_la_decoupe(document: Any, board: Any) -> None:
+    document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
     api.make_sketch_cut(blank, sketch)
     document.undo()

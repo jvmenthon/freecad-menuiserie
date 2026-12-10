@@ -181,6 +181,10 @@ def _slanted_shape(solid: SlantedCylinder) -> Any:
     )
 
 
+def _native_shape(solid: NativeSolid) -> Any:
+    return solid.shape.copy()
+
+
 # Un constructeur par genre de solide.
 _BUILDERS: Final[tuple[tuple[type, Callable[[Any], Any]], ...]] = (
     (Polyhedron, _polyhedron_shape),
@@ -190,7 +194,7 @@ _BUILDERS: Final[tuple[tuple[type, Callable[[Any], Any]], ...]] = (
     (Cone, _cone_shape),
     (Cylinder, _cylinder_shape),
     (Extrusion, extrusion_shape),
-    (NativeSolid, lambda solid: solid.shape.copy()),
+    (NativeSolid, _native_shape),
 )
 
 
