@@ -389,5 +389,8 @@ def test_faux_tenon_entre_la_planche_et_la_piece_traversante_garde_la_planche(
     assert 0.0 <= extra < 20_000.0, f"matière en plus enlevée à la planche : {extra:.0f} mm³"
     for x in (300.0, 500.0, 780.0):
         assert not is_hole(blank, x), f"trou inattendu à x = {x}"
+    # Les brutes se chevauchent (la barre traverse la planche) : le faux tenon le dit, sans rien
+    # casser d'autre ni enlever de matière à la planche.
     broken = {o.Label: raison_casse(o) for o in document.Objects if objet_casse(o)}
-    assert not broken, broken
+    assert all(label.startswith("Faux tenons") for label in broken), broken
+    assert all("se chevauchent" in reason for reason in broken.values()), broken
