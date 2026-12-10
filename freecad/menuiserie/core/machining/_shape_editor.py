@@ -47,9 +47,11 @@ from freecad.menuiserie.core.machining._shape_box import (
     MIN_SIZE_MM,
     ShapeBox,
     anchored,
+    centre_targets,
     resized,
     shape_bounds,
     shape_box,
+    snap,
     with_centre,
 )
 from freecad.menuiserie.core.machining._shape_rotation import (
@@ -66,7 +68,6 @@ __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
-_LABEL_PX: Final = (2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1])
 SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
 ANGLE_GAP_PX: Final = 30.0  # écart entre la poignée de rotation et sa cote d'angle
 
@@ -105,25 +106,6 @@ _LABEL_ORDER: Final = (
 )
 
 
-def _centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
-    """Centres (du premier élément d'une série répartie) qui aimantent : forme ou série au
-    milieu de la pièce, contre le bord du début ou de la fin."""
-    extent, span = box.extents[axis], box.span[axis]
-    return ((extent - span) / 2, -box.low[axis], extent - box.high[axis] - span)
-
-
-def _snap(
-    value: float, targets: tuple[float, ...], box: ShapeBox, axis: int, tolerance: float
-) -> float:
-    """``value`` (mm) aimantée à la cible la plus proche à moins de ``tolerance`` mm, bornée au
-    dixième de la face (une face étroite, un chant, reste libre), sinon au millimètre."""
-    extent = box.extents[axis]
-    reach = min(tolerance, extent / 10)
-    nearest = min(targets, key=lambda target: abs(target - value))
-    result = nearest if abs(nearest - value) <= reach else float(round(value))
-    return max(0.0, min(extent, result))
-
-
 @dataclass(frozen=True)
 class ShapeLayout:
     """Ce que les poignées dessinent : boîte de la forme, poignée du centre, poignées des côtés
@@ -148,6 +130,11 @@ class _Drag:
     turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
 
 
+def _default_label_size(_key: DimKey, _text: str) -> Point2:
+    """Taille d'étiquette par défaut (pixels), sans vue qui la mesure."""
+    return 2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1]
+
+
 class ShapeEditor:
     """Forme en cours d'édition et gestes dans la vue 3D.
 
@@ -168,7 +155,7 @@ class ShapeEditor:
         self.changed: Callable[[], None] = lambda: None
         self.edit: Callable[[DimKey, float], None] = lambda _key, _value: None
         # taille à l'écran (pixels) de l'étiquette d'une cote, d'après sa clé et son texte
-        self.label_size: Callable[[DimKey, str], Point2] = lambda _key, _text: _LABEL_PX
+        self.label_size: Callable[[DimKey, str], Point2] = _default_label_size
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
 
@@ -369,7 +356,7 @@ class ShapeEditor:
         tolerance = screen.mm(SNAP_PX)
         if drag.key is None:  # centre aimanté au milieu, bords de la forme aux bords de la pièce
             target = [
-                _snap(at[axis] + drag.grab[axis], _centre_targets(box, axis), box, axis, tolerance)
+                snap(at[axis] + drag.grab[axis], centre_targets(box, axis), box, axis, tolerance)
                 for axis in (0, 1)
             ]
             moved = with_centre(self.values, box, 0, target[0])
@@ -377,7 +364,7 @@ class ShapeEditor:
             return True
         axis, at_end = drag.key.axis, drag.key.at_end
         extent = box.extents[axis]
-        edge = _snap(at[axis], (0.0, extent / 2, extent), box, axis, tolerance)
+        edge = snap(at[axis], (0.0, extent / 2, extent), box, axis, tolerance)
         fixed = box.edge(axis, not at_end)
         new_size = (edge - fixed if at_end else fixed - edge) - box.span[axis]
         if new_size >= MIN_SIZE_MM:

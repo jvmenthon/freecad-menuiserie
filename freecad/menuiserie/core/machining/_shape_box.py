@@ -22,10 +22,12 @@ __all__ = [
     "MIN_SIZE_MM",
     "ShapeBox",
     "anchored",
+    "centre_targets",
     "fitted_on_face",
     "resized",
     "shape_bounds",
     "shape_box",
+    "snap",
     "with_centre",
 ]
 
@@ -224,3 +226,22 @@ def fitted_on_face(values: Values, size: PartSize) -> Values:
             prefix = AXIS_PREFIX[axis]
             values = {**values, f"{prefix}Reference": Anchor.CENTER.value, f"{prefix}Offset": 0.0}
     return values
+
+
+def centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
+    """Centres (du premier élément d'une série répartie) qui aimantent : forme ou série au
+    milieu de la pièce, contre le bord du début ou de la fin."""
+    extent, span = box.extents[axis], box.span[axis]
+    return ((extent - span) / 2, -box.low[axis], extent - box.high[axis] - span)
+
+
+def snap(
+    value: float, targets: tuple[float, ...], box: ShapeBox, axis: int, tolerance: float
+) -> float:
+    """``value`` (mm) aimantée à la cible la plus proche à moins de ``tolerance`` mm, bornée au
+    dixième de la face (une face étroite, un chant, reste libre), sinon au millimètre."""
+    extent = box.extents[axis]
+    reach = min(tolerance, extent / 10)
+    nearest = min(targets, key=lambda target: abs(target - value))
+    result = nearest if abs(nearest - value) <= reach else float(round(value))
+    return max(0.0, min(extent, result))
