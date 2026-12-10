@@ -47,6 +47,7 @@ from freecad.menuiserie.features.part_machining_refs import (
     resolve_references,
 )
 from freecad.menuiserie.gui import task_control
+from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     EDIT_TITLE,
@@ -126,6 +127,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         if machining is not None:
             label = quoted_value(machining.Label)
             self.form.setWindowTitle(translated(EDIT_TITLE, {"label": label}))
+        self._face_camera()
 
     # --- Objets ---------------------------------------------------------------------------
 
@@ -180,7 +182,10 @@ class MachiningTaskPanel(TransactionTaskPanel):
             set_ok_enabled(self.form, False)
             return
         self._failed = False
+        turned = self._applied is None or values.get("Face") != self._applied.get("Face")
         self._applied = values
+        if turned:
+            self._face_camera()
         self.view.show_message("")
         set_ok_enabled(self.form, True)
         self._show_sketch()
@@ -288,6 +293,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
             self._refuse,
             self._finish_with_sketch,
         )
+
+    def _face_camera(self) -> None:
+        """Caméra tournée face à la face choisie de la première pièce usinée."""
+        found = self.machinings()
+        if found and found[0].Part is not None:
+            face_camera(found[0].Part, self._chosen_face())
 
     def _chosen_face(self) -> Face:
         """Face choisie dans le panneau (celle d'une esquisse neuve)."""

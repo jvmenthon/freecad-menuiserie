@@ -31,6 +31,7 @@ from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
 from freecad.menuiserie.gui import task_control
+from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
@@ -63,6 +64,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         self._name = machining.Name
         cut = api.machining_contour(machining) or ContourCut()
         self.editor = ContourEditor(cut, part_size(host), self._write, explain)
+        self._host = host
         self.handles = ContourHandles(self.editor, host)
         self.view = ContourForm(str(host.Label), self.on_values)
         self.form = self.view.widget
@@ -123,6 +125,7 @@ class ContourTaskPanel(TransactionTaskPanel):
     def watch_document(self, edited: DocumentObject | None = None) -> None:
         """Panneau affiché : poignées posées dans la vue 3D."""
         super().watch_document(edited)
+        face_camera(self._host, self.editor.cut.face)
         self.handles.start()
 
     def _release_display(self) -> None:
