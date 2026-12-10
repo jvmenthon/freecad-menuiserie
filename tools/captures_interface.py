@@ -579,9 +579,9 @@ def main() -> None:
     dossier = Path(os.environ.get("CAPTURES", "captures")).resolve()
     dossier.mkdir(parents=True, exist_ok=True)
     # Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils écrites dans
-    # ERREUR (affiché par le workflow) avant son délai de 300 s, puis sortie.
+    # ERREUR (affiché par le workflow) avant son délai de 600 s, puis sortie.
     blocage = (dossier / "ERREUR").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
-    faulthandler.dump_traceback_later(240, exit=True, file=blocage)
+    faulthandler.dump_traceback_later(540, exit=True, file=blocage)
     try:
         Gui.activateWorkbench("MenuiserieWorkbench")
         with bibliotheque_de_captures():
