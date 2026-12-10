@@ -439,6 +439,7 @@ def capturer_contour(dossier: Path) -> None:
     from PySide import QtWidgets
 
     from freecad.menuiserie import api
+    from freecad.menuiserie.gui import task_control
     from freecad.menuiserie.gui.task_panels import active
 
     doc = App.newDocument("Contour")
@@ -457,7 +458,10 @@ def capturer_contour(dossier: Path) -> None:
     volet = volet_des_taches(fenetre)
     if volet.findChild(QtWidgets.QWidget, "ContourTaskPanel") is None:
         raise RuntimeError("panneau « Contour » non ouvert")
-    editeur = active.current().editor
+    panneau = active.current(task_control.panel_key(doc))
+    if panneau is None:
+        raise RuntimeError("panneau « Contour » non inscrit pour le document")
+    editeur = panneau.editor
     depart = api.ContourPoint(
         api.Anchored(api.Anchor.START, 0.0), api.Anchored(api.Anchor.START, 0.0)
     )
