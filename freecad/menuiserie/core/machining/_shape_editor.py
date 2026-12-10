@@ -38,7 +38,6 @@ from freecad.menuiserie.core.machining._contour_edit import (
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
 from freecad.menuiserie.core.machining._cutout_params import Cutout, CutoutFamily
 from freecad.menuiserie.core.machining._drilling import Drilling
-from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._holes import HoleFamily, hole_family
@@ -125,15 +124,15 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
     l'usinage n'a pas de forme posée (encoche, rainure, coin, esquisse) ou s'il est refusé."""
     try:
         description = description_of(values)
-    except MachiningError:
+        if not isinstance(description, Drilling | Cutout):
+            return None
+        bounds = _bounds(description)
+        if bounds is None:
+            return None
+        extents = face_frame(Face(values["Face"])).extent(size)
+        centre = (description.u.resolve(extents[0]), description.v.resolve(extents[1]))
+    except (ValueError, KeyError):  # MachiningError est une ValueError
         return None
-    if not isinstance(description, Drilling | Cutout):
-        return None
-    bounds = _bounds(description)
-    if bounds is None:
-        return None
-    extents = face_frame(Face(values["Face"])).extent(size)
-    centre = (description.u.resolve(extents[0]), description.v.resolve(extents[1]))
     return ShapeBox(centre, bounds[0], bounds[1], extents, bounds[2])
 
 
@@ -259,12 +258,8 @@ class ShapeEditor:
         if box is None:
             return None
         (cu, cv), (eu, ev) = box.centre, box.extents
-        u0, u1, v0, v1 = (
-            box.edge(0, False),
-            box.edge(0, True),
-            box.edge(1, False),
-            box.edge(1, True),
-        )
+        u0, u1 = box.edge(0, False), box.edge(0, True)
+        v0, v1 = box.edge(1, False), box.edge(1, True)
         inner = ((cu, cu), (cv, cv)) if self.from_center else ((u0, u1), (v0, v1))
         position = {
             DimKey.LEFT: ((0.0, cv), (inner[0][0], cv)),
@@ -274,9 +269,10 @@ class ShapeEditor:
             DimKey.SIZE_U: ((u0, v1 + gap), (u1, v1 + gap)),
             DimKey.SIZE_V: ((u1 + gap, v0), (u1 + gap, v1)),
         }
-        dims = tuple(
+        dims = tuple(  # tailles absentes si elles se règlent dans le panneau seulement
             (key, Dimension(dimension_text(self.value(key)), *ends))
             for key, ends in position.items()
+            if box.sizes or key not in (DimKey.SIZE_U, DimKey.SIZE_V)
         )
         sides: tuple[tuple[DimKey, Point2], ...] = ()
         if box.sizes:
@@ -307,7 +303,9 @@ class ShapeEditor:
         """``values`` remplacent celles de la forme si le calcul et le document les acceptent ;
         sinon le message dit pourquoi. Vrai si elles ont changé."""
         try:
-            description_of(values)
+            description = description_of(values)
+            if isinstance(description, Drilling | Cutout):
+                _bounds(description)  # section de la forme : cotes hors bornes refusées ici
             self._apply(values)
         except ValueError as error:  # MachiningError en est une
             self.message = self._explain(error)
@@ -349,12 +347,16 @@ class ShapeEditor:
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 self._drag = _Drag(key, dict(self.values), grab)
                 return True
+        hits = []  # étiquettes sous le curseur : la plus proche l'emporte
         for key, dimension in layout.dims:
             x, y = screen.to_screen(dimension.middle)
             if abs(pixel[0] - x) <= LABEL_HALF_PX[0] and abs(pixel[1] - y) <= LABEL_HALF_PX[1]:
-                self.edit(key, self.value(key))
-                return True
-        return False
+                hits.append((math.dist((x, y), pixel), key))
+        if not hits:
+            return False
+        key = min(hits, key=lambda hit: hit[0])[1]
+        self.edit(key, self.value(key))
+        return True
 
     def move(self, screen: Screen, pixel: Point2) -> bool:
         """Curseur déplacé : la forme suit (centre) ou change de taille (côté), au millimètre.

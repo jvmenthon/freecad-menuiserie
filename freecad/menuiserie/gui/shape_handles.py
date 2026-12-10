@@ -17,6 +17,7 @@ la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm »), Échap ou la
 from __future__ import annotations
 
 import contextlib
+import math
 from typing import Any, Final
 
 import FreeCAD as App
@@ -59,13 +60,13 @@ def parse_length(text: str) -> float | None:
     if not cleaned:
         return None
     try:
-        return float(cleaned)
+        value = float(cleaned)
     except ValueError:
-        pass
-    try:
-        return float(App.Units.Quantity(cleaned).getValueAs("mm"))
-    except (ValueError, ArithmeticError, RuntimeError):
-        return None
+        try:
+            value = float(App.Units.Quantity(cleaned).getValueAs("mm"))
+        except Exception:  # pylint: disable=broad-exception-caught  # erreur d'analyse FreeCAD
+            return None
+    return value if math.isfinite(value) else None
 
 
 def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
@@ -131,9 +132,10 @@ class _ValueField(QtGui.QLineEdit):  # type: ignore[misc]
         QtCore.QTimer.singleShot(0, self.close_field)
 
     def close_field(self) -> None:
-        """Champ masqué puis détruit."""
-        self.hide()
-        self.deleteLater()
+        """Champ masqué puis détruit (sans effet s'il l'est déjà)."""
+        with contextlib.suppress(RuntimeError):  # objet Qt déjà détruit
+            self.hide()
+            self.deleteLater()
 
 
 class ShapeHandles(FaceHandles):
@@ -174,7 +176,10 @@ class ShapeHandles(FaceHandles):
         layout = None if port is None else self.editor.layout(port)
         if view is None or port is None or layout is None:
             return
-        middle = dict(layout.dims)[key].middle
+        dimension = dict(layout.dims).get(key)
+        if dimension is None:
+            return
+        middle = dimension.middle
         viewport = view.graphicsView().viewport()
         ratio = viewport.devicePixelRatioF()
         x, y = port.to_screen(middle)
@@ -190,10 +195,12 @@ class ShapeHandles(FaceHandles):
         self._field = field
 
     def _typed(self, key: DimKey, text: str) -> None:
-        value = parse_length(text)
-        if value is not None:
-            self.editor.type_value(key, value)
-        self._close_field()
+        try:
+            value = parse_length(text)
+            if value is not None:
+                self.editor.type_value(key, value)
+        finally:
+            self._close_field()
 
     def _close_field(self) -> None:
         field, self._field = self._field, None
