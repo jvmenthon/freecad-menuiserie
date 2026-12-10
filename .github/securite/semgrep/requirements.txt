@@ -1,2 +1,2 @@
 # Épinglé ici pour que Dependabot (pip) propose les mises à jour ; utilisé par securite.yml.
-semgrep==1.181.0
+semgrep==1.188.0
