@@ -20,6 +20,7 @@ from freecad.menuiserie.core.machining import (
     MachiningError,
     Mode,
     ShapeKind,
+    axis_names,
     check_values,
     corner_flags,
     corners_from_flags,
@@ -199,9 +200,22 @@ def test_un_coin_n_a_pas_de_serie() -> None:
 
 def test_legende_des_axes_d_une_grille() -> None:
     caption = series_fields({**default_values(Mode.DRILL), "SeriesKind": "grid"})[1].caption
-    assert caption == " (u)"
+    assert caption == " ({u})"  # « (longueur) » sur le parement, nommé par le panneau
     line = series_fields({**default_values(Mode.DRILL), "SeriesKind": "line"})[2]
     assert line.caption == ""
+
+
+@pytest.mark.parametrize(
+    ("face", "names"),
+    [
+        ("Z+", ("Longueur", "largeur")),
+        ("Y-", ("Longueur", "épaisseur")),
+        ("X+", ("Largeur", "épaisseur")),
+    ],
+)
+def test_axes_nommes_d_apres_la_face(face: str, names: tuple[str, str]) -> None:
+    words = axis_names(face)
+    assert (words["U"], words["v"]) == names
 
 
 def test_systeme_32() -> None:

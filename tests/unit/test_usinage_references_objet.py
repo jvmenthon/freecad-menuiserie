@@ -208,7 +208,7 @@ def test_reference_perdue_garde_sa_derniere_valeur_et_avertit(refs: SimpleNamesp
     assert position(refs, obj) == pytest.approx(222.5)  # dernière valeur lue
     refs.workbench.part_machining.PartMachining.execute(object(), obj)
     [message] = refs.workbench.report
-    assert "position sur u" in message and "garde sa dernière valeur" in message
+    assert "première cote de position" in message and "garde sa dernière valeur" in message
     assert refs.module.reference_of(obj, Slot.U) is None
     assert refs.module.active_slots(obj) == [Slot.U]  # toujours une référence, perdue
     assert refs.workbench.part_machining.machining_solids(obj)  # recalcul non bloqué

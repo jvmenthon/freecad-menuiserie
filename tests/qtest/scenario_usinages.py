@@ -186,6 +186,10 @@ class Usinages(Etapes):
         self.assertEqual(usinage.SeriesKind, "line")
         self.assertAlmostEqual(usinage.StepU.Value, 32.0)
         self.assertAlmostEqual(usinage.Diameter.Value, 5.0)
+        cliquer(enfant(form, "system32"))  # second clic : les valeurs d'avant reviennent
+        self.assertEqual(usinage.SeriesKind, "single")
+        cliquer(enfant(form, "system32"))
+        self.assertEqual(usinage.SeriesKind, "line")
         taper(self.champ(form, "CountU"), "8")
         self.assertEqual(usinage.CountU, 8)
         cliquer(bouton_ok())

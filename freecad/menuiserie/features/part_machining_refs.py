@@ -62,8 +62,8 @@ __all__ = [
 
 _CACHE: Final = "ReferenceCache"
 _SLOT_NAMES: Final = {
-    Slot.U: QT_TRANSLATE_NOOP("Menuiserie", "position sur u"),
-    Slot.V: QT_TRANSLATE_NOOP("Menuiserie", "position sur v"),
+    Slot.U: QT_TRANSLATE_NOOP("Menuiserie", "première cote de position"),
+    Slot.V: QT_TRANSLATE_NOOP("Menuiserie", "seconde cote de position"),
     Slot.LENGTH: QT_TRANSLATE_NOOP("Menuiserie", "longueur de la forme"),
     Slot.WIDTH: QT_TRANSLATE_NOOP("Menuiserie", "largeur de la forme"),
 }
@@ -120,7 +120,7 @@ class _LostError(Exception):
 
 
 def slot_name(slot: Slot) -> str:
-    """Nom traduit de l'emplacement : « position sur u », « longueur de la forme »…"""
+    """Nom traduit de l'emplacement : « première cote de position », « longueur de la forme »…"""
     return translated(_SLOT_NAMES[slot])
 
 

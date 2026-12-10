@@ -64,6 +64,7 @@ from freecad.menuiserie.core.machining._faces import (
     Face,
     FaceFrame,
     PartSize,
+    axis_names,
     face_frame,
 )
 from freecad.menuiserie.core.machining._footprint import (
@@ -325,6 +326,7 @@ __all__ = [
     "ToolingKind",
     "Vertex",
     "anchored_on",
+    "axis_names",
     "check_contour",
     "check_sketch_geometries",
     "check_through_count",

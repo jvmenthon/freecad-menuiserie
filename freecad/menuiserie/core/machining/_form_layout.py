@@ -128,5 +128,5 @@ def series_fields(values: dict[str, Any]) -> tuple[Field, ...]:
         )
         return (*head, *((direction,) if both else ()), *_axis_fields(axis, ""))
     if kind == SeriesKind.GRID.value and both:
-        return (*head, *_axis_fields("U", " (u)"), *_axis_fields("V", " (v)"))
+        return (*head, *_axis_fields("U", " ({u})"), *_axis_fields("V", " ({v})"))
     return head

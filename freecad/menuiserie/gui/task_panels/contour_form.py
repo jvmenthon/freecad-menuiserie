@@ -29,8 +29,8 @@ __all__ = ["FORM_NAME", "TITLE", "ContourForm", "Reading"]
 FORM_NAME: Final = "ContourTaskPanel"
 TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Contour — {label}")
 _POINT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Point {number}")
-_ALONG_U: Final = QT_TRANSLATE_NOOP("Menuiserie", "Le long (u)")
-_ALONG_V: Final = QT_TRANSLATE_NOOP("Menuiserie", "En travers (v)")
+_ALONG_U: Final = QT_TRANSLATE_NOOP("Menuiserie", "Longueur")
+_ALONG_V: Final = QT_TRANSLATE_NOOP("Menuiserie", "Largeur")
 _RADIUS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rayon")
 _RADIUS_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Rayon d'arrondi de ce sommet (0 : angle vif)."

@@ -24,9 +24,10 @@ from types import MappingProxyType
 from typing import Final
 
 from freecad.menuiserie.core.geometry import Axis, Vec3
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining._errors import INVALID_SIZE, MachiningError
 
-__all__ = ["FACE_FRAMES", "Face", "FaceFrame", "PartSize", "face_frame"]
+__all__ = ["FACE_FRAMES", "Face", "FaceFrame", "PartSize", "axis_names", "face_frame"]
 
 
 class Face(str, Enum):
@@ -114,3 +115,24 @@ FACE_FRAMES: Final = MappingProxyType(
 def face_frame(face: Face) -> FaceFrame:
     """Repère (u, v) et normale de ``face``."""
     return FACE_FRAMES[face]
+
+
+# Noms des axes de la pièce (longueur, largeur, épaisseur), avec et sans majuscule : les libellés
+# du panneau disent « Longueur », « En largeur »… plutôt que u et v (retour de jv du 2026-12-10).
+_AXIS_NAMES: Final = (
+    (QT_TRANSLATE_NOOP("Menuiserie", "Longueur"), QT_TRANSLATE_NOOP("Menuiserie", "longueur")),
+    (QT_TRANSLATE_NOOP("Menuiserie", "Largeur"), QT_TRANSLATE_NOOP("Menuiserie", "largeur")),
+    (QT_TRANSLATE_NOOP("Menuiserie", "Épaisseur"), QT_TRANSLATE_NOOP("Menuiserie", "épaisseur")),
+)
+
+
+def axis_names(face: str) -> dict[str, str]:
+    """Noms (à traduire) des axes u et v de ``face`` pour les libellés du panneau : ``U`` et ``V``
+    avec majuscule, ``u`` et ``v`` sans ; ``{u}`` d'un libellé devient « largeur » sur un bout."""
+    frame = face_frame(Face(face))
+    return {
+        "U": _AXIS_NAMES[frame.u][0],
+        "u": _AXIS_NAMES[frame.u][1],
+        "V": _AXIS_NAMES[frame.v][0],
+        "v": _AXIS_NAMES[frame.v][1],
+    }

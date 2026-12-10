@@ -46,6 +46,7 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
     Callback,
     FieldRows,
     Hooks,
+    axis_words,
 )
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
@@ -65,7 +66,8 @@ _SERIES: Final = QT_TRANSLATE_NOOP("Menuiserie", "Série")
 _SYSTEM32: Final = QT_TRANSLATE_NOOP("Menuiserie", "Système 32")
 _SYSTEM32_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Ligne de trous Ø 5 borgnes de 12 mm au pas de 32 mm, le premier à 37 mm du chant.",
+    "Ligne de trous Ø 5 borgnes de 12 mm au pas de 32 mm, le premier à 37 mm du chant. "
+    "Cliquer à nouveau rend les valeurs d'avant.",
 )
 _SKETCH_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Découpe le contour fermé d'une esquisse Sketcher posée sur la face."
@@ -133,6 +135,7 @@ class MachiningForm:
         self.depth = DepthBox(changed, bind)
         layout.addWidget(self.depth.box)
         self._series, self._series_rows = self._grid_box(layout, _SERIES, changed, bind)
+        self._before_system32: dict[str, Any] | None = None  # valeurs rendues au 2e clic
         self._system32 = self._preset_button(layout)
         legend = QtGui.QLabel(translated(_LEGEND))
         legend.setWordWrap(True)
@@ -214,6 +217,7 @@ class MachiningForm:
         button = QtGui.QPushButton(translated(_SYSTEM32))
         button.setObjectName("system32")
         button.setToolTip(translated(_SYSTEM32_TIP))
+        button.setCheckable(True)
         connect(button, "clicked()", weak_callback(self._system32_chosen))
         layout.addWidget(button)
         return button
@@ -248,11 +252,12 @@ class MachiningForm:
             for kind, button in self._shape_buttons.items():
                 button.setChecked(kind == shown["ShapeKind"])
             self._dimension_fields = dimension_fields(shown)
-            self._dimension_rows.show(self._dimension_fields)
+            words = axis_words(str(shown["Face"]))
+            self._dimension_rows.show(self._dimension_fields, words)
             self._dimension_rows.show_references(self._views, shown)
             self._dimension_rows.write(shown, self._dimension_fields)
             self._series_fields = series_fields(shown)
-            self._series_rows.show(self._series_fields)
+            self._series_rows.show(self._series_fields, words)
             self._series_rows.write(shown, self._series_fields)
             self.position.write(shown)
             self.position.show_axes(*uses_position(shown))
@@ -353,7 +358,15 @@ class MachiningForm:
             self.sketch.show(sketches, current, datums)
 
     def _system32_chosen(self) -> None:
-        values = system32_values(self._safe_values())
+        """Bouton enfoncé : ligne système 32, valeurs d'avant gardées ; relâché : elles sont
+        rendues (retour de jv du 2026-12-10 : le système 32 ne s'annulait pas)."""
+        if self._system32.isChecked():
+            self._before_system32 = self._safe_values()
+            values = system32_values(self._before_system32)
+        elif self._before_system32 is not None:
+            values, self._before_system32 = self._before_system32, None
+        else:
+            return
         self.load(values)
         self._on_change(values)
 

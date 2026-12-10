@@ -28,6 +28,7 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
     Binder,
     Callback,
     Hooks,
+    axis_words,
     quantity,
 )
 from freecad.menuiserie.gui.task_panels.machining_reference import (
@@ -44,8 +45,6 @@ _FACE_TIP: Final = QT_TRANSLATE_NOOP(
     "Face du repère de la pièce (pas du monde) : l'usinage reste au même endroit de la matière "
     "si la pièce tourne.",
 )
-_ALONG_U: Final = QT_TRANSLATE_NOOP("Menuiserie", "Le long (u)")
-_ALONG_V: Final = QT_TRANSLATE_NOOP("Menuiserie", "En travers (v)")
 _OFFSET_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Distance depuis la référence choisie ; depuis le centre, positive dans le sens de l'axe. "
@@ -98,9 +97,9 @@ class PositionBox:
         self.rows: dict[str, tuple[Widget, Widget, Widget]] = {}
         self.controls: dict[str, ReferenceControl] = {}
         self.bindings: list[Any] = []
-        for index, (axis, label) in enumerate((("U", _ALONG_U), ("V", _ALONG_V))):
+        for index, axis in enumerate(("U", "V")):
             line = 1 + 3 * index  # libellé (avec ⌖ ou ✕), légende de la référence, cote
-            caption = QtGui.QLabel(translated(label))
+            caption = QtGui.QLabel(axis_words("Z+")[axis])
             reference = QtGui.QComboBox()
             reference.setObjectName(f"reference_{axis}")
             _compact(reference)
@@ -134,7 +133,9 @@ class PositionBox:
     def write(self, values: dict[str, Any]) -> None:
         """Champs remplis d'après ``values`` ; signaux à bloquer par l'appelant (garde)."""
         self.face.setCurrentIndex(max(self.face.findData(values["Face"]), 0))
-        for axis, (_caption, reference, offset) in self.rows.items():
+        words = axis_words(str(values["Face"]))
+        for axis, (caption, reference, offset) in self.rows.items():
+            caption.setText(words[axis])
             reference.setCurrentIndex(max(reference.findData(values[f"{axis}Reference"]), 0))
             offset.setProperty("rawValue", float(values[f"{axis}Offset"]))
 

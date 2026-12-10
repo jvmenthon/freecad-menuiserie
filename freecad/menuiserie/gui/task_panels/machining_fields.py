@@ -23,6 +23,7 @@ from freecad.menuiserie.core.machining import (
     Field,
     FieldKind,
     Slot,
+    axis_names,
     corner_flags,
     corners_from_flags,
     format_points,
@@ -36,18 +37,24 @@ from freecad.menuiserie.gui.task_panels.machining_reference import (
     reference_caption,
 )
 
-__all__ = ["FieldRow", "FieldRows", "quantity"]
+__all__ = ["FieldRow", "FieldRows", "Words", "axis_words", "quantity"]
 
 _CORNER_TEXT: Final = {
-    "u-v-": QT_TRANSLATE_NOOP("Menuiserie", "u-, v-"),
-    "u+v-": QT_TRANSLATE_NOOP("Menuiserie", "u+, v-"),
-    "u-v+": QT_TRANSLATE_NOOP("Menuiserie", "u-, v+"),
-    "u+v+": QT_TRANSLATE_NOOP("Menuiserie", "u+, v+"),
+    "u-v-": QT_TRANSLATE_NOOP("Menuiserie", "{U} début, {v} début"),
+    "u+v-": QT_TRANSLATE_NOOP("Menuiserie", "{U} fin, {v} début"),
+    "u-v+": QT_TRANSLATE_NOOP("Menuiserie", "{U} début, {v} fin"),
+    "u+v+": QT_TRANSLATE_NOOP("Menuiserie", "{U} fin, {v} fin"),
 }
 Callback = Callable[[], None]
+Words = dict[str, str]  # noms traduits des axes de la face : U, u, V, v
 Binder = Callable[[Widget, str], Any]  # (champ, propriété) -> liaison d'expression à garder
 SlotCallback = Callable[[Slot], None]
 Hooks = tuple[SlotCallback, SlotCallback]  # (⌖ cliqué, ✕ cliqué) d'un emplacement de référence
+
+
+def axis_words(face: str) -> Words:
+    """Noms traduits des axes u et v de ``face`` (« Longueur », « largeur »…)."""
+    return {key: translated(name) for key, name in axis_names(face).items()}
 
 
 def quantity(name: str, unit: str, minimum: float, maximum: float) -> Widget:
@@ -165,36 +172,41 @@ class FieldRow:
         grid = QtGui.QGridLayout(box)
         grid.setContentsMargins(0, 0, 0, 0)
         for index, (code, text) in enumerate(_CORNER_TEXT.items()):
-            check = QtGui.QCheckBox(translated(text))
+            check = QtGui.QCheckBox(translated(text, axis_words("Z+")))
             check.setObjectName(f"corner_{code}")
             connect(check, "clicked()", changed)
             grid.addWidget(check, index // 2, index % 2)
             self._corners[code] = check
         return box
 
-    def relabel(self, field: Field) -> None:
+    def relabel(self, field: Field, words: Words) -> None:
         """Libellé, précision, bornes et choix du champ pour son contexte courant (le même champ
-        peut s'appeler « Base » pour un triangle et « Longueur » pour un rectangle)."""
+        peut s'appeler « Base » pour un triangle et « Longueur » pour un rectangle) ; ``words``
+        nomme les axes de la face (``{u}`` : « longueur »…)."""
         self.label.setText(
-            "" if field.kind is FieldKind.FLAG else translated(field.label) + _caption(field)
+            ""
+            if field.kind is FieldKind.FLAG
+            else translated(field.label, words) + _caption(field, words)
         )
-        tip = translated(field.hint) if field.hint else ""
+        tip = translated(field.hint, words) if field.hint else ""
         self.hint.setText(f"({tip})" if tip else "")
         if field.kind is FieldKind.FLAG:
-            self.editor.setText(translated(field.label))
+            self.editor.setText(translated(field.label, words))
         if field.kind is FieldKind.CHOICE:
-            self._fill_choices(field)
+            self._fill_choices(field, words)
+        for code, check in self._corners.items():
+            check.setText(translated(_CORNER_TEXT[code], words))
         self.editor.setToolTip(tip)
         self.label.setToolTip(tip)
 
-    def _fill_choices(self, field: Field) -> None:
+    def _fill_choices(self, field: Field, words: Words) -> None:
         """Choix de la liste ; la sélection courante est gardée si elle existe encore."""
         combo = self.editor
         current = combo.currentData()
         combo.blockSignals(True)
         combo.clear()
         for value, text in field.choices:
-            combo.addItem(translated(text), value)
+            combo.addItem(translated(text, words), value)
         combo.setCurrentIndex(max(combo.findData(current), 0))
         combo.blockSignals(False)
 
@@ -268,8 +280,8 @@ class FieldRow:
                 self._corners[code].setChecked(checked)
 
 
-def _caption(field: Field) -> str:
-    return translated(field.caption) if field.caption else ""
+def _caption(field: Field, words: Words) -> str:
+    return translated(field.caption, words) if field.caption else ""
 
 
 class FieldRows:
@@ -290,9 +302,11 @@ class FieldRows:
         self._hooks = hooks
         self.rows: dict[str, FieldRow] = {}
 
-    def show(self, fields: tuple[Field, ...]) -> None:
-        """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment ; une
-        précision se lit sous son champ (le panneau tient dans la zone des tâches)."""
+    def show(self, fields: tuple[Field, ...], words: Words | None = None) -> None:
+        """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment (axes de
+        la face nommés par ``words``, ceux du parement sans) ; une précision se lit sous son champ
+        (le panneau tient dans la zone des tâches)."""
+        words = axis_words("Z+") if words is None else words
         for row in self.rows.values():
             for widget in row.widgets():
                 self._layout.removeWidget(widget)
@@ -302,7 +316,7 @@ class FieldRows:
         line = 0
         for field in fields:
             row = self._row(field)
-            row.relabel(field)
+            row.relabel(field, words)
             line = row.place(self._layout, line)
 
     def _row(self, field: Field) -> FieldRow:

@@ -135,18 +135,18 @@ ANCHOR_CHOICES: Final[Choices] = (
     (Anchor.END.value, QT_TRANSLATE_NOOP("Menuiserie", "De la fin")),
 )
 AXIS_CHOICES: Final[Choices] = (
-    ("u", QT_TRANSLATE_NOOP("Menuiserie", "Le long de u")),
-    ("v", QT_TRANSLATE_NOOP("Menuiserie", "Le long de v")),
+    ("u", QT_TRANSLATE_NOOP("Menuiserie", "En {u}")),
+    ("v", QT_TRANSLATE_NOOP("Menuiserie", "En {v}")),
 )
 _NOTCH_CHOICES: Final[Choices] = (
-    (NotchSide.START_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin (u-, v-)")),
-    (NotchSide.END_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin (u+, v-)")),
-    (NotchSide.START_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin (u-, v+)")),
-    (NotchSide.END_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin (u+, v+)")),
-    (NotchSide.U_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord (u-)")),
-    (NotchSide.U_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord (u+)")),
-    (NotchSide.V_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord (v-)")),
-    (NotchSide.V_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord (v+)")),
+    (NotchSide.START_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin : {u} début, {v} début")),
+    (NotchSide.END_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin : {u} fin, {v} début")),
+    (NotchSide.START_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin : {u} début, {v} fin")),
+    (NotchSide.END_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Coin : {u} fin, {v} fin")),
+    (NotchSide.U_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord : {u} début")),
+    (NotchSide.U_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord : {u} fin")),
+    (NotchSide.V_START.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord : {v} début")),
+    (NotchSide.V_END.value, QT_TRANSLATE_NOOP("Menuiserie", "Bord : {v} fin")),
 )
 _CORNER_KINDS: Final[Choices] = (
     (CornerKind.ROUND.value, QT_TRANSLATE_NOOP("Menuiserie", "Arrondi")),
@@ -313,7 +313,7 @@ def _shape_fields(values: dict[str, Any]) -> tuple[Field, ...]:
         shape = (
             Field(
                 "ShapePoints",
-                QT_TRANSLATE_NOOP("Menuiserie", "Points (u ; v ; rayon)"),
+                QT_TRANSLATE_NOOP("Menuiserie", "Points (x ; y ; rayon)"),
                 FieldKind.POINTS,
             ),
         )
@@ -358,8 +358,8 @@ def _corner_fields(values: dict[str, Any]) -> tuple[Field, ...]:
         sizes = (_size("CornerRadius", QT_TRANSLATE_NOOP("Menuiserie", "Rayon")),)
     else:
         sizes = (
-            _size("CornerDistanceU", QT_TRANSLATE_NOOP("Menuiserie", "Distance sur u")),
-            _size("CornerDistanceV", QT_TRANSLATE_NOOP("Menuiserie", "Distance sur v")),
+            _size("CornerDistanceU", QT_TRANSLATE_NOOP("Menuiserie", "Distance en {u}")),
+            _size("CornerDistanceV", QT_TRANSLATE_NOOP("Menuiserie", "Distance en {v}")),
         )
     return (
         kind,

@@ -61,7 +61,7 @@ _NOT_IN_FORM: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Une empreinte se règle avec la commande « Empreinte », pas ici."
 )
 _BAD_POINT: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Ligne {line} des points : écrivez « u ; v » ou « u ; v ; rayon » (en mm)."
+    "Menuiserie", "Ligne {line} des points : écrivez « x ; y » ou « x ; y ; rayon » (en mm)."
 )
 
 
