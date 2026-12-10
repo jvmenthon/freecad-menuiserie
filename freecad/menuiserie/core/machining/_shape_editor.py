@@ -11,6 +11,8 @@ pour le contour. Il travaille sur le **dictionnaire des valeurs du panneau** (ce
   aux bords et au milieu de la pièce ;
 - une poignée au milieu de chaque côté de sa boîte **change sa taille**, le côté opposé restant
   en place (formes à cotes proportionnelles seulement, sans rotation) ;
+- une poignée ronde au bout d'une tige, au-dessus de la forme, la **fait tourner** autour de son
+  point de pose, aimantée tous les 15° (au degré avec Maj), avec une cote d'angle (maquette E) ;
 - quatre **cotes de position** (gauche, droite, bas, haut) mesurées depuis le centre de la forme
   (:attr:`ShapeEditor.from_center`, par défaut) ou depuis son bord extérieur, et deux cotes de
   taille. Une cote cliquée se tape (:meth:`ShapeEditor.type_value`) ; une cote de position fixe
@@ -48,12 +50,22 @@ from freecad.menuiserie.core.machining._shape_box import (
     shape_box,
     with_centre,
 )
+from freecad.menuiserie.core.machining._shape_rotation import (
+    MAX_ROTATION_DEG,
+    STEM_PX,
+    angle_text,
+    dragged_angle,
+    grab_offset,
+    stem,
+    with_rotation,
+)
 
 __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
 SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
+ANGLE_GAP_PX: Final = 30.0  # écart entre la poignée de rotation et sa cote d'angle
 
 
 class DimKey(str, Enum):
@@ -65,11 +77,12 @@ class DimKey(str, Enum):
     TOP = "top"  # fin de v
     SIZE_U = "size_u"
     SIZE_V = "size_v"
+    ANGLE = "angle"  # rotation de la forme (poignée au bout de sa tige)
 
     @property
     def axis(self) -> int:
-        """Axe de la face (0 : u, 1 : v) de la cote."""
-        return 0 if self in (DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U) else 1
+        """Axe de la face (0 : u, 1 : v) de la cote (0 pour l'angle)."""
+        return 0 if self in (DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U, DimKey.ANGLE) else 1
 
     @property
     def at_end(self) -> bool:
@@ -103,21 +116,24 @@ def _snap(
 @dataclass(frozen=True)
 class ShapeLayout:
     """Ce que les poignées dessinent : boîte de la forme, poignée du centre, poignées des côtés
-    (vide si la taille ne se change pas), cotes de position et de taille, et la cote dont la
-    position se mesure (bleue ; les autres grises)."""
+    (vide si la taille ne se change pas), cotes de position, de taille et d'angle, la cote dont
+    la position se mesure (bleue ; les autres grises) et la tige de rotation (pied, poignée ;
+    ``None`` si la forme ne tourne pas)."""
 
     box: tuple[Point2, Point2]
     centre: Point2
     sides: tuple[tuple[DimKey, Point2], ...]
     dims: tuple[tuple[DimKey, Dimension], ...]
     references: frozenset[DimKey]
+    stem: tuple[Point2, Point2] | None = None
 
 
 @dataclass(frozen=True)
 class _Drag:
-    key: DimKey | None  # None : déplacement par le centre ; sinon le côté tiré
+    key: DimKey | None  # None : déplacement par le centre ; ANGLE : rotation ; sinon le côté
     origin: Values  # valeurs au début du geste, rétablies par Échap
     grab: Point2  # écart entre le centre et le curseur à la saisie (mm)
+    turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
 
 
 class ShapeEditor:
@@ -169,6 +185,8 @@ class ShapeEditor:
         box = self.box()
         if box is None:
             return 0.0
+        if key is DimKey.ANGLE:
+            return box.rotation or 0.0
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):
             return box.size(key.axis)
         axis = key.axis
@@ -201,6 +219,11 @@ class ShapeEditor:
             if (box.sizes or key not in (DimKey.SIZE_U, DimKey.SIZE_V))
             and not (key is DimKey.SIZE_V and len(set(box.sizes)) == 1)  # rond, trou : un Ø
         )
+        turn = self._stem(box, screen, STEM_PX)
+        label = self._stem(box, screen, STEM_PX + ANGLE_GAP_PX)
+        if turn is not None and label is not None:  # étiquette au-delà de la poignée
+            text = angle_text(box.rotation or 0.0)
+            dims = (*dims, (DimKey.ANGLE, Dimension(text, label[1], label[1])))
         sides: tuple[tuple[DimKey, Point2], ...] = ()
         if box.sizes:
             sides = (
@@ -209,7 +232,16 @@ class ShapeEditor:
                 (DimKey.BOTTOM, (cu, v0)),
                 (DimKey.TOP, (cu, v1)),
             )
-        return ShapeLayout(((u0, v0), (u1, v1)), box.centre, sides, dims, self._references())
+        return ShapeLayout(((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn)
+
+    @staticmethod
+    def _stem(box: ShapeBox, screen: Screen | None, pixels: float) -> tuple[Point2, Point2] | None:
+        """Tige de rotation (pied, bout) de la forme, longue de ``pixels`` à l'écran (en mm sans
+        écran) ; ``None`` si la forme ne tourne pas."""
+        if box.rotation is None:
+            return None
+        length = pixels if screen is None else screen.mm(pixels)
+        return stem(box.centre, box.rotation, box.radius, length)
 
     def _references(self) -> frozenset[DimKey]:
         """Cotes depuis le bord desquelles la position se mesure (aucune pour « Centre »)."""
@@ -246,7 +278,12 @@ class ShapeEditor:
         """Cote ``key`` tapée : la taille de la forme (son point de pose reste), ou sa position,
         mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé."""
         box = self.box()
-        if box is None or not math.isfinite(value) or value < 0:
+        if box is None or not math.isfinite(value):
+            return False
+        if key is DimKey.ANGLE:  # bornes du champ Rotation du panneau
+            turns = box.rotation is not None and abs(value) <= MAX_ROTATION_DEG
+            return turns and self.propose(with_rotation(self.values, value))
+        if value < 0:
             return False
         axis = key.axis
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):
@@ -269,12 +306,17 @@ class ShapeEditor:
         if layout is None:
             return False
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]
+        if layout.stem is not None:
+            targets.append((DimKey.ANGLE, layout.stem[1]))
         for key, point in targets:
             if math.dist(screen.to_screen(point), pixel) <= GRAB_PX:
                 at = screen.to_plane(pixel)
                 centre = layout.centre
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
-                self._drag = _Drag(key, dict(self.values), grab)
+                turn = 0.0
+                if key is DimKey.ANGLE and at is not None:
+                    turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
+                self._drag = _Drag(key, dict(self.values), grab, turn)
                 return True
         hits = []  # étiquettes sous le curseur : la plus proche l'emporte
         for key, dimension in layout.dims:
@@ -287,14 +329,20 @@ class ShapeEditor:
         self.edit(key, self.value(key))
         return True
 
-    def move(self, screen: Screen, pixel: Point2) -> bool:
-        """Curseur déplacé : la forme suit (centre) ou change de taille (côté), au millimètre.
-        Vrai si un glissement est en cours (évènement consommé)."""
+    def move(self, screen: Screen, pixel: Point2, fine: bool = False) -> bool:
+        """Curseur déplacé : la forme suit (centre), change de taille (côté), au millimètre, ou
+        tourne (poignée de la tige), tous les 15° ou au degré si ``fine`` (Maj). Vrai si un
+        glissement est en cours (évènement consommé)."""
         drag, box = self._drag, self.box()
         if drag is None:
             return False
         at = screen.to_plane(pixel)
         if at is None or box is None:
+            return True
+        if drag.key is DimKey.ANGLE:
+            angle = dragged_angle(box.centre, at, drag.turn, fine)
+            if angle is not None and angle != box.rotation:
+                self.propose(with_rotation(self.values, angle))
             return True
         tolerance = screen.mm(SNAP_PX)
         if drag.key is None:  # centre aimanté au milieu, bords de la forme aux bords de la pièce

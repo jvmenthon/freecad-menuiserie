@@ -4,7 +4,7 @@ pour :mod:`._shape_editor` (forme modifiée dans la vue 3D, maquette D). Module 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from freecad.menuiserie.core._extrusion import Point2
@@ -48,7 +48,9 @@ class ShapeBox:
     (``low`` ≤ 0 ≤ ``high`` sur u et v), étendue de la face et propriétés de taille (vide :
     taille non modifiable à la souris). Sur un axe où la série est répartie entre deux marges,
     ``centre`` est le point de pose du premier élément et ``span`` l'écart jusqu'au dernier (0
-    ailleurs) : la boîte couvre alors toute la série et se place par ses marges."""
+    ailleurs) : la boîte couvre alors toute la série et se place par ses marges. ``rotation`` :
+    angle de la forme (``None`` : elle ne tourne pas à la souris, perçage, rond) et ``radius``
+    la distance de son point de pose au plus loin de sa boîte sans rotation."""
 
     centre: Point2
     low: Point2
@@ -56,6 +58,8 @@ class ShapeBox:
     extents: Point2
     sizes: tuple[str, ...]
     span: Point2 = (0.0, 0.0)
+    rotation: float | None = None
+    radius: float = 0.0
 
     def spread(self, axis: int) -> bool:
         """Vrai si la série est répartie entre deux marges sur ``axis``."""
@@ -109,11 +113,29 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
             for axis, found in enumerate(placed)
         )
         span = tuple(0.0 if found is None else found[1] for found in placed)
+        rotation, radius = _turning(description)
     except (ValueError, KeyError):  # MachiningError est une ValueError
         return None
     return ShapeBox(
-        (centre[0], centre[1]), bounds[0], bounds[1], extents, bounds[2], (span[0], span[1])
+        (centre[0], centre[1]),
+        bounds[0],
+        bounds[1],
+        extents,
+        bounds[2],
+        (span[0], span[1]),
+        rotation,
+        radius,
     )
+
+
+def _turning(description: Drilling | Cutout) -> tuple[float | None, float]:
+    """Angle d'une forme qui tourne à la souris et distance de son point de pose au plus loin de
+    sa boîte sans rotation ; ``(None, 0)`` pour un perçage ou un rond."""
+    if isinstance(description, Drilling) or description.shape is ShapeKind.ROUND:
+        return None, 0.0
+    params = description.params
+    low, high = shape_section(description.shape, replace(params, rotation=0.0)).bounds()
+    return params.rotation, max(abs(low[0]), abs(low[1]), abs(high[0]), abs(high[1]))
 
 
 def _spread_on(

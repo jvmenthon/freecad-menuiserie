@@ -82,6 +82,8 @@ def test_shape_box_refuse_sans_lever(bad: dict[str, Any]) -> None:
 def test_cote_tapee_invalide_ignoree(value: float) -> None:
     edit, written = editeur()
     for key in DimKey:
+        if key is DimKey.ANGLE and math.isfinite(value):
+            continue  # un angle négatif tourne dans l'autre sens
         assert not edit.type_value(key, value)
     assert written == [] and edit.values == lumiere()
 
@@ -97,7 +99,10 @@ def test_cote_tapee_tres_grande_refusee_par_le_document() -> None:
         check_values(values, SIZE)
 
     edit = ShapeEditor(lumiere(), SIZE, apply)
+    assert not edit.type_value(DimKey.ANGLE, 1e300)  # hors des bornes du champ Rotation
     for key in DimKey:
+        if key is DimKey.ANGLE:
+            continue
         assert not edit.type_value(key, 1e300)
         assert edit.values == lumiere() and edit.message
 

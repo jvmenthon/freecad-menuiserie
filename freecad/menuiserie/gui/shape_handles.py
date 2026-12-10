@@ -6,9 +6,11 @@ Module réutilisable : il ne connaît de la forme que le contrôleur pur
 (:class:`~freecad.menuiserie.core.machining.ShapeEditor`) et ne dépend d'aucun panneau. Comme les
 poignées du contour (:mod:`~freecad.menuiserie.gui.contour_handles`, dont il reprend la projection
 :class:`~freecad.menuiserie.gui.face_handles.FacePort`), il **dessine** dans l'incrustation des
-poignées de l'atelier (boîte de la forme, poignée ✥ du centre, poignées des côtés, quatre cotes de
-position en bleu pour le bord de référence et en gris sinon, deux cotes de taille) et **écoute**
-les gestes par un filtre d'évènements de l'application : glisser le centre ou un côté, Échap.
+poignées de l'atelier (boîte de la forme, poignée ✥ du centre, poignées des côtés, poignée ronde
+de rotation au bout d'une tige, quatre cotes de position en bleu pour le bord de référence et en
+gris sinon, deux cotes de taille, une cote d'angle) et **écoute** les gestes par un filtre
+d'évènements de l'application : glisser le centre, un côté ou la poignée de rotation (Maj : au
+degré), Échap.
 
 Un clic sur une cote ouvre un **champ de saisie dans la vue**, posé sur la cote : Entrée applique
 la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm »), Échap ou la perte du focus ferme.
@@ -78,6 +80,13 @@ def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badg
     return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
 
 
+def _badge_name(key: DimKey, round_shape: bool) -> str:
+    """Nom court d'une cote : Ø pour le diamètre d'un rond, ∠ pour l'angle, rien sinon."""
+    if key is DimKey.ANGLE:
+        return "∠"
+    return "Ø" if key is DimKey.SIZE_U and round_shape else ""
+
+
 def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     """Dessin de ``layout`` : boîte de la forme, lignes de cote (bleues pour le bord de
     référence), textes des cotes, poignée du centre et des côtés."""
@@ -86,28 +95,32 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     round_shape = DimKey.SIZE_U in keys and DimKey.SIZE_V not in keys  # un seul Ø
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
+    lines = [(key, dim) for key, dim in layout.dims if key is not DimKey.ANGLE]
     references = [
-        (glob(dim.start), glob(dim.end)) for key, dim in layout.dims if key in layout.references
+        (glob(dim.start), glob(dim.end)) for key, dim in lines if key in layout.references
     ]
     others = [
-        (glob(dim.start), glob(dim.end)) for key, dim in layout.dims if key not in layout.references
+        (glob(dim.start), glob(dim.end)) for key, dim in lines if key not in layout.references
     ]
     sides = tuple(glob(point) for _key, point in layout.sides)
+    stems = () if layout.stem is None else ((glob(layout.stem[0]), glob(layout.stem[1])),)
+    knobs = () if layout.stem is None else (glob(layout.stem[1]),)
     return Drawing(
         strokes=(
             Stroke(OTHER_COLOR, LINE_WIDTH, tuple(others)),
             Stroke(REFERENCE_COLOR, LINE_WIDTH, tuple(references)),
-            Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
+            Stroke(BOX_COLOR, BOX_WIDTH, (outline, *stems)),
         ),
         dots=(
             Dots(BOX_COLOR, CENTRE_PX, (glob(layout.centre),)),
             Dots(HANDLE_FILL, CENTRE_PX - 6, (glob(layout.centre),)),
             Dots(BOX_COLOR, HANDLE_PX + 3, sides),
             Dots(HANDLE_FILL, HANDLE_PX - 3, sides),
+            Dots(BOX_COLOR, CENTRE_PX, knobs),
+            Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
         ),
         badges=tuple(
-            _badge(key, dim, port, "Ø" if key is DimKey.SIZE_U and round_shape else "")
-            for key, dim in layout.dims
+            _badge(key, dim, port, _badge_name(key, round_shape)) for key, dim in layout.dims
         ),
     )
 
@@ -242,7 +255,8 @@ class ShapeHandles(FaceHandles):
         pixel = view_point(watched, position.x(), position.y())
         at = (float(pixel[0]), float(pixel[1]))
         if kind == QtCore.QEvent.MouseMove:
-            return self.editor.move(port, at)
+            fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré
+            return self.editor.move(port, at, fine)
         if event.button() != QtCore.Qt.LeftButton:
             return False
         if kind == QtCore.QEvent.MouseButtonRelease:

@@ -301,7 +301,8 @@ class Usinages(Etapes):
 
     def test_14_forme_modifiee_dans_la_vue(self) -> None:
         """Maquette D (jv, 2026-12-10) : poignée du centre aimantée au milieu de la pièce,
-        poignée d'un côté, cote tapée, case « Coter depuis le centre »."""
+        poignée d'un côté, cote tapée, rotation par la poignée de la tige (maquette E), case
+        « Coter depuis le centre »."""
         form = self.ouvrir(DECOUPER)
         case = enfant(form, "fromCenter")
         self.assertTrue(case.isChecked(), "cotes depuis le centre par défaut")
@@ -324,6 +325,13 @@ class Usinages(Etapes):
         self.assertAlmostEqual(usinage.ShapeLength.Value, 120.0)
         editeur.type_value(DimKey.SIZE_V, 60.0)
         self.assertAlmostEqual(usinage.ShapeWidth.Value, 60.0)
+        _pied, bout = editeur.layout(vue).stem  # maquette E : poignée de rotation
+        self.assertTrue(editeur.press(vue, bout))
+        centre = editeur.box().centre
+        self.assertTrue(editeur.move(vue, (centre[0] - 80.0, centre[1] + 20.0)))  # ≈ 76° → 75°
+        self.assertTrue(editeur.release())
+        self.assertAlmostEqual(usinage.ShapeRotation.Value, 75.0)
+        capturer("forme-tournee-dans-la-vue")
         cliquer(case)
         self.assertFalse(editeur.from_center)
         self.assertTrue(enfant(form, "messageLabel").isHidden())

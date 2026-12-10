@@ -34,7 +34,8 @@ _FROM_CENTER_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Cotes de position de la vue 3D mesurées jusqu'au centre de la forme ; décochée, du bord "
     "de la pièce au bord de la forme. Poignée du centre : déplacer ; poignées des côtés : "
-    "changer la taille ; clic sur une cote : la taper.",
+    "changer la taille ; poignée ronde au bout de la tige : tourner (tous les 15°, Maj : au "
+    "degré) ; clic sur une cote : la taper.",
 )
 Values = dict[str, Any]
 
