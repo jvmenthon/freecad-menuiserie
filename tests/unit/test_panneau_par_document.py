@@ -59,7 +59,7 @@ def setup() -> Iterator[tuple[Any, Control, dict[str, Any]]]:
 
 
 def test_un_panneau_par_document(setup: Any) -> None:
-    """26.3 : le panneau de A n'occupe pas B, où une autre tâche peut s'ouvrir."""
+    """Le panneau de A n'occupe pas B, où une autre tâche peut s'ouvrir."""
     module, control, docs = setup
     assert module.dialog_open() is False
     module.show_dialog("panneau A", docs["A"])
@@ -73,7 +73,7 @@ def test_un_panneau_par_document(setup: Any) -> None:
 
 
 def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
-    """26.3 : la transaction de A (identifiant 7) est vue ouverte même quand B est actif."""
+    """La transaction de A (identifiant 7) est vue ouverte même quand B est actif."""
     module, _control, docs = setup
     assert module.transaction_open(("Modifier A", 7), docs["A"]) is True
     assert module.transaction_open(("Modifier A", 7), docs["B"]) is False
@@ -84,7 +84,7 @@ def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
 
 
 def test_transaction_reservee_lue_dans_son_document(setup: Any) -> None:
-    """26.3 : transaction de A lue par son identifiant, nom repris du document actif s'il est
+    """Transaction de A lue par son identifiant, nom repris du document actif s'il est
     le même, sinon le nom donné."""
     module, _control, docs = setup
     assert module.booked_transaction(docs["A"], "Créer") == ("Créer", 7)

@@ -31,5 +31,9 @@ la version minimale à 26.3.
 - Les commentaires qui décrivent un comportement vérifié sous FreeCAD 1.1 (annulation des
   propriétés dynamiques, nommage topologique, origines…) sont gardés : ils disent ce qui a été
   vérifié et à quelle version ; les tests d'intégration correspondants tournent désormais sous 26.3.
-- Les ADR et le journal des modifications antérieurs gardent leurs mentions de la 1.1.
+- Les ADR, le journal des modifications, les spécifications, les recettes et les vérifications
+  d'interface antérieurs gardent leurs mentions de la 1.0 et de la 1.1 : ils décrivent ce qui
+  était vérifié à leur date.
+- `tests/unit/test_version_minimale.py` vérifie que `package.xml` et la CI restent d'accord sur
+  la version minimale.
 - Un utilisateur sur FreeCAD 1.1 doit passer à la 26.3.
