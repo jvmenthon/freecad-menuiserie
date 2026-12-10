@@ -14,6 +14,7 @@ from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._holes import HoleFamily, hole_family
+from freecad.menuiserie.core.machining._series import Series, spread
 from freecad.menuiserie.core.machining._shapes import ShapeKind, shape_section
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
 
 Values = dict[str, Any]
 MIN_SIZE_MM: Final = 1.0
+_MIN_MARGIN_MM: Final = 0.001  # une marge nulle serait automatique : la série glissée la garde
 _PREFIX: Final = ("U", "V")
 
 # Propriétés de taille d'une forme sur u et sur v, proportionnelles à sa boîte.
@@ -44,17 +46,28 @@ _FAMILIES_WITH_SHAPE: Final = (CutoutFamily.OPENING, CutoutFamily.EDGE_CUT)
 class ShapeBox:
     """Forme posée sur la face : point de pose (centre), étendue de sa boîte autour de lui
     (``low`` ≤ 0 ≤ ``high`` sur u et v), étendue de la face et propriétés de taille (vide :
-    taille non modifiable à la souris)."""
+    taille non modifiable à la souris). Sur un axe où la série est répartie entre deux marges,
+    ``centre`` est le point de pose du premier élément et ``span`` l'écart jusqu'au dernier (0
+    ailleurs) : la boîte couvre alors toute la série et se place par ses marges."""
 
     centre: Point2
     low: Point2
     high: Point2
     extents: Point2
     sizes: tuple[str, ...]
+    span: Point2 = (0.0, 0.0)
+
+    def spread(self, axis: int) -> bool:
+        """Vrai si la série est répartie entre deux marges sur ``axis``."""
+        return self.span[axis] > 0
+
+    def point(self, axis: int, at_end: bool) -> float:
+        """Point de pose du dernier élément sur ``axis`` si ``at_end``, du premier sinon."""
+        return self.centre[axis] + (self.span[axis] if at_end else 0.0)
 
     def edge(self, axis: int, at_end: bool) -> float:
         """Bord de la boîte sur ``axis`` : de fin si ``at_end``, de début sinon."""
-        return self.centre[axis] + (self.high if at_end else self.low)[axis]
+        return self.point(axis, at_end) + (self.high if at_end else self.low)[axis]
 
     def size(self, axis: int) -> float:
         """Taille de la boîte sur ``axis``."""
@@ -86,16 +99,48 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
         if bounds is None:
             return None
         extents = face_frame(Face(values["Face"])).extent(size)
-        centre = (description.u.resolve(extents[0]), description.v.resolve(extents[1]))
+        anchors = (description.u, description.v)
+        placed = [
+            _spread_on(description.series, axis, extents[axis], (bounds[0][axis], bounds[1][axis]))
+            for axis in (0, 1)
+        ]
+        centre = tuple(
+            anchors[axis].resolve(extents[axis]) if found is None else found[0]
+            for axis, found in enumerate(placed)
+        )
+        span = tuple(0.0 if found is None else found[1] for found in placed)
     except (ValueError, KeyError):  # MachiningError est une ValueError
         return None
-    return ShapeBox(centre, bounds[0], bounds[1], extents, bounds[2])
+    return ShapeBox(
+        (centre[0], centre[1]), bounds[0], bounds[1], extents, bounds[2], (span[0], span[1])
+    )
+
+
+def _spread_on(
+    series: Series, axis: int, extent: float, bounds: tuple[float, float]
+) -> tuple[float, float] | None:
+    """Point de pose du premier élément et écart jusqu'au dernier d'une série répartie entre
+    deux marges sur ``axis`` ; ``None`` si la série n'y est pas répartie (la cote ancrée place
+    alors la forme)."""
+    spacing = series.spacings[axis]
+    if spacing.count < 2 or spacing.step > 0:
+        return None
+    first, step = spread(spacing, extent, bounds)
+    return first, step * (spacing.count - 1)
 
 
 def with_centre(values: Values, box: ShapeBox, axis: int, centre: float) -> Values:
     """``values`` dont le point de pose sur ``axis`` est ``centre``, mesuré depuis la même
     référence qu'avant."""
     prefix, extent = _PREFIX[axis], box.extents[axis]
+    if box.spread(axis):  # série répartie : ses marges la placent, l'écart entre ses bouts reste
+        start = max(centre, _MIN_MARGIN_MM)
+        end = max(extent - centre - box.span[axis], _MIN_MARGIN_MM)
+        return {
+            **values,
+            f"MarginStart{prefix}": round(start, 6),
+            f"MarginEnd{prefix}": round(end, 6),
+        }
     reference = Anchor(values[f"{prefix}Reference"])
     if reference is Anchor.START:
         offset = centre
@@ -109,6 +154,8 @@ def with_centre(values: Values, box: ShapeBox, axis: int, centre: float) -> Valu
 def anchored(values: Values, box: ShapeBox, axis: int, centre: float, at_end: bool) -> Values:
     """``values`` dont le point de pose sur ``axis`` est ``centre``, mesuré depuis la fin de
     l'axe si ``at_end`` (« De la fin »), depuis le début sinon."""
+    if box.spread(axis):  # la série se place par ses marges, pas par la cote ancrée
+        return with_centre(values, box, axis, centre)
     prefix = _PREFIX[axis]
     reference = Anchor.END if at_end else Anchor.START
     offset = box.extents[axis] - centre if at_end else centre
@@ -122,7 +169,7 @@ def resized(values: Values, box: ShapeBox, axis: int, new_size: float, keep: str
     factor = max(new_size, MIN_SIZE_MM) / box.size(axis)
     prop = box.sizes[axis]
     resized = {**values, prop: round(float(values[prop]) * factor, 6)}
-    if keep == "centre":
+    if keep == "centre" or box.spread(axis):  # série répartie : ses marges restent
         return resized
     if keep == "low":
         centre = box.edge(axis, False) - box.low[axis] * factor

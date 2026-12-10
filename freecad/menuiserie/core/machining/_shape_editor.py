@@ -82,9 +82,10 @@ _PREFIX: Final = ("U", "V")
 
 
 def _centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
-    """Centres qui aimantent : milieu de la pièce, forme contre le bord du début ou de la fin."""
-    extent = box.extents[axis]
-    return (extent / 2, -box.low[axis], extent - box.high[axis])
+    """Centres (du premier élément d'une série répartie) qui aimantent : forme ou série au
+    milieu de la pièce, contre le bord du début ou de la fin."""
+    extent, span = box.extents[axis], box.span[axis]
+    return ((extent - span) / 2, -box.low[axis], extent - box.high[axis] - span)
 
 
 def _snap(
@@ -171,7 +172,7 @@ class ShapeEditor:
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):
             return box.size(key.axis)
         axis = key.axis
-        point = box.centre[axis] if self.from_center else box.edge(axis, key.at_end)
+        point = box.point(axis, key.at_end) if self.from_center else box.edge(axis, key.at_end)
         return box.extents[axis] - point if key.at_end else point
 
     def layout(self, screen: Screen | None = None) -> ShapeLayout | None:
@@ -184,7 +185,8 @@ class ShapeEditor:
         (cu, cv), (eu, ev) = box.centre, box.extents
         u0, u1 = box.edge(0, False), box.edge(0, True)
         v0, v1 = box.edge(1, False), box.edge(1, True)
-        inner = ((cu, cu), (cv, cv)) if self.from_center else ((u0, u1), (v0, v1))
+        ends = ((cu, box.point(0, True)), (cv, box.point(1, True)))
+        inner = ends if self.from_center else ((u0, u1), (v0, v1))
         position = {
             DimKey.LEFT: ((0.0, cv), (inner[0][0], cv)),
             DimKey.RIGHT: ((inner[0][1], cv), (eu, cv)),
@@ -254,6 +256,8 @@ class ShapeEditor:
         point = box.extents[axis] - value if key.at_end else value
         if not self.from_center:  # la cote va jusqu'au bord de la forme, pas à son centre
             point -= (box.high if key.at_end else box.low)[axis]
+        if key.at_end:  # série répartie : la cote de fin va au dernier élément
+            point -= box.span[axis]
         return self.propose(anchored(self.values, box, axis, point, key.at_end))
 
     # --- Gestes -----------------------------------------------------------------------------
@@ -305,7 +309,7 @@ class ShapeEditor:
         extent = box.extents[axis]
         edge = _snap(at[axis], (0.0, extent / 2, extent), box, axis, tolerance)
         fixed = box.edge(axis, not at_end)
-        new_size = edge - fixed if at_end else fixed - edge
+        new_size = (edge - fixed if at_end else fixed - edge) - box.span[axis]
         if new_size >= MIN_SIZE_MM:
             self.propose(resized(self.values, box, axis, new_size, "low" if at_end else "high"))
         return True
