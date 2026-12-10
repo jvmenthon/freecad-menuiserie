@@ -206,9 +206,10 @@ def test_repartition_ignore_la_cote_ancree_et_respecte_les_marges() -> None:
 
 
 def test_entraxe_juste_au_minimum_avec_arrondi_flottant() -> None:
-    # 8,1 + 2 = 10,1 : (30,3 - 0) / 3 n'est pas exactement 10,1 en flottant.
+    # Marges automatiques : 2 mm au bord et entre les trous, entraxe 8,1 + 2 = 10,1 calculé en
+    # flottant (4 x 8,1 + 5 x 2 n'est pas exact).
     series = Series(SeriesKind.LINE, SeriesDirection.U, Spacing(4, 0.0, 0.0, 0.0))
-    points = series_points(series, (Anchored(), Anchored()), (30.3, 50.0), 8.1)
+    points = series_points(series, (Anchored(), Anchored()), (4 * 8.1 + 5 * 2.0, 50.0), 8.1)
     assert len(points) == 4
     # 0,1 + 0,2 + 0,3 : cumuls flottants classiques, entraxe exactement au minimum.
     series = Series(SeriesKind.LINE, SeriesDirection.U, Spacing(11, 0.0, 0.1, 0.2))

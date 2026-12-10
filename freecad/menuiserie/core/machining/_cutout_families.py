@@ -85,6 +85,12 @@ def _footprint(section: Section) -> tuple[float, float]:
     return high[0] - low[0], high[1] - low[1]
 
 
+def _bounds(section: Section) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Étendue de ``section`` autour de son point de pose, sur u puis sur v."""
+    low, high = section.bounds()
+    return (low[0], high[0]), (low[1], high[1])
+
+
 def _only_along(description: Cutout, axis: int | None) -> None:
     """``MachiningError`` si la série a plusieurs éléments ailleurs que le long de ``axis``
     (``None`` : la série doit n'avoir qu'un élément)."""
@@ -107,7 +113,11 @@ class _Opening:
     def contours(self, description: Cutout, extents: tuple[float, float]) -> tuple[Placed, ...]:
         section = shape_section(description.shape, description.params)
         points = series_points(
-            description.series, (description.u, description.v), extents, _footprint(section)
+            description.series,
+            (description.u, description.v),
+            extents,
+            _footprint(section),
+            _bounds(section),
         )
         return tuple((section, point) for point in points if _overlaps(section, point, extents))
 
@@ -120,7 +130,11 @@ class _EdgeCut:
     def contours(self, description: Cutout, extents: tuple[float, float]) -> tuple[Placed, ...]:
         section = shape_section(description.shape, description.params)
         points = series_points(
-            description.series, (description.u, description.v), extents, _footprint(section)
+            description.series,
+            (description.u, description.v),
+            extents,
+            _footprint(section),
+            _bounds(section),
         )
         placed = (
             _bounded(transformed(section.elements, _IDENTITY, point), extents) for point in points

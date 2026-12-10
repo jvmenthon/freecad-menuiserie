@@ -20,8 +20,8 @@ from freecad.menuiserie.core.machining._cutout_params import CornerKind, Cutout,
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._footprint import Footprint
-from freecad.menuiserie.core.machining._holes import COUNTERBORE_DEPTH_MM, HoleFamily
-from freecad.menuiserie.core.machining._series import Series, SeriesKind
+from freecad.menuiserie.core.machining._holes import COUNTERBORE_DEPTH_MM, HoleFamily, hole_family
+from freecad.menuiserie.core.machining._series import Series, SeriesKind, series_steps
 from freecad.menuiserie.core.machining._shapes import ArcMode, ShapeKind, ShapeParams
 from freecad.menuiserie.core.machining._sketch_cut import SketchCut
 from freecad.menuiserie.core.machining._summary import element_count
@@ -169,29 +169,27 @@ def _depth(depth: float, words: Words, count: int, translate: Translate) -> str:
     return _fill(_DEPTH, translate, depth=_mm(depth))
 
 
-def _steps(series: Series, face: Face, size: PartSize | None) -> list[float]:
-    """Pas de la série sur chaque axe utilisé par plus d'un élément ; celui d'une répartition
-    entre deux marges se calcule avec les cotes de la pièce (omis sans elles)."""
-    frame = face_frame(face)
-    extents = frame.extent(size) if size is not None else (0.0, 0.0)
-    found = []
-    for spacing, extent in zip(series.spacings, extents, strict=True):
-        if spacing.count < 2:
-            continue
-        if spacing.step > 0:
-            found.append(spacing.step)
-        elif size is not None:
-            found.append((extent - spacing.margin_start - spacing.margin_end) / (spacing.count - 1))
-    return found
+def _steps(
+    series: Series, face: Face, size: PartSize | None, footprint: float | None
+) -> list[float]:
+    """Pas de la série sur chaque axe utilisé (omis pour une répartition sans les cotes)."""
+    extents = face_frame(face).extent(size) if size is not None else None
+    return series_steps(series, extents, footprint)
 
 
-def _series_text(series: Series, face: Face, size: PartSize | None, translate: Translate) -> str:
+def _series_text(
+    series: Series,
+    face: Face,
+    size: PartSize | None,
+    translate: Translate,
+    footprint: float | None = None,
+) -> str:
     """« en grille 2 x 3, pas 32 x 64 » ou « pas 32 » ; vide pour un élément seul."""
     parts = []
     if series.kind is SeriesKind.GRID:
         columns, rows = series.counts
         parts.append(_fill(_GRID, translate, columns=str(columns), rows=str(rows)))
-    steps = _steps(series, face, size)
+    steps = _steps(series, face, size, footprint)
     if steps:
         parts.append(_fill(_STEP, translate, step=_TIMES.join(_mm(step) for step in steps)))
     return ", ".join(parts)
@@ -249,7 +247,8 @@ def _drilling_text(description: Drilling, size: PartSize | None, translate: Tran
     noun = _word(_HOLE_WORDS[description.family], count, translate)
     depth = _depth(description.params.depth, _THROUGH_HOLE, count, translate)
     head = _counted(f"{noun} {_hole_sizes(description, translate)} {depth}", count)
-    series = _series_text(description.series, description.face, size, translate)
+    footprint = hole_family(description.family).footprint(description.params)
+    series = _series_text(description.series, description.face, size, translate, footprint)
     return _joined(head, series, _where(description, size, translate))
 
 

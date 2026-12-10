@@ -202,8 +202,8 @@ PROPERTIES: Final = (
         "Série",
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Marge du premier élément depuis le début du premier axe, si les éléments sont "
-            "répartis.",
+            "Centre du premier élément depuis le début du premier axe, si les éléments sont "
+            "répartis (0 : même matière au bord qu'entre deux éléments).",
         ),
     ),
     default_spec(
@@ -212,7 +212,8 @@ PROPERTIES: Final = (
         "Série",
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Marge du dernier élément depuis la fin du premier axe, si les éléments sont répartis.",
+            "Centre du dernier élément depuis la fin du premier axe, si les éléments sont "
+            "répartis (0 : même matière au bord qu'entre deux éléments).",
         ),
     ),
     default_spec(
@@ -236,8 +237,8 @@ PROPERTIES: Final = (
         "Série",
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Marge du premier élément depuis le début du second axe, si les éléments sont "
-            "répartis.",
+            "Centre du premier élément depuis le début du second axe, si les éléments sont "
+            "répartis (0 : même matière au bord qu'entre deux éléments).",
         ),
     ),
     default_spec(
@@ -246,7 +247,8 @@ PROPERTIES: Final = (
         "Série",
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Marge du dernier élément depuis la fin du second axe, si les éléments sont répartis.",
+            "Centre du dernier élément depuis la fin du second axe, si les éléments sont "
+            "répartis (0 : même matière au bord qu'entre deux éléments).",
         ),
     ),
     *REFERENCE_PROPERTIES,

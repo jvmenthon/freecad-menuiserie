@@ -47,6 +47,9 @@ def uses_position(values: dict[str, Any]) -> tuple[bool, bool]:
     return True, True
 
 
+_AUTOMATIC_MARGIN: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "0 = même matière au bord qu'entre deux éléments"
+)
 _SERIES_KINDS: Final[Choices] = (
     (SeriesKind.SINGLE.value, QT_TRANSLATE_NOOP("Menuiserie", "Aucune")),
     (SeriesKind.LINE.value, QT_TRANSLATE_NOOP("Menuiserie", "Ligne")),
@@ -74,11 +77,19 @@ def _axis_fields(axis: str, caption: str) -> tuple[Field, ...]:
             caption=caption,
         ),
         replace(
-            free_field(f"MarginStart{axis}", QT_TRANSLATE_NOOP("Menuiserie", "Marge au début")),
+            free_field(
+                f"MarginStart{axis}",
+                QT_TRANSLATE_NOOP("Menuiserie", "Marge au début"),
+                _AUTOMATIC_MARGIN,
+            ),
             caption=caption,
         ),
         replace(
-            free_field(f"MarginEnd{axis}", QT_TRANSLATE_NOOP("Menuiserie", "Marge à la fin")),
+            free_field(
+                f"MarginEnd{axis}",
+                QT_TRANSLATE_NOOP("Menuiserie", "Marge à la fin"),
+                _AUTOMATIC_MARGIN,
+            ),
             caption=caption,
         ),
     )

@@ -8,8 +8,10 @@ placent soit à un pas fixe depuis la cote ancrée, soit répartis entre deux ma
   l'intérieur de la pièce (début et centre : sens de l'axe ; fin : sens inverse) ; pour une
   référence « centre », la série est centrée sur la cote ancrée ;
 - répartition (``step`` = 0, comme « 0 = automatique » des autres paramètres) : ``count``
-  éléments régulièrement répartis entre ``margin_start`` (depuis le début de l'axe) et
-  ``margin_end`` (depuis la fin) ; la cote ancrée ne sert plus sur cet axe.
+  éléments régulièrement répartis entre ``margin_start`` (centre du premier, depuis le début de
+  l'axe) et ``margin_end`` (centre du dernier, depuis la fin) ; la cote ancrée ne sert plus sur
+  cet axe. Une marge à 0 est automatique : la matière laissée au bord est égale à celle laissée
+  entre deux éléments, aucun élément n'est coupé par le bord (retour de jv du 2026-12-10).
 
 La répartition est écrite ici plutôt que reprise de ``core/joints/_spacing.py`` : celle-ci est
 symétrique (une seule marge), plafonnée à 50 pièces et liée aux assemblages, et ``core/machining``
@@ -42,6 +44,8 @@ __all__ = [
     "SeriesKind",
     "Spacing",
     "series_points",
+    "series_steps",
+    "spread",
 ]
 
 MAX_SERIES_ELEMENTS: Final = 1000  # temps de calcul des booléennes (spécification § 10)
@@ -66,7 +70,8 @@ class SeriesDirection(str, Enum):
 
 @dataclass(frozen=True)
 class Spacing:
-    """Réglage d'un axe : nombre d'éléments, pas (0 : répartis entre les marges) et marges."""
+    """Réglage d'un axe : nombre d'éléments, pas (0 : répartis entre les marges) et marges (0 :
+    automatique)."""
 
     count: int = 1
     step: float = 0.0
@@ -121,8 +126,26 @@ class Series:
         return first.count, second.count
 
 
+def spread(spacing: Spacing, extent: float, bounds: tuple[float, float]) -> tuple[float, float]:
+    """Centre du premier élément et pas d'une répartition (``step`` = 0) de ``spacing.count`` ≥ 2
+    éléments sur un axe de ``extent`` mm. ``bounds`` : étendue d'un élément autour de son point
+    de pose (bas ≤ 0 ≤ haut). Une marge non nulle place le centre de l'élément extrême ; une
+    marge nulle laisse au bord la même matière qu'entre deux éléments."""
+    low, high = bounds
+    count, size = spacing.count, high - low
+    first = spacing.margin_start if spacing.margin_start > 0 else -low
+    last = extent - spacing.margin_end if spacing.margin_end > 0 else extent - high
+    automatic = (spacing.margin_start <= 0) + (spacing.margin_end <= 0)
+    if automatic == 0:
+        return first, (last - first) / (count - 1)
+    gap = (last - first - (count - 1) * size) / (count - 1 + automatic)
+    if spacing.margin_start <= 0:
+        first += gap
+    return first, size + gap
+
+
 def _axis_positions(
-    anchor: Anchored, spacing: Spacing, extent: float, footprint: float
+    anchor: Anchored, spacing: Spacing, extent: float, bounds: tuple[float, float]
 ) -> tuple[float, ...]:
     """Positions des éléments sur un axe de ``extent`` mm, dans l'ordre croissant des indices."""
     count = spacing.count
@@ -134,9 +157,9 @@ def _axis_positions(
             first -= step * (count - 1) / 2
         sign = anchor.direction
     else:
-        step = (extent - spacing.margin_start - spacing.margin_end) / (count - 1)
-        first, sign = spacing.margin_start, 1
-    minimum = footprint + MIN_WEB_MM
+        first, step = spread(spacing, extent, bounds)
+        sign = 1
+    minimum = bounds[1] - bounds[0] + MIN_WEB_MM
     if step < minimum - _ROUNDING_MM:
         raise MachiningError(
             SERIES_STEP, {"step": mm_text(step, minimum), "minimum": mm_text(minimum)}
@@ -144,20 +167,48 @@ def _axis_positions(
     return tuple(first + sign * index * step for index in range(count))
 
 
+def _centred(size: float) -> tuple[float, float]:
+    return -size / 2, size / 2
+
+
 def series_points(
     series: Series,
     anchors: tuple[Anchored, Anchored],
     extents: tuple[float, float],
     footprint: float | tuple[float, float],
+    bounds: tuple[tuple[float, float], tuple[float, float]] | None = None,
 ) -> tuple[tuple[float, float], ...]:
     """Centres (u, v) des éléments : colonne par colonne dans chaque ligne, ligne après ligne.
 
     ``extents``  étendue de la face sur u et v ; ``footprint``  plus grand diamètre d'un élément,
     ou son encombrement sur u et sur v (l'entraxe doit laisser :data:`MIN_WEB_MM` de matière
-    entre deux éléments).
+    entre deux éléments) ; ``bounds``  étendue d'un élément autour de son point de pose sur u et
+    sur v, pour une forme qui n'est pas posée par son centre (centrée sur ``footprint`` sinon).
     """
     spacing_u, spacing_v = series.spacings
     sizes = (footprint, footprint) if isinstance(footprint, float | int) else footprint
-    columns = _axis_positions(anchors[0], spacing_u, extents[0], sizes[0])
-    rows = _axis_positions(anchors[1], spacing_v, extents[1], sizes[1])
+    bounds_u, bounds_v = bounds if bounds is not None else (_centred(sizes[0]), _centred(sizes[1]))
+    columns = _axis_positions(anchors[0], spacing_u, extents[0], bounds_u)
+    rows = _axis_positions(anchors[1], spacing_v, extents[1], bounds_v)
     return tuple((u, v) for v in rows for u in columns)
+
+
+def series_steps(
+    series: Series, extents: tuple[float, float] | None, footprint: float | None
+) -> list[float]:
+    """Pas de la série sur chaque axe utilisé par plus d'un élément. Celui d'une répartition se
+    calcule avec ``extents`` (étendue de la face) et le diamètre ``footprint`` des éléments ; il
+    est omis sans ``extents``, ou pour une marge automatique sans ``footprint``."""
+    found = []
+    for index, spacing in enumerate(series.spacings):
+        if spacing.count < 2:
+            continue
+        if spacing.step > 0:
+            found.append(spacing.step)
+        elif extents is None:
+            continue
+        elif footprint is not None:
+            found.append(spread(spacing, extents[index], _centred(footprint))[1])
+        elif spacing.margin_start > 0 and spacing.margin_end > 0:
+            found.append(spread(spacing, extents[index], (0.0, 0.0))[1])
+    return found

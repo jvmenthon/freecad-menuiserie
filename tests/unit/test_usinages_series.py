@@ -62,6 +62,24 @@ def test_ligne_repartie_entre_deux_marges() -> None:
     assert positions == pytest.approx([50.0, 162.5, 275.0, 387.5, 500.0])
 
 
+def test_ligne_repartie_sans_marge_laisse_la_meme_matiere_au_bord() -> None:
+    # Retour de jv du 2026-12-10 : avec un pas et des marges à 0, les trous extrêmes étaient
+    # centrés sur les bouts de la pièce, donc coupés. 600 = 5 x 5 + 6 x 95,8333…
+    positions = xs(line(5, 0.0))
+    gap = (600.0 - 5 * 5.0) / 6
+    expected = [gap + 2.5 + index * (5.0 + gap) for index in range(5)]
+    assert positions == pytest.approx(expected)
+    assert positions[0] - 2.5 == pytest.approx(600.0 - positions[-1] - 2.5)
+
+
+def test_ligne_repartie_une_seule_marge_donnee() -> None:
+    positions = xs(line(3, 0.0, margin_start=50.0))
+    # dernier trou : même matière au bord qu'entre deux trous
+    step = positions[1] - positions[0]
+    assert positions[0] == pytest.approx(50.0)
+    assert 600.0 - positions[-1] - 2.5 == pytest.approx(step - 5.0)
+
+
 def test_ligne_le_long_de_v() -> None:
     series = Series(SeriesKind.LINE, SeriesDirection.V, v=Spacing(3, 40.0))
     description = Drilling(u=START_37, v=Anchored(Anchor.END, 20.0), params=HOLE_5, series=series)
