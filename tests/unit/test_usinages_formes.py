@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core._extrusion import Arc, Section, Segment
+from freecad.menuiserie.core._extrusion import Section
 from freecad.menuiserie.core.machining import (
     MAX_ANGLE_DEG,
     MIN_ANGLE_DEG,
@@ -30,31 +30,8 @@ from freecad.menuiserie.core.machining._errors import (
     SHAPE_TOO_SMALL,
     SIDES_RANGE,
 )
+from tests.unit.aides_formes import ORIGIN, arcs, box, section, segments
 from tests.unit.aides_usinages import refused
-
-ORIGIN = ShapeAnchor.ORIGIN
-
-
-def section(kind: ShapeKind, **params: Any) -> Section:
-    """Contour de la forme ``kind``, ancré au centre de sa boîte sauf indication."""
-    return shape_section(kind, ShapeParams(**params))
-
-
-def box(section_: Section) -> tuple[tuple[float, float], tuple[float, float]]:
-    low, high = section_.bounds()
-    return (round(low[0], 6) + 0.0, round(low[1], 6) + 0.0), (
-        round(high[0], 6) + 0.0,
-        round(high[1], 6) + 0.0,
-    )
-
-
-def arcs(section_: Section) -> list[Arc]:
-    return [element for element in section_.elements if isinstance(element, Arc)]
-
-
-def segments(section_: Section) -> list[Segment]:
-    return [element for element in section_.elements if isinstance(element, Segment)]
-
 
 # --- registre ------------------------------------------------------------------------------
 

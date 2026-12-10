@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Polygone par points, ancrage, rotation et bornes des formes (suite de test_usinages_formes).
-10 ; lot U-b)."""
+"""Polygone par points, ancrage, rotation et bornes des formes
+(suite de test_usinages_formes ; spécification § 4.3, 10 ; lot U-b)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core._extrusion import Arc, Section, Segment
 from freecad.menuiserie.core.machining import (
     MAX_POINTS,
     MAX_SIZE_MM,
@@ -18,7 +17,6 @@ from freecad.menuiserie.core.machining import (
     ShapeKind,
     ShapeParams,
     Vertex,
-    shape_section,
 )
 from freecad.menuiserie.core.machining._errors import (
     CONTOUR_INVALID,
@@ -30,31 +28,8 @@ from freecad.menuiserie.core.machining._errors import (
     SHAPE_TOO_LARGE,
     SHAPE_TOO_SMALL,
 )
+from tests.unit.aides_formes import ORIGIN, arcs, box, section
 from tests.unit.aides_usinages import refused
-
-ORIGIN = ShapeAnchor.ORIGIN
-
-
-def section(kind: ShapeKind, **params: Any) -> Section:
-    """Contour de la forme ``kind``, ancré au centre de sa boîte sauf indication."""
-    return shape_section(kind, ShapeParams(**params))
-
-
-def box(section_: Section) -> tuple[tuple[float, float], tuple[float, float]]:
-    low, high = section_.bounds()
-    return (round(low[0], 6) + 0.0, round(low[1], 6) + 0.0), (
-        round(high[0], 6) + 0.0,
-        round(high[1], 6) + 0.0,
-    )
-
-
-def arcs(section_: Section) -> list[Arc]:
-    return [element for element in section_.elements if isinstance(element, Arc)]
-
-
-def segments(section_: Section) -> list[Segment]:
-    return [element for element in section_.elements if isinstance(element, Segment)]
-
 
 # --- polygone par points -------------------------------------------------------------------
 
