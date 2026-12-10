@@ -208,7 +208,9 @@ class RepairTaskPanel(TransactionTaskPanel):
             return
         close_transaction(self._transaction, abort=True, doc=self.doc)
         self.doc.openTransaction(translated(REPAIR_TRANSACTION))
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.booked_transaction(
+            self.doc, translated(REPAIR_TRANSACTION)
+        )
         self._dirty = False
         self.reapply_styles()
 
@@ -352,7 +354,9 @@ class RepairTaskPanel(TransactionTaskPanel):
         try:
             close_transaction(self._transaction, abort=True, doc=self.doc)
             self.doc.openTransaction(translated(ACCEPT_TRANSACTION))
-            self._transaction = App.getActiveTransaction()
+            self._transaction = task_control.booked_transaction(
+                self.doc, translated(ACCEPT_TRANSACTION)
+            )
             accept_drawing(self._parts, transaction_open=True)
             self._dirty = False
             self._outcome = None
@@ -374,7 +378,7 @@ def _copies_label(number: int, text: str) -> Widget:
 def _cancel(panel: RepairTaskPanel) -> None:
     """« Annuler » du panneau ``panel`` s'il est encore affiché (``closeDialog`` seul ne solderait
     pas sa transaction)."""
-    if not panel.closed and task_control.dialog_open():
+    if not panel.closed and task_control.dialog_open(panel.doc):
         panel.reject()
 
 
@@ -382,7 +386,7 @@ def open_panel(parts: Sequence[DocumentObject], on_refused: RefusedCallback | No
     """Ouvre le panneau sur ``parts`` dans la transaction « Réparer les assemblages » ; faux (et
     rien d'ouvert) si un autre panneau est affiché ou si rien n'est à réparer. Une exception
     abandonne la transaction avant d'être propagée."""
-    if task_control.dialog_open() or not parts:
+    if not parts or task_control.dialog_open(parts[0].Document):
         return False
     plan = plan_repair(parts)
     if not plan.groups:
@@ -390,5 +394,5 @@ def open_panel(parts: Sequence[DocumentObject], on_refused: RefusedCallback | No
     doc = parts[0].Document
     factory = partial(RepairTaskPanel, doc, list(parts), plan, on_refused)
     doc.openTransaction(translated(REPAIR_TRANSACTION))
-    base.show_panel(factory)
+    base.show_panel(factory, doc=doc)
     return True

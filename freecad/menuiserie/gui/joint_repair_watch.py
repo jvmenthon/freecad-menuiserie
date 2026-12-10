@@ -276,7 +276,7 @@ class RepairWatch:
 def _busy(doc: Any) -> bool:
     """Vrai si la proposition doit attendre : objet en édition, panneau de tâche ouvert,
     transaction ou recalcul en cours."""
-    if task_control.dialog_open() or App.getActiveTransaction() is not None:
+    if task_control.dialog_open(doc) or task_control.booked_transaction(doc) is not None:
         return True
     if doc.Recomputing or doc.Transacting:
         return True

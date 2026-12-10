@@ -75,7 +75,7 @@ class TransactionTaskPanel:
         self._widgets_gone = False  # formulaire en cours de destruction
         self._edited_name: str | None = None
         self._document_name: str = doc.Name
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.booked_transaction(doc)
         self._watcher = watcher
         self._edit_transparency: PartsPreview | None = None
         self._tinted: PartsPreview | None = None
@@ -125,15 +125,23 @@ class TransactionTaskPanel:
         l'ouverture : plus tard, rien ne dit que la transaction est vide, et l'abandonner
         défairait les modifications. En création, la pose reste dans la transaction de création."""
         transaction = self._transaction
-        reopen = not self.creating and task_control.transaction_open(transaction, self.doc)
-        if reopen:
-            App.closeActiveTransaction(True, transaction[1])
+        # Nom inconnu (document non actif à l'ouverture, FreeCAD 26.3) : pas de réouverture.
+        reopen = (
+            transaction
+            if not self.creating
+            and transaction is not None
+            and transaction[0]
+            and task_control.transaction_open(transaction, self.doc)
+            else None
+        )
+        if reopen is not None:
+            App.closeActiveTransaction(True, reopen[1])
         try:
             yield
         finally:
-            if reopen:
-                self.doc.openTransaction(transaction[0])
-                self._transaction = App.getActiveTransaction()
+            if reopen is not None:
+                self.doc.openTransaction(reopen[0])
+                self._transaction = task_control.booked_transaction(self.doc, reopen[0])
 
     def _apply_styles(self) -> None:
         """Transparence d'édition posée sur :meth:`transparent_objects` (calque « édition », partagé
@@ -254,10 +262,14 @@ class TransactionTaskPanel:
         self._remove_watcher()
         name = self._document_name
         alive = name in App.listDocuments()
-        if alive and not self.creating:
-            App.getDocument(name).recompute()
-        DISPLAY.withdraw()
-        close_transaction(self._transaction, abort=self.creating, doc=self.doc)
+        try:
+            if alive and not self.creating:
+                App.getDocument(name).recompute()
+        finally:  # une erreur de recalcul ne laisse pas la transaction ouverte
+            DISPLAY.withdraw()
+            close_transaction(
+                self._transaction, abort=self.creating, doc=self.doc if alive else None
+            )
         self._restore_styles()  # après la transaction : aucune entrée d'annulation
         DISPLAY.flush()
         if not alive:
@@ -317,12 +329,14 @@ def set_ok_enabled(form: Widget, enabled: bool) -> None:
             return
 
 
-def show_panel(build: Callable[[], Panel], edited: DocumentObject | None = None) -> None:
-    """Construit le panneau par ``build`` puis l'affiche, dans la transaction déjà ouverte.
-    Une exception abandonne cette transaction (objet en création compris) avant d'être
-    propagée."""
+def show_panel(
+    build: Callable[[], Panel], edited: DocumentObject | None = None, doc: Document | None = None
+) -> None:
+    """Construit le panneau par ``build`` puis l'affiche, dans la transaction déjà ouverte dans
+    ``doc`` (le document actif sans ``doc``). Une exception abandonne cette transaction (objet
+    en création compris) avant d'être propagée."""
     release_last_error_frames()
-    with aborted_on_error(App.getActiveTransaction()):
+    with aborted_on_error(task_control.booked_transaction(doc), doc):
         panel = build()
         task_control.show_dialog(panel, panel.doc)
         panel.watch_document(edited)
@@ -341,9 +355,8 @@ def start_editing(
     traduisible) ; faux si un autre panneau de tâche est déjà ouvert."""
     if task_control.dialog_open(doc):
         return False
-    task_control.activate(doc)
     doc.openTransaction(translated(transaction))
-    show_panel(build, edited)
+    show_panel(build, edited, doc)
     return True
 
 
@@ -364,13 +377,15 @@ def close_transaction(
 
 
 @contextmanager
-def aborted_on_error(transaction: tuple[str, int] | None) -> Iterator[None]:
-    """Toute exception du bloc abandonne ``transaction`` (:func:`close_transaction`) avant
-    d'être propagée."""
+def aborted_on_error(
+    transaction: tuple[str, int] | None, doc: Document | None = None
+) -> Iterator[None]:
+    """Toute exception du bloc abandonne ``transaction`` de ``doc`` (le document actif sans
+    ``doc`` : commande synchrone, :func:`close_transaction`) avant d'être propagée."""
     try:
         yield
     except BaseException:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         raise
 
 

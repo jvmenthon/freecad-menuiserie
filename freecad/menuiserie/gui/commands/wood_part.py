@@ -75,7 +75,7 @@ class CreateWoodPartCommand:
             reading = beside_reading(elements) or reading
         with frame_view():
             doc.openTransaction(translated(CREATE_TRANSACTION))
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 start = perpendicular_start(reading)  # #136 : contre une face de pièce de bois
                 if start is None:
                     obj = make_wood_part(doc=doc)

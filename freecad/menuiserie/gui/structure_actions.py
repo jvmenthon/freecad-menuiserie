@@ -93,14 +93,14 @@ def run_in_transaction(
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
     doc.openTransaction(translated(name))
-    transaction = App.getActiveTransaction()
+    transaction = task_control.booked_transaction(doc, translated(name))
     try:
-        with aborted_on_error(transaction):
+        with aborted_on_error(transaction, doc):
             messages = action()
     except (TypeError, ValueError) as error:
         report_refusal(str(error))
         return None
-    close_transaction(transaction, abort=False)
+    close_transaction(transaction, abort=False, doc=doc)
     show_notices(messages)
     return messages
 

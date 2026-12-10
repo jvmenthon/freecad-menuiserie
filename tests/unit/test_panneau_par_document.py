@@ -106,11 +106,17 @@ def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
 
 
 @pytest.mark.parametrize("setup", [V263], indirect=True)
-def test_activer_le_document_du_panneau(setup: Any) -> None:
+def test_transaction_reservee_lue_dans_son_document(setup: Any) -> None:
+    """26.3 : transaction de A lue par son identifiant, nom repris du document actif s'il est
+    le même, sinon le nom donné."""
     module, _control, docs = setup
-    module.activate(docs["B"])  # déjà actif
-    module.activate(docs["A"])
-    module.Gui.setActiveDocument.assert_called_once_with("A")
+    assert module.booked_transaction(docs["A"], "Créer") == ("Créer", 7)
+    assert module.booked_transaction(docs["B"]) == ("Modifier B", 9)
+    assert module.booked_transaction() == ("Modifier B", 9)
+    docs["A"].getBookedTransactionID = lambda: 0
+    assert module.booked_transaction(docs["A"]) is None
+    docs["A"].getBookedTransactionID = MagicMock(side_effect=ReferenceError)
+    assert module.booked_transaction(docs["A"]) is None
 
 
 @pytest.mark.parametrize("setup", [V11], indirect=True)
@@ -120,8 +126,7 @@ def test_freecad_1_1_un_seul_panneau_une_seule_transaction(setup: Any) -> None:
     assert module.dialog_open(docs["B"]) is True
     assert module.panel_key(docs["A"]) == ""
     assert module.transaction_open(("Modifier B", 9), docs["A"]) is True  # transaction globale
-    module.activate(docs["A"])
-    module.Gui.setActiveDocument.assert_not_called()
+    assert module.booked_transaction(docs["A"]) == ("Modifier B", 9)
 
 
 @pytest.mark.parametrize("setup", [V263], indirect=True)
@@ -169,8 +174,6 @@ def test_document_sans_interface(setup: Any) -> None:
     module.show_dialog("panneau", docs["B"])
     assert module.dialog_open(docs["A"]) is False
     assert module.dialog_open(docs["B"]) is True
-    module.activate(docs["A"])
-    module.Gui.setActiveDocument.assert_not_called()
 
 
 @pytest.mark.parametrize(

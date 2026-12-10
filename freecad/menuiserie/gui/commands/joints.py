@@ -90,7 +90,7 @@ class JointCommand(TransactionCommand):
         doc = App.ActiveDocument
         doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 if closing != near_gap.KEEP:
                     for message in api.close_gap(host, guest, closing, joint_choice.choose):
                         App.Console.PrintWarning(f"{message}\n")
@@ -255,9 +255,10 @@ class DrawerSlideCommand(JointCommand):
         if parts is None:
             return
         host, guest = ordered_roles(*parts)
-        App.ActiveDocument.openTransaction(translated(self.TRANSACTION))
+        doc = App.ActiveDocument
+        doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 joint = api.make_drawer_slide(host, guest, check=feasible_joint)
                 missing = api.slide_shortfall(joint)
                 side = slide_room.choose(missing) if missing else None
@@ -289,9 +290,10 @@ class SinglePartCommand(JointCommand):
         part = selected_part()
         if part is None:
             return
-        App.ActiveDocument.openTransaction(translated(self.TRANSACTION))
+        doc = App.ActiveDocument
+        doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 joint = type(self).FACTORY(part, check=feasible_joint, **self.options(part))
         except (TypeError, ValueError) as error:
             report_refusal(str(error))

@@ -13,9 +13,10 @@ FreeCAD 26.3 permet d'éditer plusieurs documents en même temps (source 26.3) :
 - chaque document a son panneau de tâche : `Gui.Control.activeDialog()`, `closeDialog()`,
   `showDialog()` et `activeTaskDialog()` prennent un document de l'interface en argument
   facultatif et, sans lui, agissent sur le **document actif** (`Gui/Control.cpp`, `docOrDefault`) ;
-- chaque document réserve sa transaction : `Document.openTransaction()` réserve une transaction
-  au document actif, `App.getActiveTransaction()` rend celle du document actif
-  (`getBookedTransactionID`) et `App.closeActiveTransaction(abort, id)` solde l'identifiant dans
+- chaque document réserve sa transaction : `doc.openTransaction()` la réserve dans `doc`
+  lui-même (`Document::openTransaction`, malgré la docstring Python qui parle du document actif),
+  mais `App.getActiveTransaction()` ne rend que celle du document actif
+  (`getBookedTransactionID`) ; `App.closeActiveTransaction(abort, id)` solde l'identifiant dans
   tous les documents qui l'ont réservé (`App/AutoTransaction.cpp`).
 
 Jusqu'à 1.1, un seul panneau et une seule transaction existaient pour toute l'application.
@@ -31,16 +32,17 @@ document (2026-12-10).
    actif**. Quitter un document laisse son panneau ouvert ; FreeCAD l'affiche de nouveau au
    retour.
 2. **Chaque panneau travaille dans son document** : il s'y affiche, s'y ferme, y lit sa boîte de
-   tâche, et sa transaction y est lue par son identifiant (`doc.getBookedTransactionID()`) puis
-   soldée par `App.closeActiveTransaction(abort, id)`, quel que soit le document actif. Avant
-   d'ouvrir une transaction et un panneau sur un document qui n'est pas actif (double-clic dans
-   l'arbre), l'atelier rend ce document actif.
+   tâche, et sa transaction y est lue par son identifiant (`booked_transaction(doc)`, qui lit
+   `doc.getBookedTransactionID()`), jamais par `App.getActiveTransaction()`, puis soldée par
+   `App.closeActiveTransaction(abort, id)`, quel que soit le document actif (rappels différés
+   compris). Les commandes et observateurs qui visent un document (réparation des assemblages,
+   glissement, Structure) lisent aussi panneau et transaction dans ce document.
 3. **Registre des panneaux de l'atelier par document** (`task_panels/active.py`, une clé par
    document sous 26.3, une seule clé vide avant) : « Structure » et l'affichage temporaire
    interrogent le panneau du document actif.
 4. Tout passe par `gui/task_control.py` (module sans état, réutilisable) : `dialog_open(doc)`,
-   `show_dialog`, `close_dialog`, `active_task_dialog`, `transaction_open`, `panel_key`,
-   `activate`. La version est lue par `App.Version()` (≥ 26.3) ; **sous 1.1, rien ne change**
+   `show_dialog`, `close_dialog`, `active_task_dialog`, `transaction_open`,
+   `booked_transaction`, `panel_key`. La version est lue par `App.Version()` (≥ 26.3) ; **sous 1.1, rien ne change**
    (appels sans argument, un panneau et une transaction pour l'application).
 
 ## Conséquences
@@ -56,6 +58,10 @@ document (2026-12-10).
 - FreeCAD 26.3 n'importe à la réouverture d'un fichier que les modules de proxy déjà chargés ou
   situés dans un dossier de modules de FreeCAD (`Mod/`, extensions) : l'atelier s'installe donc
   dans `Mod/` ou par le gestionnaire d'extensions (README).
+- Limite : l'affichage temporaire (transparence, teinte, `display_io`) juge la transaction du
+  document actif ; un style posé sur un objet d'un autre document que l'actif serait traité
+  comme hors panneau (retiré plus tard, sans entrée d'annulation). Aucune commande de l'atelier
+  ne le fait aujourd'hui.
 - Limite : une tâche d'un document qui modifierait des objets liés depuis un autre document
   ouvert (liens entre documents) n'est pas protégée contre un panneau ouvert dans cet autre
   document ; l'atelier ne crée pas de tels liens.

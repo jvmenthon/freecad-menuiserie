@@ -162,8 +162,8 @@ class ConvertToShapedPartCommand:
         reading = read_targets(extras, view_direction())
         doc: Document = App.ActiveDocument
         doc.openTransaction(translated(TRANSACTION))
-        transaction = App.getActiveTransaction()
-        with frame_view(), aborted_on_error(transaction):
+        transaction = task_control.booked_transaction(doc, translated(TRANSACTION))
+        with frame_view(), aborted_on_error(transaction, doc):
             parts, refusals = convert_sources(sources)
             session = snap_converted(parts[0], reading) if len(parts) == 1 else None
         if refusals:
@@ -171,7 +171,7 @@ class ConvertToShapedPartCommand:
         if len(parts) == 1:
             show_panel(parts[0], creating=True, session=session)
         else:
-            close_transaction(transaction, abort=not parts)
+            close_transaction(transaction, abort=not parts, doc=doc)
 
 
 def register() -> None:

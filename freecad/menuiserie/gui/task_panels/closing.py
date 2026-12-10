@@ -18,7 +18,6 @@ from dataclasses import replace
 from functools import partial
 from typing import Any, Final
 
-import FreeCAD as App
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -393,7 +392,7 @@ class ClosingTaskPanel(TransactionTaskPanel):
         """Transaction abandonnée (l'aperçu disparaît, l'ancre est rétablie) puis rouverte."""
         close_transaction(self._transaction, abort=True, doc=self.doc)
         self.doc.openTransaction(translated(CLOSE_TRANSACTION))
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.booked_transaction(self.doc, translated(CLOSE_TRANSACTION))
 
     # --- Cycle de vie (FreeCAD) -----------------------------------------------------------
 

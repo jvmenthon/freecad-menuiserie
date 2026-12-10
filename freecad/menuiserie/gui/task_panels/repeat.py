@@ -14,7 +14,6 @@ from functools import partial
 from operator import attrgetter
 from typing import Final
 
-import FreeCAD as App
 from PySide import QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -439,7 +438,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
         close_transaction(self._transaction, abort=True, doc=self.doc)
         title = CREATE_TRANSACTION if self.creating else EDIT_TRANSACTION
         self.doc.openTransaction(translated(title))
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.booked_transaction(self.doc, translated(title))
         if self.creating:
             self._repeat_name = None
         self.reapply_styles()
