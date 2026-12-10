@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ## [Non publié]
 
+### Corrigé
+
+- Pièce de bois créée contre une face à arête biaise (pièce dessinée non rectangulaire) : le repère de la face, calé sur son rectangle englobant en biais, est redressé sur les axes de la pièce qui la porte. La pièce se dresse contre la face le long de l'arête la plus proche du clic, au lieu de partir à plat, en biais et hors de la face, réduite à 0,1 mm.
+- Taille initiale d'une nouvelle pièce : une pièce déjà chevauchée au départ (montant au même endroit) n'empêche plus l'arrêt à la planche suivante ; la longueur s'arrête à l'intersection au lieu de garder sa valeur par défaut. Pour une pièce posée perpendiculairement à une face, seule la longueur est limitée : la largeur reste la longueur du chant suivi.
+
 ### Modifié
 
 - Mineurs de `docs/corrections-mineures.md` (revue de la PR #303) : e11 `guide_container` ne traverse plus qu'un Std Part propre à l'ensemble (un `App::Part` de l'utilisateur reste opaque pour l'aimant) ; p7 l'avertissement de matière manquante d'un assemblage n'est plus répété à chaque recalcul (une fois par pourcentage, mémoire vidée à la fermeture du dernier document) ; c3 une famille de profil inconnue relue d'un fichier est signalée dans la vue rapport avant d'être remplacée par un chanfrein ; c4 demi-rond documenté (quart de rond B = A, une arête à la fois, spécification) et testé ; M5 tenté puis annulé (une pièce sortie de l'ensemble n'était plus reconnue dans les liaisons de ses voisines : suppression et retrait d'ensemble cassés), il reste dans `docs/corrections-mineures.md` ; e12 docstring de `end_furniture_drag` corrigée (« Déverrouiller et appliquer » n'existe que dans le panneau). m8 reste : ticket FreeCAD introuvable.

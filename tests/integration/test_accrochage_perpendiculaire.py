@@ -604,3 +604,41 @@ def test_erreur_de_programmation_pas_avalee(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(local_face, "_in_plane", broken)
     with pytest.raises(TypeError):
         local_face.oblique_edge_target(target, face, Vec3(50, 50, 0))
+
+
+# Étagère d'angle (fichier de jv, 2026-12-04) : face à 7 côtés dont une arête biaise ; son
+# rectangle englobant le plus serré est à 45° des axes de la pièce.
+SHELF = [
+    (-2100, 0),
+    (-1000, 0),
+    (0, -1000),
+    (0, -1150),
+    (-350, -1150),
+    (-1145, -350),
+    (-2100, -270),
+]
+
+
+@pytest.mark.parametrize(
+    "click", [(-2080, -250), (-2090, -150), (-1950, -200), (-2080, -20), (-1900, -150)]
+)
+def test_face_a_arete_biaise_piece_perpendiculaire(
+    document: Any, click: tuple[float, float]
+) -> None:
+    """Le repère en biais de la face est redressé sur les axes de la pièce : la nouvelle pièce
+    se dresse contre la face (longueur verticale), sans déborder, au lieu de partir à plat."""
+    owner = prism(document, SHELF)
+    start = check_no_overflow(document, owner, click)
+    assert start is not None
+    assert start.width >= 100
+    assert start.thickness == pytest.approx(50)
+    length_axis = [row[0] for row in start.orientation.rotation()]
+    assert abs(length_axis[2]) == pytest.approx(1.0)  # longueur selon la normale : dressée
+
+
+def test_clic_pres_du_bord_gauche_suit_ce_bord(document: Any) -> None:
+    """Clic près du bord gauche x = -2100 (270 mm) de l'étagère : la pièce le suit."""
+    owner = prism(document, SHELF)
+    start = check_no_overflow(document, owner, (-2080, -250))
+    assert start is not None
+    assert start.width == pytest.approx(270, abs=1e-3)
