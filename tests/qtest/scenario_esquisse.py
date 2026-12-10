@@ -202,6 +202,7 @@ class Esquisse(Etapes):
         self.assertIsNone(usinage.Sketch)
         cliquer(bouton_annuler())
         self.assertNotEqual(usinage.Sketch, None)
+        controler_le_document(self, self.doc)
 
     def test_9_esquisse_supprimee_avertit_sans_erreur(self) -> None:
         usinage = self.usinages()[0]

@@ -159,8 +159,9 @@ class Empreinte(Etapes):
         creee = self.empreintes()[-1]
         self.assertTrue(attendre(lambda: len(creee.ThroughParts) == 2))
         self.assertEqual({p.Name for p in creee.ThroughParts}, {self.droit.Name, self.gauche.Name})
-        cliquer(enfant(form, "through_0"))  # retire la première pastille
-        self.assertEqual(len(creee.ThroughParts), 1)
+        # retire la pastille du montant gauche (déjà empreint au test 2) : reste le droit
+        cliquer(enfant(form, "through_1"))
+        self.assertEqual([p.Name for p in creee.ThroughParts], [self.droit.Name])
         cliquer(bouton_ok())
         self.assertFalse(panneau_ouvert())
         self.assertGreater(self.enlevee(), enlevee)
