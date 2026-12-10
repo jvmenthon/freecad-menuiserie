@@ -6,7 +6,8 @@ FreeCAD 26.3 désactive l'unité de texture 0 de toute la forme dès qu'une de s
 survolée ou sélectionnée : une texture posée sur cette unité disparaissait et la pièce devenait
 unie. La vue 3D est rendue (softpipe en CI) puis mesurée : sur le parement d'une pièce texturée
 de rayures noires et blanches, l'écart de luminosité reste grand dans chaque état ; une pièce
-unie n'a aucun écart.
+unie n'a aucun écart. Les seuils valent pour le rendu de softpipe (Mesa logiciel, comme en CI) :
+ne pas lancer ce scénario avec un autre pilote.
 
     SCENARIO=tests.qtest.scenario_textures_selection RAPPORT_QTEST=rapport.txt \\
         xvfb-run -a freecad tests/qtest/lanceur.py
@@ -26,6 +27,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
+from tests.gui.noeuds_texture import commutateur
 from tests.gui.temporaire import dossier_temporaire
 from tests.qtest.aides import (
     DOSSIER_DES_CAPTURES,
@@ -231,14 +233,7 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
     def test_mesure_d_une_piece_unie(self) -> None:
         """Témoin de la mesure : sans texture, le parement est uni."""
         vobj = self.piece.ViewObject
-        switch = next(
-            (
-                vobj.RootNode.getChild(rang)
-                for rang in range(vobj.RootNode.getNumChildren())
-                if vobj.RootNode.getChild(rang).getName().getString() == "MenuiserieTexture"
-            ),
-            None,
-        )
+        switch = commutateur(vobj)
         if switch is None:
             self.fail("switch MenuiserieTexture absent")
         visible = switch.whichChild.getValue()

@@ -66,7 +66,8 @@ _DEFAULT_UNIT: Final = 0
 # (unité 1), texture, retour à l'unité 0. La projection de l'unité 0 est indispensable : quand
 # Coin calcule les primitives d'une face (pick de la souris, transparence triée), il lit la
 # fonction de coordonnées de l'unité 0 dès qu'une unité utilise une fonction, et plante si
-# l'unité 0 n'en a pas (Coin 4.0, SoTextureCoordinateBundle::get).
+# l'unité 0 n'en a pas (Coin 4.0, SoTextureCoordinateBundle::get). Rangs exportés pour les
+# vérifications d'interface qui lisent le graphe de scène.
 PLANE_INDEX: Final = 0
 UNIT_INDEX: Final = 1
 TEXTURE_INDEX: Final = 3
@@ -271,8 +272,10 @@ def _texture_unit(unit: int) -> SoNode:
 
 
 class TextureSwitch:
-    """Nœuds de texture d'une pièce : ``SoSwitch`` → ``SoGroup`` → (projection, unité 1,
-    projection, texture, unité 0) ; le même nœud de projection sert aux deux unités.
+    """Nœuds de texture d'une pièce, texture sur l'unité 1 (ADR 0086).
+
+    ``SoSwitch`` → ``SoGroup`` → (projection, unité 1, projection, texture, unité 0) ; le même
+    nœud de projection sert aux deux unités.
 
     Le groupe ne sauvegarde pas l'état de Coin : l'unité 0 est rétablie à la fin pour que les
     nœuds de texture de FreeCAD placés après (apparence native) restent sur leur unité."""

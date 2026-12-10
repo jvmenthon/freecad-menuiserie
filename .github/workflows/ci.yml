@@ -138,13 +138,13 @@ jobs:
             module="tests.qtest.$(basename "$fichier" .py)"
             echo "=== $module" >> "$journal"
             rm -f "$RAPPORT_QTEST" "$PILE_EN_CAS_DE_PLANTAGE"
-            if [ "$module" = tests.qtest.scenario_queue_aronde ] \
-              || [ "$module" = tests.qtest.scenario_textures_selection ]; then
-              export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest"
-            else
-              export GALLIUM_DRIVER=llvmpipe
-              unset CAPTURES_QTEST
-            fi
+            case "$module" in
+              tests.qtest.scenario_queue_aronde | tests.qtest.scenario_textures_selection)
+                export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest" ;;
+              *)
+                export GALLIUM_DRIVER=llvmpipe
+                unset CAPTURES_QTEST ;;
+            esac
             SCENARIO="$module" timeout --kill-after=10 600 \
               xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/qtest/lanceur.py \
               >> "$journal" 2>&1 || { echo "ÉCHEC de $module (statut $?)" >> "$journal"; statut=1; }

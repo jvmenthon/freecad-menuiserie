@@ -12,8 +12,8 @@ sélection ». Sous FreeCAD 26.3, survoler ou sélectionner une face d'une pièc
 toute la pièce unie (blanc de base du modèle `MODULATE`, ADR 0004).
 
 Cause, lue dans les sources de FreeCAD 26.3 (`src/Mod/Part/Gui/SoBrepFaceSet.cpp`, commit amont
-b03d929 « PartGui: remap per-part face colors in Coin », toujours présent sur `main` le
-2026-12-10) : `overrideMaterialBinding` prend désormais le relais dès qu'une face est survolée ou
+b03d929 « PartGui: remap per-part face colors in Coin », présent sur `main` à la date de
+rédaction) : `overrideMaterialBinding` prend désormais le relais dès qu'une face est survolée ou
 sélectionnée (`ctx->isHighlighted()` ou sélection non vide) et appelle
 `SoTextureEnabledElement::set(state, this, false)` pour toute la forme. Sous FreeCAD 1.1, ce
 chemin n'était pris qu'avec de la transparence ou des couleurs par face, et le survol d'une face
@@ -43,9 +43,10 @@ La projection reste aussi sur l'unité 0 à cause d'un défaut de Coin 4.0
 (`generatePrimitives` : pick de la souris, rendu trié de la transparence, pièce en édition), il
 lit la fonction de coordonnées de l'unité 0 dès qu'une unité active utilise une fonction ; sans
 fonction sur l'unité 0, appel d'un pointeur nul et plantage de FreeCAD (constaté en CI à
-l'ouverture du panneau d'une pièce, pile `SoIndexedFaceSet::generatePrimitives`). Le `SoSwitch` et le `SoGroup` ne sauvegardent pas l'état de Coin :
-l'unité 0 est rétablie pour que les nœuds de texture placés après par FreeCAD (apparence native)
-restent sur leur unité.
+l'ouverture du panneau d'une pièce, pile `SoIndexedFaceSet::generatePrimitives`).
+
+Le `SoSwitch` et le `SoGroup` ne sauvegardent pas l'état de Coin : l'unité 0 est rétablie pour
+que les nœuds de texture placés après par FreeCAD (apparence native) restent sur leur unité.
 
 ## Conséquences
 
@@ -58,8 +59,9 @@ restent sur leur unité.
 - Vérifié par un rendu réel : scénario QTest `scenario_textures_selection` (softpipe en CI), qui
   mesure l'écart de luminosité d'une texture rayée sans sélection, face survolée, face
   sélectionnée, pièce sélectionnée, pièce en édition et pièce transparente, avec un témoin uni,
-  et clique (pick) sur la pièce texturée. Le rendu mesuré est celui de softpipe (Mesa logiciel) :
-  sur une carte graphique réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est vérifiée par
-  `tests/gui/verifier_atelier.py` (unités 1 puis 0).
+  et clique (pick) sur la pièce texturée. Le rendu mesuré est celui de softpipe (Mesa
+  logiciel) : sur une carte graphique réelle, l'aspect est à confirmer à la main dans FreeCAD
+  26.3. La structure du switch est vérifiée par `tests/gui/verifier_atelier.py` (unités 1 puis
+  0, projection sur les deux).
 - Si FreeCAD corrige `SoBrepFaceSet`, l'unité 1 reste valable ; revenir à l'unité 0 n'apporterait
   rien.

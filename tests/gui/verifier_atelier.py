@@ -28,6 +28,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from tests.gui.noeuds_texture import commutateur
 from tests.gui.temporaire import dossier_temporaire, nettoyer
 from tests.gui.verifications_alignement import VERIFICATIONS_ALIGNEMENT
 from tests.gui.verifications_apercu import VERIFICATIONS_APERCU
@@ -396,16 +397,6 @@ def ecrire_image(
     chemin.parent.mkdir(parents=True, exist_ok=True)
     if not image.save(str(chemin), format_):
         raise OSError(f"image non écrite : {chemin}")
-
-
-def commutateur(vobj: Any) -> Any:
-    """Le ``SoSwitch`` « MenuiserieTexture » de ``vobj.RootNode``, ou ``None``."""
-    racine = vobj.RootNode
-    for index in range(racine.getNumChildren()):
-        enfant = racine.getChild(index)
-        if enfant.getName().getString() == "MenuiserieTexture":
-            return enfant
-    return None
 
 
 def proches(obtenu: tuple[float, ...], attendu: tuple[float, ...]) -> bool:
