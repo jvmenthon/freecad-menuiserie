@@ -266,7 +266,7 @@ class ShapeEditor:
             if isinstance(description, Drilling | Cutout):
                 shape_bounds(description)  # section de la forme : cotes hors bornes refusées ici
             self._apply(values)
-        except ValueError as error:  # MachiningError en est une
+        except (ValueError, ArithmeticError) as error:  # MachiningError est une ValueError
             self.message = self._explain(error)
             self.changed()
             return False

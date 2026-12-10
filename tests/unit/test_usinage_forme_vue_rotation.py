@@ -16,22 +16,10 @@ from freecad.menuiserie.core.machining._shape_rotation import (
     grab_offset,
     normalized,
 )
+from tests.unit.aides_vue_forme import Dessus
 
 SIZE = PartSize(600.0, 400.0, 18.0)
 CENTRE = (220.0, 250.0)
-
-
-class Dessus:
-    """Vue de dessus simulée : 1 pixel par mm, origine au coin (0, 0) de la face."""
-
-    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
-        return at
-
-    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
-        return pixel
-
-    def mm(self, pixels: float) -> float:
-        return pixels
 
 
 def lumiere(**values: Any) -> dict[str, Any]:

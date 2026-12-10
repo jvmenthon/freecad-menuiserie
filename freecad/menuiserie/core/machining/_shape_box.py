@@ -60,10 +60,12 @@ class ShapeBox:
     span: Point2 = (0.0, 0.0)
     rotation: float | None = None
     radius: float = 0.0
+    spreads: tuple[bool, bool] = (False, False)
 
     def spread(self, axis: int) -> bool:
-        """Vrai si la série est répartie entre deux marges sur ``axis``."""
-        return self.span[axis] > 0
+        """Vrai si la série est répartie entre deux marges sur ``axis`` (même si ses marges se
+        croisent : la glisser les corrige)."""
+        return self.spreads[axis]
 
     def point(self, axis: int, at_end: bool) -> float:
         """Point de pose du dernier élément sur ``axis`` si ``at_end``, du premier sinon."""
@@ -125,6 +127,7 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
         (span[0], span[1]),
         rotation,
         radius,
+        (placed[0] is not None, placed[1] is not None),
     )
 
 

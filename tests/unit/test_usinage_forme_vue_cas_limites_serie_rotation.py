@@ -93,13 +93,14 @@ def test_marge_d_un_seul_cote_devient_explicite_aux_deux() -> None:
 
 def test_marges_qui_se_croisent_ne_cassent_pas_le_glisser() -> None:
     values = serie_u(MarginStartU=500.0, MarginEndU=500.0)
-    edit, _written = editeur(values)
+    edit, written = editeur(values)
     box = edit.box()
-    assert box is not None and not box.spread(0)  # écart négatif : pas de série répartie
+    assert box is not None and box.spread(0) and box.span[0] < 0  # se placer par les marges
     vue = Dessus()
     assert edit.press(vue, box.centre)
     assert edit.move(vue, (box.centre[0] + 5.0, box.centre[1]))
     assert edit.release()
+    assert written and written[-1]["UOffset"] == values["UOffset"]  # la cote ancrée ne sert pas
 
 
 @pytest.mark.parametrize("reference", ["center", "end"])
