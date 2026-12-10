@@ -17,15 +17,19 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.features.freecad_types import HIDDEN, DocumentObject, StatelessProxy
+from freecad.menuiserie.features.freecad_types import (
+    HIDDEN,
+    Document,
+    DocumentObject,
+    StatelessProxy,
+)
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.part_appearance import (
     FALLBACK_DIFFUSE,
     MATERIAL_COLOR,
@@ -85,8 +89,7 @@ class PanelEditing(StatelessProxy):
 
     def unsetEdit(self, vobj: ViewObject, mode: int) -> bool | None:
         """Fin du mode 0 : le panneau est fermé."""
-        del vobj
-        return end_panel_edit(mode)
+        return end_panel_edit(mode, _document_of(vobj))
 
     def doubleClicked(self, vobj: ViewObject) -> bool:
         """Double-clic : mode d'édition 0 ; refusé si un panneau de tâche est déjà ouvert."""
@@ -178,14 +181,24 @@ def _repeat_of_copy(obj: DocumentObject) -> DocumentObject | None:
     return blank.Repeat if is_copy(blank) else None
 
 
-def end_panel_edit(mode: int) -> bool | None:
+def _document_of(vobj: ViewObject) -> Document | None:
+    """Document de l'objet de ``vobj`` (``None`` s'il est déjà détruit)."""
+    try:
+        return vobj.Object.Document
+    except (AttributeError, ReferenceError, RuntimeError):
+        return None
+
+
+def end_panel_edit(mode: int, doc: Document | None) -> bool | None:
     """Fin du mode d'édition 0 (``unsetEdit``) : le panneau de la pièce est fermé ; les autres
     modes restent à FreeCAD (``None``)."""
     if mode != 0:
         return None
+    if doc is None:
+        return True  # objet détruit : le panneau est parti avec son document (ADR 0082)
     from freecad.menuiserie.gui.task_panels.base import finish_editing
 
-    finish_editing()
+    finish_editing(doc)
     return True
 
 
@@ -193,7 +206,7 @@ def edit_by_double_click(vobj: ViewObject) -> bool:
     """Double-clic : mode d'édition 0 de ``vobj``. Refusé si un panneau de tâche est ouvert :
     ``setEdit`` quitterait d'abord l'édition en cours, fermant son panneau sans « OK » ni
     « Annuler »."""
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open(_document_of(vobj)):
         return False
     return bool(vobj.Document.setEdit(vobj.Object, 0))
 

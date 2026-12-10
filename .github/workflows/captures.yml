@@ -41,7 +41,7 @@ jobs:
         with:
           environment-name: freecad
           create-args: >-
-            freecad=1.1.*
+            freecad=26.3.*
           condarc: |
             channels:
               - conda-forge
@@ -59,6 +59,9 @@ jobs:
           export FREECAD_USER_HOME="$RUNNER_TEMP/freecad-home"
           mkdir -p "$FREECAD_USER_HOME/Mod"
           ln -s "$GITHUB_WORKSPACE" "$FREECAD_USER_HOME/Mod/Menuiserie"
+          # Zone de notifications coupée, comme dans ci.yml : sous 26.3, l'erreur d'initialisation
+          # de l'AddonManager (defusedxml absent) ouvre une bulle qui bloque FreeCAD.
+          freecadcmd "$GITHUB_WORKSPACE/tests/gui/couper_notifications.py"
           export CAPTURES="$RUNNER_TEMP/captures"
           journal="$RUNNER_TEMP/freecad-captures.log"
           timeout 300 xvfb-run -a -s "-screen 0 1600x1000x24" \
@@ -164,7 +167,7 @@ jobs:
           corps="$RUNNER_TEMP/commentaire.md"
           {
             echo "<!-- captures-interface -->"
-            echo "## Captures de l'interface (FreeCAD 1.1, commit ${SHA:0:7})"
+            echo "## Captures de l'interface (FreeCAD 26.3, commit ${SHA:0:7})"
             echo
             echo "![Fenêtre de FreeCAD avec l'atelier]($base/fenetre.png?raw=true)"
             echo

@@ -32,6 +32,7 @@ from freecad.menuiserie.core.task_switch import (
     resolve,
 )
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.display_layers import object_alive
 from freecad.menuiserie.gui.task_panels import active
@@ -65,9 +66,9 @@ def switch_to(
 ) -> None:
     """Ouvre le panneau de ``obj`` (par ``open_panel``) en réglant d'abord la tâche en cours ;
     ``choose`` demande quoi faire (appliquer, annuler, poursuivre) s'il y a des modifications."""
-    panel = active.current()
+    panel = active.current(task_control.panel_key())
     action = plan(
-        task_open=bool(Gui.Control.activeDialog()),
+        task_open=bool(task_control.dialog_open()),
         ours=panel is not None,
         creating=panel is not None and panel.creating,
         changed=panel is not None and panel.has_changes(),
@@ -109,5 +110,5 @@ def _open_later(obj: Any, open_panel: Callable[[Any], bool]) -> None:
 def _open(obj: Any, open_panel: Callable[[Any], bool]) -> None:
     if not object_alive(obj):
         return  # supprimé avec la tâche abandonnée (création)
-    if not open_panel(obj) and Gui.Control.activeDialog():
+    if not open_panel(obj) and task_control.dialog_open():
         Gui.getMainWindow().statusBar().showMessage(translated(BUSY), _STATUS_MS)

@@ -22,6 +22,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject, placement_
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.snap_geometry import to_vec3
 from freecad.menuiserie.features.solids import rigid_transform
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.drag.rings import build_rings
 from freecad.menuiserie.gui.drag.view import Point
 
@@ -118,7 +119,7 @@ class Turn:
 def open_transaction(part: DocumentObject, name: str) -> bool:
     """Ouvre la transaction ``name`` si aucune n'est en cours (celle du panneau, sinon) ; vrai si
     c'est le geste qui l'a ouverte."""
-    own = App.getActiveTransaction() is None
+    own = task_control.booked_transaction(part.Document) is None
     if own:
         part.Document.openTransaction(translated(name))
     return own

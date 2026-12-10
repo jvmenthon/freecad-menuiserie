@@ -21,6 +21,7 @@ from freecad.menuiserie.features.edge_profile import is_edge_profile
 from freecad.menuiserie.features.edge_profile_native import part_refusal
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.pick_edge import part_of, selected_picks
 from freecad.menuiserie.gui.task_panels.edge_finish import (
@@ -72,7 +73,7 @@ class EdgeFinishCommand:
     def IsActive(self) -> bool:
         """Active avec un document et sans panneau ouvert : sans sélection, le panneau demande de
         désigner la pièce, la face ou l'arête."""
-        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+        return App.ActiveDocument is not None and not task_control.dialog_open()
 
     def Activated(self) -> None:
         """Profil sélectionné : sa modification ; sinon le panneau, avec les pièces, faces et

@@ -21,7 +21,6 @@ from functools import partial
 from typing import Final
 
 import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -33,6 +32,7 @@ from freecad.menuiserie.features.edge_profile_native import part_refusal
 from freecad.menuiserie.features.edge_settings import record_profile_used
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.display_io import later
 from freecad.menuiserie.gui.edge_highlight import EdgeHighlight, Entry
 from freecad.menuiserie.gui.pick_edge import EdgePicker, Pick
@@ -94,7 +94,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         watcher = (
             PiecesDeletionWatcher(document.Name, self._is_listed, self._piece_deleted)
             if profile is None
-            else DeletionWatcher(profile, Gui.Control.closeDialog)
+            else DeletionWatcher(profile, partial(task_control.close_dialog, document))
         )
         super().__init__(document, creating=profile is None, watcher=watcher)
         self.profile = profile  # profil modifié (double-clic), ``None`` en création
@@ -266,7 +266,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             return
         self.rebuild()
         if not self.pieces.parts():
-            Gui.Control.closeDialog()
+            task_control.close_dialog(self.doc)
 
     def rebuild(self, *_changed: object) -> None:
         """Profils créés, modifiés ou retirés d'après les champs et les cartes ; un refus

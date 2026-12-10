@@ -48,7 +48,7 @@ from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat import repeats_of
 from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
-from freecad.menuiserie.gui import dissociate_confirm
+from freecad.menuiserie.gui import dissociate_confirm, task_control
 from freecad.menuiserie.gui.commands.base import refusable_transaction, report_refusal
 from freecad.menuiserie.gui.commands.furniture import refresh_tree, show_notices
 from freecad.menuiserie.gui.structure_dnd import DropTree
@@ -77,7 +77,7 @@ def current_facts() -> MoveFacts | None:
     doc = App.ActiveDocument
     if doc is None:
         return None
-    return replace(facts_of(doc), busy=bool(Gui.Control.activeDialog()))
+    return replace(facts_of(doc), busy=bool(task_control.dialog_open()))
 
 
 def decision_text(decision: Decision) -> str:

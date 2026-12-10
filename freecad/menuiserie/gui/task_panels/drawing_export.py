@@ -17,7 +17,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -40,7 +39,7 @@ from freecad.menuiserie.features.drawing_export import (
 from freecad.menuiserie.features.drawing_parts import blanks_of
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated
-from freecad.menuiserie.gui import existing_file
+from freecad.menuiserie.gui import existing_file, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.commands.cutlist import show_status
 from freecad.menuiserie.gui.drawing_hlr import HlrWait
@@ -238,7 +237,7 @@ class ExportPdfTaskPanel(PartDrawingsTaskPanel):
             report_refusal(str(error))
             return False
         self.detach()
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         values = {"path": escaped_text(str(self.written))}
         show_status(counted(len(found), _DONE_ONE, _DONE, values))
         if wants_open:

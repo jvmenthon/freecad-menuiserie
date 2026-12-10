@@ -50,6 +50,7 @@ from freecad.menuiserie.features.joint_repair_text import (
     ACCEPT_TRANSACTION,
     REPAIR_TRANSACTION,
 )
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     TransactionTaskPanel,
@@ -205,9 +206,8 @@ class RepairTaskPanel(TransactionTaskPanel):
         puis rouverte, vide ; sans effet si rien n'a été écrit ou une fois le panneau fermé."""
         if self.closed or not self._dirty:
             return
-        close_transaction(self._transaction, abort=True)
-        self.doc.openTransaction(translated(REPAIR_TRANSACTION))
-        self._transaction = App.getActiveTransaction()
+        close_transaction(self._transaction, abort=True, doc=self.doc)
+        self._transaction = task_control.open_transaction(self.doc, translated(REPAIR_TRANSACTION))
         self._dirty = False
         self.reapply_styles()
 
@@ -349,9 +349,10 @@ class RepairTaskPanel(TransactionTaskPanel):
         if self.closed:
             return
         try:
-            close_transaction(self._transaction, abort=True)
-            self.doc.openTransaction(translated(ACCEPT_TRANSACTION))
-            self._transaction = App.getActiveTransaction()
+            close_transaction(self._transaction, abort=True, doc=self.doc)
+            self._transaction = task_control.open_transaction(
+                self.doc, translated(ACCEPT_TRANSACTION)
+            )
             accept_drawing(self._parts, transaction_open=True)
             self._dirty = False
             self._outcome = None
@@ -373,7 +374,7 @@ def _copies_label(number: int, text: str) -> Widget:
 def _cancel(panel: RepairTaskPanel) -> None:
     """« Annuler » du panneau ``panel`` s'il est encore affiché (``closeDialog`` seul ne solderait
     pas sa transaction)."""
-    if not panel.closed and Gui.Control.activeDialog():
+    if not panel.closed and task_control.dialog_open(panel.doc):
         panel.reject()
 
 
@@ -381,7 +382,7 @@ def open_panel(parts: Sequence[DocumentObject], on_refused: RefusedCallback | No
     """Ouvre le panneau sur ``parts`` dans la transaction « Réparer les assemblages » ; faux (et
     rien d'ouvert) si un autre panneau est affiché ou si rien n'est à réparer. Une exception
     abandonne la transaction avant d'être propagée."""
-    if Gui.Control.activeDialog() or not parts:
+    if not parts or task_control.dialog_open(parts[0].Document):
         return False
     plan = plan_repair(parts)
     if not plan.groups:
@@ -389,5 +390,5 @@ def open_panel(parts: Sequence[DocumentObject], on_refused: RefusedCallback | No
     doc = parts[0].Document
     factory = partial(RepairTaskPanel, doc, list(parts), plan, on_refused)
     doc.openTransaction(translated(REPAIR_TRANSACTION))
-    base.show_panel(factory)
+    base.show_panel(factory, doc=doc)
     return True

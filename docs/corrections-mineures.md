@@ -253,5 +253,4 @@ de répétitions m5) sont corrigés.
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
-| T17 | mineur | `.github/workflows/ci.yml` (job `integration`) | Intégration seulement sur FreeCAD 1.1 : une rupture d'API d'une version plus récente ne serait vue qu'à sa sortie. La dernière version de conda-forge est une version de développement hebdomadaire (2026.09.16) qui plante en cours de suite : la ligne « latest » a été retirée. | Ajouter `"1.2"` à la matrice dès la publication de FreeCAD 1.2 sur conda-forge. |
 | S7b | mineur | `.github/securite/*/requirements.txt` | Dépendances transitives de bandit et semgrep non épinglées par empreinte. | `pip-compile --generate-hashes` puis `--require-hashes` (exige le réseau). |

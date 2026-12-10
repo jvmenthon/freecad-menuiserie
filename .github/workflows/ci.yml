@@ -48,10 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Version minimale prise en charge (ADR 0023). Ajouter ici la prochaine version stable
-        # (1.2) dès sa publication sur conda-forge : la dernière version de conda-forge est
-        # aujourd'hui une version de développement hebdomadaire, qui plante en cours de suite.
-        freecad: ["1.1"]
+        # 26.3 : version minimale prise en charge (ADR 0084).
+        freecad: ["26.3"]
     defaults:
       run:
         shell: bash -el {0}

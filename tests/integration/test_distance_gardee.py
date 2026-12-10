@@ -246,8 +246,9 @@ def test_reouverture(bureau: Bureau, rouvrir: Any) -> None:
 
 
 SANS_ATELIER = """
-import importlib.util, json, sys
+# FreeCAD d'abord : depuis 26.3, l'import de FreeCAD retire de __main__ les modules déjà importés.
 import FreeCAD
+import importlib.util, json, sys
 found = importlib.util.find_spec("freecad.menuiserie") is not None
 doc = FreeCAD.openDocument(sys.argv[1])
 distance = doc.getObject("Distance")

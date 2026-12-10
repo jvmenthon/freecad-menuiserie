@@ -5,8 +5,8 @@ parallèle, puis reviewer). Commentaires de revue **en français**.
 
 ## Le projet
 
-Atelier (workbench) FreeCAD de menuiserie paramétrique, licence LGPL, **FreeCAD ≥ 1.1**
-(ADR 0023). Python 3, Qt par la couche `PySide` de FreeCAD. Règles détaillées :
+Atelier (workbench) FreeCAD de menuiserie paramétrique, licence LGPL, **FreeCAD ≥ 26.3**
+(ADR 0084). Python 3, Qt par la couche `PySide` de FreeCAD. Règles détaillées :
 `CONTRIBUTING.md` ; décisions d'architecture : `docs/adr/` (toute décision structurante
 passe par un nouvel ADR). Docs, messages utilisateur et commits en français, identifiants en anglais.
 
