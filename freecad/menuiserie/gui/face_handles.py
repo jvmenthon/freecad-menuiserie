@@ -20,13 +20,13 @@ import traceback
 from typing import Any
 
 import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.machining import PartSize, face_frame, ray_plane_hit
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.camera import document_view
 from freecad.menuiserie.gui.drag.drawing import Drawing
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.drag.view import ViewPort
@@ -111,10 +111,10 @@ class FaceHandles:
         """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui
         n'est pas forcément le document actif) ; ``None`` sans vue."""
         try:
-            gui_document = Gui.getDocument(self._host.Document.Name)
-        except (AttributeError, ReferenceError, RuntimeError, NameError):
+            name = self._host.Document.Name
+        except (AttributeError, ReferenceError, RuntimeError):  # pièce supprimée
             return None
-        return None if gui_document is None else getattr(gui_document, "ActiveView", None)
+        return document_view(name)
 
     def shown(self) -> bool:
         """Vrai si les poignées sont posées dans la vue 3D de la pièce."""

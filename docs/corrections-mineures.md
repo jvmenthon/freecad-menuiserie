@@ -254,3 +254,14 @@ de répétitions m5) sont corrigés.
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | S7b | mineur | `.github/securite/*/requirements.txt` | Dépendances transitives de bandit et semgrep non épinglées par empreinte. | `pip-compile --generate-hashes` puis `--require-hashes` (exige le réseau). |
+
+## Forme d'usinage modifiable dans la vue 3D (PR #300, maquette D), 2026-12-10
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| fv1 | mineur | `gui/task_panels/machining_shape.py` | `explain` importé de `task_panels/contour` (couplage entre panneaux) ; `make_shape_tool` reçoit des tuples (`hooks`, `place`) ; alias `Values` redéfini. | `explain` dans un module partagé ; paramètres nommés ; alias exporté par `core.machining`. |
+| fv2 | mineur | `core/machining/_shape_editor.py` (`type_value`, `from_center`) | Valeur négative ou non finie ignorée sans message ; `from_center` modifiable hors de `set_from_center`. | Message « Valeur refusée » ; propriété en lecture seule. |
+| fv3 | mineur | `gui/task_panels/machining.py` | Caméra tournée deux fois à l'ouverture (`__init__` puis premier `on_values`) ; un geste redessine les poignées deux fois (`reset` puis `propose`). | Un seul appel ; une seule notification par geste. |
+| fv4 | mineur | `gui/face_handles.py` | Étapes de `FaceHandles` en `NotImplementedError` plutôt qu'en `abc.abstractmethod`. | `ABC` + `@abstractmethod`. |
+| fv5 | mineur | `core/machining/_shape_editor.py`, `gui/task_panels/edge_finish.py` | 398 lignes (limite 400) ; `edge_finish.py` à 418 sur main, mis dans la liste héritée. | Sortir `layout`/`_references` ; scinder `edge_finish.py`. |
+| fv6 | mineur | `gui/task_panels/machining_shape.py` | Infobulle de « Coter depuis le centre » chargée (cotation, poignées, saisie). | Garder la cotation ; mettre les gestes dans l'aide du panneau. |

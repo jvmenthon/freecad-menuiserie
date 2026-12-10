@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+from collections.abc import Callable
 from typing import Any, Final
 
 import FreeCAD as App
@@ -46,7 +47,6 @@ OTHER_COLOR: Final = (0.48, 0.54, 0.63)  # autres cotes : grises
 LINE_WIDTH: Final = 1.6
 BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
-Event = Any
 _MOUSE: Final = (
     QtCore.QEvent.MouseButtonPress,
     QtCore.QEvent.MouseMove,
@@ -109,7 +109,7 @@ class _ValueField(QtGui.QLineEdit):  # type: ignore[misc]
     """Champ de saisie d'une cote, posé dans la vue 3D : Entrée applique, Échap ou la perte du
     focus ferme sans rien changer."""
 
-    def __init__(self, parent: QtGui.QWidget, apply: Any) -> None:
+    def __init__(self, parent: QtGui.QWidget, apply: Callable[[str], None]) -> None:
         super().__init__(parent)
         self.setObjectName("shapeDimensionField")
         self.setFixedWidth(96)
