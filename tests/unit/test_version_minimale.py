@@ -23,7 +23,9 @@ def test_captures_create_args_sans_commentaire() -> None:
     """Dans le scalaire replié ``>-``, un ``#`` n'est pas un commentaire : micromamba le lirait
     comme une dépendance (« Error parsing MatchSpec »)."""
     texte = (RACINE / ".github/workflows/captures.yml").read_text(encoding="utf-8")
-    bloc = re.search(r"create-args:\s*>-\n((?:\s+.*\n)+?)\s*condarc:", texte)
-    assert bloc is not None
-    assert "#" not in bloc.group(1)
-    assert "freecad=26.3.*" in bloc.group(1)
+    _avant, separateur, suite = texte.partition("create-args: >-\n")
+    assert separateur
+    bloc, separateur, _apres = suite.partition("condarc:")
+    assert separateur
+    assert "#" not in bloc
+    assert "freecad=26.3.*" in bloc
