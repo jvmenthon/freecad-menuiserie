@@ -176,6 +176,7 @@ from freecad.menuiserie.core.machining._series import (
     Spacing,
     series_points,
 )
+from freecad.menuiserie.core.machining._shape_editor import DimKey, ShapeEditor, ShapeLayout
 from freecad.menuiserie.core.machining._shapes import (
     MAX_ANGLE_DEG,
     MAX_POINTS,
@@ -288,6 +289,7 @@ __all__ = [
     "CutoutFamily",
     "DatumKind",
     "Description",
+    "DimKey",
     "Dimension",
     "Drilling",
     "Face",
@@ -313,7 +315,9 @@ __all__ = [
     "SeriesDirection",
     "SeriesKind",
     "ShapeAnchor",
+    "ShapeEditor",
     "ShapeKind",
+    "ShapeLayout",
     "ShapeParams",
     "ShapeStrategy",
     "SketchCut",

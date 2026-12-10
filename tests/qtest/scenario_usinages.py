@@ -19,12 +19,16 @@ from typing import Any, ClassVar
 
 import FreeCADGui as Gui
 
+from freecad.menuiserie.core.machining import DimKey
+from freecad.menuiserie.gui import task_control
+from freecad.menuiserie.gui.task_panels import active
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
     attendre,
     bouton_annuler,
     bouton_ok,
+    capturer,
     choisir,
     cliquer,
     enfant,
@@ -47,6 +51,19 @@ TYPE_PIECE_USINEE = "Menuiserie::MachinedPart"
 LUMIERE, ENCOCHE, BORD, RAINURE, COIN = range(5)  # rangs de la liste « Type » de Découper
 TROU, LAME, FRAISE = range(3)  # rangs de la liste « Type » de Percer
 COTES = (600.0, 400.0, 18.0)
+
+
+class Dessus:
+    """Vue de dessus simulée du parement : 1 pixel par mm, origine au coin (0, 0)."""
+
+    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
+        return at
+
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return pixel
+
+    def mm(self, pixels: float) -> float:
+        return pixels
 
 
 def setUpModule() -> None:
@@ -280,6 +297,38 @@ class Usinages(Etapes):
         self.assertIn("perdue", legende.text())
         cliquer(enfant(form, "unref_U"))  # ✕ : la cote reprend sa valeur saisie
         cliquer(bouton_annuler())
+        controler_le_document(self, self.doc)
+
+    def test_14_forme_modifiee_dans_la_vue(self) -> None:
+        """Maquette D (jv, 2026-12-10) : poignée du centre aimantée au milieu de la pièce,
+        poignée d'un côté, cote tapée, case « Coter depuis le centre »."""
+        form = self.ouvrir(DECOUPER)
+        case = enfant(form, "fromCenter")
+        self.assertTrue(case.isChecked(), "cotes depuis le centre par défaut")
+        panneau: Any = active.current(task_control.panel_key(self.doc))
+        outil = panneau._shape  # pylint: disable=protected-access
+        self.assertTrue(outil.handles.shown(), "poignées de la forme posées dans la vue")
+        capturer("panneau-decouper-forme")
+        editeur, vue, usinage = outil.editor, Dessus(), self.usinages()[-1]
+        self.assertTrue(editeur.press(vue, (300.0, 200.0)))  # poignée du centre
+        self.assertTrue(editeur.move(vue, (250.4, 180.6)))  # au millimètre
+        self.assertEqual(editeur.box().centre, (250.0, 181.0))
+        self.assertAlmostEqual(usinage.UOffset.Value, editeur.values["UOffset"])
+        self.assertTrue(editeur.move(vue, (305.0, 194.0)))  # aimanté au milieu de la pièce
+        self.assertTrue(editeur.release())
+        self.assertEqual(editeur.box().centre, (300.0, 200.0))
+        [droite] = [at for key, at in editeur.layout(vue).sides if key is DimKey.RIGHT]
+        self.assertTrue(editeur.press(vue, droite))  # côté droit : la largeur change
+        self.assertTrue(editeur.move(vue, (droite[0] + 20.0, droite[1])))
+        self.assertTrue(editeur.release())
+        self.assertAlmostEqual(usinage.ShapeLength.Value, 120.0)
+        editeur.type_value(DimKey.SIZE_V, 60.0)
+        self.assertAlmostEqual(usinage.ShapeWidth.Value, 60.0)
+        cliquer(case)
+        self.assertFalse(editeur.from_center)
+        self.assertTrue(enfant(form, "messageLabel").isHidden())
+        cliquer(bouton_annuler())
+        self.assertFalse(outil.handles.shown(), "poignées retirées à la fermeture")
         controler_le_document(self, self.doc)
 
 

@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Panneau de tâche « Percer » et « Découper » (spécification « Découpes et perçages » § 7,
-ADR 0083, maquette A de jv) : un seul panneau, réglé par le mode, qui crée ou modifie des objets
-« Usinage ».
+"""Panneau « Percer » et « Découper » (spécification « Découpes et perçages » § 7, ADR 0083,
+maquette A de jv) : un seul panneau, réglé par le mode, qui crée ou modifie des « Usinage ».
 
-Le panneau crée un usinage par pièce sélectionnée dès son ouverture (trou Ø 8 débouchant ou
-lumière de 100 x 50 au centre du parement) puis le modifie à chaque saisie finie : l'aperçu est
-l'objet réel, dans la transaction ouverte par la commande (création) ou par :func:`start_editing`
-(double-clic sur un usinage). « OK » la valide en une seule entrée d'annulation, « Annuler »
-l'abandonne et ne laisse rien. Une saisie refusée s'affiche dans le panneau, ne change rien et
-grise « OK ». Toute écriture passe par l'API (``make_drilling``, ``make_cutout``,
-``set_machining``). Les expressions des champs de cote sont liées à l'usinage de la première
-pièce ; les autres reçoivent la valeur.
+Un usinage par pièce sélectionnée est créé à l'ouverture (trou Ø 8 débouchant ou lumière de
+100 x 50 au centre du parement), puis modifié à chaque saisie finie ou geste dans la vue 3D
+(:mod:`machining_shape`) : l'aperçu est l'objet réel, dans la transaction de la commande ou de
+:func:`start_editing`. « OK » la valide en une entrée d'annulation, « Annuler » ne laisse rien ;
+un refus s'affiche et grise « OK ». Toute écriture passe par l'API ; les expressions des champs
+de cote sont liées à l'usinage de la première pièce.
 """
 
 from __future__ import annotations
@@ -60,6 +57,7 @@ from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
 from freecad.menuiserie.gui.task_panels.machining_position import face_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
+from freecad.menuiserie.gui.task_panels.machining_shape import make_shape_tool
 from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
     SketchActions,
     document_sketches,
@@ -97,11 +95,9 @@ class MachiningTaskPanel(TransactionTaskPanel):
     ) -> None:
         document = machining.Document if machining is not None else parts[0].Document
         # Usinage modifié supprimé pendant la tâche (console, Édition > Supprimer) : fermeture.
-        watcher = (
-            None
-            if machining is None
-            else DeletionWatcher(machining, partial(task_control.close_dialog, machining.Document))
-        )
+        watcher: DeletionWatcher | None = None
+        if machining is not None:
+            watcher = DeletionWatcher(machining, partial(task_control.close_dialog, document))
         super().__init__(document, creating=machining is None, watcher=watcher)
         self.mode = mode
         self._names: list[str] = []  # usinages du panneau, relus dans le document à chaque usage
@@ -123,6 +119,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self.form: Widget = self.view.widget
         self._show_references()
         self._show_sketch()
+        self._shape = make_shape_tool(
+            self.machinings(),
+            initial,
+            (self._from_view, self.view.show_message),
+            (self.form.layout(), self.view.position.box),
+        )
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -182,6 +184,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
             set_ok_enabled(self.form, False)
             return
         self._failed = False
+        if self._shape is not None:
+            self._shape.reset(values)
         turned = self._applied is None or values.get("Face") != self._applied.get("Face")
         self._applied = values
         if turned:
@@ -337,9 +341,27 @@ class MachiningTaskPanel(TransactionTaskPanel):
                 views[slot] = ReferenceView(_piece_text(reference), slot in lost)
         self.view.set_references(views, values)
 
+    def _from_view(self, values: dict[str, Any]) -> None:
+        """Geste dans la vue 3D écrit comme une saisie ; ``ValueError`` s'il est refusé."""
+        self.view.load(values)
+        self.on_values(values)
+        if self._failed:
+            message = self.view.message.text()
+            self.view.load(self._applied or values)
+            self.on_values(self._applied or values)
+            raise ValueError(message)
+
+    def watch_document(self, edited: DocumentObject | None = None) -> None:
+        """Panneau affiché : poignées de la forme posées dans la vue 3D."""
+        super().watch_document(edited)
+        if self._shape is not None:
+            self._shape.start()
+
     def _release_display(self) -> None:
-        """Fermeture : plus d'observateur de sélection."""
+        """Fermeture : plus d'observateur de sélection ni de poignées."""
         self._stop_picking()
+        if self._shape is not None:
+            self._shape.stop()
 
     def accept(self) -> bool:
         """« OK » : refusé tant qu'une saisie est refusée (le bouton est grisé)."""

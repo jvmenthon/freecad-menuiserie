@@ -25,7 +25,8 @@ GUI = PACKAGE / "gui"
 COMMANDS = GUI / "commands" / "contour.py"
 PANELS = GUI / "task_panels"
 HANDLES = GUI / "contour_handles.py"
-MODULES = (COMMANDS, PANELS / "contour.py", PANELS / "contour_form.py", HANDLES)
+FACE_HANDLES = GUI / "face_handles.py"  # socle commun : plan de la face, incrustation, filtre
+MODULES = (COMMANDS, PANELS / "contour.py", PANELS / "contour_form.py", HANDLES, FACE_HANDLES)
 CONTOUR = "Menuiserie_Contour"
 # Noms d'objets Qt : contrat avec les scénarios QTest.
 OBJECT_NAMES = (
@@ -97,7 +98,7 @@ def test_poignees_posees_et_retirees_avec_le_panneau() -> None:
 
 
 def test_poignees_filtre_d_application_pose_puis_retire() -> None:
-    text = HANDLES.read_text(encoding="utf-8")
+    text = HANDLES.read_text(encoding="utf-8") + FACE_HANDLES.read_text(encoding="utf-8")
     assert "installEventFilter" in text and "removeEventFilter" in text
     assert "UNPICKABLE" not in text  # l'incrustation commune (Overlay) s'en charge
     assert "from freecad.menuiserie.gui.drag.overlay import Overlay" in text
@@ -107,7 +108,7 @@ def test_poignees_filtre_d_application_pose_puis_retire() -> None:
 def test_la_logique_des_gestes_est_dans_core() -> None:
     """Aucun calcul de géométrie dans ``gui/`` : projection, aimantation, insertion et suppression
     sont des fonctions pures de ``core/machining`` (testées sans FreeCAD)."""
-    text = HANDLES.read_text(encoding="utf-8")
+    text = HANDLES.read_text(encoding="utf-8") + FACE_HANDLES.read_text(encoding="utf-8")
     for name in ("nearest_edge", "snapped", "inserted_point", "removed_point", "math."):
         assert name not in text, name
     assert "ray_plane_hit" in text and "ContourEditor" in text
