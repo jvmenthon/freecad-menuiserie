@@ -18,7 +18,7 @@ from freecad.menuiserie.core._validation import MIN_DIMENSION_MM
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
 from freecad.menuiserie.core.shaped._candidates import frame_candidates
 from freecad.menuiserie.core.shaped._sample import ShapeSample
-from freecad.menuiserie.core.snap import Turn
+from freecad.menuiserie.core.targets import Turn
 from freecad.menuiserie.core.vectors import cross, dot, is_finite, norm, unit_or_none
 
 VOLUME_TIE: Final = 1e-3  # volumes égaux à 0,1 % près : l'ordre figé des candidats tranche

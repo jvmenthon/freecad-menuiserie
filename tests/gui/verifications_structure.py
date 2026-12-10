@@ -158,6 +158,45 @@ def _verifier_detachement(
     return problemes + ecarts("observateurs reposés", synchro.attached, True)
 
 
+def _verifier_atelier_actif(
+    _bureau: Bureau, dock: Any, _arbre: Any, synchro: StructureSync
+) -> list[str]:
+    """Dock lié à l'atelier actif (ADR 0046) : masqué et détaché hors de l'atelier, rouvert au
+    retour ; fermé par l'utilisateur, il reste fermé."""
+    from freecad.menuiserie.features.interface_settings import (
+        remember_structure_closed as remember_closed,
+    )
+    from freecad.menuiserie.features.interface_settings import (
+        structure_closed_by_user as closed_by_user,
+    )
+    from freecad.menuiserie.gui.structure_panel import resume, suspend
+
+    remember_closed(False)
+    suspend()
+    traiter()
+    problemes = ecarts("dock masqué hors de l'atelier", dock.isVisible(), False)
+    problemes += ecarts("observateurs retirés hors de l'atelier", synchro.attached, False)
+    problemes += ecarts("fermeture non mémorisée", closed_by_user(), False)
+    resume()
+    traiter()
+    problemes += ecarts("dock rouvert au retour", dock.isVisible(), True)
+    problemes += ecarts("observateurs reposés au retour", synchro.attached, True)
+    dock.close()  # la croix : choix de l'utilisateur
+    traiter()
+    suspend()
+    resume()
+    traiter()
+    problemes += ecarts("dock fermé par l'utilisateur reste fermé", dock.isVisible(), False)
+    remember_closed(False)
+    show_panel()
+    traiter()
+    return problemes
+
+
+def verifier_structure_atelier_actif() -> list[str]:
+    return avec_panneau(_verifier_atelier_actif)
+
+
 def verifier_structure_selection() -> list[str]:
     return avec_panneau(_verifier_lignes_et_selection)
 
@@ -184,4 +223,5 @@ VERIFICATIONS_STRUCTURE: tuple[Callable[[], list[str]], ...] = (
     verifier_structure_double_clic,
     verifier_structure_double_clic_plan,
     verifier_structure_detachement,
+    verifier_structure_atelier_actif,
 )

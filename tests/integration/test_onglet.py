@@ -6,6 +6,7 @@ STEP et compatibilité sont couverts avec les autres types
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -18,7 +19,7 @@ from tests.integration.types_assemblages import MITER, MITER_CUT, build, wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 RAIL = 500 * 60 * 20
 COMMON = 60 * 60 * 20

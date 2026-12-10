@@ -37,11 +37,11 @@ from freecad.menuiserie.core.joints._base import (
 from freecad.menuiserie.core.joints._bridge import cut_plan, through_host
 from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
+from freecad.menuiserie.core.tolerances import PARALLEL_TOLERANCE
 
 __all__ = ["HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
 
 THICKNESS_AXIS: Final = 2  # épaisseur : axe Z local de chaque pièce
-_PARALLEL: Final = 1e-6
 _IDENTITY: Final = RigidTransform.identity()
 
 NOT_CROSSING: Final = QT_TRANSLATE_NOOP(
@@ -154,7 +154,7 @@ def _oblique_values(host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams
     l'hôte coupé par les quatre faces latérales de l'invitée, partagée à ``level`` en épaisseur."""
     overlap = oblique_overlap(host, guest)
     to_host = overlap.to_host
-    if abs(abs(to_host.rotate(Vec3(0.0, 0.0, 1.0)).z) - 1.0) > _PARALLEL:
+    if abs(abs(to_host.rotate(Vec3(0.0, 0.0, 1.0)).z) - 1.0) > PARALLEL_TOLERANCE:
         raise JointError(NOT_FLUSH, {})
     zs = [
         to_host.apply(Vec3(x, y, z)).z
@@ -175,7 +175,9 @@ def _oblique_values(host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams
     level = depth if params.flip_side else thickness - depth
     host_range = (0.0, level) if params.flip_side else (level, thickness)
     guest_range = (level, thickness) if params.flip_side else (0.0, level)
-    sides = tuple(plane for plane in overlap.guest_faces() if abs(plane.normal.z) < _PARALLEL)
+    sides = tuple(
+        plane for plane in overlap.guest_faces() if abs(plane.normal.z) < PARALLEL_TOLERANCE
+    )
     host_cut = clipped_box(
         overlap.host_box.with_range(THICKNESS_AXIS, *host_range), _IDENTITY, sides
     )

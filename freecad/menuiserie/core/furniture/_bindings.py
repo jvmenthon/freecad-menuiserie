@@ -134,7 +134,12 @@ def same_binding(current: str, recorded: str | None) -> bool:
     """Vrai si l'expression ``current`` est la liaison enregistrée ``recorded``, aux objets
     visés près : FreeCAD réécrit ``<<Bureau>>`` au renommage de l'ensemble, une copie du
     document garde le libellé de l'original (« Relier les pièces » vise alors la copie) et
-    réécrit ``WoodPart001.Thickness`` vers la pièce copiée."""
+    réécrit ``WoodPart001.Thickness`` vers la pièce copiée.
+
+    Tout identifiant ``X.Thickness`` ou ``X.Value`` est normalisé, pas seulement ceux des pièces de
+    l'ensemble : une pièce qui vient d'en sortir (ou dont l'ensemble est supprimé) n'en est plus
+    membre, mais les liaisons des voisines la citent encore (mineur M5, voir
+    ``docs/corrections-mineures.md``)."""
     if recorded is None:
         return False
     return _normalized(current) == _normalized(recorded)
@@ -146,8 +151,7 @@ def _normalized(text: str) -> str:
 
 def driven_properties(current: Mapping[str, str], recorded: Mapping[str, str]) -> frozenset[str]:
     """Propriétés dont l'expression actuelle n'est pas celle que l'atelier a posée
-    (``FurnitureBindings``, au libellé visé près : :func:`same_binding`) : formules de
-    l'utilisateur, ou liaisons réécrites autrement (cas sûr).
+    (``FurnitureBindings``, au libellé visé près : XX réécrites autrement (cas sûr).
 
     Une liaison effacée par l'utilisateur (propriété enregistrée sans expression actuelle)
     n'est pas pilotée : « Relier les pièces » la remet."""

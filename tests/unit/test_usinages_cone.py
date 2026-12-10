@@ -11,6 +11,7 @@ import pytest
 
 from freecad.menuiserie.core._polyhedron import Cone, SlantedCylinder
 from freecad.menuiserie.core.drawing import MachiningKind, machinings
+from freecad.menuiserie.core.drawing._solid_points import widest_radius
 from freecad.menuiserie.core.geometry import Axis, Cylinder, RigidTransform, Vec3
 from tests.unit.aides_freecad import simulated_freecad
 
@@ -88,5 +89,5 @@ def test_plan_de_piece_cone_hors_matiere_ignore() -> None:
 
 
 def test_widest_radius_du_cylindre_et_du_cylindre_en_biais() -> None:
-    assert Cylinder(Vec3(0, 0, 0), Axis.of(2, 1), 3.0, 5.0).widest_radius == 3.0
-    assert SlantedCylinder(Vec3(0, 0, 0), Vec3(0, 0, 1), 2.0, 5.0).widest_radius == 2.0
+    assert widest_radius(Cylinder(Vec3(0, 0, 0), Axis.of(2, 1), 3.0, 5.0)) == 3.0
+    assert widest_radius(SlantedCylinder(Vec3(0, 0, 0), Vec3(0, 0, 1), 2.0, 5.0)) == 2.0

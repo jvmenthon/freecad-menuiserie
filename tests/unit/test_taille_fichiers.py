@@ -22,6 +22,7 @@ LEGACY_OVERSIZE = frozenset(
         "menuiserie/gui/structure_actions.py",
         "menuiserie/gui/task_panels/base.py",
         "menuiserie/gui/task_panels/closing.py",
+        "menuiserie/gui/task_panels/edge_finish.py",  # 418 lignes sur main (#303)
         "menuiserie/gui/task_panels/furniture.py",
         "menuiserie/gui/task_panels/repeat.py",
     }

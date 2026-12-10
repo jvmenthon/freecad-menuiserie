@@ -18,16 +18,10 @@ from typing import Any, Final
 from freecad.menuiserie.core.drawing import (
     TRANSLATED_VALUES,
     Machining,
-    MachiningItem,
-    MachiningKind,
     NoteLine,
-    bevel_line,
     capped,
     corner_iso_layout,
-    joint_note_lines,
     machining_lines,
-    machining_name,
-    machinings,
     notes_band,
     notes_layout,
     overall_layout,
@@ -41,7 +35,6 @@ from freecad.menuiserie.features.drawing import (
     clear_page,
     create_page,
     document_scope,
-    drawing_transaction,
     find_overall_drawing,
     global_shape,
     require_techdraw,
@@ -50,6 +43,7 @@ from freecad.menuiserie.features.drawing import (
     warn_if_unfitted,
 )
 from freecad.menuiserie.features.drawing_dims import part_band_mm
+from freecad.menuiserie.features.drawing_part_details import part_details, size_of
 from freecad.menuiserie.features.drawing_scope import (
     MAX_LINK_DEPTH,
     TOO_NESTED,
@@ -61,14 +55,17 @@ from freecad.menuiserie.features.drawing_scope import (
     workshop_inside,
 )
 from freecad.menuiserie.features.drawing_title import fill_title_block
-from freecad.menuiserie.features.drawing_tooling import tooling_notes
 from freecad.menuiserie.features.drawing_views import NOTE_SIZE_MM, add_part_views
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated, translated_errors
-from freecad.menuiserie.features.joints.base import is_joint, plan_for, resolved_for
-from freecad.menuiserie.features.machined_part import blank_of, is_machined_part, machined_part_of
+from freecad.menuiserie.features.machined_part import (
+    blank_of,
+    is_machined_part,
+    machined_part_of,
+)
 from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = [
     "blanks_of",
@@ -88,22 +85,15 @@ _HEADER: Final = QT_TRANSLATE_NOOP(
 _NONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Aucun usinage.")
 _MORE: Final = QT_TRANSLATE_NOOP("Menuiserie", "… et {count} autres usinages")
 _NO_PART: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Plan de pièce impossible : aucune pièce de bois dans la sélection."
+    "Menuiserie",
+    "Plan de pièce impossible : aucune pièce de bois ni pièce en bois dans la sélection.",
 )
 _TOO_MANY_COPIES: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Plan de pièce impossible : plus de {limit} exemplaires d'une même pièce."
 )
 _KEY_DECIMALS: Final = 1
 Blanks = list[tuple[DocumentObject, int]]  # pièces (brutes) et leur nombre
-_WITH: Final = QT_TRANSLATE_NOOP("Menuiserie", "{kind} avec « {other} »")
 Details = tuple[list[Machining], list[NoteLine]]  # usinages, lignes propres aux assemblages
-_KINDS: Final = {
-    "host_cuts": MachiningKind.CUT,
-    "host_additions": MachiningKind.ADDED,
-    "guest_cuts": MachiningKind.CUT,
-    "guest_trims": MachiningKind.CUT,
-    "guest_additions": MachiningKind.ADDED,
-}
 
 
 @dataclass
@@ -165,64 +155,6 @@ def part_count(objects: Sequence[DocumentObject]) -> int:
     return sum(count for _, count in _blanks(objects, set(), _BlankWalk()))
 
 
-def _size(blank: DocumentObject) -> tuple[float, float, float]:
-    return (
-        float(blank.Length.Value),
-        float(blank.Width.Value),
-        float(blank.Thickness.Value),
-    )
-
-
-def _joint_label(joint: DocumentObject, blank: DocumentObject) -> str:
-    """« Queue d'aronde avec « Côté » » : le type d'assemblage et l'autre pièce."""
-    other = joint.GuestPart if joint.HostPart == blank else joint.HostPart
-    kind = translated(str(getattr(joint.Proxy, "LABEL", "")))
-    return translated(_WITH, {"kind": kind, "other": str(getattr(other, "Label", ""))})
-
-
-def _groups(plan: Any, joint: DocumentObject, blank: DocumentObject) -> list[tuple[str, Any]]:
-    """Groupes de formes du plan qui usinent ``blank`` : (nom du groupe, formes)."""
-    names: list[str] = []
-    if joint.HostPart == blank:
-        names += ["host_cuts", "host_additions"]
-    if joint.GuestPart == blank:
-        names += ["guest_cuts", "guest_trims", "guest_additions"]
-    return [(name, getattr(plan, name)) for name in names]
-
-
-def part_details(blank: DocumentObject) -> tuple[list[Machining], list[NoteLine]]:
-    """Usinages de la pièce de bois ``blank`` d'après les plans de ses assemblages, et les
-    lignes propres à chaque assemblage (angle des queues d'aronde, onglet, tourillons, bouts
-    coupés en biais). Un assemblage impossible est ignoré (il signale lui-même son erreur)."""
-    machined = machined_part_of(blank)
-    if machined is None:
-        return [], []
-    items: list[MachiningItem] = []
-    notes: list[NoteLine] = []
-    for joint in machined.Joints:
-        if not is_joint(joint):
-            continue
-        try:
-            plan = plan_for(joint)
-            values = resolved_for(joint)
-        except ValueError:
-            continue
-        label = _joint_label(joint, blank)
-        kind = joint.Proxy.KIND
-        for group, solids in _groups(plan, joint, blank):
-            name = machining_name(kind, group, bool(getattr(joint, "TailsOnHost", False)))
-            items.extend((label, solid, _KINDS[group], name) for solid in solids)
-        notes.extend(joint_note_lines(label, values, joint.HostPart == blank))
-        if joint.GuestPart == blank:
-            for bevel in plan.guest_bevels:
-                face = (bevel.face.index, bevel.face.sign)
-                line = bevel_line(label, face, bevel.saw_angles())
-                if line is not None:
-                    notes.append(line)
-    notes.extend(tooling_notes(blank, _size(blank)))
-    return machinings(items, _size(blank)), notes
-
-
 def _key(
     blank: DocumentObject, found: Sequence[Machining], notes: Sequence[NoteLine]
 ) -> tuple[object, ...]:
@@ -236,7 +168,7 @@ def _key(
             for item in found
         )
     )
-    size = tuple(round(value, _KEY_DECIMALS) for value in _size(blank))
+    size = tuple(round(value, _KEY_DECIMALS) for value in size_of(blank))
     # Réglages des assemblages sans leur libellé : deux pieds identiques assemblés à deux
     # traverses de noms différents restent une seule pièce distincte.
     texts = tuple(
@@ -330,7 +262,7 @@ def _extent(shown: DocumentObject, blank: DocumentObject) -> tuple[float, float,
     vues sont mises en page et leurs cotes écartées d'après elle."""
     shape = global_shape(shown)
     if shape.isNull():
-        return _size(blank)
+        return size_of(blank)
     local = shape.copy()
     local.transformShape(blank.getGlobalPlacement().inverse().toMatrix())
     box = local.BoundBox
@@ -381,10 +313,15 @@ def _draw_part(
 
 
 def make_part_drawings(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> list[DocumentObject]:
     """Crée ou refait une page par pièce distincte de ``objects`` (tout le document s'il est
-    vide) et renvoie les pages. Une seule transaction « Plan de pièce » ; ``ValueError``
+    vide) et renvoie les pages. Une seule transaction « Plan de pièce » (``transaction=False`` :
+    celle de l'appelant, qui la valide) ; ``ValueError``
     traduite, avant toute modification, si TechDraw manque ou s'il n'y a aucune pièce de bois.
     Le titre saisi dans ``options`` est ignoré : chaque page porte le nom de sa pièce."""
     require_techdraw()
@@ -392,7 +329,7 @@ def make_part_drawings(
     parts = distinct_parts(doc, objects)
     with translated_errors():
         page_size(chosen.resolved_format(), chosen.resolved_orientation())
-    with drawing_transaction(doc, translated(PART_TITLE)):
+    with in_transaction(doc, translated(PART_TITLE), own=own_for(transaction)):
         pages = [_draw_part(doc, blank, count, details, chosen) for blank, count, details in parts]
         doc.recompute()
     return pages

@@ -10,19 +10,19 @@ import pytest
 from freecad.menuiserie.core._validation import FrozenMapping
 from freecad.menuiserie.core.hardware import FAMILIES, HardwareItem, joint_kind_of
 from freecad.menuiserie.core.joints import JointKind
-from freecad.menuiserie.core.structure_hardware import (
+from freecad.menuiserie.core.structure.hardware import (
     HARDWARE_KINDS,
     WOOD_JOINT_KINDS,
     is_hardware_kind,
 )
-from freecad.menuiserie.core.structure_icons import (
+from freecad.menuiserie.core.structure.icons import (
     DISTANCE_SUBTYPE,
     ICON_BY_KIND,
     ICON_BY_SUBTYPE,
     SHAPED_SUBTYPE,
     icon_name,
 )
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.tree import NodeKind
 from tests.unit.aides import ROOT
 
 ICONS = ROOT / "freecad" / "menuiserie" / "resources" / "icons"

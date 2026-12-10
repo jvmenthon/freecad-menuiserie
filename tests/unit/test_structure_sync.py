@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 import pytest
 
-from freecad.menuiserie.core.structure_sync import (
+from freecad.menuiserie.core.structure.sync import (
     IGNORED_PROPERTIES,
     Coalescer,
     ReentrancyGuard,
@@ -19,7 +19,7 @@ from freecad.menuiserie.core.structure_sync import (
     node_id,
     rows_for_selection,
 )
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode
 from tests.unit.aides import ROOT
 
 GUI = ROOT / "freecad" / "menuiserie" / "gui"

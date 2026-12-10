@@ -28,6 +28,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject, has_expres
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.gui.task_panels.base import connect
+from freecad.menuiserie.kit.config.message_box import plain_message
 
 _ADD_THICKNESS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Ajouter une épaisseur…")
 _ADD_THICKNESS_PROMPT: Final = QT_TRANSLATE_NOOP(
@@ -101,7 +102,7 @@ class ThicknessTools:
         try:
             self._personal = action()
         except ValueError as error:
-            QtGui.QMessageBox.warning(self._form, translated(_REFUSED), str(error))
+            plain_message(self._form, translated(_REFUSED), str(error), error=True)
             return
         self.show()
 

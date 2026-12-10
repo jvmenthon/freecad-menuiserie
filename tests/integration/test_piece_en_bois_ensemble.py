@@ -9,6 +9,7 @@ dans le dessin. F4 (pièce en bois assemblée, avec sa pièce usinée) dépend d
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -21,9 +22,9 @@ from tests.etat_objets import objet_casse
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-core_furniture = pytest.importorskip("freecad.menuiserie.core.furniture")
-Handle = pytest.importorskip("freecad.menuiserie.core.magnet").Handle
-api = pytest.importorskip("freecad.menuiserie.api")
+core_furniture = importlib.import_module("freecad.menuiserie.core.furniture")
+Handle = importlib.import_module("freecad.menuiserie.core.magnet").Handle
+api = importlib.import_module("freecad.menuiserie.api")
 
 DRAWN = "cote dessinée : modifiez le dessin"
 POSITION = {"Placement.Base.x", "Placement.Base.y", "Placement.Base.z"}
@@ -270,7 +271,7 @@ def test_suppression_de_la_piece_relie_les_voisines(table: Table) -> None:
 
 
 def test_aucune_poignee_de_cote_sur_une_piece_en_bois(table: Table) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     for leg in table.legs.values():
         limits = drag.drag_limits(leg)
         assert limits.resizable_axes == frozenset()
@@ -282,7 +283,7 @@ def test_aucune_poignee_de_cote_sur_une_piece_en_bois(table: Table) -> None:
 
 
 def test_deplacement_par_fleches_puis_suivi_de_l_ensemble(table: Table) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     leg = table.legs["B"]
     before = table.bounds(leg)
     sizes = table.sizes(leg)
@@ -303,7 +304,7 @@ def test_deplacement_par_fleches_puis_suivi_de_l_ensemble(table: Table) -> None:
 def test_deplacer_ou_relier_n_avertit_pas_de_cote_dessinee(table: Table, vue_rapport: Any) -> None:
     """Déplacer un membre ou relier l'ensemble ne redimensionne rien : pas de « cote dessinée »
     (bruit signalé par jv le 2026-11-24, après une copie déplacée à la souris)."""
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     memento = drag.begin_drag(table.top)
     drag.move_part(memento, Vec3(0.0, 20.0, 0.0))
     messages = drag.end_drag(memento)
@@ -333,7 +334,7 @@ def test_epaisseur_sans_avertissement(table: Table, vue_rapport: Any) -> None:
 def test_deplacement_d_un_ensemble_a_la_souris_sans_avertissement(
     table: Table, vue_rapport: Any
 ) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
     x0 = table.legs["A"].getGlobalPlacement().Base.x
     memento = drag.begin_furniture_drag(table.furniture)
     assert drag.move_furniture_by(memento, Vec3(300.0, 0.0, 0.0))
@@ -346,7 +347,7 @@ def test_deplacement_d_un_ensemble_a_la_souris_sans_avertissement(
 def test_deplacement_d_un_sous_ensemble_a_la_souris_sans_avertissement(
     document: Any, vue_rapport: Any
 ) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
     top = api.make_wood_part(1200, 600, 30, "chene", mark="Plateau", doc=document)
     top.Placement = App.Placement(App.Vector(0, 0, 720), App.Rotation())
     leg = leg_at(document, 0, "PiedA", "SourceA")
@@ -363,7 +364,7 @@ def test_deplacement_d_un_sous_ensemble_a_la_souris_sans_avertissement(
 
 
 def test_redimensionnement_d_un_ensemble_a_la_souris_avertit(table: Table) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
     memento = drag.begin_furniture_drag(table.furniture)
     box = core_furniture.resized_box(memento.box, Handle(1, True), 100.0)
     assert drag.resize_furniture_to(memento, box).reached

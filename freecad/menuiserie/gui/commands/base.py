@@ -97,17 +97,16 @@ def report_refusal(message: str) -> None:
 def show_refusal_box(window: Any, message: str) -> Any:
     """Affiche ``message`` dans la boîte d'avertissement de l'atelier (une seule à la fois,
     remplacée au refus suivant) ; non modale, elle ne bloque ni FreeCAD ni les scripts."""
-    from PySide import QtCore, QtGui
+    from PySide import QtGui
+
+    from freecad.menuiserie.kit.config.message_box import plain_box
 
     box = _REFUSAL_BOX.get("box")
     if box is None:
-        box = QtGui.QMessageBox(window)
+        box = plain_box(window, translated(REFUSAL_TITLE), message, QtGui.QMessageBox.Warning)
         box.setObjectName(REFUSAL_BOX_NAME)
-        box.setIcon(QtGui.QMessageBox.Warning)
-        box.setWindowTitle(translated(REFUSAL_TITLE))
         box.setModal(False)
         _REFUSAL_BOX["box"] = box
-    box.setTextFormat(QtCore.Qt.PlainText)
     box.setText(message)
     box.show()
     box.raise_()

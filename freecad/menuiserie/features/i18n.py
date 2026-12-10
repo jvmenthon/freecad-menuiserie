@@ -13,11 +13,15 @@ from contextlib import contextmanager
 
 import FreeCAD as App
 
+from freecad.menuiserie.core.edges import FACE_NAMES
 from freecad.menuiserie.core.i18n import CONTEXT, TemplatedError
 
 __all__ = [
     "console_text",
+    "edge_text",
+    "face_text",
     "format_text",
+    "report_error",
     "report_warning",
     "templated_message",
     "translate_text",
@@ -51,12 +55,34 @@ def translate_text(text: str) -> str:
     return translated_text
 
 
+def face_text(name: str) -> str:
+    """Nom de face (``FACE_NAMES`` : « dessus », « avant »…) traduit."""
+    return translated(name)
+
+
+def edge_text(name: str) -> str:
+    """Nom d'arête de boîte (« dessus-avant ») dont chaque face est traduite ; tout autre nom
+    (rang d'une arête native : « n° 7 », déjà traduit) est rendu tel quel."""
+    parts = name.split("-")
+    if len(parts) == 2 and all(part in FACE_NAMES.values() for part in parts):
+        return "-".join(face_text(part) for part in parts)
+    return name
+
+
 def templated_message(error: TemplatedError) -> str:
     """Message traduit d'une erreur de ``core`` ; le champ cité (``{field}``), lui-même un
-    gabarit traduisible ou un nom de propriété, est traduit aussi."""
+    gabarit traduisible ou un nom de propriété, est traduit aussi, ainsi que le motif
+    (``{reason}``, gabarit ``reason_template`` rempli par les autres paramètres)."""
     params = dict(error.params)
     if "field" in params:
         params["field"] = translated(params["field"])
+    if "edge" in params:  # nom d'arête (« dessus-avant ») et faces citées : traduits aussi
+        params["edge"] = edge_text(params["edge"])
+    for key in ("first_face", "second_face"):
+        if key in params:
+            params[key] = face_text(params[key])
+    if "reason_template" in params:  # motif de refus : gabarit traduit, rempli par les paramètres
+        params["reason"] = translated(params["reason_template"], params)
     return translated(error.template, params)
 
 
@@ -75,6 +101,11 @@ def translated_errors() -> Iterator[None]:
 def console_text(message: str) -> str:
     """Ligne de la vue rapport : ``message`` précédé de « Menuiserie : »."""
     return f"Menuiserie : {message}\n"
+
+
+def report_error(message: str) -> None:
+    """Erreur dans la vue rapport (``App.Console`` lu à l'appel : remplaçable)."""
+    App.Console.PrintError(console_text(message))
 
 
 def report_warning(message: str) -> None:

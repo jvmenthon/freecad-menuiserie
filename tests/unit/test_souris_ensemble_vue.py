@@ -13,6 +13,7 @@ from freecad.menuiserie.core.furniture import furniture_layout
 from freecad.menuiserie.core.geometry import Box, Vec3
 from freecad.menuiserie.core.magnet import Handle
 from freecad.menuiserie.core.snap import Frame
+from freecad.menuiserie.core.throttle import Throttle
 from freecad.menuiserie.gui.drag.drawing import (
     AXIS_COLORS,
     BOX_COLOR,
@@ -22,7 +23,6 @@ from freecad.menuiserie.gui.drag.drawing import (
     Cues,
     Label,
     Layout,
-    Throttle,
     build_drawing,
     handle_key,
     pixel_targets,

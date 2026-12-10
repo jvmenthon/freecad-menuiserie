@@ -8,6 +8,7 @@ D1 par la reformulation de B6).
 
 from __future__ import annotations
 
+import importlib
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -21,10 +22,10 @@ from tests.integration.aides import Board, touched_names
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-library = pytest.importorskip("freecad.menuiserie.features.library")
-part_model = pytest.importorskip("freecad.menuiserie.core.part_model")
-api = pytest.importorskip("freecad.menuiserie.api")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+library = importlib.import_module("freecad.menuiserie.features.library")
+part_model = importlib.import_module("freecad.menuiserie.core.part_model")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
 MAPLE = {

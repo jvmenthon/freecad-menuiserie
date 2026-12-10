@@ -7,6 +7,7 @@ Aucun test ne dépend du fichier de matériaux de l'utilisateur de la machine : 
 
 from __future__ import annotations
 
+import importlib
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -16,8 +17,15 @@ from typing import Any
 
 import pytest
 
+PLUGIN_SKIPS = "tests.integration.controle_skips"
 PARAM_PATH = "User parameter:BaseApp/Preferences/Mod/Menuiserie"
 PARAM_NAME = "UserLibraryPath"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Active le contrôle des sauts (``MENUISERIE_REFUSER_SKIPS``, posée par la CI)."""
+    if not config.pluginmanager.has_plugin(PLUGIN_SKIPS):
+        config.pluginmanager.import_plugin(PLUGIN_SKIPS)
 
 
 def _freecad() -> Any:
@@ -25,8 +33,8 @@ def _freecad() -> Any:
 
 
 def _library_module() -> ModuleType:
-    module: ModuleType = pytest.importorskip("freecad.menuiserie.features.library")
-    return module
+    _freecad()  # sans FreeCAD : saut propre, avant tout import de l'atelier
+    return importlib.import_module("freecad.menuiserie.features.library")
 
 
 @dataclass
@@ -107,7 +115,8 @@ def board() -> Callable[..., Any]:
     """Fabrique de pièces de 800 x 200 x 22 mm recalculées :
     ``board(doc, material_id="chene", grain=None)`` ; ``grain``, s'il est donné, est réglé
     comme par l'éditeur de propriétés."""
-    wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+    _freecad()
+    wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
     def make(doc: Any, material_id: str = "chene", grain: str | None = None) -> Any:
         obj = wood_part.create_wood_part(doc, material_id=material_id)

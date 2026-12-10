@@ -5,6 +5,7 @@ pièces à fleur, expressions, membre d'ensemble, annulation, enregistrement, so
 from __future__ import annotations
 
 import contextlib
+import importlib
 from typing import Any
 
 import pytest
@@ -15,12 +16,12 @@ from tests.integration.test_epaisseur_cote import corner, holds
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-choice = pytest.importorskip("freecad.menuiserie.features.thickness_choice")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-thickness_drag = pytest.importorskip("freecad.menuiserie.features.thickness_drag")
-common = pytest.importorskip("freecad.menuiserie.features.thickness_common")
-Vec3 = pytest.importorskip("freecad.menuiserie.core.geometry").Vec3
+api = importlib.import_module("freecad.menuiserie.api")
+choice = importlib.import_module("freecad.menuiserie.features.thickness_choice")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+thickness_drag = importlib.import_module("freecad.menuiserie.features.thickness_drag")
+common = importlib.import_module("freecad.menuiserie.features.thickness_common")
+Vec3 = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
 
 
 def two_hosts(doc: Any) -> tuple[Any, Any, Any, Any, Any]:
@@ -123,8 +124,8 @@ def test_partenaire_membre_d_ensemble(document: Any) -> None:
     document.recompute()
     assert api.furniture_of(host) is not None
     conflict = choice.ThicknessEdit(guest).probe(30)
-    if conflict is None:
-        pytest.skip("assemblage non défait : ensemble relié")
+    # Un saut ici serait refusé par la CI (MENUISERIE_REFUSER_SKIPS) : l'issue est déterministe.
+    assert conflict is not None, "l'assemblage doit être défait : l'ensemble est relié"
     reasons = {o.choice: o.reason for o in conflict.options}
     assert "ensemble" in (reasons[choice.Choice.EXTEND] or "")
     memento = drag.begin_drag(guest)
@@ -259,8 +260,9 @@ JOINT_MAKERS = {
     "tenon": api.make_mortise_tenon,
     "tourillons": api.make_dowels,
     "feuillure": api.make_rabbet,
-    "mi-bois": api.make_half_lap,
 }
+# Pas de mi-bois : il exige deux pièces de même épaisseur et à fleur (ADR 0034, H1) ; cet angle
+# a des épaisseurs différentes, l'assemblage y est refusé (``NOT_FLUSH``) quel que soit le côté.
 
 
 def _joined(doc: Any, maker: Any) -> tuple[Any, Any, Any]:
@@ -269,8 +271,7 @@ def _joined(doc: Any, maker: Any) -> tuple[Any, Any, Any]:
     doc.recompute()
     joint = maker(host, guest)
     doc.recompute()
-    if not holds(doc, joint):
-        pytest.skip("assemblage non valide dans cette disposition d'angle")
+    assert holds(doc, joint)
     return host, guest, joint
 
 

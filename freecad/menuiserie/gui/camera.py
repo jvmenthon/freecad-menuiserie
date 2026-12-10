@@ -12,16 +12,18 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore
 
 from freecad.menuiserie.core.machining import Face, face_frame
-from freecad.menuiserie.features.freecad_types import DocumentObject
 
-__all__ = ["face_camera", "frame_view"]
+if TYPE_CHECKING:  # annotations seules : le module se charge sans features/ (test_scene_graph)
+    from freecad.menuiserie.features.freecad_types import DocumentObject
+
+__all__ = ["face_camera", "frame_view", "scene_graph"]
 
 _UNIT: tuple[Any, ...] = (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))
 
@@ -30,6 +32,21 @@ def _view_3d() -> Any | None:
     """Vue 3D active, ``None`` s'il n'y en a pas (feuille de calcul, page d'accueil…)."""
     view = Gui.activeView()
     return view if view is not None and hasattr(view, "fitAll") else None
+
+
+def scene_graph(document_name: str) -> Any | None:
+    """Racine Coin de la vue 3D active du document, ``None`` sans vue 3D : pas d'interface, vue
+    ou document fermés (FreeCAD lève ``NameError`` « Unknown document », ``RuntimeError`` ou
+    ``KeyError``), vue sans graphe de scène (feuille de calcul). Seule lecture de la scène pour
+    les surcouches (J10)."""
+    try:
+        gui_document = Gui.getDocument(document_name)
+        view = None if gui_document is None else gui_document.ActiveView
+        if view is None or not hasattr(view, "getSceneGraph"):
+            return None
+        return view.getSceneGraph()
+    except (AttributeError, RuntimeError, KeyError, NameError):
+        return None
 
 
 def _fit(view: Any) -> None:

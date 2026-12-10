@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie._api.edges import add_edge_profile
 from freecad.menuiserie.core.edges import EdgeFamily
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -91,12 +92,7 @@ def make_wood_part(
         mark=mark,
     )
     _apply_new_settings(obj)
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.wood_part import (
-            ViewProviderWoodPart,
-        )
-
-        ViewProviderWoodPart(obj.ViewObject)
+    attach(obj, "wood_part", "ViewProviderWoodPart")
     document.recompute()
     _add_broken_edge(obj)
     return obj
@@ -187,10 +183,5 @@ def reset_shaped_axes(part: DocumentObject) -> None:
 def _show_shaped(parts: Sequence[DocumentObject]) -> None:
     """Pose le ViewProvider des pièces en bois si l'interface est chargée (texture et couleur du
     matériau, source rangée sous la pièce dans l'arbre)."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.shaped_part import (
-            ViewProviderShapedPart,
-        )
-
-        for part in parts:
-            ViewProviderShapedPart(part.ViewObject)
+    for part in parts:
+        attach(part, "shaped_part", "ViewProviderShapedPart")

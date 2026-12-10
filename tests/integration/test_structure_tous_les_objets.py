@@ -9,6 +9,7 @@ faux tenons dans « Assemblages (N) », et rien n'est perdu ni répété.
 
 from __future__ import annotations
 
+import importlib
 from collections import Counter
 from typing import Any
 
@@ -22,12 +23,12 @@ from tests.integration.types_assemblages import LOOSE_TENON, blanks
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-shaped_sources = pytest.importorskip("freecad.menuiserie.features.shaped_sources")
-structure_source = pytest.importorskip("freecad.menuiserie.features.structure_source")
-tree_module = pytest.importorskip("freecad.menuiserie.core.structure_tree")
-hardware_module = pytest.importorskip("freecad.menuiserie.core.structure_hardware")
-joint_module = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+shaped_sources = importlib.import_module("freecad.menuiserie.features.shaped_sources")
+structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure.tree")
+hardware_module = importlib.import_module("freecad.menuiserie.core.structure.hardware")
+joint_module = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 NodeKind = tree_module.NodeKind
 

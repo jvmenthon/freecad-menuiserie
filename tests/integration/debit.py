@@ -4,13 +4,14 @@ feuille. Module d'aide (importé seulement avec FreeCAD)."""
 
 from __future__ import annotations
 
+import importlib
 import zlib
 from typing import Any
 
 import pytest
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 COLUMNS = "ABCDEFGHIJKLMNO"
 LAST_ROW = 80

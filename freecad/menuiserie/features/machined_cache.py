@@ -34,7 +34,7 @@ _CACHE: OrderedDict[_Key, Any] = OrderedDict()
 
 
 def reset_machined_cache() -> None:
-    """Vide le cache (tests, rechargement)."""
+    """Vide le cache (tests, rechargement, fermeture du dernier document : F7)."""
     _CACHE.clear()
 
 

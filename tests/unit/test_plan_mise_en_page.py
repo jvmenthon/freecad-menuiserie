@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Mise en page du plan de l'ouvrage et choix du gabarit (issue #153, ADR 0053, lot P-a)."""
+"""Mise en page du plan de l'ensemble et choix du gabarit (issue #153, ADR 0053, lot P-a)."""
 
 from __future__ import annotations
 

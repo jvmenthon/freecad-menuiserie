@@ -18,7 +18,7 @@ import FreeCAD as App
 from PySide import QtGui
 
 from freecad.menuiserie.core.display_layers import SELECTION_LOOK
-from freecad.menuiserie.core.structure_highlight import scope_of
+from freecad.menuiserie.core.structure.highlight import scope_of
 from freecad.menuiserie.features.highlight_targets import highlighted_objects
 from freecad.menuiserie.gui.display_layers import DISPLAY, DisplayLayers
 from freecad.menuiserie.gui.structure_tree_widget import KEY_ROLE, KIND_ROLE

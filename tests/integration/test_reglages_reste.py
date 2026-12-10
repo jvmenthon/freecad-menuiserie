@@ -4,6 +4,7 @@ d'une pièce neuve, taquets et préfixe des repères copiés à la création, ja
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,8 +16,8 @@ from tests.integration.types_assemblages import wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-config = pytest.importorskip("freecad.menuiserie.features.settings")
+api = importlib.import_module("freecad.menuiserie.api")
+config = importlib.import_module("freecad.menuiserie.features.settings")
 
 
 @pytest.fixture

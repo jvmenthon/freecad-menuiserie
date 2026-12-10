@@ -75,7 +75,7 @@ Liste de débit (J2) ::
     feuille = make_cut_list(doc)  # feuille « Liste de débit », réécrite à chaque recalcul
     export_cut_list_csv(doc, "/chemin/debit.csv", objects=[caisson])
 
-Plan de l'ouvrage (issue #153, ADR 0053) : page TechDraw standard, quatre vues et cotes hors tout ::
+Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes hors tout ::
 
     from freecad.menuiserie.api import DrawingOptions, make_overall_drawing
 

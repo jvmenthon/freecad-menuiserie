@@ -3,18 +3,19 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 from tests.etat_objets import raison_casse
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
+from tests.integration.bureau import LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 MEMBER_PROPERTIES = {
     "Furniture",
@@ -54,7 +55,7 @@ def test_ajout_sans_toucher_aux_membres_presents(document: Any) -> None:
     assert api.add_to_furniture(furniture, [bureau.parts["V"]]) == ()
     assert bureau.expressions("JG") == joue
     assert bureau.parts["JG"].FixedBack is False
-    assert bureau.expressions("V") == EXPRESSIONS["V"]
+    assert bureau.expressions("V") == bureau.expected["V"]
     assert api.furniture_of(bureau.parts["V"]) == furniture
 
 
@@ -293,8 +294,9 @@ def test_sous_ensemble_qui_suit_le_bureau(document: Any) -> None:
     assert engine(sub)["Depth"] == "<<Bureau>>.Depth - 40 mm"
     # Seules les pièces changent de cote (ADR 0019) : les écarts entre les joues et le caisson
     # sont rigides, le caisson absorbe toute la différence ; les épaisseurs des joues sont vivantes.
+    joue_gauche, joue_droite = bureau.parts["JG"].Name, bureau.parts["JD"].Name
     assert engine(sub)["Width"] == (
-        "<<Bureau>>.Width - WoodPart001.Thickness - WoodPart002.Thickness - 756 mm"
+        f"<<Bureau>>.Width - {joue_gauche}.Thickness - {joue_droite}.Thickness - 756 mm"
     )
     # La position du sous-ensemble est le Placement de son Std Part (E3) ; son Origin vaut 0.
     std = sub.getParentGeoFeatureGroup()
@@ -302,10 +304,12 @@ def test_sous_ensemble_qui_suit_le_bureau(document: Any) -> None:
     assert tuple(sub.Origin) == pytest.approx((0, 0, 0))
     assert tuple(std.Placement.Base) == pytest.approx((40, 0, 400))
     assert engine(std)["Placement.Base.x"] == (
-        "<<Bureau>>.Origin.x + WoodPart001.Thickness + 18 mm"
+        f"<<Bureau>>.Origin.x + {joue_gauche}.Thickness + 18 mm"
     )
     assert dict(sub.FurnitureBindings)["Placement.Base.x"] == engine(std)["Placement.Base.x"]
-    assert engine(sub)["Height"] == "<<Bureau>>.Height - WoodPart.Thickness - 420 mm"
+    assert (
+        engine(sub)["Height"] == f"<<Bureau>>.Height - {bureau.parts['P'].Name}.Thickness - 420 mm"
+    )
     # Membres du sous-ensemble : positions relatives à son Origin (0), dans son Std Part.
     assert engine(parts["CD"]) == {
         "Placement.Base.x": "<<Caisson>>.Origin.x + <<Caisson>>.Width - Thickness",
@@ -377,7 +381,7 @@ def test_suppression_de_l_ensemble_annulable(bureau: Bureau) -> None:
     doc.recompute()
     [furniture] = [obj for obj in doc.Objects if obj.Name.startswith("Furniture")]
     assert all(part.Furniture == furniture for part in bureau.parts.values())
-    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == EXPRESSIONS
+    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == bureau.expected
     assert stale_or_invalid(doc) == []
 
 
@@ -391,9 +395,9 @@ def test_orphelins_remis_dans_un_nouvel_ensemble(bureau: Bureau) -> None:
     assert notices == ()
     assert all(part.Furniture == furniture for part in bureau.parts.values())
     assert (joue.FixedBack, joue.PositionMode) == (True, "Stay")  # options par défaut
-    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == EXPRESSIONS
+    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == bureau.expected
     assert {mark: dict(part.FurnitureBindings) for mark, part in bureau.parts.items()} == (
-        EXPRESSIONS
+        bureau.expected
     )
     furniture.Depth = 800
     doc.recompute()

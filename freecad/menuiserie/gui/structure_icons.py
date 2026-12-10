@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import icon_path
-from freecad.menuiserie.core.structure_icons import ICON_BY_KIND, ICON_BY_SUBTYPE
+from freecad.menuiserie.core.structure.icons import ICON_BY_KIND, ICON_BY_SUBTYPE
 
 __all__ = ["alert_icon", "load_icons", "reset_icons"]
 

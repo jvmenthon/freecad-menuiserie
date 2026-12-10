@@ -4,6 +4,7 @@ récents, masse volumique de l'enregistrement de débit, accès à la bibliothè
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -15,11 +16,11 @@ from tests.integration.aides import Board
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-library = pytest.importorskip("freecad.menuiserie.features.library")
-restore = pytest.importorskip("freecad.menuiserie.features.wood_part_restore")
-schema = pytest.importorskip("freecad.menuiserie.features.wood_part_schema")
-materials = pytest.importorskip("freecad.menuiserie.core.materials")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+library = importlib.import_module("freecad.menuiserie.features.library")
+restore = importlib.import_module("freecad.menuiserie.features.wood_material_restore")
+schema = importlib.import_module("freecad.menuiserie.features.wood_part_schema")
+materials = importlib.import_module("freecad.menuiserie.core.materials")
 
 Reopen = Callable[[Any], Any]
 HOSTILE = "\n‮" + "x" * 40

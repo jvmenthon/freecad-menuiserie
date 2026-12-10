@@ -20,6 +20,7 @@ from typing import Final
 from freecad.menuiserie.core._polygon import check_prism
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.part_model import Dimensions
+from freecad.menuiserie.core.tolerances import ANGLE_TOLERANCE, CONTACT_TOLERANCE_MM
 
 __all__ = [
     "ANGLE_TOLERANCE",
@@ -45,13 +46,9 @@ __all__ = [
     "squared_rotation",
 ]
 
-CONTACT_TOLERANCE_MM: Final = 0.01
-ANGLE_TOLERANCE: Final = 1e-6  # écart toléré des coefficients de la matrice à {-1, 0, 1}
-# Prolongement hors de la matière d'un enlèvement en prisme qui débouche (le volume enlevé dans
-# la pièce ne change pas ; les booléennes d'OCC évitent les faces confondues).
+# Prolongement hors de la matière d'un enlèvement en prisme qui débouche (évite faces confondues).
 CUT_OVERRUN_MM: Final = 0.1
-# Écart maximal accepté entre deux pièces assemblées en biais (ADR 0024, réponse de jv).
-MAX_OBLIQUE_DEG: Final = 70.0
+MAX_OBLIQUE_DEG: Final = 70.0  # écart maximal entre deux pièces assemblées en biais (ADR 0024)
 
 NOT_SQUARE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Les deux pièces doivent être d'équerre (angles multiples de 90°)."
@@ -180,6 +177,15 @@ class Box:
         """Intervalles (min, max) sur X, Y et Z."""
         return [(self.lo(i), self.hi(i)) for i in range(3)]
 
+    def corners(self) -> tuple[Vec3, ...]:
+        """Les huit coins, X en premier puis Y puis Z (le dernier indice varie le plus vite)."""
+        return tuple(
+            Vec3(x, y, z)
+            for x in (self.lo(0), self.hi(0))
+            for y in (self.lo(1), self.hi(1))
+            for z in (self.lo(2), self.hi(2))
+        )
+
     def with_range(self, index: int, low: float, high: float) -> Box:
         """Même boîte, intervalle de l'axe ``index`` remplacé."""
         ranges = self.ranges()
@@ -200,11 +206,6 @@ class Cylinder:
         _require_finite(self.base.x, self.base.y, self.base.z, self.radius, self.height)
         if self.radius <= 0 or self.height <= 0:
             raise ValueError("rayon et hauteur du cylindre doivent être > 0")
-
-    @property
-    def widest_radius(self) -> float:
-        """Le rayon (même interface que :attr:`~._polyhedron.Cone.widest_radius`)."""
-        return self.radius
 
 
 @dataclass(frozen=True)

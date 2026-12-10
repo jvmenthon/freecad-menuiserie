@@ -15,7 +15,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
-from freecad.menuiserie.core.structure_menu import Action
+from freecad.menuiserie.core.structure.menu import Action
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_container import is_std_part, is_workshop
 from freecad.menuiserie.gui.structure_sync import StructureSync

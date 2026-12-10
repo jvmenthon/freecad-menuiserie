@@ -30,7 +30,7 @@ CABINET: Final = "cabinet"
 
 _NOT_A_SLIDE: Final = QT_TRANSLATE_NOOP("Menuiserie", "« {label} » n'est pas une coulisse.")
 _UNKNOWN_SIDE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Le côté à déplacer est « drawer » (tiroir) ou « cabinet » (meuble)."
+    "Menuiserie", "Le côté à déplacer est « drawer » (tiroir) ou « cabinet » (ensemble)."
 )
 
 

@@ -14,6 +14,7 @@ jobs:
   bandit:
     name: Bandit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,12 +22,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install "bandit==1.9.4"
-      - run: bandit -c pyproject.toml -r freecad
+      - run: pip install -r .github/securite/bandit/requirements.txt
+      - run: bandit -c pyproject.toml -r freecad tools
 
   secrets:
     name: Recherche de secrets (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +52,7 @@ jobs:
   semgrep:
     name: Semgrep
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +68,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install "semgrep==1.181.0"
+      - run: pip install -r .github/securite/semgrep/requirements.txt
       - name: Analyser le code et les workflows
         run: |
           semgrep scan --metrics=off --disable-version-check --error \
@@ -77,6 +80,10 @@ jobs:
       - name: Annoter les constats dans la PR
         if: failure()
         run: |
+          if [ ! -f semgrep.json ]; then
+            echo "::error title=Semgrep::semgrep.json absent : Semgrep a échoué avant d'écrire son rapport (voir l'étape précédente)"
+            exit 0
+          fi
           python - <<'PY'
           import json
           for r in json.load(open("semgrep.json"))["results"]:
@@ -89,6 +96,7 @@ jobs:
     # L'analyse de code GitHub n'est gratuite que pour les dépôts publics.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read

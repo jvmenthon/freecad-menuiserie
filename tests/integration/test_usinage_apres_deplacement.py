@@ -8,6 +8,7 @@ rester cachée, et rien ne doit rester « Touched » ou invalide."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,8 +18,8 @@ from tests.integration.cadre import Cadre, build_frame, stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
 
 Vec3 = geometry.Vec3
 TRANSACTION = "Déplacer la pièce"

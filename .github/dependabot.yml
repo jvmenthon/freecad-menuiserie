@@ -8,3 +8,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Outils de sécurité de securite.yml (bandit, semgrep), épinglés dans ces dossiers.
+  - package-ecosystem: pip
+    directory: /.github/securite/bandit
+    schedule:
+      interval: monthly
+  - package-ecosystem: pip
+    directory: /.github/securite/semgrep
+    schedule:
+      interval: monthly

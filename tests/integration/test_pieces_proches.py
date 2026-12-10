@@ -4,6 +4,7 @@ l'assemblage (ADR 0039)."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -14,7 +15,7 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 GAP = 8.0
 THICKNESS = 22.0
@@ -35,6 +36,16 @@ def test_pieces_proches_proposent_deplacer_et_agrandir(document: Any) -> None:
     assert closing is not None
     assert closing.distance == pytest.approx(GAP)
     assert closing.options == {"move": upper.Label, "grow": upper.Label}
+
+
+def test_libelle_cite_echappe_dans_les_options(document: Any) -> None:
+    """S2 : le libellé d'une pièce venu du document est cité par ``quoted_value`` (contrôles et
+    marque de sens du texte échappés), jamais brut."""
+    lower, upper = stack(document)
+    upper.Label = "Plaque\u202e<b>x</b>\n"
+    closing = api.closing_options(lower, upper)
+    assert closing is not None
+    assert closing.options["move"] == "Plaque\\u202e<b>x</b>\\n"
 
 
 def test_panneaux_superposes_sans_agrandir_l_epaisseur(document: Any) -> None:
@@ -134,7 +145,7 @@ def frame_with_joint(doc: Any) -> tuple[Any, Any, Any, Any]:
 
 
 def test_deplacer_qui_defait_un_assemblage_peut_etre_annule(document: Any) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     near, _far, rail, joint = frame_with_joint(document)
     asked: list[Any] = []
 

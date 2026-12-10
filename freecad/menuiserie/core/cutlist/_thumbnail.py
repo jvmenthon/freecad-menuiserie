@@ -20,6 +20,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.vectors import cross, dot, norm
+
 __all__ = [
     "DEFAULT_COLOR",
     "THUMBNAIL_HEIGHT",
@@ -43,8 +46,8 @@ DEFAULT_COLOR: Final = (196, 160, 112)  # bois clair, quand le matériau est inc
 _RASTER_SCALE: Final = 4
 _MARGIN: Final = 4.0  # marge autour du dessin, en unités du SVG
 _COS_30: Final = math.cos(math.radians(30))
-_VIEW: Final = (1.0, 1.0, 1.0)  # vers l'observateur
-_LIGHT: Final = (-0.15, 0.45, 0.88)  # le dessus est le plus clair, comme les icônes
+_VIEW: Final = Vec3(1.0, 1.0, 1.0)  # vers l'observateur
+_LIGHT: Final = Vec3(-0.15, 0.45, 0.88)  # le dessus est le plus clair, comme les icônes
 _AMBIENT: Final = 0.65
 _DIRECT: Final = 0.45
 _EDGE_COLOR: Final = "#2a1d12"
@@ -73,40 +76,34 @@ def _depth(point: Point3) -> float:
     return point[0] + point[1] + point[2]
 
 
-def _normal(triangle: Triangle) -> Point3 | None:
+def _normal(triangle: Triangle) -> Vec3 | None:
     """Normale unitaire d'un triangle, ``None`` s'il est dégénéré."""
-    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = triangle
-    ux, uy, uz = bx - ax, by - ay, bz - az
-    vx, vy, vz = cx - ax, cy - ay, cz - az
-    nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-    length = math.sqrt(nx * nx + ny * ny + nz * nz)
+    first, second, third = (Vec3(*point) for point in triangle)
+    normal = cross(second - first, third - first)
+    length = norm(normal)
     if length < _MIN_NORMAL:
         return None
-    return (nx / length, ny / length, nz / length)
+    return Vec3(normal.x / length, normal.y / length, normal.z / length)
 
 
-def _dot(first: Point3, second: Point3) -> float:
-    return first[0] * second[0] + first[1] * second[1] + first[2] * second[2]
-
-
-def _shade(color: tuple[int, int, int], normal: Point3) -> str:
+def _shade(color: tuple[int, int, int], normal: Vec3) -> str:
     """Couleur ``#rrggbb`` d'une face : celle du matériau, éclairée d'après sa normale."""
-    factor = _AMBIENT + _DIRECT * max(0.0, _dot(normal, _LIGHT))
+    factor = _AMBIENT + _DIRECT * max(0.0, dot(normal, _LIGHT))
     red, green, blue = (min(255, round(channel * factor)) for channel in color)
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
-def _visible(face: ThumbFace) -> list[tuple[Triangle, Point3]]:
+def _visible(face: ThumbFace) -> list[tuple[Triangle, Vec3]]:
     """Triangles de ``face`` tournés vers l'observateur, avec leur normale."""
     found = []
     for triangle in face.triangles:
         normal = _normal(triangle)
-        if normal is not None and _dot(normal, _VIEW) > 0.0:
+        if normal is not None and dot(normal, _VIEW) > 0.0:
             found.append((triangle, normal))
     return found
 
 
-def _face_depth(triangles: Sequence[tuple[Triangle, Point3]]) -> float:
+def _face_depth(triangles: Sequence[tuple[Triangle, Vec3]]) -> float:
     """Profondeur moyenne des sommets : la face la plus proche est dessinée en dernier."""
     depths = [_depth(vertex) for triangle, _normal_ in triangles for vertex in triangle]
     return math.fsum(depths) / len(depths)
@@ -126,7 +123,7 @@ class _Sheet:
 
 def _project(
     face: ThumbFace,
-    triangles: Sequence[tuple[Triangle, Point3]],
+    triangles: Sequence[tuple[Triangle, Vec3]],
     color: tuple[int, int, int],
     sheet: _Sheet,
 ) -> None:

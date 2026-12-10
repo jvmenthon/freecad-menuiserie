@@ -5,18 +5,19 @@ peut pas être relié."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-envelope = pytest.importorskip("freecad.menuiserie.features.furniture_envelope")
-part_drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-reframe = pytest.importorskip("freecad.menuiserie.features.furniture_reframe")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+api = importlib.import_module("freecad.menuiserie.api")
+envelope = importlib.import_module("freecad.menuiserie.features.furniture_envelope")
+part_drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+reframe = importlib.import_module("freecad.menuiserie.features.furniture_reframe")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
 
 pytestmark = pytest.mark.integration
 

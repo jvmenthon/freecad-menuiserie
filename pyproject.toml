@@ -98,7 +98,15 @@ addopts = "-ra --strict-markers"
 
 [tool.coverage.run]
 source = ["freecad/menuiserie"]
+# gui/ et init_gui.py (~22 400 lignes) ne sont pas mesurés : ils exigent Qt et FreeCAD, absents
+# du job unitaire. Leur couverture repose sur tests/gui et tests/qtest (job « Intégration
+# FreeCAD »), sans mesure chiffrée : le taux ci-dessous ne dit rien de l'interface.
 omit = ["freecad/menuiserie/init_gui.py", "freecad/menuiserie/gui/*"]
+
+[tool.coverage.report]
+# Seuil sous la couverture unitaire mesurée (71,5 % le 2026-12-06) ; features/ n'est exercé que
+# par les tests d'intégration. À relever quand la couverture augmente, jamais à baisser.
+fail_under = 71
 
 # Détection du code dupliqué (pylint ne sert qu'à cela : le reste est couvert par ruff).
 [tool.pylint.main]

@@ -7,6 +7,7 @@ cette arête quand l'esquisse du corps change ; une arête coupée en deux est p
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Iterable
 from itertools import pairwise
@@ -21,9 +22,9 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
-edge_profile = pytest.importorskip("freecad.menuiserie.features.edge_profile")
-edge_frames = pytest.importorskip("freecad.menuiserie.features.edge_frames")
+api = importlib.import_module("freecad.menuiserie.api")
+edge_profile = importlib.import_module("freecad.menuiserie.features.edge_profile")
+edge_frames = importlib.import_module("freecad.menuiserie.features.edge_frames")
 
 Point = tuple[float, float]
 L_SHAPE: tuple[Point, ...] = ((0, 0), (400, 0), (400, 80), (150, 80), (150, 200), (0, 200))

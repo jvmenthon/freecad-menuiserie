@@ -33,16 +33,13 @@ from freecad.menuiserie.core.snap._frames import (
     lowest_corner,
 )
 from freecad.menuiserie.core.snap._model import (
-    EdgeTarget,
-    FaceTarget,
     FreeTest,
     Orientation,
     SnapNotice,
     SnapNoticeKind,
     SnapResult,
-    Target,
-    VertexTarget,
 )
+from freecad.menuiserie.core.targets import EdgeTarget, FaceTarget, Target, VertexTarget
 from freecad.menuiserie.core.vectors import unit
 
 MAX_TARGETS: Final = 3

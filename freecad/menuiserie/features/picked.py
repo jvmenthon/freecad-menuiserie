@@ -15,10 +15,9 @@ from typing import Final
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import LINK_TYPES, DocumentObject
-from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.i18n import translated
 
-__all__ = ["PickedElement", "container_of", "crosses_link", "furniture_candidate"]
+__all__ = ["PickedElement", "container_of", "crosses_link", "path_objects"]
 
 ELEMENT_PATTERN: Final = re.compile(r"(Face|Edge|Vertex)[1-9][0-9]*$")
 STD_PART: Final = "App::Part"
@@ -52,7 +51,7 @@ class PickedElement:
     def owner(self) -> DocumentObject:
         """Objet qui porte l'élément (le dernier du chemin)."""
         # getSubObject() renvoie la forme d'un objet Part, pas l'objet : on prend le chemin.
-        return _path_objects(self)[-1]
+        return path_objects(self)[-1]
 
     def label(self) -> str:
         """« Face3 de « Côté gauche » » (libellé de FreeCAD)."""
@@ -61,7 +60,7 @@ class PickedElement:
         return translated(_ELEMENT_LABEL, params)
 
 
-def _path_objects(element: PickedElement) -> list[DocumentObject]:
+def path_objects(element: PickedElement) -> list[DocumentObject]:
     """Objets du chemin de sélection, de la racine à l'objet qui porte l'élément."""
     return list(element.root.getSubObjectList(element.owner_subname) or [element.root])
 
@@ -71,7 +70,7 @@ def container_of(element: PickedElement) -> DocumentObject | None:
     ``App::Link`` : un élément vu à travers un lien ne place jamais la pièce dans l'original.
     Jamais un ``PartDesign::Body`` ni un assemblage (types distincts). ``None`` : le document."""
     container = None
-    for obj in _path_objects(element):
+    for obj in path_objects(element):
         if obj.TypeId in LINK_TYPES:
             break
         if obj.TypeId == STD_PART:
@@ -82,23 +81,4 @@ def container_of(element: PickedElement) -> DocumentObject | None:
 def crosses_link(element: PickedElement) -> bool:
     """Vrai si le chemin de ``element`` traverse un lien (``App::Link``) : l'objet vu n'est alors
     pas à la position de l'original."""
-    return any(obj.TypeId in LINK_TYPES for obj in _path_objects(element))
-
-
-def furniture_candidate(element: PickedElement) -> DocumentObject | None:
-    """Ensemble dont l'élément sélectionné est un membre : celui de la pièce de bois ou en bois
-    (ou de la brute de la pièce usinée) la plus profonde du chemin, ou l'ensemble lui-même ;
-    ``None`` sinon. L'ensemble n'est pas cherché derrière un lien."""
-    # Import différé : la pièce usinée lit la pièce en bois, dont le repère lit ce module.
-    from freecad.menuiserie.features.machined_part import is_machined_part
-    from freecad.menuiserie.features.shaped_part import is_timber
-
-    for obj in reversed(_path_objects(element)):
-        if obj.TypeId in LINK_TYPES:
-            return None
-        if is_furniture(obj):
-            return obj
-        blank = obj.Base if is_machined_part(obj) else obj
-        if is_timber(blank):
-            return furniture_of(blank)
-    return None
+    return any(obj.TypeId in LINK_TYPES for obj in path_objects(element))

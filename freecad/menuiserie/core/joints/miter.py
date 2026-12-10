@@ -43,6 +43,7 @@ from freecad.menuiserie.core.joints._bridge import cut_plan, through_host
 from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.joints._links import contact_links, flush_link
 from freecad.menuiserie.core.joints._miter_oblique import oblique_miter
+from freecad.menuiserie.core.joints._notes import NoteLine, miter_note
 
 __all__ = ["MiterParams", "MiterStrategy", "MiterValues"]
 
@@ -78,6 +79,10 @@ class MiterValues:
     guest_angle: float  # son complément
     host_cut: Solid | Polyhedron  # prisme (ou polyèdre en biais), repère de l'hôte
     guest_cut: Solid | Polyhedron  # idem, repère de l'invitée
+
+    def note_lines(self, label: str, is_host: bool) -> list[NoteLine]:
+        """Note du plan : angle de la coupe de la pièce dessinée."""
+        return miter_note(label, self.host_angle if is_host else self.guest_angle)
 
 
 class MiterStrategy:

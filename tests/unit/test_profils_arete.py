@@ -9,14 +9,12 @@ import pytest
 
 from freecad.menuiserie.core._extrusion import Arc, Extrusion, Section, Segment
 from freecad.menuiserie.core.edges import (
-    BROKEN_EDGE_MM,
     FAMILIES,
     OVERSHOOT_MM,
     EdgeError,
     EdgeFamily,
     EdgeId,
     all_edges,
-    broken_edge_cut,
     edge_code,
     edge_cut,
     face_edges,
@@ -233,13 +231,6 @@ def test_repere_de_la_coupe_est_orthonormal_direct_ou_indirect() -> None:
         assert abs(sum(cut.u_axis.component(i) * cut.v_axis.component(i) for i in range(3))) == 0
 
 
-def test_arete_cassee_est_un_quart_de_rond_de_1_mm() -> None:
-    cut = broken_edge_cut(PIECE, parse_edge("Z+X-"))
-    assert BROKEN_EDGE_MM == 1.0
-    assert cut.section.area() == pytest.approx((1 - math.pi / 4) * 1.0)
-    assert cut.section == edge_cut(PIECE, parse_edge("Z+X-"), EdgeFamily.ROUND, 1.0).section
-
-
 def test_b_nul_vaut_a_pour_le_chanfrein_et_le_quart_de_rond() -> None:
     assert edge_cut(PIECE, parse_edge("Z+Y-"), EdgeFamily.CHAMFER, 3.0, 0.0).section.area() == (
         pytest.approx(4.5)
@@ -418,16 +409,8 @@ def test_disposition_des_aretes_d_une_face() -> None:
     assert avant == {"top": "Z+", "left": "X-", "right": "X+", "bottom": "Z-"}
 
 
-def test_faces_qui_portent_les_aretes() -> None:
-    from freecad.menuiserie.core.edges import faces_covering
-
-    assert faces_covering([]) == ()
-    assert faces_covering(["Z+Y-"]) == ("Z+",)
-    assert faces_covering(["Z+Y-", "Z+X+", "Z+Y+", "Z+X-"]) == ("Z+",)
-    assert faces_covering(["Y-X-"]) == ("Y-",)
-    toutes = faces_covering([e.code for e in loop_edges("Z+") + loop_edges("Z-")])
-    assert toutes == ("Z+", "Z-")
-    tout = faces_covering([e.code for e in all_edges()])
-    assert set(tout) >= {"Z+", "Z-"} and len(tout) == 4
-    covered = {c for f in tout for c in (e.code for e in loop_edges(f))}
-    assert covered == {e.code for e in all_edges()}
+def test_demi_rond_a_la_section_du_quart_de_rond_b_egal_a() -> None:
+    """Documenté (mineur c4) : le demi-rond d'une arête est un quart de rond de rayon A, la cote B
+    est ignorée ; l'arête opposée n'est pas ajoutée."""
+    bullnose, rounded = FAMILIES[EdgeFamily.BULLNOSE], FAMILIES[EdgeFamily.ROUND]
+    assert bullnose.section(6.0, 2.0) == bullnose.section(6.0, 99.0) == rounded.section(6.0, 6.0)

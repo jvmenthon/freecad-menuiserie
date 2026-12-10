@@ -6,6 +6,7 @@ Module d'aide des tests d'intégration (importé seulement avec FreeCAD).
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -18,7 +19,7 @@ from tests.integration.types_assemblages import FRAME, Montage, Scenario, assemb
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 Sketcher = pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 LENGTH, WIDTH, THICKNESS = 720.0, 95.0, 45.0
 SAG = 15.0  # flèche de l'arc : la longue arête de dessus est creusée de 15 mm

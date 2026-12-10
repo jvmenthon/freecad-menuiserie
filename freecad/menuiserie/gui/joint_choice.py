@@ -26,6 +26,7 @@ from PySide import QtGui
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.drag_joints import JointChoice, RemovalChoice
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = [
     "ask",
@@ -99,10 +100,7 @@ def removal_message_for(part: str, labels: Sequence[str]) -> str:
 def _ask_box(title: str, text: str, cancel_label: str, remove_label: str) -> bool:
     """Fenêtre modale à deux boutons ; vrai si le bouton de suppression est cliqué, faux pour
     l'autre (choix par défaut), Échap ou la fermeture de la fenêtre."""
-    box = QtGui.QMessageBox(Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Warning)
-    box.setWindowTitle(title)
-    box.setText(text)
+    box = plain_box(Gui.getMainWindow(), title, text, QtGui.QMessageBox.Warning)
     cancel = box.addButton(cancel_label, QtGui.QMessageBox.RejectRole)
     remove = box.addButton(remove_label, QtGui.QMessageBox.DestructiveRole)
     box.setDefaultButton(cancel)

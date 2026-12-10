@@ -103,11 +103,11 @@ _COMMON_PROPERTIES: Final[tuple[PropertySpec, ...]] = (
         _GROUP,
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Longueur de la mortaise le long du joint. 0 : automatique, la plus grande taille du "
-            "commerce qui tient dans les pièces.",
+            "Longueur de la mortaise le long de l'assemblage. 0 : automatique, la plus grande "
+            "taille du commerce qui tient dans les pièces.",
         ),
         default=_DEFAULTS.along,
-        label=QT_TRANSLATE_NOOP("Menuiserie", "Longueur le long du joint"),
+        label=QT_TRANSLATE_NOOP("Menuiserie", "Longueur le long de l'assemblage"),
         resolved="along",
         visible_if="custom_size",
     ),
@@ -117,7 +117,7 @@ _COMMON_PROPERTIES: Final[tuple[PropertySpec, ...]] = (
         _GROUP,
         QT_TRANSLATE_NOOP(
             "App::Property",
-            "Pénétration totale de la pièce rapportée à travers le joint (moitié dans chaque "
+            "Pénétration totale de la pièce rapportée à travers l'assemblage (moitié dans chaque "
             "pièce). 0 : automatique, la plus grande taille du commerce qui tient dans les pièces.",
         ),
         default=_DEFAULTS.total_depth,

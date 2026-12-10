@@ -3,17 +3,18 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau
+from tests.integration.bureau import LAYOUT, Bureau
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 WIDTH_BLOCKED = "Impossible de changer la largeur de l'ensemble à 1300 mm"
 THICKNESS_BLOCKED = "Impossible de changer l'épaisseur de « Joue gauche » à 25 mm"
@@ -38,7 +39,7 @@ def test_epaisseur_de_la_joue_gauche(bureau: Bureau, vue_rapport: Any) -> None:
     assert bureau.dowel_counts() == [4, 4]
     assert stale_or_invalid(bureau.doc) == []
     assert vue_rapport.de_niveau("Warning") == []
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
 
 
 def test_epaisseur_de_la_joue_droite(bureau: Bureau, vue_rapport: Any) -> None:
@@ -79,13 +80,13 @@ def test_voile_verrouille_relie_tout_l_ensemble(bureau: Bureau) -> None:
     expressions = bureau.expressions("V")
     assert "Length" not in expressions
     assert "Width" not in expressions
-    assert expressions["Placement.Base.x"] == EXPRESSIONS["V"]["Placement.Base.x"]
+    assert expressions["Placement.Base.x"] == bureau.expected["V"]["Placement.Base.x"]
     # La joue droite, qui suivait la largeur, suit désormais les épaisseurs et le voile.
     assert bureau.expressions("JD")["Placement.Base.x"] == (
-        "<<Bureau>>.Origin.x + WoodPart001.Thickness + Thickness + 1156 mm"
+        f"<<Bureau>>.Origin.x + {bureau.parts['JG'].Name}.Thickness + Thickness + 1156 mm"
     )
     api.set_member_options(voile, locked=False)
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
 
 
 def test_largeur_refusee_par_la_rangee_bloquee(bureau: Bureau) -> None:
@@ -112,7 +113,7 @@ def test_deverrouiller_et_redimensionner(bureau: Bureau) -> None:
     api.unlock_and_resize(bureau.furniture, [voile], width=1300)
     assert voile.Locked is False
     assert bureau.furniture.Width.Value == 1300
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
     assert bureau.sizes("V")[0] == 1256
     assert bureau.bounds("JD")[0] == (1278, 1300)
     assert stale_or_invalid(bureau.doc) == []
@@ -185,7 +186,7 @@ def test_verrou_saisi_dans_l_editeur(bureau: Bureau, vue_rapport: Any) -> None:
     assert bureau.expressions("JD")["Placement.Base.x"].endswith("+ 1156 mm")
     assert vue_rapport.de_niveau("Warning") == []
     voile.Locked = False
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
 
 
 def test_largeur_saisie_dans_une_rangee_bloquee(bureau: Bureau, vue_rapport: Any) -> None:

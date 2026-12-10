@@ -36,7 +36,6 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.distance import distances_of, kept_gap_of, remove_touching
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import (
-    ancestors,
     furniture_of,
     is_furniture,
     option_name,
@@ -49,6 +48,7 @@ from freecad.menuiserie.features.furniture_container import (
     set_member_expression,
     std_part_of,
 )
+from freecad.menuiserie.features.furniture_scope import members_of
 from freecad.menuiserie.features.i18n import (
     report_warning,
     templated_message,
@@ -134,19 +134,6 @@ def locked_error(error: BlockedRowError, objects: Mapping[str, DocumentObject]) 
     if not locked:
         return ValueError(message)
     return LockedPiecesError(message, locked, tuple(objects[key] for key in error.members))
-
-
-def members_of(furniture: DocumentObject) -> list[DocumentObject]:
-    """Membres directs de ``furniture`` (``InList`` filtrée par le lien ``Furniture``), par nom."""
-    found = {obj.Name: obj for obj in furniture.InList if furniture_of(obj) == furniture}
-    return [found[name] for name in sorted(found)]
-
-
-def common_furniture(first: DocumentObject, second: DocumentObject) -> DocumentObject | None:
-    """Ensemble le plus proche qui contient ``first`` et ``second`` (directement ou par ses
-    sous-ensembles), ``None`` si aucun."""
-    above = ancestors(first)
-    return next((f for f in ancestors(second) if f in above), None)
 
 
 def _in_joint_group(obj: DocumentObject) -> bool:
@@ -283,11 +270,8 @@ def _bindings(
 
 def remove_bindings(obj: DocumentObject) -> None:
     """Retire de ``obj`` les seules liaisons de l'atelier (texte = celui enregistré)."""
-    current = member_expressions(obj)
-    recorded = _recorded(obj) if "FurnitureBindings" in obj.PropertiesList else {}
-    for prop, text in recorded.items():
-        if prop in current and same_binding(current[prop], text):
-            set_member_expression(obj, prop, None)
+    for prop in workshop_expressions(obj):
+        set_member_expression(obj, prop, None)
 
 
 def _write(obj: DocumentObject, bindings: Sequence[Binding]) -> None:

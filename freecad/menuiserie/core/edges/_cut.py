@@ -9,7 +9,6 @@ from typing import Final
 from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core._validation import decimal_text
 from freecad.menuiserie.core.edges._families import (
-    BROKEN_EDGE_MM,
     EdgeFamily,
     SecondSize,
     family_for,
@@ -23,7 +22,6 @@ __all__ = [
     "MAX_SIZE_RATIO",
     "MIN_SIZE_MM",
     "OVERSHOOT_MM",
-    "broken_edge_cut",
     "edge_cut",
     "resolved_sizes",
 ]
@@ -101,8 +99,3 @@ def edge_cut(
         direction=Vec3.of(direction),
         length=sizes[edge.along] + 2 * OVERSHOOT_MM,
     )
-
-
-def broken_edge_cut(dimensions: Dimensions, edge: EdgeId) -> Extrusion:
-    """« Arête cassée » : quart de rond préréglé à :data:`~._families.BROKEN_EDGE_MM`."""
-    return edge_cut(dimensions, edge, EdgeFamily.ROUND, BROKEN_EDGE_MM)

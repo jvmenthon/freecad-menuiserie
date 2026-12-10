@@ -7,7 +7,7 @@ from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core._polyhedron import Cone, PlanSolid, Polyhedron, SlantedCylinder
 from freecad.menuiserie.core.geometry import Box, Cylinder, Prism, Vec3
 
-__all__ = ["solid_points"]
+__all__ = ["solid_points", "widest_radius"]
 
 
 def _swept_points(solid: Prism | Extrusion) -> list[Vec3]:
@@ -27,12 +27,17 @@ def _swept_points(solid: Prism | Extrusion) -> list[Vec3]:
     ]
 
 
+def widest_radius(solid: Cylinder | Cone | SlantedCylinder) -> float:
+    """Plus grand rayon d'un cylindre, d'un cône ou d'un cylindre en biais."""
+    return solid.radius if isinstance(solid, Cylinder) else solid.widest_radius
+
+
 def solid_points(solid: PlanSolid) -> list[Vec3]:
     """Points dont l'encombrement est celui de ``solid`` (majoré pour un cylindre en biais)."""
     if isinstance(solid, Box):
         return [solid.min, solid.max]
     if isinstance(solid, Cylinder | Cone):
-        radius = solid.widest_radius
+        radius = widest_radius(solid)
         index, sign = solid.axis.index, solid.axis.sign
         start = [solid.base.x, solid.base.y, solid.base.z]
         end = list(start)

@@ -17,7 +17,7 @@ from freecad.menuiserie.core.geometry import (
     relative_axes,
 )
 from freecad.menuiserie.core.part_model import Dimensions
-from freecad.menuiserie.core.snap._model import (
+from freecad.menuiserie.core.targets import (
     EdgeTarget,
     FaceTarget,
     Frame,
