@@ -151,8 +151,11 @@ def entry_of(host: PlacedBlock, guest: PlacedBlock) -> tuple[Axis, float] | None
     dessinée hors tout). ``None`` si les pièces ne se chevauchent pas ou si aucune face ne ramène
     l'invitée au contact."""
     common = _common(host, guest)
-    if common is None:
-        return None
+    return None if common is None else _entry(common, guest)
+
+
+def _entry(common: Box, guest: PlacedBlock) -> tuple[Axis, float] | None:
+    """Face d'entrée et profondeur d'après la partie commune ``common`` (repère de l'invitée)."""
     box = guest.local_box()
     faces = sorted(
         _entry_faces(common, guest),
@@ -166,8 +169,8 @@ def trimmed(host: PlacedBlock, guest: PlacedBlock) -> Bridge:
     perdant le moins de matière (:func:`entry_of`). Elle reste telle quelle si les pièces ne se
     chevauchent pas, ou si aucune face ne la ramène au contact : le calcul au contact donne alors
     son message."""
-    entry = entry_of(host, guest)
     common = _common(host, guest)
+    entry = None if common is None else _entry(common, guest)
     if entry is None or common is None:
         return Bridge(guest)
     face, depth = entry
