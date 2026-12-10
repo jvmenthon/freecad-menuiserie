@@ -86,6 +86,7 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | Module | Ce qui est joué |
 |---|---|
 | `scenario_queue_aronde` | Deux pièces de 20 cm, la seconde tournée de 90°, queue d'aronde à 10° avec 4 griffes de 30 mm ; capture de la vue 3D. |
+| `scenario_textures_selection` | Pièce texturée de rayures rendue vue de dessus sans sélection, face survolée, face sélectionnée, pièce sélectionnée : la texture reste visible (écart de luminosité mesuré, témoin uni) ; ADR 0086. |
 | `scenario_annuler_retablir` | Le même, puis Ctrl+Z jusqu'au document vide et Ctrl+Y jusqu'à la fin. |
 | `scenario_reouverture` | Enregistrer, fermer, rouvrir (par l'API `saveAs`, `closeDocument`, `openDocument` : les boîtes de fichier ne sont pas jouées), puis modifier l'assemblage par double-clic. |
 | `scenario_annulation_panneau` | Chaque panneau ouvert, rempli, puis annulé (bouton Annuler et touche Échap), en création et en modification. |
@@ -148,8 +149,9 @@ Les scénarios dont les tests sont des étapes numérotées sur un même documen
 - Les boîtes de message de FreeCAD sont répondues par leur bouton standard et comptées, pas
   reconnues à leur titre (il dépend de la langue).
 
-- L'image capturée n'est pas contrôlée (elle sert à la relecture) ; seul `scenario_queue_aronde`
-  en prend une, car le rendu `softpipe` qu'elle demande est dix fois plus lent.
+- L'image capturée par `scenario_queue_aronde` n'est pas contrôlée (elle sert à la relecture) ;
+  `scenario_textures_selection` mesure ses rendus. Seuls ces deux scénarios rendent la vue 3D,
+  car le rendu `softpipe` qu'ils demandent est dix fois plus lent.
 - À l'arrêt normal de FreeCAD (`-t`), les enveloppes PySide des widgets sont parfois détruites
   après leurs objets C++ : SIGSEGV dans `Shiboken::BindingManager` après un scénario réussi.
   Le lanceur l'évite (`os._exit`) ; à la main, relancer.

@@ -9,7 +9,9 @@
   avertissement unique. Cache explicite, réinitialisable par :func:`reset_texture_cache`.
 - :class:`TextureSwitch` porte les nœuds propres à une pièce : un ``SoSwitch`` nommé
   ``MenuiserieTexture`` qui contient la projection (``SoTextureCoordinatePlane``) puis le nœud
-  de texture partagé, retiré quand la texture est masquée.
+  de texture partagé, retiré quand la texture est masquée. Projection et texture occupent
+  l'unité de texture 1 (ADR 0086) : FreeCAD 26.3 coupe l'unité 0 de toute la forme dès qu'une
+  de ses faces est survolée ou sélectionnée, l'unité 1 reste affichée.
 
 Le fichier est ouvert une seule fois et lu en mémoire (``core/texture_file.py`` : confinement
 au dossier de la bibliothèque, ``O_NOFOLLOW``, ``fstat``) ; Qt décode ces octets, jamais le
@@ -37,7 +39,10 @@ from freecad.menuiserie.features.i18n import report_warning, translated
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
+    "PLANE_INDEX",
     "SWITCH_NAME",
+    "TEXTURE_INDEX",
+    "TEXTURE_UNIT",
     "TextureCache",
     "TextureNode",
     "TextureSwitch",
@@ -51,6 +56,13 @@ TextureNode = Decoded[SoNode]  # nœud SoTexture2 partagé et octets de son imag
 Reserve = Callable[[int], None]
 
 SWITCH_NAME: Final = "MenuiserieTexture"
+# Unité de texture de l'atelier (ADR 0086) : SoBrepFaceSet de FreeCAD 26.3 désactive l'unité 0
+# (SoTextureEnabledElement) sur toute la forme survolée ou sélectionnée, pas les autres unités.
+TEXTURE_UNIT: Final = 1
+_DEFAULT_UNIT: Final = 0
+# Rang des nœuds dans le groupe du switch : unité 1, projection, texture, retour à l'unité 0.
+PLANE_INDEX: Final = 1
+TEXTURE_INDEX: Final = 2
 DEFAULT_MAX_ENTRIES: Final = 32
 DEFAULT_MAX_BYTES: Final = 256 * 1024 * 1024  # images décodées vivantes, toutes pièces confondues
 _MEBIBYTE: Final = 1024 * 1024
@@ -244,8 +256,19 @@ def _set_direction(field: SoNode, direction: Vector3) -> None:
         field.setValue(wanted)
 
 
+def _texture_unit(unit: int) -> SoNode:
+    """Nœud ``SoTextureUnit`` : les nœuds de texture suivants visent l'unité ``unit``."""
+    node = coin.SoTextureUnit()
+    node.unit = unit
+    return node
+
+
 class TextureSwitch:
-    """Nœuds de texture d'une pièce : ``SoSwitch`` → ``SoGroup`` → (projection, texture)."""
+    """Nœuds de texture d'une pièce : ``SoSwitch`` → ``SoGroup`` → (unité 1, projection,
+    texture, unité 0).
+
+    Le groupe ne sauvegarde pas l'état de Coin : l'unité 0 est rétablie à la fin pour que les
+    nœuds de texture de FreeCAD placés après (apparence native) restent sur leur unité."""
 
     def __init__(self) -> None:
         self.root = coin.SoSwitch()
@@ -253,7 +276,9 @@ class TextureSwitch:
         self.root.whichChild = coin.SO_SWITCH_NONE
         self._plane = coin.SoTextureCoordinatePlane()
         self._group = coin.SoGroup()
+        self._group.addChild(_texture_unit(TEXTURE_UNIT))
         self._group.addChild(self._plane)
+        self._group.addChild(_texture_unit(_DEFAULT_UNIT))
         self.root.addChild(self._group)
         self._texture: TextureNode | None = None
 
@@ -274,9 +299,9 @@ class TextureSwitch:
         _set_direction(self._plane.directionT, mapping.direction_t)
         if self._texture is not texture:
             if self._texture is None:
-                self._group.addChild(texture.value)
+                self._group.insertChild(texture.value, TEXTURE_INDEX)
             else:
-                self._group.replaceChild(1, texture.value)
+                self._group.replaceChild(TEXTURE_INDEX, texture.value)
             self._texture = texture
         if not self.active:
             self.root.whichChild = 0
@@ -287,5 +312,5 @@ class TextureSwitch:
         if self.active:
             self.root.whichChild = coin.SO_SWITCH_NONE
         if self._texture is not None:
-            self._group.removeChild(1)
+            self._group.removeChild(TEXTURE_INDEX)
             self._texture = None
