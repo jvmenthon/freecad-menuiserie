@@ -45,6 +45,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -732,25 +733,38 @@ def main() -> None:
     dossier = Path(os.environ.get("CAPTURES", "captures")).resolve()
     dossier.mkdir(parents=True, exist_ok=True)
     # Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils écrites dans
-    # ERREUR (affiché par le workflow) avant son délai de 600 s, puis sortie.
+    # ERREUR (affiché par le workflow) avant son délai de 900 s, puis sortie.
     blocage = (dossier / "ERREUR").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
-    faulthandler.dump_traceback_later(540, exit=True, file=blocage)
+    faulthandler.dump_traceback_later(840, exit=True, file=blocage)
+    durees = (dossier / "DUREES").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
+    debut = time.monotonic()
+
+    def etape(action: Any, *arguments: Any) -> None:
+        """``action`` jouée, sa durée notée dans DUREES (affiché par le workflow)."""
+        avant = time.monotonic()
+        action(*arguments)
+        maintenant = time.monotonic()
+        durees.write(
+            f"{action.__name__} : {maintenant - avant:.0f} s ({maintenant - debut:.0f} s)\n"
+        )
+        durees.flush()
+
     try:
         Gui.activateWorkbench("MenuiserieWorkbench")
         with bibliotheque_de_captures():
-            construire()
-            capturer(dossier)
+            etape(construire)
+            etape(capturer, dossier)
             try:  # avant « Fermer le caisson », qui ouvre son propre document
-                capturer_les_plans(dossier)
+                etape(capturer_les_plans, dossier)
             except Exception:  # les captures de l'interface restent utiles sans les plans
                 (dossier / "ERREUR-PLANS").write_text(traceback.format_exc(), encoding="utf-8")
-            capturer_fermer_le_caisson(dossier)
-            capturer_reparer_les_assemblages(dossier)
-            capturer_percer_et_decouper(dossier)
-            capturer_empreinte(dossier)
-            capturer_contour(dossier)
-            construire_gros_plan()
-            capturer_gros_plan(dossier)
+            etape(capturer_fermer_le_caisson, dossier)
+            etape(capturer_reparer_les_assemblages, dossier)
+            etape(capturer_percer_et_decouper, dossier)
+            etape(capturer_empreinte, dossier)
+            etape(capturer_contour, dossier)
+            etape(construire_gros_plan)
+            etape(capturer_gros_plan, dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")
     except Exception:
         (dossier / "ERREUR").write_text(traceback.format_exc(), encoding="utf-8")
