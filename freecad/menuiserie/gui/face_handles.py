@@ -72,6 +72,15 @@ class FacePort:
             self.local((0.0, 0.0)).z,
         )
 
+    @property
+    def axes(self) -> tuple[int, int]:
+        """Axes de la pièce (0 longueur, 1 largeur, 2 épaisseur) portés par u et v de la face."""
+        return self._frame.u, self._frame.v
+
+    def scale(self) -> float:
+        """Rapport de pixels de l'écran de la vue (étiquettes nettes sur un écran dense)."""
+        return self._port.scale()
+
     def mm(self, pixels: float) -> float:
         """Longueur en mm, sur la face, de ``pixels`` pixels (au centre de la face)."""
         extents = self._frame.extent(self._size)

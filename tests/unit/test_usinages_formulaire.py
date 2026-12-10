@@ -19,7 +19,6 @@ from freecad.menuiserie.core.machining import (
     HoleFamily,
     MachiningError,
     Mode,
-    ShapeKind,
     axis_names,
     check_values,
     corner_flags,
@@ -118,7 +117,7 @@ def test_champs_de_chaque_forme(forme: str, attendus: list[str]) -> None:
 
 
 def test_les_vignettes_couvrent_toutes_les_formes() -> None:
-    assert {kind for kind, _label in SHAPE_CHOICES} == {kind.value for kind in ShapeKind}
+    assert [kind for kind, _label in SHAPE_CHOICES] == ["rectangle", "round", "oblong", "triangle"]
 
 
 def test_arc_en_rayon_et_angle() -> None:

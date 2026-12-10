@@ -33,30 +33,27 @@ from freecad.menuiserie.core.machining._contour_edit import (
     SNAP_PX,
     Dimension,
     dimension_text,
-    snapped,
 )
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
-from freecad.menuiserie.core.machining._cutout_params import Cutout, CutoutFamily
+from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
-from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
+from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
-from freecad.menuiserie.core.machining._holes import HoleFamily, hole_family
-from freecad.menuiserie.core.machining._shapes import ShapeKind, shape_section
+from freecad.menuiserie.core.machining._shape_box import (
+    MIN_SIZE_MM,
+    ShapeBox,
+    anchored,
+    resized,
+    shape_bounds,
+    shape_box,
+    with_centre,
+)
 
-__all__ = ["DimKey", "ShapeBox", "ShapeEditor", "ShapeLayout", "shape_box"]
+__all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
-SIZE_GAP_PX: Final = 22.0  # écart entre la boîte de la forme et ses cotes de taille
-_MIN_SIZE_MM: Final = 1.0
-# Propriétés de taille d'une forme sur u et sur v, proportionnelles à sa boîte.
-_SIZE_PROPERTIES: Final = {
-    ShapeKind.RECTANGLE: ("ShapeLength", "ShapeWidth"),
-    ShapeKind.OBLONG: ("ShapeLength", "ShapeWidth"),
-    ShapeKind.TRIANGLE: ("ShapeLength", "ShapeWidth"),
-    ShapeKind.ROUND: ("ShapeDiameter", "ShapeDiameter"),
-}
-_FAMILIES_WITH_SHAPE: Final = (CutoutFamily.OPENING, CutoutFamily.EDGE_CUT)
+SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
 
 
 class DimKey(str, Enum):
@@ -84,95 +81,22 @@ _POSITION_KEYS: Final = (DimKey.LEFT, DimKey.RIGHT, DimKey.BOTTOM, DimKey.TOP)
 _PREFIX: Final = ("U", "V")
 
 
-@dataclass(frozen=True)
-class ShapeBox:
-    """Forme posée sur la face : point de pose (centre), étendue de sa boîte autour de lui
-    (``low`` ≤ 0 ≤ ``high`` sur u et v), étendue de la face et propriétés de taille (vide :
-    taille non modifiable à la souris)."""
-
-    centre: Point2
-    low: Point2
-    high: Point2
-    extents: Point2
-    sizes: tuple[str, ...]
-
-    def edge(self, axis: int, at_end: bool) -> float:
-        """Bord de la boîte sur ``axis`` : de fin si ``at_end``, de début sinon."""
-        return self.centre[axis] + (self.high if at_end else self.low)[axis]
-
-    def size(self, axis: int) -> float:
-        """Taille de la boîte sur ``axis``."""
-        return self.high[axis] - self.low[axis]
+def _centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
+    """Centres qui aimantent : milieu de la pièce, forme contre le bord du début ou de la fin."""
+    extent = box.extents[axis]
+    return (extent / 2, -box.low[axis], extent - box.high[axis])
 
 
-def _bounds(description: Drilling | Cutout) -> tuple[Point2, Point2, tuple[str, ...]] | None:
-    """Boîte autour du point de pose et propriétés de taille ; ``None`` sans forme posée."""
-    if isinstance(description, Drilling):
-        half = hole_family(description.family).footprint(description.params) / 2
-        sizes = ("Diameter", "Diameter") if description.family is HoleFamily.HOLE else ()
-        return (-half, -half), (half, half), sizes
-    if description.family not in _FAMILIES_WITH_SHAPE:
-        return None
-    low, high = shape_section(description.shape, description.params).bounds()
-    turned = abs(description.params.rotation) > 1e-9
-    sizes = () if turned else _SIZE_PROPERTIES.get(description.shape, ())
-    return (low[0], low[1]), (high[0], high[1]), sizes
-
-
-def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
-    """Boîte de la forme décrite par ``values`` sur la pièce de cotes ``size`` ; ``None`` si
-    l'usinage n'a pas de forme posée (encoche, rainure, coin, esquisse) ou s'il est refusé."""
-    try:
-        description = description_of(values)
-        if not isinstance(description, Drilling | Cutout):
-            return None
-        bounds = _bounds(description)
-        if bounds is None:
-            return None
-        extents = face_frame(Face(values["Face"])).extent(size)
-        centre = (description.u.resolve(extents[0]), description.v.resolve(extents[1]))
-    except (ValueError, KeyError):  # MachiningError est une ValueError
-        return None
-    return ShapeBox(centre, bounds[0], bounds[1], extents, bounds[2])
-
-
-def _with_centre(values: Values, box: ShapeBox, axis: int, centre: float) -> Values:
-    """``values`` dont le point de pose sur ``axis`` est ``centre``, mesuré depuis la même
-    référence qu'avant."""
-    prefix, extent = _PREFIX[axis], box.extents[axis]
-    reference = Anchor(values[f"{prefix}Reference"])
-    if reference is Anchor.START:
-        offset = centre
-    elif reference is Anchor.END:
-        offset = extent - centre
-    else:
-        offset = centre - extent / 2
-    return {**values, f"{prefix}Offset": round(offset, 6)}
-
-
-def _anchored(values: Values, box: ShapeBox, axis: int, centre: float, at_end: bool) -> Values:
-    """``values`` dont le point de pose sur ``axis`` est ``centre``, mesuré depuis la fin de
-    l'axe si ``at_end`` (« De la fin »), depuis le début sinon."""
-    prefix = _PREFIX[axis]
-    reference = Anchor.END if at_end else Anchor.START
-    offset = box.extents[axis] - centre if at_end else centre
-    return {**values, f"{prefix}Reference": reference.value, f"{prefix}Offset": round(offset, 6)}
-
-
-def _resized(values: Values, box: ShapeBox, axis: int, new_size: float, keep: str) -> Values:
-    """``values`` dont la forme mesure ``new_size`` sur ``axis`` ; ``keep`` : bord gardé en place
-    (``"low"``, ``"high"``) ou ``"centre"``. Les autres cotes de la forme suivent leur
-    proportion ; une forme ronde grandit sur les deux axes autour de son point de pose."""
-    factor = max(new_size, _MIN_SIZE_MM) / box.size(axis)
-    prop = box.sizes[axis]
-    resized = {**values, prop: round(float(values[prop]) * factor, 6)}
-    if keep == "centre":
-        return resized
-    if keep == "low":
-        centre = box.edge(axis, False) - box.low[axis] * factor
-    else:
-        centre = box.edge(axis, True) - box.high[axis] * factor
-    return _with_centre(resized, box, axis, centre)
+def _snap(
+    value: float, targets: tuple[float, ...], box: ShapeBox, axis: int, tolerance: float
+) -> float:
+    """``value`` (mm) aimantée à la cible la plus proche à moins de ``tolerance`` mm, bornée au
+    dixième de la face (une face étroite, un chant, reste libre), sinon au millimètre."""
+    extent = box.extents[axis]
+    reach = min(tolerance, extent / 10)
+    nearest = min(targets, key=lambda target: abs(target - value))
+    result = nearest if abs(nearest - value) <= reach else float(round(value))
+    return max(0.0, min(extent, result))
 
 
 @dataclass(frozen=True)
@@ -272,7 +196,8 @@ class ShapeEditor:
         dims = tuple(  # tailles absentes si elles se règlent dans le panneau seulement
             (key, Dimension(dimension_text(self.value(key)), *ends))
             for key, ends in position.items()
-            if box.sizes or key not in (DimKey.SIZE_U, DimKey.SIZE_V)
+            if (box.sizes or key not in (DimKey.SIZE_U, DimKey.SIZE_V))
+            and not (key is DimKey.SIZE_V and len(set(box.sizes)) == 1)  # rond, trou : un Ø
         )
         sides: tuple[tuple[DimKey, Point2], ...] = ()
         if box.sizes:
@@ -305,7 +230,7 @@ class ShapeEditor:
         try:
             description = description_of(values)
             if isinstance(description, Drilling | Cutout):
-                _bounds(description)  # section de la forme : cotes hors bornes refusées ici
+                shape_bounds(description)  # section de la forme : cotes hors bornes refusées ici
             self._apply(values)
         except ValueError as error:  # MachiningError en est une
             self.message = self._explain(error)
@@ -325,11 +250,11 @@ class ShapeEditor:
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):
             if not box.sizes:
                 return False
-            return self.propose(_resized(self.values, box, axis, value, "centre"))
+            return self.propose(resized(self.values, box, axis, value, "centre"))
         point = box.extents[axis] - value if key.at_end else value
         if not self.from_center:  # la cote va jusqu'au bord de la forme, pas à son centre
             point -= (box.high if key.at_end else box.low)[axis]
-        return self.propose(_anchored(self.values, box, axis, point, key.at_end))
+        return self.propose(anchored(self.values, box, axis, point, key.at_end))
 
     # --- Gestes -----------------------------------------------------------------------------
 
@@ -367,19 +292,22 @@ class ShapeEditor:
         at = screen.to_plane(pixel)
         if at is None or box is None:
             return True
-        if drag.key is None:
-            # aimanté au millimètre, aux bords et au milieu de la pièce (jv, 2026-12-10)
-            grabbed = (at[0] + drag.grab[0], at[1] + drag.grab[1])
-            target = snapped(grabbed, box.extents, screen.mm(SNAP_PX))
-            moved = _with_centre(self.values, box, 0, target[0])
-            self.propose(_with_centre(moved, box, 1, target[1]))
+        tolerance = screen.mm(SNAP_PX)
+        if drag.key is None:  # centre aimanté au milieu, bords de la forme aux bords de la pièce
+            target = [
+                _snap(at[axis] + drag.grab[axis], _centre_targets(box, axis), box, axis, tolerance)
+                for axis in (0, 1)
+            ]
+            moved = with_centre(self.values, box, 0, target[0])
+            self.propose(with_centre(moved, box, 1, target[1]))
             return True
         axis, at_end = drag.key.axis, drag.key.at_end
-        edge = snapped(at, box.extents, screen.mm(SNAP_PX))[axis]
+        extent = box.extents[axis]
+        edge = _snap(at[axis], (0.0, extent / 2, extent), box, axis, tolerance)
         fixed = box.edge(axis, not at_end)
         new_size = edge - fixed if at_end else fixed - edge
-        if new_size >= _MIN_SIZE_MM:
-            self.propose(_resized(self.values, box, axis, new_size, "low" if at_end else "high"))
+        if new_size >= MIN_SIZE_MM:
+            self.propose(resized(self.values, box, axis, new_size, "low" if at_end else "high"))
         return True
 
     def release(self) -> bool:

@@ -112,6 +112,7 @@ class MachiningForm:
         self._busy = False
         self._views: dict[Slot, ReferenceView] = {}
         self._shape_buttons: dict[str, Widget] = {}
+        self._shape_group: Widget = None  # posé par ``_shape_box``
         self._dimension_fields: tuple[Field, ...] = ()
         self._series_fields: tuple[Field, ...] = ()
         self.widget = QtGui.QWidget()
@@ -168,6 +169,7 @@ class MachiningForm:
         grid.setContentsMargins(4, 4, 4, 4)
         grid.setSpacing(4)
         group = QtGui.QButtonGroup(box)
+        self._shape_group = group
         later = ((SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),)
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
             button = self._thumb(kind, text)
@@ -249,8 +251,11 @@ class MachiningForm:
             self._shapes.setVisible(shape_family(shown))
             if self.sketch is not None:
                 self.sketch.box.setVisible(shown["Family"] == SKETCH_FAMILY)
+            # forme sans vignette (polygone d'un ancien document) : aucune cochée, elle reste
+            self._shape_group.setExclusive(False)
             for kind, button in self._shape_buttons.items():
                 button.setChecked(kind == shown["ShapeKind"])
+            self._shape_group.setExclusive(True)
             self._dimension_fields = dimension_fields(shown)
             words = axis_words(str(shown["Face"]))
             self._dimension_rows.show(self._dimension_fields, words)

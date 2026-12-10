@@ -18,7 +18,7 @@ from freecad.menuiserie.core.machining import (
     check_values,
     default_values,
 )
-from freecad.menuiserie.core.machining._shape_editor import shape_box
+from freecad.menuiserie.core.machining._shape_box import shape_box
 
 SIZE = PartSize(600.0, 400.0, 18.0)
 

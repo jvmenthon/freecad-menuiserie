@@ -15,7 +15,7 @@ from freecad.menuiserie.core.machining import (
     ShapeEditor,
     default_values,
 )
-from freecad.menuiserie.core.machining._shape_editor import shape_box
+from freecad.menuiserie.core.machining._shape_box import shape_box
 
 SIZE = PartSize(600.0, 400.0, 18.0)
 
@@ -187,3 +187,25 @@ def test_sans_forme_posee() -> None:
     assert shape_box(values, SIZE) is None
     edit, _written = editeur(values)
     assert edit.layout() is None and not edit.press(Dessus(), (0.0, 0.0))
+
+
+def test_rond_et_trou_une_seule_cote_de_diametre() -> None:
+    """jv, 2026-12-10 : « pour le rond et perçage pas besoin de deux cotes »."""
+    for values in (lumiere(ShapeKind="round"), default_values(Mode.DRILL)):
+        layout = editeur(values)[0].layout()
+        assert layout is not None
+        keys = dict(layout.dims)
+        assert DimKey.SIZE_U in keys and DimKey.SIZE_V not in keys
+
+
+def test_sur_un_chant_l_aimantation_reste_faible() -> None:
+    """jv, 2026-12-10 : perçage sur un chant, aimantation trop forte. Sur une face de 22 mm,
+    l'aimant n'agit qu'à 2,2 mm : la forme se pose à 6 mm du bord."""
+    chant = {**default_values(Mode.DRILL), "Face": "Y+", "Diameter": 5.0}
+    chant.update(UReference="start", UOffset=300.0, VReference="start", VOffset=11.0)
+    edit, written = editeur(chant)
+    vue = Dessus()
+    centre = edit.box().centre  # type: ignore[union-attr]
+    assert edit.press(vue, centre)
+    edit.move(vue, (centre[0], 6.0))
+    assert written[-1]["VOffset"] == 6.0

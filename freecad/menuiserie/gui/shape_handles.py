@@ -26,6 +26,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import (
     HANDLE_PX,
+    Dimension,
     DimKey,
     Face,
     PartSize,
@@ -34,7 +35,7 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
-from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
+from freecad.menuiserie.gui.drag.drawing import Badge, BadgeState, Dots, Drawing, Stroke
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
@@ -69,10 +70,20 @@ def parse_length(text: str) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
+    """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
+    lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
+    where = port.to_global(dimension.middle)
+    axis = port.axes[key.axis]
+    return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
+
+
 def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     """Dessin de ``layout`` : boîte de la forme, lignes de cote (bleues pour le bord de
     référence), textes des cotes, poignée du centre et des côtés."""
     glob = port.to_global
+    keys = {key for key, _dim in layout.dims}
+    round_shape = DimKey.SIZE_U in keys and DimKey.SIZE_V not in keys  # un seul Ø
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
     references = [
@@ -94,12 +105,8 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
             Dots(BOX_COLOR, HANDLE_PX + 3, sides),
             Dots(HANDLE_FILL, HANDLE_PX - 3, sides),
         ),
-        labels=tuple(
-            Label(
-                REFERENCE_COLOR if key in layout.references else OTHER_COLOR,
-                dim.text,
-                glob(dim.middle),
-            )
+        badges=tuple(
+            _badge(key, dim, port, "Ø" if key is DimKey.SIZE_U and round_shape else "")
             for key, dim in layout.dims
         ),
     )

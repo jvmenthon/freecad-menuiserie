@@ -122,11 +122,9 @@ SHAPE_CHOICES: Final[Choices] = (
     (ShapeKind.ROUND.value, QT_TRANSLATE_NOOP("Menuiserie", "Rond")),
     (ShapeKind.OBLONG.value, QT_TRANSLATE_NOOP("Menuiserie", "Oblong")),
     (ShapeKind.TRIANGLE.value, QT_TRANSLATE_NOOP("Menuiserie", "Triangle")),
-    (ShapeKind.POLYGON.value, QT_TRANSLATE_NOOP("Menuiserie", "Polygone")),
-    (ShapeKind.ARC.value, QT_TRANSLATE_NOOP("Menuiserie", "Arc")),
-    (ShapeKind.SECTOR.value, QT_TRANSLATE_NOOP("Menuiserie", "Secteur")),
-    (ShapeKind.POINTS.value, QT_TRANSLATE_NOOP("Menuiserie", "Points")),
 )
+# Retirés des vignettes (jv, 2026-12-10) : polygone, arc, secteur, points. Ils restent lus dans un
+# document existant (la vignette n'est alors pas cochée) ; le contour libre est « Contour ».
 # Faces dans l'ordre d'affichage ; leurs noms sont ``FACE_NAMES`` (``_text``).
 FACE_ORDER: Final = (Face.Z_POS, Face.Z_NEG, Face.Y_POS, Face.Y_NEG, Face.X_POS, Face.X_NEG)
 ANCHOR_CHOICES: Final[Choices] = (
