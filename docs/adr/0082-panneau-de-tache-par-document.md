@@ -3,7 +3,7 @@
 - Statut : **accepté** (jv, 2026-12-09 : « Ok pour l'adr 82 » ; révisé le 2026-12-10 sur son
   choix « Panneau par document dans #304 », la première version gardait un seul panneau à la fois)
 - Date : 2026-12-07, révisé le 2026-12-10
-- ADR liés : [0023](0023-freecad-1-1-minimum.md) (version minimale), [0046](0046-arbre-simplifie-mode-simple.md)
+- ADR liés : [0023](0023-freecad-1-1-minimum.md), [0084](0084-freecad-26-3-minimum.md) (version minimale), [0046](0046-arbre-simplifie-mode-simple.md)
   (tâche en cours)
 
 ## Contexte
@@ -38,12 +38,13 @@ document (2026-12-10).
    compris). Les commandes et observateurs qui visent un document (réparation des assemblages,
    glissement, Structure) lisent aussi panneau et transaction dans ce document.
 3. **Registre des panneaux de l'atelier par document** (`task_panels/active.py`, une clé par
-   document sous 26.3, une seule clé vide avant) : « Structure » et l'affichage temporaire
+   document) : « Structure » et l'affichage temporaire
    interrogent le panneau du document actif.
 4. Tout passe par `gui/task_control.py` (module sans état, réutilisable) : `dialog_open(doc)`,
    `show_dialog`, `close_dialog`, `active_task_dialog`, `transaction_open`,
-   `booked_transaction`, `panel_key`. La version est lue par `App.Version()` (≥ 26.3) ; **sous 1.1, rien ne change**
-   (appels sans argument, un panneau et une transaction pour l'application).
+   `booked_transaction`, `panel_key`. Depuis l'ADR 0084 (FreeCAD 26.3 minimum, 2026-12-10), ce
+   module ne garde plus de branche pour FreeCAD 1.1 (un panneau et une transaction pour
+   l'application).
 
 ## Conséquences
 
@@ -61,7 +62,7 @@ document (2026-12-10).
 - Un panneau construit pendant que son document n'est pas actif ne connaît pas le nom de sa
   transaction : la pose sans entrée d'annulation de l'ouverture (`_without_transaction`) n'est
   alors pas faite (une entrée « vide » peut rester après « OK » sans changement).
-- `unsetEdit` d'un objet déjà détruit ne ferme rien sous 26.3 (le panneau est parti avec son
+- `unsetEdit` d'un objet déjà détruit ne ferme rien (le panneau est parti avec son
   document).
 - Limite : l'affichage temporaire (transparence, teinte, `display_io`) juge la transaction du
   document actif ; un style posé sur un objet d'un autre document que l'actif serait traité

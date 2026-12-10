@@ -125,7 +125,7 @@ class TransactionTaskPanel:
         l'ouverture : plus tard, rien ne dit que la transaction est vide, et l'abandonner
         défairait les modifications. En création, la pose reste dans la transaction de création."""
         transaction = self._transaction
-        # Nom inconnu (document non actif à l'ouverture, FreeCAD 26.3) : pas de réouverture.
+        # Nom inconnu (document non actif à l'ouverture) : pas de réouverture.
         reopen = (
             transaction
             if not self.creating
@@ -368,7 +368,7 @@ def close_transaction(
     transaction: tuple[str, int] | None, *, abort: bool, doc: Document | None = None
 ) -> None:
     """Valide ou abandonne ``transaction`` (``(nom, identifiant)``) si elle est encore ouverte
-    (dans ``doc`` sous FreeCAD 26.3, :func:`task_control.transaction_open`). Passe par
+    (dans ``doc``, :func:`task_control.transaction_open`). Passe par
     l'application : une transaction encore vide est aussi refermée, sans quoi le recalcul
     suivant y serait enregistré (entrée parasite)."""
     if transaction is not None and task_control.transaction_open(transaction, doc):

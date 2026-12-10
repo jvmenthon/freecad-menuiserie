@@ -6,9 +6,9 @@ ici (:func:`register`) et s'en retire à sa fermeture. Cache explicite et réini
 (:func:`reset`), pas un singleton : il sert à reconnaître un panneau de l'atelier (par
 opposition à une tâche d'un autre atelier) et à lui demander si elle a des modifications.
 
-Un panneau par clé (ADR 0082) : la clé est le nom du document sous FreeCAD 26.3, où chaque
-document a son panneau, et la chaîne vide avant (un seul panneau pour l'application). Le module
-ne connaît pas FreeCAD : la clé vient de ``gui.task_control.panel_key``.
+Un panneau par clé (ADR 0082) : la clé est le nom du document, chaque document ayant son
+panneau depuis FreeCAD 26.3. Le module ne connaît pas FreeCAD : la clé vient de
+``gui.task_control.panel_key``.
 """
 
 from __future__ import annotations

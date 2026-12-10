@@ -185,8 +185,8 @@ def end_panel_edit(mode: int, doc: Document | None) -> bool | None:
     modes restent à FreeCAD (``None``)."""
     if mode != 0:
         return None
-    if doc is None and task_control.per_document_dialogs():
-        return True  # FreeCAD 26.3 : le panneau est parti avec son document
+    if doc is None:
+        return True  # objet détruit : le panneau est parti avec son document (ADR 0082)
     from freecad.menuiserie.gui.task_panels.base import finish_editing
 
     finish_editing(doc)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Registre des panneaux de l'atelier en cours, un par clé (document sous FreeCAD 26.3,
+"""Registre des panneaux de l'atelier en cours, un par clé (le document,
 ADR 0082) : ``gui.task_panels.active``, sans FreeCAD."""
 
 from __future__ import annotations

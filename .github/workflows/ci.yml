@@ -46,8 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.1 : version minimale prise en charge (ADR 0023) ; 26.3 : dernière version stable.
-        freecad: ["1.1", "26.3"]
+        # 26.3 : version minimale prise en charge (ADR 0084).
+        freecad: ["26.3"]
     defaults:
       run:
         shell: bash -el {0}

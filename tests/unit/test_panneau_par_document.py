@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Panneaux de tâche d'une version de FreeCAD à l'autre (ADR 0082) : ``gui.task_control`` avec
-FreeCAD remplacé par des doublures (un panneau global en 1.1, un par document en 26.3)."""
+"""Panneaux de tâche par document (FreeCAD ≥ 26.3, ADR 0082) : ``gui.task_control`` avec
+FreeCAD remplacé par des doublures."""
 
 from __future__ import annotations
 
@@ -13,23 +13,16 @@ import pytest
 
 from tests.unit.aides_freecad import imported_with_stubs
 
-V11 = ["1", "1", "0"]
-V263 = ["26", "3", "0"]
-
 
 class Control:
-    """``Gui.Control`` réduit : un panneau par document de l'interface (clé ``None`` en 1.1)."""
+    """``Gui.Control`` réduit : un panneau par document de l'interface."""
 
-    def __init__(self, per_document: bool, active: str | None) -> None:
-        self.per_document = per_document
+    def __init__(self, active: str | None) -> None:
         self.active = active  # nom du document actif
         self.dialogs: dict[str | None, Any] = {}
         self.calls: list[tuple[Any, ...]] = []
 
     def _key(self, gui_doc: Any) -> str | None:
-        if not self.per_document:
-            assert gui_doc is None, "argument document refusé avant 26.3"
-            return None
         return gui_doc.name if gui_doc is not None else self.active
 
     def activeDialog(self, gui_doc: Any = None) -> Any:
@@ -47,10 +40,8 @@ class Control:
 
 
 @pytest.fixture
-def setup(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Control, dict[str, Any]]]:
-    version = request.param
-    per_document = version is V263
-    control = Control(per_document, active="B")
+def setup() -> Iterator[tuple[Any, Control, dict[str, Any]]]:
+    control = Control(active="B")
     docs = {
         name: SimpleNamespace(Name=name, getBookedTransactionID=lambda tid=tid: tid)
         for name, tid in (("A", 7), ("B", 9))
@@ -58,7 +49,6 @@ def setup(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Control, dict[s
     app = MagicMock()
     app.ActiveDocument = docs["B"]
     app.getActiveTransaction.return_value = ("Modifier B", 9)
-    app.Version.return_value = version
     app.listDocuments.return_value = docs
     gui = MagicMock()
     gui.Control = control
@@ -68,17 +58,6 @@ def setup(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Control, dict[s
         yield module, control, docs
 
 
-@pytest.mark.parametrize(
-    ("version", "expected"),
-    [(V11, False), (["1", "2", "0"], False), (V263, True), (["27", "2"], True), (["x"], False)],
-)
-def test_version_a_panneau_par_document(version: list[str], expected: bool) -> None:
-    stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock()}
-    with imported_with_stubs("freecad.menuiserie.gui.task_control", stubs) as module:
-        assert module.per_document_dialogs(version) is expected
-
-
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_un_panneau_par_document(setup: Any) -> None:
     """26.3 : le panneau de A n'occupe pas B, où une autre tâche peut s'ouvrir."""
     module, control, docs = setup
@@ -93,7 +72,6 @@ def test_un_panneau_par_document(setup: Any) -> None:
     assert (module.panel_key(), module.panel_key(docs["A"])) == ("B", "A")
 
 
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
     """26.3 : la transaction de A (identifiant 7) est vue ouverte même quand B est actif."""
     module, _control, docs = setup
@@ -105,7 +83,6 @@ def test_transaction_lue_dans_le_document_du_panneau(setup: Any) -> None:
     assert module.transaction_open(("Modifier A", 7), docs["A"]) is False
 
 
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_transaction_reservee_lue_dans_son_document(setup: Any) -> None:
     """26.3 : transaction de A lue par son identifiant, nom repris du document actif s'il est
     le même, sinon le nom donné."""
@@ -119,17 +96,6 @@ def test_transaction_reservee_lue_dans_son_document(setup: Any) -> None:
     assert module.booked_transaction(docs["A"]) is None
 
 
-@pytest.mark.parametrize("setup", [V11], indirect=True)
-def test_freecad_1_1_un_seul_panneau_une_seule_transaction(setup: Any) -> None:
-    module, _control, docs = setup
-    module.show_dialog("panneau", docs["A"])
-    assert module.dialog_open(docs["B"]) is True
-    assert module.panel_key(docs["A"]) == ""
-    assert module.transaction_open(("Modifier B", 9), docs["A"]) is True  # transaction globale
-    assert module.booked_transaction(docs["A"]) == ("Modifier B", 9)
-
-
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_fermeture_dans_le_document_du_panneau(setup: Any) -> None:
     module, control, docs = setup
     module.show_dialog("panneau A", docs["A"])
@@ -141,18 +107,6 @@ def test_fermeture_dans_le_document_du_panneau(setup: Any) -> None:
     assert control.calls[-1] == ("close", "B")
 
 
-@pytest.mark.parametrize("setup", [V11], indirect=True)
-def test_freecad_1_1_sans_argument_document(setup: Any) -> None:
-    module, control, docs = setup
-    module.show_dialog("panneau", docs["A"])
-    assert module.dialog_open() is True
-    assert module.active_task_dialog(docs["A"]) == ("tâche", None)
-    module.close_dialog(docs["A"])
-    assert module.dialog_open() is False
-    assert control.calls == [("close", None)]
-
-
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_document_ferme_ne_ferme_pas_le_panneau_du_document_actif(setup: Any) -> None:
     module, control, docs = setup
     module.show_dialog("tâche native B", docs["B"])
@@ -164,7 +118,6 @@ def test_document_ferme_ne_ferme_pas_le_panneau_du_document_actif(setup: Any) ->
         module.show_dialog("panneau", docs["A"])
 
 
-@pytest.mark.parametrize("setup", [V263], indirect=True)
 def test_document_sans_interface(setup: Any) -> None:
     module, _control, docs = setup
     module.Gui.getDocument.side_effect = lambda name: (
@@ -176,31 +129,21 @@ def test_document_sans_interface(setup: Any) -> None:
     assert module.dialog_open(docs["B"]) is True
 
 
-@pytest.mark.parametrize(
-    ("version", "expected"),
-    [([], False), (["26"], False), (["", "3"], False), (["26", "2"], False), (["26", "4"], True)],
-)
-def test_version_courte_ou_vide(version: list[str], expected: bool) -> None:
-    stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock()}
-    with imported_with_stubs("freecad.menuiserie.gui.task_control", stubs) as module:
-        assert module.per_document_dialogs(version) is expected
-
-
-@pytest.mark.parametrize("ferme", [False, True])
-def test_fin_d_edition_sans_document(ferme: bool) -> None:
-    """``unsetEdit`` d'une pièce détruite : sous 26.3 (``ferme`` faux), le panneau est parti avec
-    son document et celui du document actif n'est pas fermé ; sous 1.1, le panneau unique est
-    fermé."""
+def test_fin_d_edition_sans_document() -> None:
+    """``unsetEdit`` d'une pièce détruite : le panneau est parti avec son document, celui du
+    document actif n'est pas fermé ; avec un document, son panneau est fermé."""
     base = MagicMock()
     stubs = {"FreeCAD": MagicMock(), "FreeCADGui": MagicMock(), "PySide": MagicMock()}
     stubs |= {"Part": MagicMock(), "pivy": MagicMock()}
     stubs["freecad.menuiserie.gui.task_panels.base"] = base
-    with imported_with_stubs("freecad.menuiserie.gui.view_providers.wood_part", stubs) as module:
-        control = MagicMock()
-        control.per_document_dialogs.return_value = not ferme
-        with patch.object(module, "task_control", control):
-            assert module.end_panel_edit(0, None) is True
-        assert base.finish_editing.called is ferme
+    with (
+        imported_with_stubs("freecad.menuiserie.gui.view_providers.wood_part", stubs) as module,
+        patch.object(module, "task_control", MagicMock()),
+    ):
+        assert module.end_panel_edit(0, None) is True
+        assert base.finish_editing.called is False
+        assert module.end_panel_edit(0, "doc") is True
+        base.finish_editing.assert_called_once_with("doc")
         assert module.end_panel_edit(1, None) is None
 
 
