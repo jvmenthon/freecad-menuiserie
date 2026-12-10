@@ -194,6 +194,7 @@ class Empreinte(Etapes):
         # l'empreinte du montant gauche (46 x 46 x 18 avec le jeu) disparaît ; celle du droit,
         # posée au test 5, reste
         self.assertAlmostEqual(self.enlevee(), enlevee - 46.0 * 46.0 * 18.0, delta=0.1)
+        attendre(lambda: "ne se touchent plus" in vue_rapport())  # la vue rapport suit la boucle Qt
         self.assertIn("ne se touchent plus", vue_rapport())
         self.assertNotIn("Invalid", empreinte.State)
         controler_le_document(self, self.doc)
@@ -202,5 +203,6 @@ class Empreinte(Etapes):
         vider_la_vue_rapport()
         self.doc.removeObject(self.gauche.Name)
         self.doc.recompute()
+        attendre(lambda: "a perdu" in vue_rapport())  # la vue rapport suit la boucle Qt
         self.assertIn("a perdu", vue_rapport())
         controler_le_document(self, self.doc)
