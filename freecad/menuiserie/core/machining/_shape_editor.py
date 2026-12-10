@@ -69,6 +69,7 @@ __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
 SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
+LABEL_MARGIN_PX: Final = 3.0  # marge autour d'une étiquette pour la cliquer
 ANGLE_GAP_PX: Final = 30.0  # écart entre la poignée de rotation et sa cote d'angle
 
 
@@ -322,30 +323,31 @@ class ShapeEditor:
         layout = self._last_shown() or self.layout(screen)
         if layout is None:
             return False
+        hits = []  # étiquettes sous le curseur, avant les poignées : la plus proche l'emporte
+        for key, dimension in layout.dims:
+            x, y = screen.to_screen(dimension.label)
+            width, height = self.label_size(key, dimension.text)
+            half_w, half_h = width / 2 + LABEL_MARGIN_PX, height / 2 + LABEL_MARGIN_PX
+            if abs(pixel[0] - x) <= half_w and abs(pixel[1] - y) <= half_h:
+                hits.append((math.dist((x, y), pixel), key))
+        if hits:
+            key = min(hits, key=lambda hit: hit[0])[1]
+            self.edit(key, self.value(key))
+            return True
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]
         if layout.stem is not None:
             targets.append((DimKey.ANGLE, layout.stem[1]))
-        for key, point in targets:
+        for target, point in targets:
             if math.dist(screen.to_screen(point), pixel) <= GRAB_PX:
                 at = screen.to_plane(pixel)
                 centre = layout.centre
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 turn = 0.0
-                if key is DimKey.ANGLE and at is not None:
+                if target is DimKey.ANGLE and at is not None:
                     turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
-                self._drag = _Drag(key, dict(self.values), grab, turn)
+                self._drag = _Drag(target, dict(self.values), grab, turn)
                 return True
-        hits = []  # étiquettes sous le curseur : la plus proche l'emporte
-        for key, dimension in layout.dims:
-            x, y = screen.to_screen(dimension.label)
-            width, height = self.label_size(key, dimension.text)
-            if abs(pixel[0] - x) <= width / 2 and abs(pixel[1] - y) <= height / 2:
-                hits.append((math.dist((x, y), pixel), key))
-        if not hits:
-            return False
-        key = min(hits, key=lambda hit: hit[0])[1]
-        self.edit(key, self.value(key))
-        return True
+        return False
 
     def move(self, screen: Screen, pixel: Point2, fine: bool = False) -> bool:
         """Curseur déplacé : la forme suit (centre), change de taille (côté), au millimètre, ou

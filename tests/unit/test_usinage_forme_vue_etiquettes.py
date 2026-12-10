@@ -142,3 +142,32 @@ def test_disposition_dessinee_oubliee_quand_la_forme_change() -> None:
     edit.reset(petite_lumiere(UOffset=100.0))
     layout = edit.layout()
     assert layout is not None and layout.centre[0] == 500.0
+
+
+def test_etiquettes_restent_sur_leur_ligne_de_cote() -> None:
+    """Retour de jv : « la cote doit être dans l'axe »."""
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    layout = edit.layout(Dessus())
+    assert layout is not None
+    for key, dimension in layout.dims:
+        if key is DimKey.ANGLE:
+            continue
+        (u0, v0), (u1, v1) = dimension.start, dimension.end
+        u, v = dimension.label
+        if v0 == v1:  # ligne horizontale : l'étiquette garde sa hauteur
+            assert v == v0, key
+        else:
+            assert u == u0 == u1, key
+
+
+def test_clic_sur_une_etiquette_avant_les_poignees() -> None:
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    ouvertes: list[DimKey] = []
+    edit.edit = lambda key, _value: ouvertes.append(key)
+    vue = Dessus()
+    edit.layout(vue)
+    edit.label_size = lambda _key, _text: (900.0, 900.0)  # zones de clic qui couvrent tout
+    assert edit.press(vue, (400.0, 100.0))  # centre de la forme sous une étiquette
+    assert ouvertes and not edit.dragging

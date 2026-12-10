@@ -3,8 +3,9 @@
 2026-12-10 : « les labels se superposent »). Module privé, pur, en pixels.
 
 Chaque étiquette part du milieu de sa ligne de cote ; si elle touche une étiquette déjà posée ou
-une poignée, elle essaie, un pas à la fois, de s'écarter de sa ligne puis de glisser le long
-d'elle, et garde la première place libre (ou celle qui touche le moins).
+une poignée, elle glisse le long de sa ligne (« la cote doit être dans l'axe », jv), un pas à la
+fois de part et d'autre, au-delà des bouts s'il le faut, et garde la première place libre (ou
+celle qui touche le moins).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ __all__ = ["LabelSlot", "default_label_size", "spread_dimensions", "spread_label
 Key = TypeVar("Key", bound=Hashable)
 
 GAP_PX: Final = 4.0  # écart minimal entre deux étiquettes, ou une étiquette et une poignée
-MAX_STEPS: Final = 4  # pas essayés de chaque côté
+MAX_STEPS: Final = 8  # pas essayés de chaque côté
 _SHORT_PX: Final = 1e-6
 
 Rect = tuple[float, float, float, float]  # gauche, bas, droite, haut
@@ -58,27 +59,23 @@ def _touches(a: Rect, b: Rect) -> bool:
     )
 
 
-def _directions(along: Point2) -> tuple[Point2, Point2]:
-    """Écart hors de la ligne, puis glissement le long d'elle (unitaires, pixels)."""
+def _direction(along: Point2) -> Point2:
+    """Direction unitaire de la ligne à l'écran ; verticale pour une cote sans ligne."""
     length = math.hypot(*along)
     if length < _SHORT_PX or not math.isfinite(length):
-        return (0.0, 1.0), (1.0, 0.0)
-    ux, uy = along[0] / length, along[1] / length
-    return (-uy, ux), (ux, uy)
+        return 0.0, 1.0
+    return along[0] / length, along[1] / length
 
 
 def _candidates(slot: LabelSlot) -> list[Point2]:
-    across, along = _directions(slot.along)
+    ux, uy = _direction(slot.along)
     width, height = slot.size
-    # un pas : la taille de l'étiquette dans la direction essayée, plus l'écart
-    step_across = abs(across[0]) * width + abs(across[1]) * height + GAP_PX
-    step_along = abs(along[0]) * width + abs(along[1]) * height + GAP_PX
+    step = abs(ux) * width + abs(uy) * height + GAP_PX  # la taille de l'étiquette sur la ligne
     found = [slot.at]
     for count in range(1, MAX_STEPS + 1):
-        for direction, step in ((across, step_across), (along, step_along)):
-            for sign in (1.0, -1.0):
-                shift = sign * count * step
-                found.append((slot.at[0] + direction[0] * shift, slot.at[1] + direction[1] * shift))
+        for sign in (1.0, -1.0):
+            shift = sign * count * step / 2  # demi-pas : la place la plus proche du milieu
+            found.append((slot.at[0] + ux * shift, slot.at[1] + uy * shift))
     return found
 
 
