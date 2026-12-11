@@ -64,6 +64,7 @@ SWITCH_NAME: Final = "MenuiserieTexture"
 # (SoTextureEnabledElement) sur toute la forme survolée ou sélectionnée, pas les autres unités.
 TEXTURE_UNIT: Final = 1
 _DEFAULT_UNIT: Final = 0
+_COLOR_EPSILON: Final = 1e-6  # écart sous lequel la couleur du voile n'est pas réécrite
 # Rang des nœuds dans le groupe du switch : projection (unité 0), unité 1, même projection
 # (unité 1), voile de sélection (switch, éteint sauf pièce sélectionnée entière), texture, retour
 # à l'unité 0. La projection de l'unité 0 est indispensable : quand
@@ -336,7 +337,7 @@ class TextureSwitch:
         ``opacity`` ; sans effet visible tant que la texture est masquée."""
         wanted = (*color, opacity)
         current = tuple(self._combine.constantColor.getValue().getValue())
-        if any(abs(a - b) > 1e-6 for a, b in zip(current, wanted, strict=True)):
+        if any(abs(a - b) > _COLOR_EPSILON for a, b in zip(current, wanted, strict=True)):
             self._combine.constantColor = coin.SbVec4f(*wanted)
         if not self.veiled:
             self._veil.whichChild = 0

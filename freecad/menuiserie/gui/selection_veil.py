@@ -167,7 +167,7 @@ class SelectionVeil:
         self.refresh()
 
 
-_VEIL = SelectionVeil()
+_VEIL = SelectionVeil()  # état de la session, remis à zéro par uninstall()
 
 
 def veil() -> SelectionVeil:
