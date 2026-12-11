@@ -48,6 +48,28 @@ l'ouverture du panneau d'une pièce, pile `SoIndexedFaceSet::generatePrimitives`
 Le `SoSwitch` et le `SoGroup` ne sauvegardent pas l'état de Coin : l'unité 0 est rétablie pour
 que les nœuds de texture placés après par FreeCAD (apparence native) restent sur leur unité.
 
+### Voile de sélection d'une pièce entière (jv, 2026-12-11)
+
+jv a demandé un voile de couleur sur le bois plutôt que le bois multiplié par la couleur de
+sélection, avec la même transparence que le reste (choix « Voile de couleur sur le bois », puis
+« Voile sur la pièce entière »). Pour une face survolée ou sélectionnée, c'est impossible depuis
+l'atelier : `SoBrepFaceSet` remplace lui-même la couleur de la face, et l'atelier ne peut que
+multiplier le bois par elle. Pour une pièce sélectionnée entière (arbre, commande) :
+
+- un `SoSwitch` `MenuiserieVeil` contenant un `SoTextureCombine` est placé dans le groupe, avant
+  la texture de l'unité 1 (placé après, le nœud de texture remplace le mélange). Opération
+  `INTERPOLATE` : couleur de sélection × opacité + bois × (1 − opacité) ; l'alpha du fragment
+  est gardé (transparence de la pièce) ;
+- opacité = 1 − `EDIT_TRANSPARENCY` / 100 : le voile est transparent à 60 %, comme une pièce en
+  édition ; couleur = préférence `View/SelectionColor` de FreeCAD (bleu 0, 171, 255 par défaut
+  en 26.3) ;
+- un observateur de sélection (`gui/selection_veil.py`, posé à l'activation de l'atelier et
+  retiré à sa désactivation, ADR 0007) allume le voile des pièces sélectionnées sans
+  sous-élément et l'éteint des autres ; logique pure dans `core/selection_veil.py`.
+
+Le bois voilé n'est pas ombré (le mélange ne reprend pas l'éclairage) tant que la pièce est
+sélectionnée ; une face sélectionnée seule garde le rendu de FreeCAD.
+
 ## Conséquences
 
 - La texture reste affichée au survol et à la sélection ; la face survolée ou sélectionnée est
@@ -56,10 +78,12 @@ que les nœuds de texture placés après par FreeCAD (apparence native) restent 
 - Les arêtes et les sommets de FreeCAD ne coupent eux aussi que l'unité 0 : leur couleur est
   modulée par la texture comme les faces. Arêtes sombres et surbrillance restent lisibles
   (couleur foncée × bois clair).
+- Pièce sélectionnée entière : voile de la couleur de sélection, bois visible mais non ombré ;
+  atelier quitté : plus de voile (observateur retiré, voiles posés éteints).
 - Vérifié par un rendu réel : scénario QTest `scenario_textures_selection` (softpipe en CI), qui
   mesure l'écart de luminosité d'une texture rayée sans sélection, face survolée, face
-  sélectionnée, pièce sélectionnée, pièce en édition et pièce transparente, avec un témoin uni,
-  et clique (pick) sur la pièce texturée. Le rendu mesuré est celui de softpipe (Mesa
+  sélectionnée, pièce sélectionnée (voile mesuré par sa teinte, retiré avec la sélection), pièce
+  en édition et pièce transparente, avec un témoin uni, et clique (pick) sur la pièce texturée. Le rendu mesuré est celui de softpipe (Mesa
   logiciel) : sur une carte graphique réelle, l'aspect est à confirmer à la main dans FreeCAD
   26.3. La structure du switch est vérifiée par `tests/gui/verifier_atelier.py` (unités 1 puis
   0, projection sur les deux).

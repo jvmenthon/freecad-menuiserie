@@ -18,3 +18,13 @@ def commutateur(vobj: Any) -> Any:
         if enfant.getName().getString() == SWITCH:
             return enfant
     return None
+
+
+def voile_pose(vobj: Any) -> bool:
+    """Vrai si le voile de sélection de la pièce affichée par ``vobj`` est posé (ADR 0086)."""
+    from freecad.menuiserie.gui.textures import VEIL_INDEX
+
+    switch = commutateur(vobj)
+    if switch is None:
+        return False
+    return bool(switch.getChild(0).getChild(VEIL_INDEX).whichChild.getValue() == 0)

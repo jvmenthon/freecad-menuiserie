@@ -27,7 +27,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
-from tests.gui.noeuds_texture import commutateur
+from tests.gui.noeuds_texture import commutateur, voile_pose
 from tests.gui.temporaire import dossier_temporaire
 from tests.qtest.aides import (
     DOSSIER_DES_CAPTURES,
@@ -51,6 +51,9 @@ BANDE_Y = (0.48, 0.52)
 PAS_DE_MESURE = 3  # pixels
 ECART_TEXTURE = 60  # luminosité (0 à 255) : rayures noires et blanches bien au-delà
 ECART_UNI = 10  # pièce unie : seul le lissage des couleurs peut varier
+# Bleu moins rouge, en moyenne : 0 sur les rayures grises ; voile bleu de sélection de FreeCAD
+# 26.3 (0, 171, 255) à 40 % : environ 100.
+TEINTE_DU_VOILE = 40
 
 
 MATERIAU_RAYE = {
@@ -108,9 +111,8 @@ def ecrire_rayures(chemin: Path) -> None:
         raise OSError(f"image non écrite : {chemin}")
 
 
-def ecart_de_luminosite(nom: str) -> int:
-    """Rend la vue 3D vue de dessus, puis mesure l'écart de luminosité (maximum moins minimum)
-    dans la bande centrale du parement. Le rendu est gardé dans ``CAPTURES_QTEST`` s'il est
+def rendu(nom: str) -> QtGui.QImage:
+    """Rend la vue 3D vue de dessus ; le rendu est gardé dans ``CAPTURES_QTEST`` s'il est
     défini, sinon dans un dossier temporaire."""
     dossier = Path(os.environ.get(DOSSIER_DES_CAPTURES) or dossier_temporaire())
     dossier.mkdir(parents=True, exist_ok=True)
@@ -123,12 +125,28 @@ def ecart_de_luminosite(nom: str) -> int:
     image = QtGui.QImage(str(chemin))
     if image.isNull():
         raise AssertionError(f"rendu illisible : {chemin}")
+    return image
+
+
+def pixels_de_la_bande(image: QtGui.QImage) -> list[QtGui.QColor]:
+    """Pixels de la bande centrale du parement, un sur ``PAS_DE_MESURE``."""
     largeur, hauteur = image.width(), image.height()
-    valeurs = [
-        QtGui.qGray(image.pixel(x, y))
+    return [
+        image.pixelColor(x, y)
         for x in range(int(largeur * BANDE_X[0]), int(largeur * BANDE_X[1]), PAS_DE_MESURE)
         for y in range(int(hauteur * BANDE_Y[0]), int(hauteur * BANDE_Y[1]), PAS_DE_MESURE)
     ]
+
+
+def teinte_bleue(nom: str) -> float:
+    """Excès moyen du bleu sur le rouge dans la bande (0 sur des rayures grises)."""
+    pixels = pixels_de_la_bande(rendu(nom))
+    return float(sum(p.blue() - p.red() for p in pixels) / len(pixels))
+
+
+def ecart_de_luminosite(nom: str) -> int:
+    """Écart de luminosité (maximum moins minimum) dans la bande centrale du parement."""
+    valeurs = [QtGui.qGray(p.rgb()) for p in pixels_de_la_bande(rendu(nom))]
     return int(max(valeurs) - min(valeurs))
 
 
@@ -178,12 +196,24 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         self.verifier_texture("face-survolee")
 
     def test_face_selectionnee(self) -> None:
+        """Face seule : rendu de FreeCAD (bois multiplié par la couleur), sans voile."""
         selectionner_des_faces((self.piece, self.parement))
+        self.assertFalse(voile_pose(self.piece.ViewObject))
         self.verifier_texture("face-selectionnee")
 
     def test_piece_selectionnee(self) -> None:
+        """Pièce entière : voile de la couleur de sélection (bleu par défaut), bois visible."""
         selectionner(self.piece)
+        self.assertTrue(voile_pose(self.piece.ViewObject))
         self.verifier_texture("piece-selectionnee")
+        self.assertGreater(teinte_bleue("piece-selectionnee-teinte"), TEINTE_DU_VOILE)
+
+    def test_voile_retire_avec_la_selection(self) -> None:
+        selectionner(self.piece)
+        Gui.Selection.clearSelection()
+        traiter_les_evenements()
+        self.assertFalse(voile_pose(self.piece.ViewObject))
+        self.assertLess(abs(teinte_bleue("voile-retire")), TEINTE_DU_VOILE)
 
     def test_survol_d_une_piece_selectionnee(self) -> None:
         selectionner(self.piece)

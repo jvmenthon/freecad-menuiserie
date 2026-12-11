@@ -454,12 +454,12 @@ def noeud_texture(vobj: Any) -> Any:
 def unites_de_texture(switch: Any) -> tuple[int, int, bool]:
     """Unité choisie avant la texture, unité rétablie à la fin du groupe, et projection posée
     aussi sur l'unité 0 (ADR 0086 : 1, 0, vrai)."""
-    from freecad.menuiserie.gui.textures import PLANE_INDEX, TEXTURE_INDEX, UNIT_INDEX
+    from freecad.menuiserie.gui.textures import PLANE_INDEX, UNIT_INDEX
 
     groupe = switch.getChild(0)
     dernier = groupe.getChild(groupe.getNumChildren() - 1)
     deux_fois = (
-        groupe.getChild(PLANE_INDEX).getNodeId() == groupe.getChild(TEXTURE_INDEX - 1).getNodeId()
+        groupe.getChild(PLANE_INDEX).getNodeId() == groupe.getChild(UNIT_INDEX + 1).getNodeId()
     )
     return groupe.getChild(UNIT_INDEX).unit.getValue(), dernier.unit.getValue(), deux_fois
 
