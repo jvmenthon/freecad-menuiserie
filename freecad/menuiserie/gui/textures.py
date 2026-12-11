@@ -334,7 +334,10 @@ class TextureSwitch:
     def veil(self, color: tuple[float, float, float], opacity: float) -> None:
         """Pose sur la texture un voile de ``color`` (composantes de 0 à 1) d'opacité
         ``opacity`` ; sans effet visible tant que la texture est masquée."""
-        self._combine.constantColor = coin.SbVec4f(*color, opacity)
+        wanted = (*color, opacity)
+        current = tuple(self._combine.constantColor.getValue().getValue())
+        if any(abs(a - b) > 1e-6 for a, b in zip(current, wanted, strict=True)):
+            self._combine.constantColor = coin.SbVec4f(*wanted)
         if not self.veiled:
             self._veil.whichChild = 0
 

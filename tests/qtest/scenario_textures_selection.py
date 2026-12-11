@@ -210,6 +210,7 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
 
     def test_voile_retire_avec_la_selection(self) -> None:
         selectionner(self.piece)
+        self.assertTrue(voile_pose(self.piece.ViewObject))
         Gui.Selection.clearSelection()
         traiter_les_evenements()
         self.assertFalse(voile_pose(self.piece.ViewObject))
