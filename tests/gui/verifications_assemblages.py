@@ -120,11 +120,13 @@ def apparence(vobj: Any) -> tuple[object, ...]:
     switchs = [e for e in enfants if e.getName().getString() == "MenuiserieTexture"]
     if len(switchs) != 1:
         return (f"{len(switchs)} switchs de texture",)
+    from freecad.menuiserie.gui.textures import PLANE_INDEX, TEXTURE_INDEX
+
     groupe = switchs[0].getChild(0)
-    plan = groupe.getChild(0)
+    plan = groupe.getChild(PLANE_INDEX)
     image = (
-        groupe.getChild(1).image.get().getString().split(maxsplit=3)[:3]
-        if groupe.getNumChildren() > 1
+        groupe.getChild(TEXTURE_INDEX).image.get().getString().split(maxsplit=3)[:3]
+        if groupe.getNumChildren() > TEXTURE_INDEX + 1
         else None
     )
     return (

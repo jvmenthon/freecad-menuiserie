@@ -24,6 +24,7 @@ __all__ = [
     "MATERIAL_COLOR",
     "PartAppearance",
     "Rgb",
+    "appearance_of_view",
     "from_bytes",
     "material_color_of",
     "show_diffuse",
@@ -58,9 +59,24 @@ class PartAppearance:
             self._texture.show(*shown)
         self.show_color(vobj, color)
 
+    def veil(self, color: tuple[float, float, float], opacity: float) -> None:
+        """Voile de sélection sur la texture (ADR 0086)."""
+        self._texture.veil(color, opacity)
+
+    def unveil(self) -> None:
+        """Retire le voile de sélection."""
+        self._texture.unveil()
+
     def show_color(self, vobj: ViewObject, color: Rgb) -> None:
         """Couleur diffuse : blanc de base sous une texture affichée, sinon ``color``."""
         show_diffuse(vobj, TEXTURE_BASE_COLOR if self._texture.active else color)
+
+
+def appearance_of_view(vobj: ViewObject) -> PartAppearance | None:
+    """Apparence d'une pièce texturable de l'atelier affichée par ``vobj`` (son ViewProvider
+    l'expose par ``appearance``), ``None`` pour tout autre objet."""
+    appearance = getattr(getattr(vobj, "Proxy", None), "appearance", None)
+    return appearance if isinstance(appearance, PartAppearance) else None
 
 
 def material_color_of(part: DocumentObject) -> Rgb:

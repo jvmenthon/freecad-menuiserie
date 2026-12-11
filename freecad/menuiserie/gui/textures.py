@@ -9,7 +9,10 @@
   avertissement unique. Cache explicite, réinitialisable par :func:`reset_texture_cache`.
 - :class:`TextureSwitch` porte les nœuds propres à une pièce : un ``SoSwitch`` nommé
   ``MenuiserieTexture`` qui contient la projection (``SoTextureCoordinatePlane``) puis le nœud
-  de texture partagé, retiré quand la texture est masquée.
+  de texture partagé, retiré quand la texture est masquée. La texture occupe l'unité de
+  texture 1 (ADR 0086) : FreeCAD 26.3 coupe l'unité 0 de toute la forme dès qu'une de ses faces
+  est survolée ou sélectionnée, l'unité 1 reste affichée. La projection est posée sur les deux
+  unités (Coin lit celle de l'unité 0 en calculant les primitives).
 
 Le fichier est ouvert une seule fois et lu en mémoire (``core/texture_file.py`` : confinement
 au dossier de la bibliothèque, ``O_NOFOLLOW``, ``fstat``) ; Qt décode ces octets, jamais le
@@ -37,7 +40,13 @@ from freecad.menuiserie.features.i18n import report_warning, translated
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
+    "PLANE_INDEX",
     "SWITCH_NAME",
+    "TEXTURE_INDEX",
+    "TEXTURE_UNIT",
+    "UNIT_INDEX",
+    "VEIL_INDEX",
+    "VEIL_NAME",
     "TextureCache",
     "TextureNode",
     "TextureSwitch",
@@ -51,6 +60,23 @@ TextureNode = Decoded[SoNode]  # nœud SoTexture2 partagé et octets de son imag
 Reserve = Callable[[int], None]
 
 SWITCH_NAME: Final = "MenuiserieTexture"
+# Unité de texture de l'atelier (ADR 0086) : SoBrepFaceSet de FreeCAD 26.3 désactive l'unité 0
+# (SoTextureEnabledElement) sur toute la forme survolée ou sélectionnée, pas les autres unités.
+TEXTURE_UNIT: Final = 1
+_DEFAULT_UNIT: Final = 0
+_COLOR_EPSILON: Final = 1e-6  # écart sous lequel la couleur du voile n'est pas réécrite
+# Rang des nœuds dans le groupe du switch : projection (unité 0), unité 1, même projection
+# (unité 1), voile de sélection (switch, éteint sauf pièce sélectionnée entière), texture, retour
+# à l'unité 0. La projection de l'unité 0 est indispensable : quand
+# Coin calcule les primitives d'une face (pick de la souris, transparence triée), il lit la
+# fonction de coordonnées de l'unité 0 dès qu'une unité utilise une fonction, et plante si
+# l'unité 0 n'en a pas (Coin 4.0, SoTextureCoordinateBundle::get). Rangs exportés pour les
+# vérifications d'interface qui lisent le graphe de scène.
+PLANE_INDEX: Final = 0
+UNIT_INDEX: Final = 1
+VEIL_INDEX: Final = 3
+TEXTURE_INDEX: Final = 4
+VEIL_NAME: Final = "MenuiserieVeil"
 DEFAULT_MAX_ENTRIES: Final = 32
 DEFAULT_MAX_BYTES: Final = 256 * 1024 * 1024  # images décodées vivantes, toutes pièces confondues
 _MEBIBYTE: Final = 1024 * 1024
@@ -244,8 +270,42 @@ def _set_direction(field: SoNode, direction: Vector3) -> None:
         field.setValue(wanted)
 
 
+def _texture_unit(unit: int) -> SoNode:
+    """Nœud ``SoTextureUnit`` : les nœuds de texture suivants visent l'unité ``unit``."""
+    node = coin.SoTextureUnit()
+    node.unit = unit
+    return node
+
+
+def _veil_switch() -> tuple[SoNode, SoNode]:
+    """Switch éteint du voile de sélection et son ``SoTextureCombine`` : couleur constante
+    mélangée à la texture selon l'alpha de cette couleur (``INTERPOLATE`` : couleur * alpha +
+    texture * (1 - alpha)) ; l'alpha du fragment (transparence de la pièce) est gardé. Placé
+    avant la texture de l'unité 1 : placé après, le nœud de texture remplace ce mélange."""
+    combine = coin.SoTextureCombine()
+    combine.rgbOperation = coin.SoTextureCombine.INTERPOLATE
+    sources = (coin.SoTextureCombine.CONSTANT, coin.SoTextureCombine.TEXTURE)
+    combine.rgbSource.setValues(0, 3, [*sources, coin.SoTextureCombine.CONSTANT])
+    operands = [coin.SoTextureCombine.SRC_COLOR] * 2 + [coin.SoTextureCombine.SRC_ALPHA]
+    combine.rgbOperand.setValues(0, 3, operands)
+    combine.alphaOperation = coin.SoTextureCombine.REPLACE
+    combine.alphaSource.setValues(0, 1, [coin.SoTextureCombine.PRIMARY_COLOR])
+    combine.alphaOperand.setValues(0, 1, [coin.SoTextureCombine.SRC_ALPHA])
+    switch = coin.SoSwitch()
+    switch.setName(VEIL_NAME)
+    switch.whichChild = coin.SO_SWITCH_NONE
+    switch.addChild(combine)
+    return switch, combine
+
+
 class TextureSwitch:
-    """Nœuds de texture d'une pièce : ``SoSwitch`` → ``SoGroup`` → (projection, texture)."""
+    """Nœuds de texture d'une pièce, texture sur l'unité 1 (ADR 0086).
+
+    ``SoSwitch`` → ``SoGroup`` → (projection, unité 1, projection, voile, texture, unité 0) ; le
+    même nœud de projection sert aux deux unités.
+
+    Le groupe ne sauvegarde pas l'état de Coin : l'unité 0 est rétablie à la fin pour que les
+    nœuds de texture de FreeCAD placés après (apparence native) restent sur leur unité."""
 
     def __init__(self) -> None:
         self.root = coin.SoSwitch()
@@ -254,6 +314,11 @@ class TextureSwitch:
         self._plane = coin.SoTextureCoordinatePlane()
         self._group = coin.SoGroup()
         self._group.addChild(self._plane)
+        self._group.addChild(_texture_unit(TEXTURE_UNIT))
+        self._group.addChild(self._plane)
+        self._veil, self._combine = _veil_switch()
+        self._group.addChild(self._veil)
+        self._group.addChild(_texture_unit(_DEFAULT_UNIT))
         self.root.addChild(self._group)
         self._texture: TextureNode | None = None
 
@@ -261,6 +326,26 @@ class TextureSwitch:
     def active(self) -> bool:
         """Vrai si la texture est affichée."""
         return bool(self.root.whichChild.getValue() != coin.SO_SWITCH_NONE)
+
+    @property
+    def veiled(self) -> bool:
+        """Vrai si le voile de sélection est posé."""
+        return bool(self._veil.whichChild.getValue() != coin.SO_SWITCH_NONE)
+
+    def veil(self, color: tuple[float, float, float], opacity: float) -> None:
+        """Pose sur la texture un voile de ``color`` (composantes de 0 à 1) d'opacité
+        ``opacity`` ; sans effet visible tant que la texture est masquée."""
+        wanted = (*color, opacity)
+        current = tuple(self._combine.constantColor.getValue().getValue())
+        if any(abs(a - b) > _COLOR_EPSILON for a, b in zip(current, wanted, strict=True)):
+            self._combine.constantColor = coin.SbVec4f(*wanted)
+        if not self.veiled:
+            self._veil.whichChild = 0
+
+    def unveil(self) -> None:
+        """Retire le voile de sélection."""
+        if self.veiled:
+            self._veil.whichChild = coin.SO_SWITCH_NONE
 
     def insert_before(self, parent: SoNode, sibling: SoNode) -> None:
         """Insère le switch dans ``parent`` juste avant ``sibling`` (à la fin s'il est absent)."""
@@ -274,9 +359,9 @@ class TextureSwitch:
         _set_direction(self._plane.directionT, mapping.direction_t)
         if self._texture is not texture:
             if self._texture is None:
-                self._group.addChild(texture.value)
+                self._group.insertChild(texture.value, TEXTURE_INDEX)
             else:
-                self._group.replaceChild(1, texture.value)
+                self._group.replaceChild(TEXTURE_INDEX, texture.value)
             self._texture = texture
         if not self.active:
             self.root.whichChild = 0
@@ -287,5 +372,5 @@ class TextureSwitch:
         if self.active:
             self.root.whichChild = coin.SO_SWITCH_NONE
         if self._texture is not None:
-            self._group.removeChild(1)
+            self._group.removeChild(TEXTURE_INDEX)
             self._texture = None

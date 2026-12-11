@@ -122,6 +122,11 @@ class MaterialViewProvider(PanelEditing):
         self.vobj = vobj
         self._appearance = PartAppearance(vobj)
 
+    @property
+    def appearance(self) -> PartAppearance | None:
+        """Nœuds de texture de la pièce (``None`` avant ``attach``)."""
+        return getattr(self, "_appearance", None)
+
     def getIcon(self) -> str:
         """Icône de l'arbre de la sous-classe."""
         return icon_path(self.ICON_NAME)
