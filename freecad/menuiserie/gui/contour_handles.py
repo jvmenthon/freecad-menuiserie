@@ -34,9 +34,10 @@ from freecad.menuiserie.core.machining import (
     Dimension,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
+from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
+from freecad.menuiserie.gui.view_pixels import view_point
 
 __all__ = ["ContourHandles", "FacePort", "contour_drawing"]
 

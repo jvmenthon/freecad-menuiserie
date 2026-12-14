@@ -309,3 +309,15 @@ def test_geste_dans_une_autre_vue_n_est_pas_pour_les_poignees(handles_module: An
     assert handles_module.in_view(port, zone)
     assert not handles_module.in_view(port, autre)
     assert handles_module.in_view(object(), autre)  # vue inconnue : accepté
+
+
+def test_cote_courte_pointes_au_dehors(handles_module: Any) -> None:
+    """Une cote plus courte que ses deux pointes les porte au-dehors, sur la ligne prolongée."""
+    layout = layout_of(ShapeLength=8.0)
+    dim = dict(layout.dims)[DimKey.SIZE_U]
+    ends = handles_module._ends(dim, Port(), 1.0)
+    (tip, back), _other = ends
+    assert tip == dim.start
+    assert (back[0] - tip[0]) * (dim.end[0] - dim.start[0]) < 0  # tournée depuis l'extérieur
+    lines = handles_module._dimension_lines(DimKey.SIZE_U, dim, layout, Port(), 1.0)
+    assert len(lines) == 1 + 2 + 2 + (dim.at is not None)

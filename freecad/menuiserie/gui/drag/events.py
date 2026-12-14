@@ -28,9 +28,10 @@ from freecad.menuiserie.features.std_part_watch import (
     remove_left_furnitures,
     std_part_deleted,
 )
-from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point, viewports_3d
+from freecad.menuiserie.gui.double_click import is_viewport_3d, viewports_3d
 from freecad.menuiserie.gui.drag.badges import clear_badge_cache
 from freecad.menuiserie.gui.drag.session import DragSession
+from freecad.menuiserie.gui.view_pixels import view_point
 
 __all__ = ["current_session", "install", "installed", "uninstall"]
 

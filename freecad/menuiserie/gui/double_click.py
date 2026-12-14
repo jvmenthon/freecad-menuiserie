@@ -21,7 +21,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.gui.app_filter import Installation
-from freecad.menuiserie.gui.view_pixels import render_ratio, view_point
+from freecad.menuiserie.gui.view_pixels import view_of, view_point
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
 __all__ = [
@@ -29,9 +29,7 @@ __all__ = [
     "installed",
     "is_viewport_3d",
     "open_at",
-    "render_ratio",
     "uninstall",
-    "view_point",
     "viewports_3d",
 ]
 
@@ -74,10 +72,11 @@ class _DoubleClickFilter(QtCore.QObject):  # type: ignore[misc]
             if event.button() != QtCore.Qt.LeftButton or not is_viewport_3d(watched):
                 return False
             position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6/5
-            point = view_point(watched, position.x(), position.y())
+            view = view_of(watched) or Gui.activeView()  # la vue double-cliquée
+            point = view_point(watched, position.x(), position.y(), view)
         except RuntimeError:  # widget Qt déjà détruit (vue fermée ou recréée) : clic ignoré
             return False
-        return open_at(Gui.activeView(), point)
+        return open_at(view, point)
 
 
 def is_viewport_3d(widget: QtCore.QObject) -> bool:

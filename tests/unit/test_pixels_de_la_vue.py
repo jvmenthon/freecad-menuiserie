@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Point Qt d'un clic converti en pixels de FreeCAD (``double_click.render_ratio``) : la taille du
+"""Point Qt d'un clic converti en pixels de FreeCAD (``view_pixels.render_ratio``) : la taille du
 rendu de la vue fait foi, même quand le widget annonce un rapport de pixels faux (Windows à 150 %,
 trace de jv du 2026-12-14)."""
 
@@ -20,7 +20,7 @@ _STUBS = ("FreeCAD", "FreeCAD.Base", "FreeCADGui", "PySide", "Part", "pivy", "pi
 @pytest.fixture(scope="module")
 def module() -> Iterator[Any]:
     stubs: dict[str, Any] = {name: MagicMock() for name in _STUBS}
-    with imported_with_stubs("freecad.menuiserie.gui.double_click", stubs) as loaded:
+    with imported_with_stubs("freecad.menuiserie.gui.view_pixels", stubs) as loaded:
         yield loaded
 
 
@@ -77,3 +77,19 @@ def test_widget_detruit_point_qt_tel_quel(module: Any) -> None:
 
     zone = SimpleNamespace(width=detruit, height=detruit, devicePixelRatioF=lambda: 1.0)
     assert module.view_point(zone, 3.0, 4.0, view_of(zone, (10, 10))) == (3, 4)
+
+
+def test_point_qt_inverse_du_point_de_freecad(module: Any) -> None:
+    """Le champ de saisie se pose là où le clic a été lu, même si le widget annonce 1."""
+    zone = widget(1000, 640)
+    vue = view_of(zone, (1500, 960))
+    pixel = module.view_point(zone, 571.0, 500.0, vue)
+    assert module.qt_point(zone, pixel, vue) == pytest.approx((571.0, 500.0), abs=1.0)
+
+
+def test_vue_retrouvee_par_son_widget(module: Any) -> None:
+    zone = widget(10, 10)
+    vue = view_of(zone, (10, 10))
+    assert module.view_of(zone, vue) is vue
+    module.Gui.activeView.return_value = None
+    assert module.view_of(widget(5, 5)) is None

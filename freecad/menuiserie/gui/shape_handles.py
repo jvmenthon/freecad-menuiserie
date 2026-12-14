@@ -21,11 +21,9 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections.abc import Callable
 from typing import Any, Final
 
-import FreeCAD as App
-from PySide import QtCore, QtGui
+from PySide import QtCore
 
 from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.geometry import Vec3
@@ -39,7 +37,8 @@ from freecad.menuiserie.core.machining import (
     ShapeLayout,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
+from freecad.menuiserie.gui.dimension_field import ValueField, parse_length
+from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
 from freecad.menuiserie.gui.drag.drawing import (
     AXIS_COLORS,
@@ -51,8 +50,9 @@ from freecad.menuiserie.gui.drag.drawing import (
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
+from freecad.menuiserie.gui.view_pixels import qt_point, view_point
 
-__all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
+__all__ = ["ShapeHandles", "shape_drawing"]
 
 NODE_NAME: Final = "MenuiserieShape"
 BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
@@ -72,21 +72,6 @@ _MOUSE: Final = (  # un second clic rapide arrive en double-clic : traité comme
 )
 
 
-def parse_length(text: str) -> float | None:
-    """Longueur tapée en mm (« 25 », « 25,5 », « 2.5 cm ») ; ``None`` si illisible."""
-    cleaned = text.strip().replace(",", ".")
-    if not cleaned:
-        return None
-    try:
-        value = float(cleaned)
-    except ValueError:
-        try:
-            value = float(App.Units.Quantity(cleaned).getValueAs("mm"))
-        except Exception:  # pylint: disable=broad-exception-caught  # erreur d'analyse FreeCAD
-            return None
-    return value if math.isfinite(value) else None
-
-
 def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
     lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
@@ -104,12 +89,15 @@ def _badge_name(key: DimKey, round_shape: bool) -> str:
     return "Ø" if key is DimKey.SIZE_U and round_shape else ""
 
 
-def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, Point2]:
+def _arrow(
+    tip: Point2, back: Point2, port: FacePort, scale: float | None = None
+) -> tuple[Point2, Point2, Point2]:
     """Pointe de flèche pleine en ``tip``, tournée vers ``back`` (points de la face) : coin de
-    sa base, pointe, autre coin (maquette A choisie par jv le 2026-12-14)."""
+    sa base, pointe, autre coin (maquette A choisie par jv le 2026-12-14). ``scale`` : rapport
+    de pixels de l'écran, lu une fois par dessin (relu sur ``port`` s'il manque)."""
     du, dv = back[0] - tip[0], back[1] - tip[1]
     length = math.hypot(du, dv)
-    scale = port.scale()  # même taille apparente sur un écran à 150 %, comme les étiquettes
+    scale = port.scale() if scale is None else scale  # même taille apparente qu'à 100 %
     reach, half = port.mm(ARROW_PX * scale), port.mm(ARROW_HALF_PX * scale)
     # bouts confondus ou non finis, vue dégénérée : pas de flèche
     if not (length > 1e-9 and math.isfinite(reach + half)):
@@ -123,15 +111,42 @@ def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, P
     )
 
 
+def _outside(dim: Dimension, port: FacePort, scale: float) -> float:
+    """Longueur (mm) des traits qui portent les pointes à l'extérieur d'une cote trop courte pour
+    ses deux pointes ; 0 si elles tiennent dedans."""
+    reach = port.mm(ARROW_PX * scale)
+    if not math.isfinite(reach) or math.dist(dim.start, dim.end) >= 2 * reach:
+        return 0.0
+    return 2 * reach
+
+
+def _ends(dim: Dimension, port: FacePort, scale: float) -> tuple[tuple[Point2, Point2], ...]:
+    """Pointe et point vers lequel elle se tourne, à chaque bout : vers l'autre bout, ou depuis
+    l'extérieur si la cote est trop courte (:func:`_outside`)."""
+    (u0, v0), (u1, v1) = dim.start, dim.end
+    if _outside(dim, port, scale) == 0.0:
+        return ((u0, v0), (u1, v1)), ((u1, v1), (u0, v0))
+    return ((u0, v0), (2 * u0 - u1, 2 * v0 - v1)), ((u1, v1), (2 * u1 - u0, 2 * v1 - v0))
+
+
 def _dimension_lines(
-    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort
+    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort, scale: float | None = None
 ) -> list[tuple[Point2, ...]]:
-    """Traits d'une cote (points de la face) : ligne, traits de rappel d'une cote de taille
-    jusqu'à la forme, trait vers une étiquette écartée de sa ligne ; les pointes sont pleines
-    (:func:`_dimension_heads`)."""
+    """Traits d'une cote (points de la face) : ligne (prolongée au-dehors si ses pointes n'y
+    tiennent pas), traits de rappel d'une cote de taille jusqu'à la forme, trait vers une
+    étiquette écartée de sa ligne ; les pointes sont pleines (:func:`_dimension_heads`)."""
+    scale = port.scale() if scale is None else scale
     lines: list[tuple[Point2, ...]] = [(dim.start, dim.end)]
+    outside = _outside(dim, port, scale)
+    if outside > 0:
+        length = math.dist(dim.start, dim.end) or 1.0
+        du, dv = ((b - a) / length for a, b in zip(dim.start, dim.end, strict=True))
+        lines += [
+            (dim.start, (dim.start[0] - du * outside, dim.start[1] - dv * outside)),
+            (dim.end, (dim.end[0] + du * outside, dim.end[1] + dv * outside)),
+        ]
     _low, (u1, v1) = layout.box
-    over = port.mm(ARROW_PX * 0.5 * port.scale())
+    over = port.mm(ARROW_PX * 0.5 * scale)
     if key is DimKey.SIZE_U:
         lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
     elif key is DimKey.SIZE_V:
@@ -144,12 +159,13 @@ def _dimension_lines(
 def _dimension_heads(layout: ShapeLayout, port: FacePort) -> tuple[Solid, ...]:
     """Pointes pleines des cotes, aux deux bouts, à la couleur de l'axe mesuré."""
     groups: dict[int, list[tuple[Vec3, ...]]] = {}
+    scale = port.scale()
     for key, dim in layout.dims:
         if key is DimKey.ANGLE:
             continue
         heads = groups.setdefault(port.axes[key.axis], [])
-        for tip, back in ((dim.start, dim.end), (dim.end, dim.start)):
-            head = _arrow(tip, back, port)
+        for tip, back in _ends(dim, port, scale):
+            head = _arrow(tip, back, port, scale)
             if head[0] != head[1]:  # flèche dégénérée : rien
                 heads.append(tuple(port.to_global(p) for p in head))
     return tuple(
@@ -162,6 +178,7 @@ def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...
     de jv du 2026-12-10 : « ajoute les flèches et les traits de la même couleur ») ; celle
     depuis le bord de laquelle la position se mesure est plus épaisse."""
     groups: dict[tuple[int, bool], list[tuple[Vec3, ...]]] = {}
+    scale = port.scale()
     for key, dim in layout.dims:
         if key is DimKey.ANGLE:
             continue
@@ -169,7 +186,7 @@ def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...
         group = groups.setdefault((axis, key in layout.references), [])
         group += [
             tuple(port.to_global(p) for p in line)
-            for line in _dimension_lines(key, dim, layout, port)
+            for line in _dimension_lines(key, dim, layout, port, scale)
         ]
     return tuple(
         Stroke(AXIS_COLORS[axis], REFERENCE_WIDTH if bold else LINE_WIDTH, tuple(lines))
@@ -207,39 +224,6 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     )
 
 
-class _ValueField(QtGui.QLineEdit):  # type: ignore[misc]
-    """Champ de saisie d'une cote, posé dans la vue 3D : Entrée applique, Échap ou la perte du
-    focus ferme sans rien changer."""
-
-    def __init__(self, parent: QtGui.QWidget, apply: Callable[[str], None]) -> None:
-        super().__init__(parent)
-        self.setObjectName("shapeDimensionField")
-        self.setFixedWidth(96)
-        self._apply = apply
-        self.returnPressed.connect(self._entered)
-
-    def _entered(self) -> None:
-        self._apply(self.text())
-
-    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
-        """Échap ferme le champ sans rien changer."""
-        if event.key() == QtCore.Qt.Key_Escape:
-            self.close_field()
-            return
-        super().keyPressEvent(event)
-
-    def focusOutEvent(self, event: QtGui.QFocusEvent) -> None:
-        """Le focus part ailleurs : le champ se ferme."""
-        super().focusOutEvent(event)
-        QtCore.QTimer.singleShot(0, self.close_field)
-
-    def close_field(self) -> None:
-        """Champ masqué puis détruit (sans effet s'il l'est déjà)."""
-        with contextlib.suppress(RuntimeError):  # objet Qt déjà détruit
-            self.hide()
-            self.deleteLater()
-
-
 class ShapeHandles(FaceHandles):
     """Poignées de la forme de ``host`` dans la vue 3D de son document tant qu'elles sont posées
     (:meth:`start` … :meth:`stop`). ``editor`` rappelle :meth:`refresh` quand la forme change (le
@@ -249,7 +233,7 @@ class ShapeHandles(FaceHandles):
         super().__init__(host, NODE_NAME)
         self.editor = editor
         self._size = size
-        self._field: _ValueField | None = None
+        self._field: ValueField | None = None
         self._pressed = False  # dernier clic gauche consommé par les poignées ou une cote
         editor.edit = self.ask
         editor.label_size = self._label_size
@@ -293,14 +277,12 @@ class ShapeHandles(FaceHandles):
             return
         middle = dimension.label
         viewport = view.graphicsView().viewport()
-        ratio = viewport.devicePixelRatioF()
-        x, y = port.to_screen(middle)
+        # point Qt de l'étiquette à l'échelle du rendu, comme le clic (écran à 150 % sous Windows)
+        x, y = qt_point(viewport, port.to_screen(middle), view)
         self._close_field()
-        field = _ValueField(viewport, lambda text: self._typed(key, text))
+        field = ValueField(viewport, lambda text: self._typed(key, text))
         field.setText(f"{value:g}")
-        left = int(x / ratio) - 48
-        top = int((round(viewport.height() * ratio) - 1 - y) / ratio) - 12
-        field.move(left, top)
+        field.move(int(x) - 48, int(y) - 12)
         field.show()
         field.selectAll()
         self._field = field

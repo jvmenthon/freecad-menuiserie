@@ -2,7 +2,7 @@
 """La vue 3D vue par le glissement : rayon de la souris, projection en pixels, tolérance en mm.
 
 Adaptateur mince sur la vue de FreeCAD (``Gui.activeView()``) ; les pixels sont ceux de FreeCAD
-(origine en bas à gauche, voir ``double_click.view_point``). Rien n'est gardé au-delà de la vie de
+(origine en bas à gauche, voir ``view_pixels.view_point``). Rien n'est gardé au-delà de la vie de
 la session.
 """
 

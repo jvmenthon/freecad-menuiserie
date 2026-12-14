@@ -23,7 +23,7 @@ def _stubs() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def module() -> Iterator[Any]:
-    with imported_with_stubs("freecad.menuiserie.gui.double_click", _stubs()) as loaded:
+    with imported_with_stubs("freecad.menuiserie.gui.view_pixels", _stubs()) as loaded:
         yield loaded
 
 

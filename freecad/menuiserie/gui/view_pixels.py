@@ -18,7 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
-__all__ = ["MAX_RATIO", "render_ratio", "view_point"]
+__all__ = ["MAX_RATIO", "qt_point", "render_ratio", "view_of", "view_point"]
 
 View = Any
 VIEW_3D: Final = "Gui::View3DInventor"
@@ -37,8 +37,9 @@ def _candidates(view: View | None) -> Iterator[View]:
             yield from Gui.getDocument(name).mdiViewsOfType(VIEW_3D)
 
 
-def _view_of(viewport: QtGui.QWidget, view: View | None) -> View | None:
-    """Vue 3D dont ``viewport`` est la zone d'affichage (``None`` si aucune)."""
+def view_of(viewport: QtGui.QWidget, view: View | None = None) -> View | None:
+    """Vue 3D dont ``viewport`` est la zone d'affichage (``view`` d'abord, puis la vue active et
+    les vues de tous les documents) ; ``None`` si aucune."""
     for candidate in _candidates(view):
         with contextlib.suppress(*_ERRORS):
             if candidate.graphicsView().viewport() == viewport:
@@ -47,6 +48,7 @@ def _view_of(viewport: QtGui.QWidget, view: View | None) -> View | None:
 
 
 def _plausible(ratio: float) -> bool:
+    """Vrai pour un rapport de pixels fini, positif et au plus :data:`MAX_RATIO`."""
     return math.isfinite(ratio) and 0 < ratio <= MAX_RATIO
 
 
@@ -54,7 +56,7 @@ def render_ratio(viewport: QtGui.QWidget, view: View | None = None) -> tuple[flo
     """Pixels de FreeCAD par point Qt de ``viewport``, en largeur et en hauteur : taille du rendu
     de sa vue 3D (``view`` si c'est elle, sinon cherchée parmi les vues ouvertes) sur celle du
     widget ; à défaut, le rapport de pixels du widget (1 s'il n'est pas plausible)."""
-    found = _view_of(viewport, view)
+    found = view_of(viewport, view)
     with contextlib.suppress(*_ERRORS):
         if found is not None:
             width, height = (float(size) for size in found.getSize())
@@ -79,3 +81,13 @@ def view_point(
     except RuntimeError:  # widget détruit pendant l'évènement : point Qt tel quel
         return round(x), round(y)
     return round(x * ratio_x), height - round(y * ratio_y) - 1
+
+
+def qt_point(
+    viewport: QtGui.QWidget, pixel: tuple[float, float], view: View | None = None
+) -> tuple[float, float]:
+    """Point Qt de ``viewport`` sous le pixel de FreeCAD ``pixel`` : l'inverse de
+    :func:`view_point` (pour poser un widget sur un point de la vue)."""
+    ratio_x, ratio_y = render_ratio(viewport, view)
+    height = round(viewport.height() * ratio_y)
+    return pixel[0] / ratio_x, (height - 1 - pixel[1]) / ratio_y
