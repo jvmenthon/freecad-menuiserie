@@ -69,3 +69,11 @@ def test_vue_fermee_rapport_du_widget(module: Any) -> None:
         raise RuntimeError("objet C++ détruit")
 
     assert module.render_ratio(zone, SimpleNamespace(graphicsView=fermee)) == (1.0, 1.0)
+
+
+def test_widget_detruit_point_qt_tel_quel(module: Any) -> None:
+    def detruit() -> int:
+        raise RuntimeError("objet C++ détruit")
+
+    zone = SimpleNamespace(width=detruit, height=detruit, devicePixelRatioF=lambda: 1.0)
+    assert module.view_point(zone, 3.0, 4.0, view_of(zone, (10, 10))) == (3, 4)

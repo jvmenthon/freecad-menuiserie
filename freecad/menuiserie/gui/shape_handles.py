@@ -50,7 +50,7 @@ from freecad.menuiserie.gui.drag.drawing import (
     Solid,
     Stroke,
 )
-from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
+from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
 
 __all__ = ["ShapeHandles", "parse_length", "shape_drawing"]
 
@@ -131,7 +131,7 @@ def _dimension_lines(
     (:func:`_dimension_heads`)."""
     lines: list[tuple[Point2, ...]] = [(dim.start, dim.end)]
     _low, (u1, v1) = layout.box
-    over = port.mm(ARROW_PX * 0.5)
+    over = port.mm(ARROW_PX * 0.5 * port.scale())
     if key is DimKey.SIZE_U:
         lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
     elif key is DimKey.SIZE_V:
@@ -336,7 +336,12 @@ class ShapeHandles(FaceHandles):
         if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
             return self._key(kind, event)
         port = self._port
-        if kind not in _MOUSE or port is None or not is_viewport_3d(watched):
+        if (
+            kind not in _MOUSE
+            or port is None
+            or not is_viewport_3d(watched)
+            or not in_view(port, watched)
+        ):
             if kind == QtCore.QEvent.MouseButtonRelease:  # relâché ailleurs : rien n'est gardé
                 self._pressed = False
             return False

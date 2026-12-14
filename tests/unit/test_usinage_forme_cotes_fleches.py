@@ -299,3 +299,13 @@ def test_focus_differe_sur_champ_detruit_est_ignore(handles_module: Any) -> None
     field.setFocus.side_effect = RuntimeError("détruit")
     shape._field = field  # pylint: disable=protected-access
     shape._focus_field()  # pylint: disable=protected-access
+
+
+def test_geste_dans_une_autre_vue_n_est_pas_pour_les_poignees(handles_module: Any) -> None:
+    zone, autre = object(), object()
+    port = SimpleNamespace(
+        view=SimpleNamespace(graphicsView=lambda: SimpleNamespace(viewport=lambda: zone))
+    )
+    assert handles_module.in_view(port, zone)
+    assert not handles_module.in_view(port, autre)
+    assert handles_module.in_view(object(), autre)  # vue inconnue : accepté

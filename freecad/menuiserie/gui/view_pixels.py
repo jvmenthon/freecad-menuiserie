@@ -74,5 +74,8 @@ def view_point(
     """Point Qt ``(x, y)`` de la zone d'affichage en pixels de FreeCAD (origine en bas à gauche) ;
     ``view`` : la vue de ``viewport`` si elle est connue (:func:`render_ratio`)."""
     ratio_x, ratio_y = render_ratio(viewport, view)
-    height = round(viewport.height() * ratio_y)
+    try:
+        height = round(viewport.height() * ratio_y)
+    except RuntimeError:  # widget détruit pendant l'évènement : point Qt tel quel
+        return round(x), round(y)
     return round(x * ratio_x), height - round(y * ratio_y) - 1

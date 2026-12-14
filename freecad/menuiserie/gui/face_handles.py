@@ -92,6 +92,18 @@ class FacePort:
         return self._port.mm(self.to_global((extents[0] / 2, extents[1] / 2)), pixels)
 
 
+def in_view(port: FacePort | None, viewport: QtCore.QObject) -> bool:
+    """Vrai si ``viewport`` est la zone d'affichage de la vue de ``port`` (vrai sans vue connue) :
+    un geste dans une autre vue 3D ne touche pas les poignées."""
+    view = getattr(port, "view", None)
+    if view is None:
+        return True
+    try:
+        return bool(view.graphicsView().viewport() == viewport)
+    except (AttributeError, RuntimeError):  # vue fermée
+        return False
+
+
 class _Filter(QtCore.QObject):  # type: ignore[misc]
     """Filtre d'application : rend à :meth:`FaceHandles.handle` chaque évènement."""
 

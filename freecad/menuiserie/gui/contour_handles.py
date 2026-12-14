@@ -36,7 +36,7 @@ from freecad.menuiserie.core.machining import (
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point
 from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
-from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
+from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
 
 __all__ = ["ContourHandles", "FacePort", "contour_drawing"]
 
@@ -130,7 +130,12 @@ class ContourHandles(FaceHandles):
             QtCore.QEvent.MouseButtonRelease,
             QtCore.QEvent.MouseButtonDblClick,
         )
-        if kind not in mouse or self._port is None or not is_viewport_3d(watched):
+        if (
+            kind not in mouse
+            or self._port is None
+            or not is_viewport_3d(watched)
+            or not in_view(self._port, watched)
+        ):
             return False
         position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
         pixel = view_point(watched, position.x(), position.y(), getattr(self._port, "view", None))
