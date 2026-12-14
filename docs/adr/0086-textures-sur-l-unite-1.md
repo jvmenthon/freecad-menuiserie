@@ -79,8 +79,10 @@ les teintait aussi. Pendant le voile, un second tracé des arêtes (`gui/plain_e
 activé juste après le jeu d'arêtes de FreeCAD, dans son séparateur : mêmes indices (champs
 connectés), donc même matériau et même style (`LineColor`, `LineWidth`) ; profondeur `LEQUAL`
 pour recouvrir le tracé de la sélection ; unité 1 coupée (texture sans image) pour échapper au
-voile. Il est inséré au premier voile : les modes d'affichage ne sont pas encore construits
-quand le ViewProvider est rattaché. La surbrillance au survol, tracée après dans les chemins
+voile ; il a son propre séparateur (rien ne déborde sur les nœuds suivants). Il est inséré au
+premier voile (les modes d'affichage ne sont pas encore construits quand le ViewProvider est
+rattaché) et contrôlé à chaque voile : si FreeCAD a reconstruit ses arêtes, il est détaché
+(champs déconnectés) puis rattaché. La surbrillance au survol, tracée après dans les chemins
 différés de FreeCAD, reste visible.
 
 ## Conséquences
@@ -99,7 +101,8 @@ différés de FreeCAD, reste visible.
   sélectionnée, pièce sélectionnée (voile mesuré par sa teinte, retiré avec la sélection), pièce
   en édition et pièce transparente, avec un témoin uni, et clique (pick) sur la pièce
   texturée. Le rendu mesuré est celui de softpipe (Mesa logiciel) : sur une carte graphique
-  réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est vérifiée par
+  réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est
+  vérifiée par
   `tests/gui/verifier_atelier.py` (unités 1 puis
   0, projection sur les deux).
 - Si FreeCAD corrige `SoBrepFaceSet`, l'unité 1 reste valable ; revenir à l'unité 0 n'apporterait

@@ -56,6 +56,7 @@ ECART_UNI = 10  # pièce unie : seul le lissage des couleurs peut varier
 # 26.3 (0, 171, 255) à 40 % : environ 100.
 TEINTE_DU_VOILE = 40
 BLANC = 250  # fond du rendu
+ROUGE_MINIMAL = 200  # arête rouge (LineColor 1, 0, 0)
 ARETE_SOMBRE = 40  # luminosité (0 à 255) : trait noir ; à la couleur de sélection, environ 130
 
 
@@ -154,14 +155,21 @@ def luminosite_des_aretes(nom: str) -> int:
     largeur, hauteur = image.width(), image.height()
     rangee = (image.pixelColor(x, hauteur // 2) for x in range(largeur))
     colonne = (image.pixelColor(largeur // 2, y) for y in range(hauteur))
-    return max(_premier_non_blanc(pixels) for pixels in (rangee, colonne))
+    return max(int(QtGui.qGray(_premier_non_blanc(pixels).rgb())) for pixels in (rangee, colonne))
 
 
-def _premier_non_blanc(pixels: Iterator[QtGui.QColor]) -> int:
+def couleur_des_aretes(nom: str) -> QtGui.QColor:
+    """Couleur de l'arête gauche du contour : premier pixel non blanc au milieu de la hauteur."""
+    image = rendu(nom)
+    return _premier_non_blanc(
+        image.pixelColor(x, image.height() // 2) for x in range(image.width())
+    )
+
+
+def _premier_non_blanc(pixels: Iterator[QtGui.QColor]) -> QtGui.QColor:
     for pixel in pixels:
-        gris = QtGui.qGray(pixel.rgb())
-        if gris < BLANC:
-            return int(gris)
+        if QtGui.qGray(pixel.rgb()) < BLANC:
+            return pixel
     raise AssertionError("aucune arête : la pièce n'est pas dans le rendu")
 
 
@@ -235,6 +243,17 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         self.assertTrue(voile_pose(self.piece.ViewObject))
         luminosite = luminosite_des_aretes("aretes-piece-selectionnee")
         self.assertLess(luminosite, ARETE_SOMBRE, f"arêtes colorées (luminosité {luminosite})")
+
+    def test_aretes_dans_leur_couleur(self) -> None:
+        """Le second tracé reprend ``LineColor`` : rien n'est noir en dur."""
+        vobj = self.piece.ViewObject
+        avant = vobj.LineColor
+        self.addCleanup(setattr, vobj, "LineColor", avant)
+        vobj.LineColor = (1.0, 0.0, 0.0)
+        selectionner(self.piece)
+        rouge = couleur_des_aretes("aretes-rouges")
+        self.assertGreater(rouge.red(), ROUGE_MINIMAL, f"arêtes {rouge.name()}")
+        self.assertLess(max(rouge.green(), rouge.blue()), ARETE_SOMBRE, f"arêtes {rouge.name()}")
 
     def test_voile_retire_avec_la_selection(self) -> None:
         selectionner(self.piece)

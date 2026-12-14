@@ -16,7 +16,7 @@ from typing import Any, ClassVar
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from tests.gui.noeuds_texture import commutateur, voile_pose
+from tests.gui.noeuds_texture import aretes_gardees, commutateur, traces_des_aretes, voile_pose
 from tests.qtest.aides import (
     ATELIER,
     activer_faulthandler,
@@ -80,6 +80,29 @@ class VoileCasLimites(unittest.TestCase):
         rouge, vert, bleu, alpha = constante(piece.ViewObject)
         self.assertEqual((rouge, vert, bleu), (1.0, 0.0, 0.0))
         self.assertAlmostEqual(alpha, 0.4, places=2)
+
+    def test_aretes_gardees_avec_le_voile(self) -> None:
+        """Second tracé des arêtes actif avec le voile, coupé avec lui, inséré une seule fois."""
+        piece = self.piece()
+        selectionner(piece)
+        self.assertTrue(aretes_gardees(piece.ViewObject))
+        Gui.Selection.clearSelection()
+        traiter_les_evenements()
+        self.assertFalse(aretes_gardees(piece.ViewObject))
+        selectionner(piece)
+        self.assertEqual(len(traces_des_aretes(piece.ViewObject)), 1)
+
+    def test_aretes_de_freecad_reconstruites(self) -> None:
+        """Second tracé sorti du graphe (nœuds de FreeCAD reconstruits) : rattaché à la sélection
+        suivante, sans doublon."""
+        piece = self.piece()
+        selectionner(piece)
+        ((switch, parent),) = traces_des_aretes(piece.ViewObject)
+        parent.removeChild(switch)
+        Gui.Selection.clearSelection()
+        selectionner(piece)
+        self.assertEqual(len(traces_des_aretes(piece.ViewObject)), 1)
+        self.assertTrue(aretes_gardees(piece.ViewObject))
 
     def test_plusieurs_documents(self) -> None:
         autre = preparer("VoileB")
