@@ -47,6 +47,7 @@ from freecad.menuiserie.gui.drag.drawing import (
     BadgeState,
     Dots,
     Drawing,
+    Solid,
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
@@ -59,7 +60,8 @@ HANDLE_FILL: Final = (1.0, 1.0, 1.0)
 ROTATION_COLOR: Final = (0.12, 0.43, 0.70)  # tige et poignée de rotation : bleues (jv, 2026-12-10)
 LINE_WIDTH: Final = 1.6
 REFERENCE_WIDTH: Final = 3.0  # cote mesurée depuis son bord : plus épaisse
-ARROW_PX: Final = 10.0  # longueur d'une pointe de flèche de cote, à l'écran
+ARROW_PX: Final = 6.0  # longueur d'une pointe de flèche de cote, en points d'écran (maquette A)
+ARROW_HALF_PX: Final = 2.0  # demi-largeur de sa base : pointe pleine et fine
 BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
 _MOUSE: Final = (  # un second clic rapide arrive en double-clic : traité comme un clic
@@ -103,10 +105,12 @@ def _badge_name(key: DimKey, round_shape: bool) -> str:
 
 
 def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, Point2]:
-    """Pointe de flèche en ``tip``, ouverte vers ``back`` (points de la face)."""
+    """Pointe de flèche pleine en ``tip``, tournée vers ``back`` (points de la face) : coin de
+    sa base, pointe, autre coin (maquette A choisie par jv le 2026-12-14)."""
     du, dv = back[0] - tip[0], back[1] - tip[1]
     length = math.hypot(du, dv)
-    reach, half = port.mm(ARROW_PX), port.mm(ARROW_PX * 0.4)
+    scale = port.scale()  # même taille apparente sur un écran à 150 %, comme les étiquettes
+    reach, half = port.mm(ARROW_PX * scale), port.mm(ARROW_HALF_PX * scale)
     # bouts confondus ou non finis, vue dégénérée : pas de flèche
     if not (length > 1e-9 and math.isfinite(reach + half)):
         return tip, tip, tip
@@ -122,13 +126,10 @@ def _arrow(tip: Point2, back: Point2, port: FacePort) -> tuple[Point2, Point2, P
 def _dimension_lines(
     key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort
 ) -> list[tuple[Point2, ...]]:
-    """Traits d'une cote (points de la face) : ligne, flèches aux deux bouts, traits de rappel
-    d'une cote de taille jusqu'à la forme, trait vers une étiquette écartée de sa ligne."""
-    lines: list[tuple[Point2, ...]] = [
-        (dim.start, dim.end),
-        _arrow(dim.start, dim.end, port),
-        _arrow(dim.end, dim.start, port),
-    ]
+    """Traits d'une cote (points de la face) : ligne, traits de rappel d'une cote de taille
+    jusqu'à la forme, trait vers une étiquette écartée de sa ligne ; les pointes sont pleines
+    (:func:`_dimension_heads`)."""
+    lines: list[tuple[Point2, ...]] = [(dim.start, dim.end)]
     _low, (u1, v1) = layout.box
     over = port.mm(ARROW_PX * 0.5)
     if key is DimKey.SIZE_U:
@@ -138,6 +139,22 @@ def _dimension_lines(
     if dim.at is not None:
         lines.append((dim.middle, dim.at))
     return lines
+
+
+def _dimension_heads(layout: ShapeLayout, port: FacePort) -> tuple[Solid, ...]:
+    """Pointes pleines des cotes, aux deux bouts, à la couleur de l'axe mesuré."""
+    groups: dict[int, list[tuple[Vec3, ...]]] = {}
+    for key, dim in layout.dims:
+        if key is DimKey.ANGLE:
+            continue
+        heads = groups.setdefault(port.axes[key.axis], [])
+        for tip, back in ((dim.start, dim.end), (dim.end, dim.start)):
+            head = _arrow(tip, back, port)
+            if head[0] != head[1]:  # flèche dégénérée : rien
+                heads.append(tuple(port.to_global(p) for p in head))
+    return tuple(
+        Solid(AXIS_COLORS[axis], tuple(heads)) for axis, heads in sorted(groups.items()) if heads
+    )
 
 
 def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...]:
@@ -183,6 +200,7 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
             Dots(ROTATION_COLOR, CENTRE_PX, knobs),
             Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
         ),
+        solids=_dimension_heads(layout, port),
         badges=tuple(
             _badge(key, dim, port, _badge_name(key, layout.diameter)) for key, dim in layout.dims
         ),

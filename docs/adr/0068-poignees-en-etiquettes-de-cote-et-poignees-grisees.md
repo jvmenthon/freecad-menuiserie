@@ -76,6 +76,12 @@ qu'elles mesurent, comme l'étiquette ; la cote depuis le bord de laquelle une p
 est plus épaisse. Les étiquettes qui se touchent à l'écran s'écartent (de leur ligne, puis le long
 d'elle) ; un clic vise l'étiquette là où elle a été dessinée.
 
+**Retours de jv du 2026-12-14** : pointes de cote pleines et fines (maquette A, 6 × 4 points
+d'écran, plus petites que les anciennes pointes ouvertes). Les pixels d'un clic sont lus à
+l'échelle du rendu de la vue (`gui/view_pixels.py` : `getSize` rapporté à la taille du widget),
+car sous Windows le widget de la vue peut annoncer une échelle de 100 % quand l'écran est à 150 % ;
+les étiquettes et les pointes suivent la même échelle.
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

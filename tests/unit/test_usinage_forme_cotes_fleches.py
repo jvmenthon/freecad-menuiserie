@@ -70,13 +70,26 @@ def layout_of(**values: Any) -> Any:
 # --- Flèches ---------------------------------------------------------------------------------
 
 
-def test_fleche_ouverte_vers_l_arriere_et_pointe_sur_le_bout(handles_module: Any) -> None:
+def test_fleche_pleine_fine_pointe_sur_le_bout(handles_module: Any) -> None:
     left, tip, right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), Port())
     assert tip == (0.0, 0.0)
     assert left[0] == right[0] == pytest.approx(handles_module.ARROW_PX)
     assert left[1] == pytest.approx(-right[1]) and abs(left[1]) == pytest.approx(
-        handles_module.ARROW_PX * 0.4
+        handles_module.ARROW_HALF_PX
     )
+
+
+def test_fleche_a_l_echelle_de_l_ecran(handles_module: Any) -> None:
+    port = SimpleNamespace(mm=lambda pixels: pixels, scale=lambda: 1.5)
+    left, tip, _right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), port)
+    assert left[0] - tip[0] == pytest.approx(handles_module.ARROW_PX * 1.5)
+
+
+def test_fleches_plus_petites_qu_avant(handles_module: Any) -> None:
+    """jv (2026-12-14) : maquette A, « les flèches doivent être plus petites qu'avant » (10 px de
+    long et 4 px de demi-base auparavant)."""
+    assert handles_module.ARROW_PX < 10.0
+    assert handles_module.ARROW_HALF_PX < 4.0
 
 
 def test_fleche_de_longueur_nulle_ne_divise_pas_par_zero(handles_module: Any) -> None:
@@ -86,26 +99,41 @@ def test_fleche_de_longueur_nulle_ne_divise_pas_par_zero(handles_module: Any) ->
 def test_fleche_en_diagonale_garde_sa_longueur(handles_module: Any) -> None:
     left, tip, _right = handles_module._arrow((0.0, 0.0), (30.0, 40.0), Port())
     assert math.hypot(left[0] - tip[0], left[1] - tip[1]) == pytest.approx(
-        math.hypot(handles_module.ARROW_PX, handles_module.ARROW_PX * 0.4)
+        math.hypot(handles_module.ARROW_PX, handles_module.ARROW_HALF_PX)
     )
 
 
 # --- Traits d'une cote -----------------------------------------------------------------------
 
 
-def test_cote_de_taille_a_deux_fleches_et_deux_traits_de_rappel(handles_module: Any) -> None:
+def test_cote_de_taille_a_une_ligne_et_deux_traits_de_rappel(handles_module: Any) -> None:
     layout = layout_of()
     dim = dict(layout.dims)[DimKey.SIZE_U]
     lines = handles_module._dimension_lines(DimKey.SIZE_U, dim, layout, Port())
     assert lines[0] == (dim.start, dim.end)
-    assert len(lines) == 3 + 2 + (dim.at is not None)
+    assert len(lines) == 1 + 2 + (dim.at is not None)
+
+
+def test_pointes_pleines_aux_deux_bouts_de_chaque_cote(handles_module: Any) -> None:
+    layout = layout_of(Angle=30.0)
+    solids = handles_module._dimension_heads(layout, Port())
+    colors = handles_module.AXIS_COLORS
+    assert {s.color for s in solids} == {colors[0], colors[1]}
+    measured = [key for key, _dim in layout.dims if key is not DimKey.ANGLE]
+    assert sum(len(s.faces) for s in solids) == 2 * len(measured)
+    assert all(len(face) == 3 for s in solids for face in s.faces)
+
+
+def test_dessin_avec_les_pointes(handles_module: Any) -> None:
+    drawing = handles_module.shape_drawing(layout_of(), Port())
+    assert drawing.solids == handles_module._dimension_heads(layout_of(), Port())
 
 
 def test_cote_de_position_n_a_pas_de_trait_de_rappel(handles_module: Any) -> None:
     layout = layout_of()
     dim = dict(layout.dims)[DimKey.LEFT]
     lines = handles_module._dimension_lines(DimKey.LEFT, dim, layout, Port())
-    assert len(lines) == 3 + (dim.at is not None)
+    assert len(lines) == 1 + (dim.at is not None)
 
 
 # --- Couleurs et épaisseurs ------------------------------------------------------------------
@@ -245,7 +273,7 @@ def test_annuler_oublie_le_clic_garde(handles_module: Any) -> None:
 
 
 def test_fleche_non_finie_sans_erreur(handles_module: Any) -> None:
-    port = SimpleNamespace(mm=lambda pixels: pixels)
+    port = SimpleNamespace(mm=lambda pixels: pixels, scale=lambda: 1.0)
     tip = (float("nan"), 0.0)
     assert handles_module._arrow(tip, (1.0, 0.0), port) == (tip, tip, tip)  # pylint: disable=protected-access
 
