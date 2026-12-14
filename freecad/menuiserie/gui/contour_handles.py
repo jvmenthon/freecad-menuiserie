@@ -133,7 +133,7 @@ class ContourHandles(FaceHandles):
         if kind not in mouse or self._port is None or not is_viewport_3d(watched):
             return False
         position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
-        pixel = view_point(watched, position.x(), position.y())
+        pixel = view_point(watched, position.x(), position.y(), getattr(self._port, "view", None))
         return self._mouse(kind, event, (float(pixel[0]), float(pixel[1])))
 
     def _mouse(self, kind: QtCore.QEvent.Type, event: Event, pixel: Point2) -> bool:

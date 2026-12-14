@@ -57,7 +57,7 @@ def make(shape_module: Any, presses: list[bool], *, releases: bool = False) -> A
     )
     shape = shape_module.ShapeHandles(editor, MagicMock(), SIZE)
     shape._port = object()  # pylint: disable=protected-access
-    shape_module.view_point = lambda _viewport, x, y: (x, y)
+    shape_module.view_point = lambda _viewport, x, y, _view=None: (x, y)
     shape_module.is_viewport_3d = lambda _widget: True
     return shape
 

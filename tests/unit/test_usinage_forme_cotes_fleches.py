@@ -157,7 +157,7 @@ def make_handles(handles_module: Any, *, consumes: bool, releases: bool = False)
         label_size=None,
     )
     shape = handles_module.ShapeHandles(editor, MagicMock(), SIZE)
-    handles_module.view_point = lambda _viewport, x, y: (x, y)
+    handles_module.view_point = lambda _viewport, x, y, _view=None: (x, y)
     handles_module.is_viewport_3d = lambda _widget: True
     return shape
 

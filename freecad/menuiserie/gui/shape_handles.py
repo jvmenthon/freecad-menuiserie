@@ -336,7 +336,7 @@ class ShapeHandles(FaceHandles):
         """Évènement souris de la vue 3D : saisie, glissement ou relâchement d'une poignée."""
         kind = event.type()
         position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
-        pixel = view_point(watched, position.x(), position.y())
+        pixel = view_point(watched, position.x(), position.y(), getattr(port, "view", None))
         at = (float(pixel[0]), float(pixel[1]))
         if kind == QtCore.QEvent.MouseMove:
             fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré

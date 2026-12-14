@@ -73,6 +73,11 @@ class FacePort:
         )
 
     @property
+    def view(self) -> Any:
+        """Vue 3D de FreeCAD où la face est vue."""
+        return self._port.view
+
+    @property
     def axes(self) -> tuple[int, int]:
         """Axes de la pièce (0 longueur, 1 largeur, 2 épaisseur) portés par u et v de la face."""
         return self._frame.u, self._frame.v
