@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.gui.app_filter import Installation
+from freecad.menuiserie.gui.view_pixels import render_ratio, view_point
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
 __all__ = [
@@ -55,35 +56,6 @@ def open_at(view: View, point: tuple[int, int]) -> bool:
     if not isinstance(proxy, PanelEditing):
         return False
     return bool(proxy.doubleClicked(vobj))
-
-
-def render_ratio(viewport: QtGui.QWidget, view: View | None = None) -> tuple[float, float]:
-    """Pixels de FreeCAD par point Qt de la zone d'affichage, en largeur et en hauteur : la taille
-    du rendu de la vue 3D (``getSize``, en pixels de FreeCAD) sur celle du widget. Sous Windows,
-    ``devicePixelRatioF`` du widget peut valoir 1 alors que FreeCAD rend à 150 % (retour de jv du
-    2026-12-14) : la taille du rendu fait foi. ``view`` : la vue de ``viewport`` (défaut : la vue
-    active) ; à défaut d'une taille lisible, le rapport de pixels du widget."""
-    try:
-        view = Gui.activeView() if view is None else view
-        if view.graphicsView().viewport() == viewport:
-            width, height = (float(size) for size in view.getSize())
-            if width > 0 and height > 0 and viewport.width() > 0 and viewport.height() > 0:
-                return width / viewport.width(), height / viewport.height()
-    except (AttributeError, RuntimeError, TypeError, ValueError):  # autre vue, vue fermée
-        pass
-    ratio = viewport.devicePixelRatioF()
-    return ratio, ratio
-
-
-def view_point(
-    viewport: QtGui.QWidget, x: float, y: float, view: View | None = None
-) -> tuple[int, int]:
-    """Point Qt ``(x, y)`` de la zone d'affichage en pixels de FreeCAD (origine en bas à gauche),
-    comme ``View3DInventorViewer::fromQPoint`` ; ``view`` : la vue de ``viewport`` si elle est
-    connue (:func:`render_ratio`)."""
-    ratio_x, ratio_y = render_ratio(viewport, view)
-    height = round(viewport.height() * ratio_y)
-    return round(x * ratio_x), height - round(y * ratio_y) - 1
 
 
 class _DoubleClickFilter(QtCore.QObject):  # type: ignore[misc]

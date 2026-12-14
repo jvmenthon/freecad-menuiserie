@@ -16,7 +16,7 @@ import FreeCAD as App
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.magnet import Ray, mm_per_pixel, mouse_ray
 from freecad.menuiserie.features.snap_geometry import to_vec3
-from freecad.menuiserie.gui.double_click import render_ratio
+from freecad.menuiserie.gui.view_pixels import render_ratio
 
 __all__ = ["ViewPort"]
 
@@ -70,7 +70,8 @@ class ViewPort:
     def scale(self) -> float:
         """Rapport de pixels de l'écran de la vue (1 sur un écran ordinaire) : les étiquettes des
         poignées gardent leur taille sur un écran haute définition. Lu sur la taille du rendu
-        (``double_click.render_ratio``), qui fait foi même quand le widget annonce 1."""
+        (``view_pixels.render_ratio``), qui fait foi même quand le widget annonce 1 ; le rapport
+        en hauteur, celle des étiquettes (les deux sont égaux, sauf rendu déformé)."""
         try:
             ratio = float(render_ratio(self.view.graphicsView().viewport(), self.view)[1])
         except (AttributeError, RuntimeError, TypeError):
