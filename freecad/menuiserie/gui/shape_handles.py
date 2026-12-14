@@ -138,8 +138,8 @@ def _dimension_lines(
     scale = port.scale() if scale is None else scale
     lines: list[tuple[Point2, ...]] = [(dim.start, dim.end)]
     outside = _outside(dim, port, scale)
-    if outside > 0:
-        length = math.dist(dim.start, dim.end) or 1.0
+    length = math.dist(dim.start, dim.end)
+    if outside > 0 and length > 1e-9:  # cote nulle : rien à prolonger
         du, dv = ((b - a) / length for a, b in zip(dim.start, dim.end, strict=True))
         lines += [
             (dim.start, (dim.start[0] - du * outside, dim.start[1] - dv * outside)),
