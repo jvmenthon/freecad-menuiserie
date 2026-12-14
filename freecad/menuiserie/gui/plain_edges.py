@@ -23,7 +23,7 @@ from pivy import coin
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.i18n import report_warning, translated
-from freecad.menuiserie.gui.textures import TEXTURE_UNIT
+from freecad.menuiserie.gui.textures import TEXTURE_UNIT, texture_unit
 
 __all__ = ["EDGE_SET_TYPE", "PLAIN_EDGES_NAME", "PlainEdges"]
 
@@ -61,12 +61,6 @@ def _edge_set_parent(root: SoNode) -> tuple[SoNode, SoNode] | None:
     return None
 
 
-def _texture_unit(unit: int) -> SoNode:
-    node = coin.SoTextureUnit()
-    node.unit = unit
-    return node
-
-
 class PlainEdges:
     """Second tracé des arêtes d'un ViewObject, dans leur couleur, posé à la demande."""
 
@@ -81,7 +75,7 @@ class PlainEdges:
         # Texture et voile de l'atelier (unité 1, ADR 0086) coupés : sans image, une texture
         # désactive son unité. Le séparateur rend l'état Coin aux nœuds suivants.
         group = coin.SoSeparator()
-        for child in (depth, _texture_unit(TEXTURE_UNIT), coin.SoTexture2(), _texture_unit(0)):
+        for child in (depth, texture_unit(TEXTURE_UNIT), coin.SoTexture2(), texture_unit(0)):
             group.addChild(child)
         group.addChild(self._lines)
         self._switch.addChild(group)
@@ -112,7 +106,10 @@ class PlainEdges:
             self._switch.whichChild = coin.SO_SWITCH_NONE
 
     def detach(self) -> None:
-        """Retire le second tracé du graphe de FreeCAD et défait les connexions de champs."""
+        """Retire le second tracé du graphe de FreeCAD et défait les connexions de champs.
+
+        Utile seulement quand FreeCAD reconstruit ses arêtes : à la suppression du ViewProvider,
+        Coin défait lui-même les connexions et libère le second tracé avec le graphe."""
         self._lines.coordIndex.disconnect()
         self._lines.materialIndex.disconnect()
         if self._parent is not None:
@@ -127,7 +124,8 @@ class PlainEdges:
         if self._parent is None:
             return False
         found = _edge_set_parent(self._root)
-        in_place = self._parent.findChild(self._switch) == self._parent.findChild(self._edges) + 1
+        edges_index = self._parent.findChild(self._edges)
+        in_place = edges_index >= 0 and self._parent.findChild(self._switch) == edges_index + 1
         if in_place and found == (self._parent, self._edges):
             return True
         self.detach()
@@ -142,6 +140,7 @@ class PlainEdges:
                 report_warning(translated(_NOT_FOUND, {"node": EDGE_SET_TYPE}))
             return False
         parent, edges = found
+        self._warned = False  # une nouvelle perte sera signalée
         self._lines.coordIndex.connectFrom(edges.coordIndex)
         self._lines.materialIndex.connectFrom(edges.materialIndex)
         parent.insertChild(self._switch, parent.findChild(edges) + 1)

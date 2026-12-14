@@ -52,6 +52,7 @@ __all__ = [
     "TextureSwitch",
     "reset_texture_cache",
     "texture_cache",
+    "texture_unit",
 ]
 
 SoNode = Any  # nœuds Coin (pivy), sans annotations de type
@@ -270,7 +271,7 @@ def _set_direction(field: SoNode, direction: Vector3) -> None:
         field.setValue(wanted)
 
 
-def _texture_unit(unit: int) -> SoNode:
+def texture_unit(unit: int) -> SoNode:
     """Nœud ``SoTextureUnit`` : les nœuds de texture suivants visent l'unité ``unit``."""
     node = coin.SoTextureUnit()
     node.unit = unit
@@ -314,11 +315,11 @@ class TextureSwitch:
         self._plane = coin.SoTextureCoordinatePlane()
         self._group = coin.SoGroup()
         self._group.addChild(self._plane)
-        self._group.addChild(_texture_unit(TEXTURE_UNIT))
+        self._group.addChild(texture_unit(TEXTURE_UNIT))
         self._group.addChild(self._plane)
         self._veil, self._combine = _veil_switch()
         self._group.addChild(self._veil)
-        self._group.addChild(_texture_unit(_DEFAULT_UNIT))
+        self._group.addChild(texture_unit(_DEFAULT_UNIT))
         self.root.addChild(self._group)
         self._texture: TextureNode | None = None
 
