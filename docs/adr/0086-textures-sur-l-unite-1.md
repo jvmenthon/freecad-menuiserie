@@ -70,6 +70,19 @@ multiplier le bois par elle. Pour une pièce sélectionnée entière (arbre, com
 Le bois voilé n'est pas ombré (le mélange ne reprend pas l'éclairage) tant que la pièce est
 sélectionnée ; une face sélectionnée seule garde le rendu de FreeCAD.
 
+### Arêtes noires d'une pièce sélectionnée (jv, 2026-12-14)
+
+jv veut que les arêtes d'une pièce sélectionnée restent en trait noir. Sélectionnée entière,
+une forme de FreeCAD 26.3 trace ses arêtes dans la couleur de sélection (`SoBrepEdgeSet`,
+couleur posée directement dans l'état Coin, sans nœud modifiable), et le voile de l'unité 1
+les teintait aussi. Pendant le voile, un second tracé des arêtes (`gui/plain_edges.py`) est
+activé juste après le jeu d'arêtes de FreeCAD, dans son séparateur : mêmes indices (champs
+connectés), donc même matériau et même style (`LineColor`, `LineWidth`) ; profondeur `LEQUAL`
+pour recouvrir le tracé de la sélection ; unité 1 coupée (texture sans image) pour échapper au
+voile. Il est inséré au premier voile : les modes d'affichage ne sont pas encore construits
+quand le ViewProvider est rattaché. La surbrillance au survol, tracée après dans les chemins
+différés de FreeCAD, reste visible.
+
 ## Conséquences
 
 - La texture reste affichée au survol et à la sélection ; la face survolée ou sélectionnée est
@@ -78,14 +91,16 @@ sélectionnée ; une face sélectionnée seule garde le rendu de FreeCAD.
 - Les arêtes et les sommets de FreeCAD ne coupent eux aussi que l'unité 0 : leur couleur est
   modulée par la texture comme les faces. Arêtes sombres et surbrillance restent lisibles
   (couleur foncée × bois clair).
-- Pièce sélectionnée entière : voile de la couleur de sélection, bois visible mais non ombré ;
-  atelier quitté : plus de voile (observateur retiré, voiles posés éteints).
+- Pièce sélectionnée entière : voile de la couleur de sélection, bois visible mais non ombré,
+  arêtes dans leur couleur (noir par défaut) ; atelier quitté : plus de voile (observateur
+  retiré, voiles posés éteints).
 - Vérifié par un rendu réel : scénario QTest `scenario_textures_selection` (softpipe en CI), qui
   mesure l'écart de luminosité d'une texture rayée sans sélection, face survolée, face
   sélectionnée, pièce sélectionnée (voile mesuré par sa teinte, retiré avec la sélection), pièce
   en édition et pièce transparente, avec un témoin uni, et clique (pick) sur la pièce
   texturée. Le rendu mesuré est celui de softpipe (Mesa logiciel) : sur une carte graphique
-  réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est vérifiée par `tests/gui/verifier_atelier.py` (unités 1 puis
+  réelle, l'aspect est à confirmer à la main dans FreeCAD 26.3. La structure du switch est vérifiée par
+  `tests/gui/verifier_atelier.py` (unités 1 puis
   0, projection sur les deux).
 - Si FreeCAD corrige `SoBrepFaceSet`, l'unité 1 reste valable ; revenir à l'unité 0 n'apporterait
   rien.

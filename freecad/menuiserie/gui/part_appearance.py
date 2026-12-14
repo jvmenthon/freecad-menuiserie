@@ -17,6 +17,7 @@ from freecad.menuiserie.core.materials import Texture
 from freecad.menuiserie.features.appearance import appearance_of
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.library import get_library
+from freecad.menuiserie.gui.plain_edges import PlainEdges
 from freecad.menuiserie.gui.textures import TextureNode, TextureSwitch, texture_cache
 
 __all__ = [
@@ -48,6 +49,7 @@ class PartAppearance:
     def __init__(self, vobj: ViewObject) -> None:
         self._texture = TextureSwitch()
         self._texture.insert_before(vobj.RootNode, vobj.SwitchNode)
+        self._edges = PlainEdges(vobj.RootNode)
 
     def show(self, vobj: ViewObject, part: DocumentObject, color: Rgb) -> None:
         """Affiche sur ``vobj`` la texture du matériau de ``part`` (pièce de bois brute) si elle
@@ -60,12 +62,14 @@ class PartAppearance:
         self.show_color(vobj, color)
 
     def veil(self, color: tuple[float, float, float], opacity: float) -> None:
-        """Voile de sélection sur la texture (ADR 0086)."""
+        """Voile de sélection sur la texture, arêtes gardées dans leur couleur (ADR 0086)."""
         self._texture.veil(color, opacity)
+        self._edges.show()
 
     def unveil(self) -> None:
-        """Retire le voile de sélection."""
+        """Retire le voile de sélection et le second tracé des arêtes."""
         self._texture.unveil()
+        self._edges.hide()
 
     def show_color(self, vobj: ViewObject, color: Rgb) -> None:
         """Couleur diffuse : blanc de base sous une texture affichée, sinon ``color``."""

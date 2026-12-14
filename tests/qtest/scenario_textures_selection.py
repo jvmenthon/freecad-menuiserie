@@ -6,7 +6,8 @@ FreeCAD 26.3 désactive l'unité de texture 0 de toute la forme dès qu'une de s
 survolée ou sélectionnée : une texture posée sur cette unité disparaissait et la pièce devenait
 unie. La vue 3D est rendue (softpipe en CI) puis mesurée : sur le parement d'une pièce texturée
 de rayures noires et blanches, l'écart de luminosité reste grand dans chaque état ; une pièce
-unie n'a aucun écart. Les seuils valent pour le rendu de softpipe (Mesa logiciel, comme en CI) :
+unie n'a aucun écart. Pièce sélectionnée entière : les arêtes du contour restent sombres (ADR
+0086, jv 2026-12-14). Les seuils valent pour le rendu de softpipe (Mesa logiciel, comme en CI) :
 ne pas lancer ce scénario avec un autre pilote.
 
     SCENARIO=tests.qtest.scenario_textures_selection RAPPORT_QTEST=rapport.txt \\
@@ -54,6 +55,8 @@ ECART_UNI = 10  # pièce unie : seul le lissage des couleurs peut varier
 # Bleu moins rouge, en moyenne : 0 sur les rayures grises ; voile bleu de sélection de FreeCAD
 # 26.3 (0, 171, 255) à 40 % : environ 100.
 TEINTE_DU_VOILE = 40
+BLANC = 250  # fond du rendu
+ARETE_SOMBRE = 40  # luminosité (0 à 255) : trait noir ; à la couleur de sélection, environ 130
 
 
 MATERIAU_RAYE = {
@@ -144,6 +147,24 @@ def teinte_bleue(nom: str) -> float:
     return float(sum(p.blue() - p.red() for p in pixels) / len(pixels))
 
 
+def luminosite_des_aretes(nom: str) -> int:
+    """Luminosité la plus forte des arêtes du contour : premier pixel non blanc en partant du
+    bord gauche (milieu de la hauteur) et du bord haut (milieu de la largeur)."""
+    image = rendu(nom)
+    largeur, hauteur = image.width(), image.height()
+    rangee = (image.pixelColor(x, hauteur // 2) for x in range(largeur))
+    colonne = (image.pixelColor(largeur // 2, y) for y in range(hauteur))
+    return max(_premier_non_blanc(pixels) for pixels in (rangee, colonne))
+
+
+def _premier_non_blanc(pixels: Iterator[QtGui.QColor]) -> int:
+    for pixel in pixels:
+        gris = QtGui.qGray(pixel.rgb())
+        if gris < BLANC:
+            return int(gris)
+    raise AssertionError("aucune arête : la pièce n'est pas dans le rendu")
+
+
 def ecart_de_luminosite(nom: str) -> int:
     """Écart de luminosité (maximum moins minimum) dans la bande centrale du parement."""
     valeurs = [QtGui.qGray(p.rgb()) for p in pixels_de_la_bande(rendu(nom))]
@@ -207,6 +228,13 @@ class TextureAuSurvolEtALaSelection(unittest.TestCase):
         self.assertTrue(voile_pose(self.piece.ViewObject))
         self.verifier_texture("piece-selectionnee")
         self.assertGreater(teinte_bleue("piece-selectionnee-teinte"), TEINTE_DU_VOILE)
+
+    def test_aretes_noires_d_une_piece_selectionnee(self) -> None:
+        """Pièce sélectionnée entière : arêtes dans leur couleur, pas dans celle de la sélection."""
+        selectionner(self.piece)
+        self.assertTrue(voile_pose(self.piece.ViewObject))
+        luminosite = luminosite_des_aretes("aretes-piece-selectionnee")
+        self.assertLess(luminosite, ARETE_SOMBRE, f"arêtes colorées (luminosité {luminosite})")
 
     def test_voile_retire_avec_la_selection(self) -> None:
         selectionner(self.piece)
