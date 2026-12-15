@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import FRAME, wood
 
@@ -54,12 +55,13 @@ def test_charnieres_entre_un_cote_et_une_porte(document: Any) -> None:
 def test_trois_charnieres_pour_une_porte_haute(document: Any) -> None:
     side, door = cabinet_side_and_door(document, height=1200)
     joint = api.make_hinges(side, door)
-    assert joint.isValid()
+    assert not objet_casse(joint), raison_casse(joint)
     assert volume(door) == pytest.approx(1200 * 400 * 16 - 3 * CUP)
     joint.Count = 2
     joint.EndDistance = 150
     document.recompute()
-    assert joint.isValid() and volume(door) == pytest.approx(1200 * 400 * 16 - 2 * CUP)
+    assert not objet_casse(joint), raison_casse(joint)
+    assert volume(door) == pytest.approx(1200 * 400 * 16 - 2 * CUP)
     assert stale_or_invalid(document) == []
 
 
@@ -68,8 +70,8 @@ def test_cuvette_trop_profonde_en_erreur(document: Any) -> None:
     joint = api.make_hinges(side, door)
     joint.CupDepth = 14
     document.recompute()
-    assert not joint.isValid()
-    assert "trop profonde" in joint.getStatusString()
+    assert objet_casse(joint)
+    assert "trop profonde" in raison_casse(joint)
 
 
 def test_charnieres_reference_du_catalogue(document: Any) -> None:

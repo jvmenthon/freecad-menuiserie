@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from freecad.menuiserie.core.cutlist import (
@@ -35,7 +37,7 @@ def test_juste_au_dessus_des_seuils(height: float) -> None:
 
 
 @pytest.mark.parametrize("bad", [{"count": 1}, {"count": -2}, {"cup_diameter": 0.0}])
-def test_valeurs_invalides(bad: dict[str, float]) -> None:
+def test_valeurs_invalides(bad: dict[str, Any]) -> None:
     with pytest.raises((JointError, ValueError)):
         HINGE.plan(side(), door(), HingeParams(**bad))
 
