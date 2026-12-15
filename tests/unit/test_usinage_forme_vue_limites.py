@@ -88,6 +88,40 @@ def test_cote_tapee_invalide_ignoree(value: float) -> None:
     assert written == [] and edit.values == lumiere()
 
 
+@pytest.mark.parametrize("value", [math.nan, math.inf, -1.0])
+def test_cote_tapee_invalide_est_refusee_avec_un_message(value: float) -> None:
+    edit, _written = editeur()
+    annonces: list[str] = []
+    edit.changed = lambda: annonces.append(edit.message)
+    assert not edit.type_value(DimKey.LEFT, value)
+    assert edit.message and annonces == [edit.message]  # un message, annoncé une fois
+    assert edit.type_value(DimKey.LEFT, 10.0) and edit.message == ""  # effacé à la saisie suivante
+
+
+def test_from_center_en_lecture_seule() -> None:
+    edit, _written = editeur()
+    with pytest.raises(AttributeError):
+        edit.from_center = False  # type: ignore[misc]
+    edit.set_from_center(False)
+    assert not edit.from_center
+
+
+def test_proposition_annoncee_une_seule_fois_meme_si_le_panneau_relit() -> None:
+    """Le panneau relit les valeurs écrites (``reset``) pendant ``propose`` : un seul rappel."""
+    appels: list[int] = []
+    edit: ShapeEditor
+
+    def apply(values: dict[str, Any]) -> None:
+        edit.reset(values)
+
+    edit = ShapeEditor(lumiere(), SIZE, apply)
+    edit.changed = lambda: appels.append(1)
+    assert edit.type_value(DimKey.SIZE_U, 60.0)
+    assert appels == [1]
+    edit.reset(lumiere())  # hors proposition : annoncé
+    assert appels == [1, 1]
+
+
 def test_taille_tapee_nulle_est_bornee_a_1_mm() -> None:
     edit, written = editeur()
     assert edit.type_value(DimKey.SIZE_U, 0.0)

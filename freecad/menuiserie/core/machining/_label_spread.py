@@ -3,9 +3,10 @@
 2026-12-10 : « les labels se superposent »). Module privé, pur, en pixels.
 
 Chaque étiquette part du milieu de sa ligne de cote ; si elle touche une étiquette déjà posée ou
-une poignée, elle glisse le long de sa ligne (« la cote doit être dans l'axe », jv), un pas à la
-fois de part et d'autre, au-delà des bouts s'il le faut, et garde la première place libre (ou
-celle qui touche le moins).
+une poignée, elle glisse le long de sa ligne (« la cote doit être dans l'axe », jv), un demi-pas à
+la fois de part et d'autre, sans sortir de la vue (``bounds``, en pixels), et garde la première
+place libre. Sans place libre, elle se pose au-delà d'un bout de sa ligne (celui qui touche le
+moins, dans la vue si possible).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.machining._contour_edit import Dimension
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
 
-__all__ = ["LabelSlot", "default_label_size", "spread_dimensions", "spread_labels"]
+__all__ = ["LabelSlot", "Rect", "default_label_size", "spread_dimensions", "spread_labels"]
 
 Key = TypeVar("Key", bound=Hashable)
 
@@ -67,23 +68,67 @@ def _direction(along: Point2) -> Point2:
     return along[0] / length, along[1] / length
 
 
-def _candidates(slot: LabelSlot) -> list[Point2]:
+def _along_extent(slot: LabelSlot) -> float:
+    """Taille de l'étiquette sur la direction de sa ligne (pixels)."""
     ux, uy = _direction(slot.along)
-    width, height = slot.size
-    step = abs(ux) * width + abs(uy) * height + GAP_PX  # la taille de l'étiquette sur la ligne
+    return abs(ux) * slot.size[0] + abs(uy) * slot.size[1]
+
+
+def _shifted(slot: LabelSlot, shift: float) -> Point2:
+    """Milieu de l'étiquette ``slot`` décalé de ``shift`` pixels le long de sa ligne."""
+    ux, uy = _direction(slot.along)
+    return slot.at[0] + ux * shift, slot.at[1] + uy * shift
+
+
+def _candidates(slot: LabelSlot) -> list[Point2]:
+    step = _along_extent(slot) + GAP_PX
     found = [slot.at]
     for count in range(1, MAX_STEPS + 1):
         for sign in (1.0, -1.0):
-            shift = sign * count * step / 2  # demi-pas : la place la plus proche du milieu
-            found.append((slot.at[0] + ux * shift, slot.at[1] + uy * shift))
+            found.append(_shifted(slot, sign * count * step / 2))  # demi-pas : la plus proche
     return found
 
 
+def _beyond_ends(slot: LabelSlot) -> list[Point2]:
+    """Places au-delà de chaque bout de la ligne, l'étiquette collée au bout."""
+    reach = math.hypot(*slot.along) / 2 + _along_extent(slot) / 2 + GAP_PX
+    return [_shifted(slot, reach), _shifted(slot, -reach)]
+
+
+def _inside(rect: Rect, bounds: Rect | None) -> bool:
+    """Vrai si ``rect`` tient dans la vue ``bounds`` (toujours vrai sans vue connue)."""
+    return bounds is None or (
+        bounds[0] <= rect[0]
+        and bounds[1] <= rect[1]
+        and rect[2] <= bounds[2]
+        and rect[3] <= bounds[3]
+    )
+
+
+def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> Point2:
+    """Première place libre dans la vue ; sinon, au-delà d'un bout de la ligne, celle qui touche
+    le moins (le bout de départ sans vue pour trancher) ; sinon celle qui touche le moins."""
+
+    def hits(at: Point2) -> int:
+        return sum(_touches(_rect(at, slot.size), other) for other in placed)
+
+    shown = [at for at in _candidates(slot) if _inside(_rect(at, slot.size), bounds)]
+    for at in shown:
+        if hits(at) == 0:
+            return at
+    beyond = [at for at in _beyond_ends(slot) if _inside(_rect(at, slot.size), bounds)]
+    options = beyond or shown
+    return min(options, key=hits) if options else slot.at
+
+
 def spread_labels(
-    slots: Sequence[LabelSlot], obstacles: Sequence[tuple[Point2, float]] = ()
+    slots: Sequence[LabelSlot],
+    obstacles: Sequence[tuple[Point2, float]] = (),
+    bounds: Rect | None = None,
 ) -> dict[Hashable, Point2]:
     """Pixel du centre de chaque étiquette, dans l'ordre de ``slots`` (les premières gardent leur
-    place) ; ``obstacles`` : poignées (pixel, demi-côté) que les étiquettes évitent."""
+    place) ; ``obstacles`` : poignées (pixel, demi-côté) que les étiquettes évitent ; ``bounds`` :
+    la vue (gauche, bas, droite, haut), que les places essayées ne quittent pas."""
     placed: list[Rect] = [
         _rect(at, (2 * half, 2 * half))
         for at, half in obstacles
@@ -94,13 +139,7 @@ def spread_labels(
         if not all(math.isfinite(value) for value in (*slot.at, *slot.along, *slot.size)):
             result[slot.key] = slot.at
             continue
-        best, fewest = slot.at, -1
-        for at in _candidates(slot):
-            hits = sum(_touches(_rect(at, slot.size), other) for other in placed)
-            if fewest < 0 or hits < fewest:
-                best, fewest = at, hits
-            if hits == 0:
-                break
+        best = _best_place(slot, placed, bounds)
         placed.append(_rect(best, slot.size))
         result[slot.key] = best
     return result
@@ -111,11 +150,13 @@ def spread_dimensions(
     screen: Screen,
     size_of: Callable[[Key, str], Point2],
     handles: Sequence[Point2],
+    bounds: Rect | None = None,
 ) -> tuple[tuple[Key, Dimension], ...]:
     """``dims`` dont les étiquettes sont écartées les unes des autres et des poignées
     ``handles`` (points de la face) à l'écran ``screen`` ; ``size_of`` : taille en pixels de
-    l'étiquette d'une cote d'après sa clé et son texte. Une étiquette qui ne bouge pas garde
-    son milieu, comme celle dont la place ne se ramène pas sur la face (vue de chant)."""
+    l'étiquette d'une cote d'après sa clé et son texte ; ``bounds`` : la vue en pixels. Une
+    étiquette qui ne bouge pas garde son milieu, comme celle dont la place ne se ramène pas sur
+    la face (vue de chant)."""
     slots = []
     for key, dimension in dims:
         start, end = screen.to_screen(dimension.start), screen.to_screen(dimension.end)
@@ -123,7 +164,7 @@ def spread_dimensions(
         at = screen.to_screen(dimension.middle)
         slots.append(LabelSlot(key, at, along, size_of(key, dimension.text)))
     obstacles = [(screen.to_screen(point), GRAB_PX) for point in handles]
-    placed = spread_labels(slots, obstacles)
+    placed = spread_labels(slots, obstacles, bounds)
     result = []
     for slot, (key, dimension) in zip(slots, dims, strict=True):
         pixel = placed[key]

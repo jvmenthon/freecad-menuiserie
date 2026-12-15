@@ -90,10 +90,10 @@ def test_vue_tournee_clic_sur_etiquette_ecartee() -> None:
 # --- étiquettes impossibles à écarter --------------------------------------------------------
 
 
-def test_obstacle_immense_garde_le_milieu_et_ne_plante_pas() -> None:
+def test_obstacle_immense_pose_l_etiquette_au_dela_du_bout_sans_planter() -> None:
     slot = LabelSlot("a", (10.0, 10.0), (1.0, 0.0), LABEL)
     placed = spread_labels([slot], [((0.0, 0.0), 1e9)])
-    assert placed["a"] == slot.at
+    assert placed["a"] == (10.0 + 0.5 + LABEL[0] / 2 + 4.0, 10.0)  # collée au bout de la ligne
 
 
 def test_nombreuses_etiquettes_confondues_toutes_placees_et_finies() -> None:

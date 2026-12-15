@@ -90,14 +90,13 @@ def _badge_name(key: DimKey, round_shape: bool) -> str:
 
 
 def _arrow(
-    tip: Point2, back: Point2, port: FacePort, scale: float | None = None
+    tip: Point2, back: Point2, port: FacePort, scale: float
 ) -> tuple[Point2, Point2, Point2]:
     """Pointe de flèche pleine en ``tip``, tournée vers ``back`` (points de la face) : coin de
     sa base, pointe, autre coin (maquette A choisie par jv le 2026-12-14). ``scale`` : rapport
-    de pixels de l'écran, lu une fois par dessin (relu sur ``port`` s'il manque)."""
+    de pixels de l'écran, lu une fois par dessin."""
     du, dv = back[0] - tip[0], back[1] - tip[1]
     length = math.hypot(du, dv)
-    scale = port.scale() if scale is None else scale  # même taille apparente qu'à 100 %
     reach, half = port.mm(ARROW_PX * scale), port.mm(ARROW_HALF_PX * scale)
     # bouts confondus ou non finis, vue dégénérée : pas de flèche
     if not (length > 1e-9 and math.isfinite(reach + half)):
@@ -130,12 +129,11 @@ def _ends(dim: Dimension, port: FacePort, scale: float) -> tuple[tuple[Point2, P
 
 
 def _dimension_lines(
-    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort, scale: float | None = None
+    key: DimKey, dim: Dimension, layout: ShapeLayout, port: FacePort, scale: float
 ) -> list[tuple[Point2, ...]]:
     """Traits d'une cote (points de la face) : ligne (prolongée au-dehors si ses pointes n'y
     tiennent pas), traits de rappel d'une cote de taille jusqu'à la forme, trait vers une
     étiquette écartée de sa ligne ; les pointes sont pleines (:func:`_dimension_heads`)."""
-    scale = port.scale() if scale is None else scale
     lines: list[tuple[Point2, ...]] = [(dim.start, dim.end)]
     outside = _outside(dim, port, scale)
     length = math.dist(dim.start, dim.end)
@@ -237,6 +235,7 @@ class ShapeHandles(FaceHandles):
         self._pressed = False  # dernier clic gauche consommé par les poignées ou une cote
         editor.edit = self.ask
         editor.label_size = self._label_size
+        editor.view_bounds = self._view_bounds
 
     def stop(self) -> None:
         """Retire le filtre, le champ de saisie et l'incrustation."""
@@ -249,6 +248,15 @@ class ShapeHandles(FaceHandles):
         scale = 1.0 if self._port is None else self._port.scale()
         _name, width = badge_width_px(_badge_name(key, True), text, False)
         return width * scale, BADGE_H_PX * scale
+
+    def _view_bounds(self) -> tuple[float, float, float, float] | None:
+        """Vue 3D en pixels de FreeCAD (gauche, bas, droite, haut), ``None`` si elle est inconnue
+        : les étiquettes de cote n'en sortent pas."""
+        try:
+            width, height = (float(size) for size in self._view().getSize())
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+        return (0.0, 0.0, width, height) if min(width, height) > 0 else None
 
     def port(self, view: Any) -> FacePort:
         """Plan de la face usinée dans ``view``."""

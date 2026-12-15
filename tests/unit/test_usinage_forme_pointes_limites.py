@@ -121,5 +121,5 @@ def test_vue_tres_dezoomee_pointe_finie(shapes: Any) -> None:
 def test_lignes_sans_pointes(shapes: Any) -> None:
     layout = layout_with()
     key, dim = layout.dims[0]
-    lines = shapes._dimension_lines(key, dim, layout, face())  # pylint: disable=protected-access
+    lines = shapes._dimension_lines(key, dim, layout, face(), 1.0)  # pylint: disable=protected-access
     assert all(len(line) == 2 for line in lines)

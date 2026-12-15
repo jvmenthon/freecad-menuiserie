@@ -6,8 +6,9 @@ from __future__ import annotations
 import importlib
 import sys
 import types
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -73,3 +74,57 @@ def imported_with_stubs(module: str, stubs: dict[str, Any]) -> Iterator[Any]:
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = previous
+
+
+SHAPE_STUBS = ("FreeCAD", "FreeCAD.Base", "FreeCADGui", "PySide", "Part", "pivy", "pivy.coin")
+
+
+class Qt:
+    """Constantes Qt distinctes, pour que le filtre d'évènements distingue les cas."""
+
+    LeftButton, RightButton = 1, 2
+    AltModifier, MetaModifier, ShiftModifier = 4, 8, 16
+    MouseButtonPress, MouseButtonRelease, MouseMove = "press", "release", "move"
+    MouseButtonDblClick, KeyPress, ShortcutOverride = "dblclick", "key", "shortcut"
+
+
+@contextmanager
+def shape_handles_module() -> Iterator[Any]:
+    """``gui.shape_handles`` importé avec FreeCAD, PySide et Coin3D remplacés par des doublures
+    (``PySide.QtCore.Qt`` et ``QEvent`` : :class:`Qt`)."""
+    stubs: dict[str, Any] = {name: MagicMock() for name in SHAPE_STUBS}
+    stubs["PySide"].QtCore.Qt = Qt
+    stubs["PySide"].QtCore.QEvent = Qt
+    with imported_with_stubs("freecad.menuiserie.gui.shape_handles", stubs) as module:
+        yield module
+
+
+def shape_handles(
+    module: Any,
+    size: Any,
+    press: Callable[[Any, Any], bool],
+    *,
+    releases: bool = False,
+) -> Any:
+    """Poignées de ``module`` (:func:`shape_handles_module`) sur un contrôleur doublé : ``press``
+    répond aux appuis, ``releases`` au relâchement ; pixels et vue 3D pris tels quels."""
+    editor = SimpleNamespace(
+        press=press,
+        release=lambda: releases,
+        move=lambda _port, _at, _fine: False,
+        edit=None,
+        label_size=None,
+    )
+    module.view_point = lambda _viewport, x, y, _view=None: (x, y)
+    module.is_viewport_3d = lambda _widget: True
+    return module.ShapeHandles(editor, MagicMock(), size)
+
+
+def mouse_event(kind: str, button: int = Qt.LeftButton, modifiers: int = 0) -> Any:
+    """Évènement souris doublé, au pixel (10, 20)."""
+    return SimpleNamespace(
+        type=lambda: kind,
+        button=lambda: button,
+        modifiers=lambda: modifiers,
+        position=lambda: SimpleNamespace(x=lambda: 10.0, y=lambda: 20.0),
+    )

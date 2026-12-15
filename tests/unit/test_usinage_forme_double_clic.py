@@ -6,69 +6,33 @@ rien sous le curseur), où il reste au filtre de double-clic de l'atelier."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
 from freecad.menuiserie.core.machining import PartSize
-from tests.unit.aides_freecad import imported_with_stubs
+from tests.unit.aides_freecad import Qt as _Qt
+from tests.unit.aides_freecad import mouse_event, shape_handles, shape_handles_module
 
 SIZE = PartSize(800.0, 200.0, 18.0)
 
 
-_STUBS = ("FreeCAD", "FreeCAD.Base", "FreeCADGui", "PySide", "Part", "pivy", "pivy.coin")
-_Qt = SimpleNamespace(
-    LeftButton=1,
-    RightButton=2,
-    AltModifier=4,
-    MetaModifier=8,
-    ShiftModifier=16,
-    MouseButtonPress="press",
-    MouseButtonRelease="release",
-    MouseMove="move",
-    MouseButtonDblClick="dblclick",
-    KeyPress="key",
-    ShortcutOverride="shortcut",
-)
-
-
 @pytest.fixture(name="shape_module")
 def _shape_module() -> Iterator[Any]:
-    pyside = MagicMock()
-    pyside.QtCore.Qt = pyside.QtCore.QEvent = _Qt
-    stubs: dict[str, Any] = {name: MagicMock() for name in _STUBS if name != "PySide"}
-    with imported_with_stubs(
-        "freecad.menuiserie.gui.shape_handles", {**stubs, "PySide": pyside}
-    ) as module:
+    with shape_handles_module() as module:
         yield module
 
 
 def make(shape_module: Any, presses: list[bool], *, releases: bool = False) -> Any:
     """Poignées dont le contrôleur répond tour à tour aux appuis par ``presses``."""
     answers = iter(presses)
-    editor = SimpleNamespace(
-        press=lambda _port, _at: next(answers),
-        release=lambda: releases,
-        move=lambda _port, _at, _fine: False,
-        edit=None,
-        label_size=None,
-    )
-    shape = shape_module.ShapeHandles(editor, MagicMock(), SIZE)
+    shape = shape_handles(shape_module, SIZE, lambda _port, _at: next(answers), releases=releases)
     shape._port = object()  # pylint: disable=protected-access
-    shape_module.view_point = lambda _viewport, x, y, _view=None: (x, y)
-    shape_module.is_viewport_3d = lambda _widget: True
     return shape
 
 
 def evenement(kind: str, button: int = _Qt.LeftButton, modifiers: int = 0) -> Any:
-    return SimpleNamespace(
-        type=lambda: kind,
-        button=lambda: button,
-        modifiers=lambda: modifiers,
-        position=lambda: SimpleNamespace(x=lambda: 10.0, y=lambda: 20.0),
-    )
+    return mouse_event(kind, button, modifiers)
 
 
 def envoyer(shape: Any, kind: str, button: int = _Qt.LeftButton, modifiers: int = 0) -> bool:

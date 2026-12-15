@@ -14,29 +14,17 @@ from unittest.mock import MagicMock
 import pytest
 
 from freecad.menuiserie.core.machining import DimKey, Mode, PartSize, ShapeEditor, default_values
-from tests.unit.aides_freecad import imported_with_stubs
+from tests.unit.aides_freecad import Qt as _Qt
+from tests.unit.aides_freecad import mouse_event, shape_handles, shape_handles_module
 from tests.unit.aides_vue_forme import Dessus
 
-_STUBS = ("FreeCAD", "FreeCAD.Base", "FreeCADGui", "PySide", "Part", "pivy", "pivy.coin")
 SIZE = PartSize(800.0, 200.0, 18.0)
 LABEL = (50.0, 20.0)
 
 
-class _Qt:
-    """Constantes Qt distinctes, pour que le filtre d'évènements distingue les cas."""
-
-    LeftButton, RightButton = 1, 2
-    AltModifier, MetaModifier, ShiftModifier = 4, 8, 16
-    MouseButtonPress, MouseButtonRelease, MouseMove = "press", "release", "move"
-    MouseButtonDblClick, KeyPress, ShortcutOverride = "dblclick", "key", "shortcut"
-
-
 @pytest.fixture(scope="module")
 def handles_module() -> Iterator[Any]:
-    stubs: dict[str, Any] = {name: MagicMock() for name in _STUBS}
-    stubs["PySide"].QtCore.Qt = _Qt
-    stubs["PySide"].QtCore.QEvent = _Qt
-    with imported_with_stubs("freecad.menuiserie.gui.shape_handles", stubs) as module:
+    with shape_handles_module() as module:
         yield module
 
 
@@ -71,7 +59,7 @@ def layout_of(**values: Any) -> Any:
 
 
 def test_fleche_pleine_fine_pointe_sur_le_bout(handles_module: Any) -> None:
-    left, tip, right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), Port())
+    left, tip, right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), Port(), 1.0)
     assert tip == (0.0, 0.0)
     assert left[0] == right[0] == pytest.approx(handles_module.ARROW_PX)
     assert left[1] == pytest.approx(-right[1]) and abs(left[1]) == pytest.approx(
@@ -81,7 +69,7 @@ def test_fleche_pleine_fine_pointe_sur_le_bout(handles_module: Any) -> None:
 
 def test_fleche_a_l_echelle_de_l_ecran(handles_module: Any) -> None:
     port = SimpleNamespace(mm=lambda pixels: pixels, scale=lambda: 1.5)
-    left, tip, _right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), port)
+    left, tip, _right = handles_module._arrow((0.0, 0.0), (100.0, 0.0), port, 1.5)
     assert left[0] - tip[0] == pytest.approx(handles_module.ARROW_PX * 1.5)
 
 
@@ -93,11 +81,11 @@ def test_fleches_plus_petites_qu_avant(handles_module: Any) -> None:
 
 
 def test_fleche_de_longueur_nulle_ne_divise_pas_par_zero(handles_module: Any) -> None:
-    assert handles_module._arrow((5.0, 5.0), (5.0, 5.0), Port()) == ((5.0, 5.0),) * 3
+    assert handles_module._arrow((5.0, 5.0), (5.0, 5.0), Port(), 1.0) == ((5.0, 5.0),) * 3
 
 
 def test_fleche_en_diagonale_garde_sa_longueur(handles_module: Any) -> None:
-    left, tip, _right = handles_module._arrow((0.0, 0.0), (30.0, 40.0), Port())
+    left, tip, _right = handles_module._arrow((0.0, 0.0), (30.0, 40.0), Port(), 1.0)
     assert math.hypot(left[0] - tip[0], left[1] - tip[1]) == pytest.approx(
         math.hypot(handles_module.ARROW_PX, handles_module.ARROW_HALF_PX)
     )
@@ -109,7 +97,7 @@ def test_fleche_en_diagonale_garde_sa_longueur(handles_module: Any) -> None:
 def test_cote_de_taille_a_une_ligne_et_deux_traits_de_rappel(handles_module: Any) -> None:
     layout = layout_of()
     dim = dict(layout.dims)[DimKey.SIZE_U]
-    lines = handles_module._dimension_lines(DimKey.SIZE_U, dim, layout, Port())
+    lines = handles_module._dimension_lines(DimKey.SIZE_U, dim, layout, Port(), 1.0)
     assert lines[0] == (dim.start, dim.end)
     assert len(lines) == 1 + 2 + (dim.at is not None)
 
@@ -132,7 +120,7 @@ def test_dessin_avec_les_pointes(handles_module: Any) -> None:
 def test_cote_de_position_n_a_pas_de_trait_de_rappel(handles_module: Any) -> None:
     layout = layout_of()
     dim = dict(layout.dims)[DimKey.LEFT]
-    lines = handles_module._dimension_lines(DimKey.LEFT, dim, layout, Port())
+    lines = handles_module._dimension_lines(DimKey.LEFT, dim, layout, Port(), 1.0)
     assert len(lines) == 1 + (dim.at is not None)
 
 
@@ -162,7 +150,9 @@ def test_cote_d_angle_n_est_pas_tracee(handles_module: Any) -> None:
     assert any(key is DimKey.ANGLE for key, _dim in layout.dims)
     total = sum(len(s.lines) for s in handles_module._dimension_strokes(layout, Port()))
     without = [kd for kd in layout.dims if kd[0] is not DimKey.ANGLE]
-    expected = sum(len(handles_module._dimension_lines(k, d, layout, Port())) for k, d in without)
+    expected = sum(
+        len(handles_module._dimension_lines(k, d, layout, Port(), 1.0)) for k, d in without
+    )
     assert total == expected
 
 
@@ -177,26 +167,11 @@ def test_dessin_complet_contient_les_cotes_et_la_boite(handles_module: Any) -> N
 
 
 def make_handles(handles_module: Any, *, consumes: bool, releases: bool = False) -> Any:
-    editor = SimpleNamespace(
-        press=lambda _port, _at: consumes,
-        release=lambda: releases,
-        move=lambda _port, _at, _fine: False,
-        edit=None,
-        label_size=None,
-    )
-    shape = handles_module.ShapeHandles(editor, MagicMock(), SIZE)
-    handles_module.view_point = lambda _viewport, x, y, _view=None: (x, y)
-    handles_module.is_viewport_3d = lambda _widget: True
-    return shape
+    return shape_handles(handles_module, SIZE, lambda _port, _at: consumes, releases=releases)
 
 
 def mouse(kind: str, button: int = _Qt.LeftButton, modifiers: int = 0) -> Any:
-    return SimpleNamespace(
-        type=lambda: kind,
-        button=lambda: button,
-        modifiers=lambda: modifiers,
-        position=lambda: SimpleNamespace(x=lambda: 10.0, y=lambda: 20.0),
-    )
+    return mouse_event(kind, button, modifiers)
 
 
 def send(shape: Any, event: Any) -> bool:
@@ -275,7 +250,7 @@ def test_annuler_oublie_le_clic_garde(handles_module: Any) -> None:
 def test_fleche_non_finie_sans_erreur(handles_module: Any) -> None:
     port = SimpleNamespace(mm=lambda pixels: pixels, scale=lambda: 1.0)
     tip = (float("nan"), 0.0)
-    assert handles_module._arrow(tip, (1.0, 0.0), port) == (tip, tip, tip)  # pylint: disable=protected-access
+    assert handles_module._arrow(tip, (1.0, 0.0), port, 1.0) == (tip, tip, tip)  # pylint: disable=protected-access
 
 
 # --- Champ de saisie : focus différé ---------------------------------------------------------
@@ -312,12 +287,22 @@ def test_geste_dans_une_autre_vue_n_est_pas_pour_les_poignees(handles_module: An
 
 
 def test_cote_courte_pointes_au_dehors(handles_module: Any) -> None:
-    """Une cote plus courte que ses deux pointes les porte au-dehors, sur la ligne prolongée."""
+    """Une cote plus courte que ses deux pointes les porte au-dehors, sur la ligne prolongée :
+    vu par le dessin de la forme (trait prolongé, pointes tournées vers le dehors)."""
     layout = layout_of(ShapeLength=8.0)
     dim = dict(layout.dims)[DimKey.SIZE_U]
-    ends = handles_module._ends(dim, Port(), 1.0)
-    (tip, back), _other = ends
-    assert tip == dim.start
-    assert (back[0] - tip[0]) * (dim.end[0] - dim.start[0]) < 0  # tournée depuis l'extérieur
-    lines = handles_module._dimension_lines(DimKey.SIZE_U, dim, layout, Port(), 1.0)
-    assert len(lines) == 1 + 2 + 2 + (dim.at is not None)
+    drawing = handles_module.shape_drawing(layout, Port())
+    lines = [line for stroke in drawing.strokes for line in stroke.lines]
+    assert (dim.start, (dim.start[0] - 12.0, dim.start[1])) in lines  # prolongée de 2 pointes
+    assert (dim.end, (dim.end[0] + 12.0, dim.end[1])) in lines
+    heads = [face for solid in drawing.solids for face in solid.faces]
+    start_head = next(face for face in heads if face[1] == dim.start)
+    end_head = next(face for face in heads if face[1] == dim.end)
+    assert start_head[0][0] < dim.start[0] and start_head[2][0] < dim.start[0]
+    assert end_head[0][0] > dim.end[0] and end_head[2][0] > dim.end[0]
+
+
+def test_poignees_de_face_abstraites_et_forme_concrete(handles_module: Any) -> None:
+    with pytest.raises(TypeError):
+        handles_module.FaceHandles(MagicMock(), "noeud")
+    assert make_handles(handles_module, consumes=False) is not None  # ShapeHandles : complète

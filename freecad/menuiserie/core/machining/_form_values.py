@@ -37,6 +37,7 @@ from freecad.menuiserie.core.machining._sketch_cut import SketchCut
 
 __all__ = [
     "GROOVE_DEPTH_MM",
+    "Values",
     "check_values",
     "corner_flags",
     "corners_from_flags",

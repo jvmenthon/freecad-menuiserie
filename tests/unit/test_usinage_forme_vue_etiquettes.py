@@ -161,7 +161,7 @@ def test_etiquettes_restent_sur_leur_ligne_de_cote() -> None:
             assert u == u0 == u1, key
 
 
-def test_clic_sur_une_etiquette_avant_les_poignees() -> None:
+def test_cercle_d_une_poignee_exclu_de_la_zone_de_clic_d_une_etiquette() -> None:
     edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
     edit.label_size = lambda _key, _text: LABEL
     ouvertes: list[DimKey] = []
@@ -169,5 +169,34 @@ def test_clic_sur_une_etiquette_avant_les_poignees() -> None:
     vue = Dessus()
     edit.layout(vue)
     edit.label_size = lambda _key, _text: (900.0, 900.0)  # zones de clic qui couvrent tout
-    assert edit.press(vue, (400.0, 100.0))  # centre de la forme sous une étiquette
+    assert edit.press(vue, (400.0, 100.0))  # centre de la forme, sous une étiquette
+    assert edit.dragging and not ouvertes  # la poignée l'emporte
+    edit.release()
+    assert edit.press(vue, (700.0, 190.0))  # loin des poignées : l'étiquette est cliquée
     assert ouvertes and not edit.dragging
+
+
+# --- places bornées à la vue, étiquette sans place libre -------------------------------------
+
+LIGNE = LabelSlot("a", (0.0, 0.0), (100.0, 0.0), LABEL)  # ligne de -50 à 50, milieu en (0, 0)
+
+
+def test_places_essayees_bornees_a_la_vue() -> None:
+    gene = [((0.0, 0.0), 12.0)]  # une poignée sur le milieu : l'étiquette doit glisser
+    vue = (-200.0, -50.0, 40.0, 50.0)
+    placed = spread_labels([LIGNE], gene, vue)["a"]
+    assert placed[0] + LABEL[0] / 2 <= vue[2]
+    sans_borne = spread_labels([LIGNE], gene)["a"]
+    assert sans_borne[0] > 0 and placed[0] < 0  # le glissement vers la droite sortait de la vue
+
+
+def test_sans_place_libre_etiquette_au_dela_du_bout_de_sa_ligne() -> None:
+    murs = [((float(x), 0.0), 30.0) for x in range(-400, 401, 40)]
+    x, y = spread_labels([LIGNE], murs)["a"]
+    assert (abs(x), y) == (50.0 + LABEL[0] / 2 + 4.0, 0.0)
+
+
+def test_au_dela_du_bout_reste_dans_la_vue() -> None:
+    murs = [((float(x), 0.0), 30.0) for x in range(-400, 401, 40)]
+    vue = (-1000.0, -50.0, 60.0, 50.0)  # le bout de droite sortirait de la vue
+    assert spread_labels([LIGNE], murs, vue)["a"][0] < 0

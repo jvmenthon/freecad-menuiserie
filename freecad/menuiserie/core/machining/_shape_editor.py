@@ -26,24 +26,18 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import Enum
 from typing import Any, Final
 
 from freecad.menuiserie.core._extrusion import Point2
-from freecad.menuiserie.core.machining._anchor import Anchor
-from freecad.menuiserie.core.machining._contour_edit import (
-    SNAP_PX,
-    Dimension,
-    dimension_text,
-)
+from freecad.menuiserie.core.machining._contour_edit import SNAP_PX
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, Screen
 from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
+from freecad.menuiserie.core.machining._errors import NOT_FINITE, TYPED_NEGATIVE, MachiningError
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
-from freecad.menuiserie.core.machining._label_spread import default_label_size, spread_dimensions
+from freecad.menuiserie.core.machining._label_spread import Rect, default_label_size
 from freecad.menuiserie.core.machining._shape_box import (
-    AXIS_PREFIX,
     MIN_SIZE_MM,
     ShapeBox,
     anchored,
@@ -54,74 +48,24 @@ from freecad.menuiserie.core.machining._shape_box import (
     snap,
     with_centre,
 )
+from freecad.menuiserie.core.machining._shape_layout import (
+    DimKey,
+    ShapeLayout,
+    dim_value,
+    shape_layout,
+)
 from freecad.menuiserie.core.machining._shape_rotation import (
     MAX_ROTATION_DEG,
-    STEM_PX,
-    angle_text,
     dragged_angle,
     grab_offset,
-    stem,
     with_rotation,
 )
 
-__all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]
+__all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _shape_layout
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
-SIZE_GAP_PX: Final = 30.0  # écart entre la boîte de la forme et ses cotes de taille
 LABEL_MARGIN_PX: Final = 3.0  # marge autour d'une étiquette pour la cliquer
-ANGLE_GAP_PX: Final = 30.0  # écart entre la poignée de rotation et sa cote d'angle
-
-
-class DimKey(str, Enum):
-    """Cote de la forme : quatre cotes de position (côté de la pièce) et deux de taille."""
-
-    LEFT = "left"  # début de u
-    RIGHT = "right"  # fin de u
-    BOTTOM = "bottom"  # début de v
-    TOP = "top"  # fin de v
-    SIZE_U = "size_u"
-    SIZE_V = "size_v"
-    ANGLE = "angle"  # rotation de la forme (poignée au bout de sa tige)
-
-    @property
-    def axis(self) -> int:
-        """Axe de la face (0 : u, 1 : v) de la cote (0 pour l'angle)."""
-        return 0 if self in (DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U, DimKey.ANGLE) else 1
-
-    @property
-    def at_end(self) -> bool:
-        """Vrai pour une cote mesurée depuis la fin de l'axe (droite, haut)."""
-        return self in (DimKey.RIGHT, DimKey.TOP)
-
-
-# ordre de pose des étiquettes : les premières gardent leur place
-_LABEL_ORDER: Final = (
-    DimKey.SIZE_U,
-    DimKey.SIZE_V,
-    DimKey.ANGLE,
-    DimKey.LEFT,
-    DimKey.RIGHT,
-    DimKey.BOTTOM,
-    DimKey.TOP,
-)
-_LABEL_RANK: Final = {key: rank for rank, key in enumerate(_LABEL_ORDER)}
-
-
-@dataclass(frozen=True)
-class ShapeLayout:
-    """Ce que les poignées dessinent : boîte de la forme, poignée du centre, poignées des côtés
-    (vide si la taille ne se change pas), cotes de position, de taille et d'angle, la cote dont
-    la position se mesure (trait plus épais) et la tige de rotation (pied, poignée ;
-    ``None`` si la forme ne tourne pas)."""
-
-    box: tuple[Point2, Point2]
-    centre: Point2
-    sides: tuple[tuple[DimKey, Point2], ...]
-    dims: tuple[tuple[DimKey, Dimension], ...]
-    references: frozenset[DimKey]
-    stem: tuple[Point2, Point2] | None = None
-    diameter: bool = False  # rond ou trou : une seule cote de taille, son diamètre
 
 
 @dataclass(frozen=True)
@@ -147,18 +91,27 @@ class ShapeEditor:
         explain: Callable[[Exception], str] = str,
     ) -> None:
         self.values, self.size = dict(values), size
-        self.from_center = True  # cotes de position depuis le centre (sinon depuis le bord)
+        self._from_center = True  # cotes de position depuis le centre (sinon depuis le bord)
         self.message = ""
         self.changed: Callable[[], None] = lambda: None
         self.edit: Callable[[DimKey, float], None] = lambda _key, _value: None
         # taille à l'écran (pixels) de l'étiquette d'une cote, d'après sa clé et son texte
         self.label_size: Callable[[DimKey, str], Point2] = default_label_size
+        # vue en pixels (gauche, bas, droite, haut) où les étiquettes restent ; None : inconnue
+        self.view_bounds: Callable[[], Rect | None] = lambda: None
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
+        self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
         self._shown: tuple[Values, bool, ShapeLayout] | None = None
 
     # --- État -------------------------------------------------------------------------------
+
+    @property
+    def from_center(self) -> bool:
+        """Vrai si les cotes de position se mesurent depuis le centre (sinon depuis le bord) ;
+        se change par :meth:`set_from_center`."""
+        return self._from_center
 
     @property
     def dragging(self) -> bool:
@@ -170,78 +123,34 @@ class ShapeEditor:
         return shape_box(self.values, self.size)
 
     def reset(self, values: Values) -> None:
-        """Valeurs saisies ailleurs (le panneau) : elles remplacent celles du contrôleur."""
+        """Valeurs saisies ailleurs (le panneau) : elles remplacent celles du contrôleur. Pendant
+        :meth:`propose` (le panneau les relit en écrivant), le changement n'est annoncé qu'une
+        fois, à la fin de la proposition."""
         self.values = dict(values)
-        self.changed()
+        if not self._applying:
+            self.changed()
 
     def set_from_center(self, from_center: bool) -> None:
         """Cotes de position depuis le centre (vrai) ou depuis le bord extérieur de la forme."""
-        if from_center != self.from_center:
-            self.from_center = from_center
+        if from_center != self._from_center:
+            self._from_center = from_center
             self.changed()
 
     def value(self, key: DimKey) -> float:
         """Valeur affichée de la cote ``key`` (0 sans forme)."""
         box = self.box()
-        if box is None:
-            return 0.0
-        if key is DimKey.ANGLE:
-            return box.rotation or 0.0
-        if key in (DimKey.SIZE_U, DimKey.SIZE_V):
-            return box.size(key.axis)
-        axis = key.axis
-        point = box.point(axis, key.at_end) if self.from_center else box.edge(axis, key.at_end)
-        return box.extents[axis] - point if key.at_end else point
+        return 0.0 if box is None else dim_value(box, key, self._from_center)
 
     def layout(self, screen: Screen | None = None) -> ShapeLayout | None:
-        """Dessin de la forme et de ses cotes, les cotes de taille écartées de la forme de
-        :data:`SIZE_GAP_PX` à l'écran ``screen`` (collées sans écran)."""
-        gap = 0.0 if screen is None else screen.mm(SIZE_GAP_PX)
+        """Dessin de la forme et de ses cotes, les cotes de taille écartées de la forme à
+        l'écran ``screen`` (collées sans écran) ; ``None`` sans forme."""
         box = self.box()
         if box is None:
             return None
-        (cu, cv), (eu, ev) = box.centre, box.extents
-        u0, u1 = box.edge(0, False), box.edge(0, True)
-        v0, v1 = box.edge(1, False), box.edge(1, True)
-        ends = ((cu, box.point(0, True)), (cv, box.point(1, True)))
-        inner = ends if self.from_center else ((u0, u1), (v0, v1))
-        position = {
-            DimKey.LEFT: ((0.0, cv), (inner[0][0], cv)),
-            DimKey.RIGHT: ((inner[0][1], cv), (eu, cv)),
-            DimKey.BOTTOM: ((cu, 0.0), (cu, inner[1][0])),
-            DimKey.TOP: ((cu, inner[1][1]), (cu, ev)),
-            DimKey.SIZE_U: ((u0, v1 + gap), (u1, v1 + gap)),
-            DimKey.SIZE_V: ((u1 + gap, v0), (u1 + gap, v1)),
-        }
-        dims = tuple(  # tailles absentes si elles se règlent dans le panneau seulement
-            (key, Dimension(dimension_text(self.value(key)), *ends))
-            for key, ends in position.items()
-            if (box.sizes or key not in (DimKey.SIZE_U, DimKey.SIZE_V))
-            and not (key is DimKey.SIZE_V and len(set(box.sizes)) == 1)  # rond, trou : un Ø
-        )
-        turn = self._stem(box, screen, STEM_PX)
-        label = self._stem(box, screen, STEM_PX + ANGLE_GAP_PX)
-        if turn is not None and label is not None:  # étiquette au-delà de la poignée
-            text = angle_text(box.rotation or 0.0)
-            dims = (*dims, (DimKey.ANGLE, Dimension(text, label[1], label[1])))
-        sides: tuple[tuple[DimKey, Point2], ...] = ()
-        if box.sizes:
-            sides = (
-                (DimKey.LEFT, (u0, cv)),
-                (DimKey.RIGHT, (u1, cv)),
-                (DimKey.BOTTOM, (cu, v0)),
-                (DimKey.TOP, (cu, v1)),
-            )
-        if screen is not None:  # étiquettes écartées : tailles et angle d'abord, puis positions
-            handles = [box.centre, *(point for _key, point in sides), *(turn or ())]
-            ordered = sorted(dims, key=lambda item: _LABEL_RANK[item[0]])
-            dims = spread_dimensions(ordered, screen, self.label_size, handles)
-        diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
-        layout = ShapeLayout(
-            ((u0, v0), (u1, v1)), box.centre, sides, dims, self._references(), turn, diameter
-        )
+        bounds = None if screen is None else self.view_bounds()
+        layout = shape_layout(box, self.values, self._from_center, screen, self.label_size, bounds)
         if screen is not None:
-            self._shown = (dict(self.values), self.from_center, layout)
+            self._shown = (dict(self.values), self._from_center, layout)
         return layout
 
     def _last_shown(self) -> ShapeLayout | None:
@@ -249,29 +158,7 @@ class ShapeEditor:
         if self._shown is None:
             return None
         values, from_center, layout = self._shown
-        return layout if values == self.values and from_center == self.from_center else None
-
-    @staticmethod
-    def _stem(box: ShapeBox, screen: Screen | None, pixels: float) -> tuple[Point2, Point2] | None:
-        """Tige de rotation (pied, bout) de la forme, longue de ``pixels`` à l'écran (en mm sans
-        écran) ; ``None`` si la forme ne tourne pas."""
-        if box.rotation is None:
-            return None
-        length = pixels if screen is None else screen.mm(pixels)
-        return stem(box.centre, box.rotation, box.radius, length)
-
-    def _references(self) -> frozenset[DimKey]:
-        """Cotes depuis le bord desquelles la position se mesure (aucune pour « Centre »)."""
-        found = set()
-        for axis, (start, end) in enumerate(
-            ((DimKey.LEFT, DimKey.RIGHT), (DimKey.BOTTOM, DimKey.TOP))
-        ):
-            reference = self.values.get(f"{AXIS_PREFIX[axis]}Reference")
-            if reference == Anchor.START.value:
-                found.add(start)
-            elif reference == Anchor.END.value:
-                found.add(end)
-        return frozenset(found)
+        return layout if values == self.values and from_center == self._from_center else None
 
     # --- Écriture ---------------------------------------------------------------------------
 
@@ -282,33 +169,47 @@ class ShapeEditor:
             description = description_of(values)
             if isinstance(description, Drilling | Cutout):
                 shape_bounds(description)  # section de la forme : cotes hors bornes refusées ici
+            self._applying = True
             self._apply(values)
         except (ValueError, ArithmeticError) as error:  # MachiningError est une ValueError
-            self.message = self._explain(error)
-            self.changed()
-            return False
+            return self._refuse(error)
+        finally:
+            self._applying = False
         self.values, self.message = dict(values), ""
         self.changed()
         return True
 
+    def _refuse(self, error: Exception) -> bool:
+        """Refus ``error`` : son message est gardé et annoncé ; rend toujours faux."""
+        self.message = self._explain(error)
+        self.changed()
+        return False
+
     def type_value(self, key: DimKey, value: float) -> bool:
         """Cote ``key`` tapée : la taille de la forme (son point de pose reste), ou sa position,
-        mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé."""
+        mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé ;
+        une valeur non finie ou négative est refusée avec un message."""
         box = self.box()
-        if box is None or not math.isfinite(value):
+        if box is None:
             return False
+        if not math.isfinite(value):
+            return self._refuse(MachiningError(NOT_FINITE, {}))
         if key is DimKey.ANGLE:  # bornes du champ Rotation du panneau
             turns = box.rotation is not None and abs(value) <= MAX_ROTATION_DEG
             return turns and self.propose(with_rotation(self.values, value))
         if value < 0:
-            return False
-        axis = key.axis
+            return self._refuse(MachiningError(TYPED_NEGATIVE, {}))
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):
-            if not box.sizes:
-                return False
-            return self.propose(resized(self.values, box, axis, value, "centre"))
+            return bool(box.sizes) and self.propose(
+                resized(self.values, box, key.axis, value, "centre")
+            )
+        return self._type_position(box, key, value)
+
+    def _type_position(self, box: ShapeBox, key: DimKey, value: float) -> bool:
+        """Cote de position ``key`` tapée (``value`` ≥ 0) : le point de pose en découle."""
+        axis = key.axis
         point = box.extents[axis] - value if key.at_end else value
-        if not self.from_center:  # la cote va jusqu'au bord de la forme, pas à son centre
+        if not self._from_center:  # la cote va jusqu'au bord de la forme, pas à son centre
             point -= (box.high if key.at_end else box.low)[axis]
         if key.at_end:  # série répartie : la cote de fin va au dernier élément
             point -= box.span[axis]
@@ -317,23 +218,35 @@ class ShapeEditor:
     # --- Gestes -----------------------------------------------------------------------------
 
     def press(self, screen: Screen, pixel: Point2) -> bool:
-        """Bouton enfoncé : saisit le centre ou un côté sous le curseur, ou ouvre la saisie de la
-        cote sous le curseur. Vrai si le clic est consommé (sinon il revient à la vue)."""
+        """Bouton enfoncé : saisit une poignée sous le curseur (centre, côté, tige), ou ouvre la
+        saisie de la cote dont l'étiquette est sous lui, hors des cercles des poignées. Vrai si
+        le clic est consommé (sinon il revient à la vue)."""
         # les étiquettes se cliquent là où elles ont été dessinées, même si la vue a bougé depuis
         layout = self._last_shown() or self.layout(screen)
         if layout is None:
             return False
-        hits = []  # étiquettes sous le curseur, avant les poignées : la plus proche l'emporte
+        grabbed = self._grabbed(layout, screen, pixel)
+        if grabbed is not None:  # les cercles des poignées l'emportent sur les étiquettes
+            return True
+        key = self._label_at(layout, screen, pixel)
+        if key is None:
+            return False
+        self.edit(key, self.value(key))
+        return True
+
+    def _label_at(self, layout: ShapeLayout, screen: Screen, pixel: Point2) -> DimKey | None:
+        """Cote dont l'étiquette est sous le curseur (la plus proche de lui), s'il y en a une."""
+        hits = []
         for key, dimension in layout.dims:
             x, y = screen.to_screen(dimension.label)
             width, height = self.label_size(key, dimension.text)
             half_w, half_h = width / 2 + LABEL_MARGIN_PX, height / 2 + LABEL_MARGIN_PX
             if abs(pixel[0] - x) <= half_w and abs(pixel[1] - y) <= half_h:
                 hits.append((math.dist((x, y), pixel), key))
-        if hits:
-            key = min(hits, key=lambda hit: hit[0])[1]
-            self.edit(key, self.value(key))
-            return True
+        return min(hits, key=lambda hit: hit[0])[1] if hits else None
+
+    def _grabbed(self, layout: ShapeLayout, screen: Screen, pixel: Point2) -> _Drag | None:
+        """Glissement commencé si le curseur est dans le cercle d'une poignée (``GRAB_PX``)."""
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]
         if layout.stem is not None:
             targets.append((DimKey.ANGLE, layout.stem[1]))
@@ -346,8 +259,8 @@ class ShapeEditor:
                 if target is DimKey.ANGLE and at is not None:
                     turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
                 self._drag = _Drag(target, dict(self.values), grab, turn)
-                return True
-        return False
+                return self._drag
+        return None
 
     def move(self, screen: Screen, pixel: Point2, fine: bool = False) -> bool:
         """Curseur déplacé : la forme suit (centre), change de taille (côté), au millimètre, ou

@@ -102,6 +102,7 @@ from freecad.menuiserie.core.machining._form_layout import (
 )
 from freecad.menuiserie.core.machining._form_values import (
     GROOVE_DEPTH_MM,
+    Values,
     check_values,
     corner_flags,
     corners_from_flags,
@@ -329,6 +330,7 @@ __all__ = [
     "Span",
     "Spans",
     "ToolingKind",
+    "Values",
     "Vertex",
     "anchored_on",
     "axis_names",

@@ -45,6 +45,7 @@ __all__ = [
     "SHAPE_TOO_SMALL",
     "SIDES_RANGE",
     "TIP_TOO_LONG",
+    "TYPED_NEGATIVE",
     "WIDENING_NEGATIVE",
     "MachiningError",
     "mm_text",
@@ -150,6 +151,9 @@ CORNER_OVERLAP: Final = QT_TRANSLATE_NOOP(
 )
 DISTANCE_NEGATIVE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Une distance ne peut pas être négative (0 : rainure filante)."
+)
+TYPED_NEGATIVE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Valeur refusée : une cote tapée ne peut pas être négative."
 )
 SERIES_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
