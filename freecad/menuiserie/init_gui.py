@@ -91,6 +91,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
                 "Menuiserie_Foot",
                 "Menuiserie_ShelfPins",
                 "Menuiserie_DrawerSlide",
+                "Menuiserie_Hinge",
             ),
         ),
         (
@@ -139,10 +140,11 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
     def Initialize(self) -> None:
         """Appelé une seule fois, à la première activation de l'atelier."""
-        from freecad.menuiserie.gui.commands import joints, wood_part
+        from freecad.menuiserie.gui.commands import hardware_joints, joints, wood_part
 
         wood_part.register()
         joints.register()
+        hardware_joints.register()
         from freecad.menuiserie.gui.commands import furniture
 
         furniture.register()

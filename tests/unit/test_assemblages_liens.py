@@ -12,6 +12,7 @@ from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
 from freecad.menuiserie.core.joints.feet import FootParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
+from freecad.menuiserie.core.joints.hinges import HingeParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
@@ -110,6 +111,10 @@ def test_taquets_et_pieds_sans_lien() -> None:
     panel = block((600.0, 400.0, 19.0))
     assert links(JointKind.SHELF_PINS, panel, stile(), ShelfPinsParams()) == ()
     assert links(JointKind.FOOT, panel, panel, FootParams()) == ()
+
+
+def test_charnieres_sans_lien() -> None:
+    assert links(JointKind.HINGE, stile(), stile(), HingeParams()) == ()
 
 
 def test_chaque_type_declare_ses_liens() -> None:

@@ -28,6 +28,7 @@ from freecad.menuiserie.features.joints.factories import (
     create_drawer_slide,
     create_foot,
     create_half_lap,
+    create_hinges,
     create_loose_tenons,
     create_miter,
     create_mortise_tenon,
@@ -35,6 +36,7 @@ from freecad.menuiserie.features.joints.factories import (
     create_shelf_pins,
     create_tongue_groove,
 )
+from freecad.menuiserie.features.joints.hardware_reference import HARDWARE_REFERENCE_PROPERTY
 from freecad.menuiserie.features.machined_part import blank_of, machined_part_of
 from freecad.menuiserie.features.near_gap import Closing
 from freecad.menuiserie.features.near_gap import close_gap as _close_gap
@@ -100,7 +102,7 @@ def make_dowels(
     ``diameter`` et ``dowel_length`` sauf s'ils sont donnés.
     Mêmes validations et même absence de transaction que :func:`make_mortise_tenon`.
     """
-    return _make_joint(create_dowels, host, guest, _with_reference(JointKind.DOWELS, params), check)
+    return _hardware_joint(create_dowels, JointKind.DOWELS, host, guest, params, check)
 
 
 def make_half_lap(
@@ -156,11 +158,10 @@ def make_loose_tenons(
     Autres paramètres : ``count``, ``edge_distance``, ``thickness_offset``, ``hole_clearance``.
     Mêmes validations et même absence de transaction que :func:`make_mortise_tenon`.
     """
-    kind = JointKind.LOOSE_TENON
-    fixed = _with_reference(kind, params)
+    fixed, reference = _with_reference(JointKind.LOOSE_TENON, params)
     if any(name in fixed for name in ("thickness", "along", "total_depth")):
         fixed = {"custom_size": True, **fixed}  # cotes saisies : taille personnalisée
-    return _make_joint(create_loose_tenons, host, guest, fixed, check)
+    return _make_joint(create_loose_tenons, host, guest, fixed, check, reference=reference)
 
 
 def make_biscuits(
@@ -170,9 +171,7 @@ def make_biscuits(
     recalcule le document. ``size`` : lamelle Lamello (``"auto"``, la plus grande qui tient, par
     défaut ; ``"0"``, ``"10"``, ``"20"``) ; ``reference`` désigne un biscuit du catalogue ; pas
     de taille personnalisée. Autres paramètres comme :func:`make_loose_tenons`."""
-    return _make_joint(
-        create_biscuits, host, guest, _with_reference(JointKind.BISCUIT, params), check
-    )
+    return _hardware_joint(create_biscuits, JointKind.BISCUIT, host, guest, params, check)
 
 
 def make_drawer_slide(
@@ -181,9 +180,19 @@ def make_drawer_slide(
     """Pose une coulisse de tiroir entre le côté de caisson ``host`` et le côté de tiroir
     ``guest``, face à face avec un jeu, et recalcule le document. Paramètres de ``SlideParams`` en
     mm, 0 = automatique ; ``reference`` désigne une coulisse du catalogue."""
-    return _make_joint(
-        create_drawer_slide, host, guest, _with_reference(JointKind.DRAWER_SLIDE, params), check
-    )
+    return _hardware_joint(create_drawer_slide, JointKind.DRAWER_SLIDE, host, guest, params, check)
+
+
+def make_hinges(
+    host: DocumentObject, guest: DocumentObject, *, check: _Check | None = None, **params: object
+) -> DocumentObject:
+    """Pose des charnières à cuvette entre le côté de caisson ``host`` (avant-trous de platine) et
+    la porte ``guest`` (cuvettes, posée devant le chant avant du côté ou insérée), et recalcule le
+    document. ``count`` : nombre de charnières (0 = automatique, 2 jusqu'à 900 mm de hauteur, 3
+    jusqu'à 1 600 mm, puis 4) ; les autres paramètres de ``HingeParams`` sont en mm ;
+    ``reference`` désigne une charnière du catalogue. Mêmes validations et même absence de
+    transaction que :func:`make_mortise_tenon`."""
+    return _hardware_joint(create_hinges, JointKind.HINGE, host, guest, params, check)
 
 
 def slide_shortfall(joint: DocumentObject) -> float:
@@ -211,7 +220,7 @@ def make_foot(
     """Pose des pieds de caisson réglables sous le panneau ``part`` (pièce de bois ou pièce
     usinée couchée) et recalcule le document. Paramètres de ``FootParams`` en mm ; ``columns`` et
     ``rows`` donnent la grille (2 x 2 par défaut) ; ``reference`` désigne un pied du catalogue."""
-    return _make_joint(_foot_factory, part, part, _with_reference(JointKind.FOOT, params), check)
+    return _hardware_joint(_foot_factory, JointKind.FOOT, part, part, params, check)
 
 
 def _shelf_pins_factory(
@@ -228,8 +237,7 @@ def make_shelf_pins(
     Le montant opposé est percé en miroir par le même objet, sauf ``both_sides=False``.
     Paramètres de ``ShelfPinsParams`` en mm, 0 = automatique ; ``reference`` désigne un taquet du
     catalogue."""
-    fixed = _with_reference(JointKind.SHELF_PINS, params)
-    return _make_joint(_shelf_pins_factory, part, part, fixed, check)
+    return _hardware_joint(_shelf_pins_factory, JointKind.SHELF_PINS, part, part, params, check)
 
 
 _UNKNOWN_REFERENCE = QT_TRANSLATE_NOOP(
@@ -237,12 +245,13 @@ _UNKNOWN_REFERENCE = QT_TRANSLATE_NOOP(
 )
 
 
-def _with_reference(kind: JointKind, params: dict[str, object]) -> dict[str, object]:
-    """``params`` sans ``reference`` (identifiant du catalogue de quincaillerie, ADR 0033), mais
-    avec les cotes du commerce de cette référence, sauf celles déjà données ; ``ValueError``
-    traduite si la référence est inconnue ou d'une autre famille."""
+def _with_reference(kind: JointKind, params: dict[str, object]) -> tuple[dict[str, object], str]:
+    """(``params`` sans ``reference``, identifiant retenu) : ``reference`` est un identifiant du
+    catalogue de quincaillerie (ADR 0033), remplacé par les cotes du commerce de cette
+    référence, sauf celles déjà données ; l'identifiant est vide sans ``reference``.
+    ``ValueError`` traduite si la référence est inconnue ou d'une autre famille."""
     if "reference" not in params:
-        return params
+        return params, ""
     rest = {name: value for name, value in params.items() if name != "reference"}
     reference = str(params["reference"])
     item = get_catalog().find(reference)
@@ -250,7 +259,7 @@ def _with_reference(kind: JointKind, params: dict[str, object]) -> dict[str, obj
         raise ValueError(translated(_UNKNOWN_REFERENCE, {"id": quoted_value(reference)}))
     with translated_errors():
         fixed = joint_params(item, kind)
-    return {**fixed, **rest}
+    return {**fixed, **rest}, item.id
 
 
 _JointFactory = Callable[..., DocumentObject]
@@ -263,17 +272,36 @@ def _make_joint(
     guest: DocumentObject,
     params: dict[str, object],
     check: _Check | None = None,
+    *,
+    reference: str = "",
 ) -> DocumentObject:
-    """Crée l'assemblage par ``factory`` dans le document des pièces, le fait contrôler par
+    """Crée l'assemblage par ``factory`` dans le document des pièces (``reference`` : identifiant
+    du catalogue à mémoriser pour la liste d'achat), le fait contrôler par
     ``check`` s'il est donné, pose les ViewProviders si l'interface est chargée, puis recalcule
     (:func:`_shown_and_recomputed`). ``check`` passe **avant le premier recalcul** : un assemblage
     impossible ferait imprimer sa trace par FreeCAD ; il renvoie l'assemblage (rôles inversés au
     besoin) ou lève ``ValueError``, et c'est à l'appelant d'annuler sa transaction."""
     document = blank_of(host).Document
     joint = factory(document, host, guest, **params)
+    if reference:
+        setattr(joint, HARDWARE_REFERENCE_PROPERTY, reference)
     if check is not None:
         joint = check(joint)
     return _shown_and_recomputed(joint)
+
+
+def _hardware_joint(
+    factory: _JointFactory,
+    kind: JointKind,
+    host: DocumentObject,
+    guest: DocumentObject,
+    params: dict[str, object],
+    check: _Check | None,
+) -> DocumentObject:
+    """Assemblage de quincaillerie ``kind`` : ``reference`` de ``params`` résolue
+    (:func:`_with_reference`), puis :func:`_make_joint`."""
+    fixed, reference = _with_reference(kind, params)
+    return _make_joint(factory, host, guest, fixed, check, reference=reference)
 
 
 def show_joint(joint: DocumentObject) -> None:
