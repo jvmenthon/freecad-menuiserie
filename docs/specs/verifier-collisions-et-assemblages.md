@@ -1,6 +1,7 @@
 # Vérifier les collisions et les assemblages manquants
 
-- Statut : **brouillon**, en attente des choix de jv (questions Q1 à Q6, maquettes)
+- Statut : **brouillon**, en attente des choix de jv (Q1 à Q6, Q8, icône). Choix faits : panneau
+  **maquette B** (tableau ancré, jv 2026-12-15) ; Q7 (pas de « Pièce libre »)
 - Date : 2026-12-10
 - Issue : #307
 - Demande de jv (2026-12-10) : « un outil qui permette de valider si deux pièces sont en
@@ -67,21 +68,24 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 
 ## Résultat
 
-1. **Rapport** dans un panneau de tâche (maquettes), groupé par nature, une ligne par paire :
+1. **Rapport** dans un **tableau ancré sous la vue 3D** (maquette B choisie par jv le 2026-12-15),
+   non modal : il reste ouvert pendant que l'on assemble ou modifie les pièces. Colonnes
+   triables : nature (pastille rouge, orange ou violette), pièce A, pièce B, mesure, actions en
+   liens. En tête : résumé, « Revérifier », « Uniquement la sélection ». Une ligne par paire :
    pièce A, pièce B, nature, mesure (volume commun et ses dimensions L × l × e, ou surface de
    contact), action proposée. Résumé en tête (« 2 collisions, 3 contacts sans assemblage ») ;
    « Aucun problème trouvé » sinon. Copie du résumé dans la vue rapport.
 2. **Mise en évidence dans la vue 3D** de la ligne choisie : les autres pièces en transparence
    (comme Structure, ADR 0046), le volume commun en **rouge**, la face de contact en **orange**.
    Nœuds Coin temporaires : rien n'est écrit dans le document, aucune entrée d'annulation,
-   tout est retiré à la fermeture du panneau, du document, ou au changement de ligne.
+   tout est retiré à la fermeture du tableau, du document, ou au changement de ligne.
 3. **Actions** de la ligne choisie :
    - « Assembler… » : sélectionne les deux pièces et ouvre le choix du type d'assemblage
      (commandes existantes, rien de nouveau dans le calcul des assemblages) ;
    - « Empreinte… » (collision) : ouvre la commande Empreinte (ADR 0083) sur la paire ;
    - « Contact voulu » (Q1) : la paire n'est plus signalée, annulable (Ctrl+Z) ;
    - double-clic : centre la vue sur la paire.
-   Après une action et à chaque recalcul pendant que le panneau est ouvert, la vérification
+   Après une action et à chaque recalcul pendant que le tableau est ouvert, la vérification
    est refaite sur les seules paires des objets modifiés.
 4. **Pièces non tenues** : calculées après les contacts, sur le graphe des pièces (arêtes = liaisons),
    sans calcul géométrique supplémentaire. Une pièce non tenue a souvent aussi un « contact sans
@@ -106,16 +110,20 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 - **Cache** par paire (identité des formes `isPartner` et placements) : revérifier après une
   modification ne recalcule que les paires touchées.
 - Objectif : 500 pièces en moins de 2 s sur un PC courant, hors formes très complexes ; au-delà
-  d'une seconde, barre de progression et bouton « Arrêter » dans le panneau (calcul par paquets
+  d'une seconde, barre de progression et bouton « Arrêter » dans le tableau (calcul par paquets
   dans la boucle Qt, sans fil d'exécution : OCC et le document ne sont pas sûrs entre fils).
 
 ## Contraintes
 
-- FreeCAD 26.3 minimum (ADR 0084) ; un panneau par document (ADR 0082) : le panneau vérifie et
-  met en évidence dans **son** document.
+- FreeCAD 26.3 minimum (ADR 0084). Le tableau est un panneau ancré (`QDockWidget`) unique,
+  **pas un panneau de tâche** : il ne grise aucune commande et n'ouvre aucune transaction. Il
+  garde un rapport par document (ADR 0082) et affiche celui du document actif ; changer de
+  document change le rapport affiché et retire la mise en évidence de l'ancien document ;
+  fermer un document efface son rapport. Fermé par défaut, ouvert par la commande ; sa place
+  est mémorisée par FreeCAD comme celle des autres panneaux ancrés.
 - Modularité : `core/interference/` sans FreeCAD (candidats, classement, regroupement des
   copies, modèle du rapport), `features/interference.py` (lecture du document, calculs OCC
-  derrière un protocole remplaçable par un faux en test), `gui/task_panels/interference.py`,
+  derrière un protocole remplaçable par un faux en test), `gui/interference_dock.py`,
   `gui/commands/interference.py`. Le cœur est réutilisable dans un autre atelier.
 - Compatibilité (ADR 0007) : aucune modification globale, aucun objet ajouté au document pour
   la vérification ; seul « Contact voulu » écrit une propriété dans nos propres objets.
@@ -127,7 +135,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | --- | --- | --- | --- |
 | Q1 | Contact voulu sans usinage (pièce posée, vissée, collée bout à bout) | ★ A : « Contact voulu », propriété sur la pièce, plus signalé | B : nouveau type d'assemblage « Bout à bout » (sans usinage, visible dans Structure, au débit et aux plans) |
 | Q2 | Portée | ★ sélection, sinon tout le document | toujours tout le document |
-| Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le panneau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
+| Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le tableau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
 | Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
 | Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
 | Q6 | Quincaillerie | ★ exclue des collisions et contacts (plus tard : coulisse qui traverse une joue, etc.) ; les coulisses comptent comme liaison | incluse dès maintenant |
@@ -142,7 +150,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 - **IC-b** `features/interference.py` + API : formes affichées, exclusions, contacts déclarés,
   calculs OCC, cache ; tests d'intégration (cadre tenon-mortaise sans collision ; planches qui se
   croisent ; contact oublié ; copies ; Std Parts imbriqués ; 500 pièces < 2 s).
-- **IC-c** panneau, commande, icône, mise en évidence 3D, « Contact voulu » ; tests QTest ;
+- **IC-c** tableau ancré, commande, icône, mise en évidence 3D, « Contact voulu » ; tests QTest ;
   captures.
 - **IC-d** réglages dans la configuration de l'atelier, traductions, doc utilisateur.
 
@@ -156,9 +164,9 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | V4 | Faces jointives à 1e-7 mm près, ou contact sur une arête : rien de signalé. |
 | V5 | Pieds, coulisses, tourillons et solides d'autres ateliers ignorés (Q4, Q6). |
 | V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies ». |
-| V7 | Mise en évidence retirée à la fermeture du panneau ou du document ; aucun objet ajouté, aucune entrée d'annulation (sauf « Contact voulu »). |
+| V7 | Mise en évidence retirée à la fermeture du tableau ou du document, ou au changement de document actif ; aucun objet ajouté, aucune entrée d'annulation (sauf « Contact voulu »). |
 | V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
 | V10 | Étagère à 3 mm de la joue, sans autre contact : « Pièce dans le vide », à 3 mm de « Joue gauche », « Rapprocher… » proposé. |
 | V11 | Tiroir de 4 pièces assemblées entre elles, posé dans le caisson sans coulisse ni assemblage : une ligne « non tenue » pour le groupe ; avec des coulisses : rien. |
 | V12 | Deux meubles séparés dans le document : chacun a son groupe principal, aucun n'est « dans le vide ». |
-| V9 | Panneau ouvert dans un document : un autre document garde ses commandes actives (ADR 0082). |
+| V9 | Tableau ouvert : aucune commande grisée ; deux documents vérifiés gardent chacun leur rapport, affiché selon le document actif (ADR 0082). |

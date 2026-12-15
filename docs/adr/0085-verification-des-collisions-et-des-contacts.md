@@ -1,6 +1,7 @@
 # ADR 0085 — Vérification des collisions, des contacts sans assemblage et des pièces non tenues
 
-- Statut : **proposé** (demande de jv du 2026-12-10 ; questions Q1 à Q6 et maquettes en attente)
+- Statut : **proposé** (demande de jv du 2026-12-10 ; panneau maquette B choisi le 2026-12-15 ;
+  Q1 à Q6, Q8 et icône en attente)
 - Date : 2026-12-10
 - Issue : #307
 - Spécification : [docs/specs/verifier-collisions-et-assemblages.md](../specs/verifier-collisions-et-assemblages.md)
@@ -56,7 +57,9 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    écrit (propriété masquée sur notre pièce, dans une transaction).
 7. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
    candidats, classement, regroupement, rapport), `features/interference.py` (document et OCC
-   derrière un protocole `ShapeOracle`), panneau de tâche par document (ADR 0082) et commande
+   derrière un protocole `ShapeOracle`), **tableau ancré non modal** (`QDockWidget`, maquette B :
+   pas un panneau de tâche, ne grise aucune commande, un rapport gardé par document et celui du
+   document actif affiché, ADR 0082) et commande
    `Menuiserie_CheckInterferences` dans la barre « Assemblages ». API publique en lecture seule
    `api.check_interferences`.
 8. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
@@ -79,4 +82,6 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 - **Comparer les brutes** : signalerait chaque tenon comme collision.
 - **Objet « Vérification » enregistré dans le document** : alourdit le fichier et gêne les autres
   ateliers ; le rapport se recalcule en quelques secondes.
+- **Panneau de tâche** (maquette A) et **section dans Structure** (maquette C) : non retenus par
+  jv (2026-12-15) ; le tableau ancré reste ouvert pendant le travail.
 - **Calcul dans un fil séparé** : OCC et le document FreeCAD ne sont pas sûrs entre fils.
