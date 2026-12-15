@@ -96,7 +96,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         super().__init__(document, creating=profile is None, watcher=watcher)
         self.profile = profile  # profil modifié (double-clic), ``None`` en création
         # Profils du panneau, par pièce (relus dans le document : l'un peut y avoir été supprimé)
-        self._profiles = PanelProfiles(document, self._settings, lambda: self.profile)
+        self._profiles = PanelProfiles(document, self._settings, self._edited_profile)
         self._failed = False
         self._load_error = ""  # arêtes du profil modifié illisibles, rappelées à chaque aperçu
         self._asymmetric = False  # profil relu dont la cote B diffère de A : B reste visible
@@ -225,6 +225,10 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             self._show_message(str(error))
             return
         card.check(pick.codes)
+
+    def _edited_profile(self) -> DocumentObject | None:
+        """Profil modifié (double-clic), ``None`` en création ; relu à chaque usage."""
+        return self.profile
 
     # --- Aperçu ---------------------------------------------------------------------------
 
