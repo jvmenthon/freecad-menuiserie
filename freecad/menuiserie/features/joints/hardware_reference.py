@@ -65,6 +65,8 @@ def drop_outdated_reference(
     names = {property_of(name): name for name in fixed}
     if prop not in names:
         return
+    if any(not hasattr(joint, property_of(name)) for name in fixed):
+        return  # propriété pas encore ajoutée (migration d'un ancien fichier)
     values = {
         name: getattr(value, "Value", value)
         for name in fixed
