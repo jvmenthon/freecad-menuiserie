@@ -26,7 +26,6 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.edges import EdgeFamily, SecondSize, family_for
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.edge_profile import FAMILY_LABELS, designated_edges
 from freecad.menuiserie.features.edge_profile_native import part_refusal
 from freecad.menuiserie.features.edge_settings import record_profile_used
@@ -46,6 +45,7 @@ from freecad.menuiserie.gui.task_panels.base import (
     length_spinbox,
 )
 from freecad.menuiserie.gui.task_panels.edge_finish_dialogs import confirm_replacement, piece_edges
+from freecad.menuiserie.gui.task_panels.edge_finish_profiles import PanelProfiles, Settings
 from freecad.menuiserie.gui.task_panels.edge_finish_settings import proposal
 from freecad.menuiserie.gui.task_panels.edge_targets import PieceList
 from freecad.menuiserie.gui.view_providers.edge_profile import ICON
@@ -64,9 +64,6 @@ _CONFLICT_NOTE: Final = QT_TRANSLATE_NOOP(
 _IGNORED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Cliquez sur une pièce de bois ou une pièce en bois, une de ses faces, arêtes ou sommets.",
-)
-_NO_EDGE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Choisissez au moins une arête de « {piece} » ou supprimez ce profil."
 )
 _ERROR_STYLE: Final = "color: #c0392b;"
 
@@ -98,10 +95,8 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         )
         super().__init__(document, creating=profile is None, watcher=watcher)
         self.profile = profile  # profil modifié (double-clic), ``None`` en création
-        # Nom de pièce → nom de son profil du panneau ; les objets sont relus dans le document
-        # (un objet supprimé pendant la tâche n'y est plus).
-        self._profiles: dict[str, str] = {}
-        self._applied: dict[str, tuple[object, ...]] = {}  # derniers réglages écrits par pièce
+        # Profils du panneau, par pièce (relus dans le document : l'un peut y avoir été supprimé)
+        self._profiles = PanelProfiles(document, self._settings, lambda: self.profile)
         self._failed = False
         self._load_error = ""  # arêtes du profil modifié illisibles, rappelées à chaque aperçu
         self._asymmetric = False  # profil relu dont la cote B diffère de A : B reste visible
@@ -181,7 +176,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
                 card.set_codes(designated_edges(profile), silently=True)
             except (TypeError, ValueError) as error:
                 self._load_error = str(error)
-        self._profiles[profile.Part.Name] = profile.Name
+        self._profiles.names[profile.Part.Name] = profile.Name
 
     def _needs_size_b(self) -> bool:
         """Cote B demandée : bec-de-corbin et doucine ; un profil relu asymétrique la garde."""
@@ -189,6 +184,11 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         return second is SecondSize.REQUIRED or (
             second is SecondSize.SAME_IF_ZERO and self._asymmetric
         )
+
+    def _settings(self) -> Settings:
+        """Famille et cotes A et B du formulaire (B nulle si la famille n'en demande pas)."""
+        size_b = float(self._size_b.property("rawValue")) if self._needs_size_b() else 0.0
+        return str(self._family.currentData()), float(self._size_a.property("rawValue")), size_b
 
     def _show_size_b(self) -> None:
         visible = self._needs_size_b()
@@ -228,29 +228,6 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
 
     # --- Aperçu ---------------------------------------------------------------------------
 
-    def _profile_of(self, part_name: str) -> DocumentObject | None:
-        """Profil du panneau de la pièce ``part_name``, ``None`` s'il n'y en a pas (ou plus)."""
-        name = self._profiles.get(part_name)
-        return None if name is None else self.doc.getObject(name)
-
-    def _remove_profile(self, part_name: str) -> None:
-        """Profil du panneau de la pièce retiré (s'il existe encore)."""
-        profile = self._profile_of(part_name)
-        self._profiles.pop(part_name, None)
-        self._applied.pop(part_name, None)
-        if profile is not None:
-            api.remove_edge_profile(profile)
-
-    def _others(self, part: DocumentObject) -> set[str]:
-        """Arêtes de ``part`` profilées par un profil qui n'est pas celui du panneau."""
-        mine = self._profile_of(part.Name)
-        return {
-            code
-            for other in api.edge_profiles_of(part)
-            if other != mine
-            for code in designated_edges(other)
-        }
-
     def _is_listed(self, name: str) -> bool:
         """Vrai si ``name`` est une pièce de la liste du panneau (vide avant sa construction)."""
         pieces = getattr(self, "pieces", None)
@@ -278,17 +255,17 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         self._failed = False
         self.pieces.prune(self.doc)  # pièces supprimées pendant la tâche
         listed = {part.Name for part in self.pieces.parts()}
-        for name in [name for name in self._profiles if name not in listed]:
-            self._remove_profile(name)
+        for name in [name for name in self._profiles.names if name not in listed]:
+            self._profiles.remove(name)
         conflicts: list[str] = []
         for part, codes in self.pieces.entries():
             try:  # un autre profil aux arêtes illisibles refuse l'aperçu, sans trace
-                others = self._others(part)
+                others = self._profiles.others(part)
                 mine = sorted(set(codes) & others)
                 # Aperçu : les arêtes déjà profilées par un autre profil ne lui sont retirées
                 # qu'après confirmation, dans accept().
                 free = [code for code in codes if code not in others]
-                messages.extend(self._preview(part, free, bool(mine)))
+                messages.extend(self._profiles.preview(part, free, bool(mine)))
             except (TypeError, ValueError) as error:
                 messages.append(str(error))
                 self._failed = True
@@ -305,45 +282,6 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             ]
         )
 
-    def _preview(self, part: DocumentObject, free: list[str], conflicts: bool) -> tuple[str, ...]:
-        """Aperçu de ``part`` avec ses arêtes libres ``free``. Toutes ses arêtes choisies déjà
-        profilées ailleurs (``conflicts`` sans ``free``) : le profil du panneau est retiré, sauf
-        le profil modifié, gardé tel quel jusqu'à « OK » (note, pas refus)."""
-        if free or not conflicts:
-            return self._apply(part, free, replace=False)
-        profile = self._profile_of(part.Name)
-        if profile is not None and profile == self.profile:
-            return (translated(_NO_EDGE, {"piece": quoted_value(part.Label)}),)
-        self._remove_profile(part.Name)
-        return ()
-
-    def _apply(self, part: DocumentObject, codes: list[str], *, replace: bool) -> tuple[str, ...]:
-        """Profil de ``part`` créé, modifié ou retiré d'après les champs, pour ``codes`` ;
-        avertissements."""
-        family = str(self._family.currentData())
-        size_a = float(self._size_a.property("rawValue"))
-        size_b = float(self._size_b.property("rawValue")) if self._needs_size_b() else 0.0
-        profile = self._profile_of(part.Name)
-        if not codes:
-            if profile is None:
-                return ()
-            if profile == self.profile:
-                raise ValueError(translated(_NO_EDGE, {"piece": quoted_value(part.Label)}))
-            self._remove_profile(part.Name)
-            return ()
-        settings = (tuple(codes), family, size_a, size_b, replace)
-        if profile is not None and self._applied.get(part.Name) == settings:
-            return ()  # rien n'a changé pour cette pièce : pas de recalcul du document
-        if profile is None:
-            profile, notices = api.add_edge_profile(
-                part, codes, family, size_a, size_b, replace=replace
-            )
-            self._profiles[part.Name] = profile.Name
-        else:
-            notices = api.set_edge_profile(profile, codes, family, size_a, size_b, replace=replace)
-        self._applied[part.Name] = settings
-        return tuple(notices)
-
     def _delete(self) -> None:
         """« Supprimer ce profil » : profil retiré (la pièce usinée disparaît si elle n'a plus
         rien), les profils des autres pièces du panneau sont gardés ; panneau fermé en validant
@@ -352,7 +290,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             return
         self._release_display()
         if self.profile.Part is not None:
-            self._profiles.pop(self.profile.Part.Name, None)
+            self._profiles.names.pop(self.profile.Part.Name, None)
         api.remove_edge_profile(self.profile)
         self.profile = None
         TransactionTaskPanel.accept(self)
@@ -370,7 +308,7 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
         if self._failed:
             return False
         conflicts = [
-            (part, codes, sorted(set(codes) & self._others(part)))
+            (part, codes, sorted(set(codes) & self._profiles.others(part)))
             for part, codes in self.pieces.entries()
         ]
         conflicts = [entry for entry in conflicts if entry[2]]
@@ -380,12 +318,12 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
                 return False
             try:
                 for part, codes, _mine in conflicts:
-                    self._apply(part, codes, replace=True)
+                    self._profiles.apply(part, codes, replace=True)
             except (TypeError, ValueError) as error:
                 self.rebuild()  # état et messages réalignés sur le document
                 self._show_message(str(error))
                 return False
-        if not any(self._profile_of(name) is not None for name in self._profiles):
+        if not any(self._profiles.profile_of(name) is not None for name in self._profiles.names):
             return self.reject()
         family, size_a = str(self._family.currentData()), self._size_a.property("rawValue")
         creating = self.creating
