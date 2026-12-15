@@ -136,8 +136,8 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 ## Assemblage « Collage » (Q1, jv 2026-12-15 : « ajouter le simple collage dans les assemblages »)
 
 Nouveau type d'assemblage de l'atelier, pour deux pièces simplement collées face contre face
-(chant contre joue, pièces contrecollées), sans usinage. Spécifié en détail dans sa propre
-sous-issue ; l'essentiel :
+(chant contre joue, pièces contrecollées), sans usinage. Spécifié en détail dans sa
+sous-issue #311 ; l'essentiel :
 
 - Même modèle que les autres assemblages (`JointFeature`, ADR 0006) : `JointKind.GLUE`
   (« Glue »), proxy `Menuiserie::Glue`, commande `Menuiserie_Glue` (« Collage ») dans la barre
