@@ -55,6 +55,11 @@ class ViewProviderMachinedPart(PanelEditing):
         self.vobj = vobj
         self._appearance = PartAppearance(vobj)
 
+    @property
+    def appearance(self) -> PartAppearance | None:
+        """Nœuds de texture de la pièce (``None`` avant ``attach``)."""
+        return getattr(self, "_appearance", None)
+
     def getIcon(self) -> str:
         """Icône de l'arbre : celle de la pièce de bois."""
         return icon_path(ICON)

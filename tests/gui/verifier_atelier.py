@@ -28,6 +28,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from tests.gui.noeuds_texture import commutateur
 from tests.gui.temporaire import dossier_temporaire, nettoyer
 from tests.gui.verifications_alignement import VERIFICATIONS_ALIGNEMENT
 from tests.gui.verifications_apercu import VERIFICATIONS_APERCU
@@ -398,16 +399,6 @@ def ecrire_image(
         raise OSError(f"image non écrite : {chemin}")
 
 
-def commutateur(vobj: Any) -> Any:
-    """Le ``SoSwitch`` « MenuiserieTexture » de ``vobj.RootNode``, ou ``None``."""
-    racine = vobj.RootNode
-    for index in range(racine.getNumChildren()):
-        enfant = racine.getChild(index)
-        if enfant.getName().getString() == "MenuiserieTexture":
-            return enfant
-    return None
-
-
 def proches(obtenu: tuple[float, ...], attendu: tuple[float, ...]) -> bool:
     paires = zip(obtenu, attendu, strict=True)
     return all(math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-12) for a, b in paires)
@@ -440,10 +431,37 @@ def entete_image(texture: Any) -> tuple[object, ...]:
     return int(largeur), int(hauteur), int(composantes), tuple(valeur.to_bytes(3, "big"))
 
 
+def plan_de(switch: Any) -> Any:
+    """Le ``SoTextureCoordinatePlane`` du switch de texture."""
+    from freecad.menuiserie.gui.textures import PLANE_INDEX
+
+    return switch.getChild(0).getChild(PLANE_INDEX)
+
+
 def noeud_texture(vobj: Any) -> Any:
     """Le ``SoTexture2`` branché sous le switch de ``vobj`` (``None`` s'il n'y en a pas)."""
+    from pivy import coin
+
+    from freecad.menuiserie.gui.textures import TEXTURE_INDEX
+
     groupe = commutateur(vobj).getChild(0)
-    return groupe.getChild(1) if groupe.getNumChildren() > 1 else None
+    if groupe.getNumChildren() <= TEXTURE_INDEX:
+        return None
+    noeud = groupe.getChild(TEXTURE_INDEX)
+    return noeud if noeud.isOfType(coin.SoTexture2.getClassTypeId()) else None
+
+
+def unites_de_texture(switch: Any) -> tuple[int, int, bool]:
+    """Unité choisie avant la texture, unité rétablie à la fin du groupe, et projection posée
+    aussi sur l'unité 0 (ADR 0086 : 1, 0, vrai)."""
+    from freecad.menuiserie.gui.textures import PLANE_INDEX, UNIT_INDEX
+
+    groupe = switch.getChild(0)
+    dernier = groupe.getChild(groupe.getNumChildren() - 1)
+    deux_fois = (
+        groupe.getChild(PLANE_INDEX).getNodeId() == groupe.getChild(UNIT_INDEX + 1).getNodeId()
+    )
+    return groupe.getChild(UNIT_INDEX).unit.getValue(), dernier.unit.getValue(), deux_fois
 
 
 def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
@@ -462,7 +480,8 @@ def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
             True,
         ),
         *ecarts(f"{etape}, switch actif", switch.whichChild.getValue(), 0),
-        *projection(etape, switch.getChild(0).getChild(0), grain),
+        *ecarts(f"{etape}, unités de texture", unites_de_texture(switch), (1, 0, True)),
+        *projection(etape, plan_de(switch), grain),
         *ecarts(f"{etape}, modèle", texture.model.getValue(), coin.SoTexture2.MODULATE),
         *ecarts(f"{etape}, répétition S", texture.wrapS.getValue(), coin.SoTexture2.REPEAT),
         *ecarts(f"{etape}, répétition T", texture.wrapT.getValue(), coin.SoTexture2.REPEAT),
@@ -618,7 +637,7 @@ def materiau_de_taille(
 
 
 def directions(vobj: Any) -> tuple[tuple[float, ...], tuple[float, ...]]:
-    plan = commutateur(vobj).getChild(0).getChild(0)
+    plan = plan_de(commutateur(vobj))
     return plan.directionS.getValue().getValue(), plan.directionT.getValue().getValue()
 
 
