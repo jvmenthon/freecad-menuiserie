@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Feuillure d'une pièce logée non rectangulaire : contour réel, pas l'encombrement (ADR 0077).
+"""Feuillure d'une pièce logée non rectangulaire : contour réel, pas l'encombrement (ADR 0087).
 
 Recette de jv (2026-12-02) : une écharpe en diagonale, pièce convertie, posée contre une joue ;
 la feuillure enlevait toute la boîte englobante de l'écharpe au lieu de sa seule trace.
@@ -7,6 +7,10 @@ la feuillure enlevait toute la boîte englobante de l'écharpe au lieu de sa seu
 
 from __future__ import annotations
 
+import math
+import time
+import types
+from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
@@ -22,6 +26,7 @@ from freecad.menuiserie.core.geometry import (
 )
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints._outline import (
+    MAX_OUTLINE_PIECES,
     MAX_OUTLINE_POINTS,
     clipped_to_outline,
     convex_pieces,
@@ -30,6 +35,7 @@ from freecad.menuiserie.core.joints._outline import (
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
 from freecad.menuiserie.core.part_model import Dimensions
 from tests.unit.aides_assemblages import block
+from tests.unit.aides_freecad import simulated_freecad
 
 RABBET = strategy_for(JointKind.RABBET)
 
@@ -164,7 +170,7 @@ def test_piece_logee_tournee_d_un_quart_de_tour() -> None:
 
 
 def test_contact_par_un_chant_garde_l_encombrement() -> None:
-    """Posée par un chant, la pièce logée reste vue comme sa boîte (ADR 0077, point 2)."""
+    """Posée par un chant, la pièce logée reste vue comme sa boîte (ADR 0087, point 2)."""
     guest = PlacedBlock(
         Dimensions(400.0, 300.0, 18.0),
         RigidTransform(RigidTransform.identity().rotation, Vec3(100.0, 300.0, 0.0)),
@@ -198,7 +204,7 @@ def test_biais_piece_plus_epaisse_que_large_garde_sa_boite() -> None:
 
 
 def test_biais_refus_prudent_sur_la_boite() -> None:
-    """En biais, les refus portent sur la boîte de la pièce logée (ADR 0077) : une boîte qui
+    """En biais, les refus portent sur la boîte de la pièce logée (ADR 0087) : une boîte qui
     couvre tout l'hôte est refusée même si la trace laisserait de la matière."""
     rotation = block((1.0, 1.0, 1.0), degrees_z=30.0).placement.rotation
     guest = PlacedBlock(
@@ -215,3 +221,105 @@ def _enclosing_box(solids: tuple[object, ...]) -> Box:
     return Box.from_ranges(
         [(min(b.lo(i) for b in boxes), max(b.hi(i) for b in boxes)) for i in range(3)]
     )
+
+
+def test_liens_de_faces_identiques_avec_et_sans_contour() -> None:
+    with_outline = RABBET.face_links(side(), brace(), RabbetParams())
+    without = RABBET.face_links(side(), brace(footprint=False), RabbetParams())
+    assert with_outline and with_outline == without
+
+
+def test_liens_de_faces_par_chevauchement_avec_contour() -> None:
+    links = RABBET.face_links(side(), brace(z=12.0), RabbetParams())
+    assert links == RABBET.face_links(side(), brace(z=12.0, footprint=False), RabbetParams())
+
+
+@pytest.fixture
+def plan_cache() -> Iterator[types.ModuleType]:
+    mp = pytest.MonkeyPatch()
+    with simulated_freecad(mp):
+        from freecad.menuiserie.features.joints import plan_cache as module
+
+        module.reset_plan_cache()
+        yield module
+    mp.undo()
+
+
+def test_cache_distingue_deux_contours(plan_cache: types.ModuleType) -> None:
+    guest = brace()
+    other_loop = ((0.0, 0.0), (400.0, 0.0), (400.0, 300.0), (0.0, 300.0))
+    other = replace(guest, footprint=(other_loop,))
+    first = plan_cache.cached_plan(RABBET, side(), guest, RabbetParams())
+    second = plan_cache.cached_plan(RABBET, side(), other, RabbetParams())
+    assert first is not second
+    assert plan_cache.plan_cache_size() == 2
+
+
+def _sawtooth(count: int) -> tuple[tuple[float, float], ...]:
+    """Dents de scie : ``count`` points, contour simple très concave."""
+    width = float(count - 2)
+    teeth = tuple((width - i, 10.0 + 10.0 * (i % 2)) for i in range(count - 3))
+    return ((0.0, 0.0), (width, 0.0), *teeth, (0.0, 10.0))
+
+
+def test_dents_de_scie_au_plafond_traitees_vite() -> None:
+    loop = _sawtooth(MAX_OUTLINE_POINTS)
+    assert len(loop) <= MAX_OUTLINE_POINTS
+    start = time.perf_counter()
+    pieces = convex_pieces(loop)
+    assert time.perf_counter() - start < 1.0
+    assert pieces is None or len(pieces) <= MAX_OUTLINE_PIECES
+
+
+def test_dents_de_scie_de_400_points_replient_sur_la_boite() -> None:
+    loop = _sawtooth(400)
+    start = time.perf_counter()
+    assert convex_pieces(loop) is None
+    assert time.perf_counter() - start < 1.0
+
+
+def test_plus_de_points_que_le_plafond_donne_none() -> None:
+    loop = tuple(
+        (
+            50.0 * math.cos(2 * math.pi * i / (MAX_OUTLINE_POINTS + 1)),
+            50.0 * math.sin(2 * math.pi * i / (MAX_OUTLINE_POINTS + 1)),
+        )
+        for i in range(MAX_OUTLINE_POINTS + 1)
+    )
+    assert convex_pieces(loop) is None
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_coordonnees_non_finies_refusees(bad: float) -> None:
+    assert convex_pieces(((0.0, 0.0), (10.0, 0.0), (10.0, bad), (0.0, 10.0))) is None
+
+
+def test_contour_en_listes_et_entiers_accepte_par_la_feuillure() -> None:
+    """La pièce logée peut porter des listes ou des entiers : la clé du cache reste hachable."""
+    loop = [[int(x), int(y)] for x, y in BRACE]
+    guest = replace(brace(), footprint=(loop,))  # type: ignore[arg-type]
+    plan = RABBET.plan(side(), guest, RabbetParams())
+    assert _volume(plan.host_cuts) == pytest.approx(BRACE_AREA * 11.0, rel=1e-6)
+
+
+def test_trop_de_morceaux_replie_sur_la_boite() -> None:
+    teeth = tuple(
+        pt
+        for i in range(MAX_OUTLINE_PIECES + 2)
+        for pt in ((10.0 * i + 5, 20.0), (10.0 * i + 10, 0.0))
+    )
+    loop = ((0.0, 0.0), *teeth[1:], (10.0 * (MAX_OUTLINE_PIECES + 2) + 5, 20.0), (0.0, 20.0))
+    pieces = convex_pieces(loop)
+    assert pieces is None or len(pieces) <= MAX_OUTLINE_PIECES
+    guest = replace(brace(), footprint=(loop,))
+    plan = RABBET.plan(side(), guest, RabbetParams())
+    assert len(plan.host_cuts) <= MAX_OUTLINE_PIECES
+
+
+def test_reinitialiser_le_cache_des_plans_vide_celui_des_contours(
+    plan_cache: types.ModuleType,
+) -> None:
+    convex_pieces(BRACE)
+    assert convex_pieces.cache_info().currsize > 0
+    plan_cache.reset_plan_cache()
+    assert convex_pieces.cache_info().currsize == 0

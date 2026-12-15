@@ -101,7 +101,7 @@ class RabbetStrategy(ContactLinks):
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: RabbetParams) -> JointPlan:
         """Feuillure enlevée à l'hôte ; invitée inchangée, ou prolongée dans la feuillure si
         elle est posée au contact. Pièce logée non rectangulaire : feuillure et prolongement
-        suivent son contour réel, jamais filants (ADR 0077)."""
+        suivent son contour réel, jamais filants (ADR 0087)."""
         return _planned(host, guest, params)[0]
 
 
@@ -159,11 +159,15 @@ def _square_cut(host: PlacedBlock, bridge: Bridge, params: RabbetParams) -> Box:
 def _pieces_of(guest: PlacedBlock) -> tuple[Piece, ...] | None:
     """Morceaux convexes du contour réel de la pièce logée (boucle extérieure ; les trous ne
     sont pas suivis), ``None`` pour une pièce rectangulaire ou un contour inexploitable."""
-    return None if guest.footprint is None else convex_pieces(tuple(guest.footprint[0]))
+    return (
+        None
+        if guest.footprint is None
+        else convex_pieces(tuple((float(x), float(y)) for x, y in guest.footprint[0]))
+    )
 
 
 def _outline(host: PlacedBlock, guest: PlacedBlock) -> tuple[Piece, ...] | None:
-    """Morceaux du contour réel de la pièce logée d'équerre quand il faut le suivre (ADR 0077) :
+    """Morceaux du contour réel de la pièce logée d'équerre quand il faut le suivre (ADR 0087) :
     pièce non rectangulaire qui chevauche l'hôte, ou posée à plat contre lui (prolongée selon
     son épaisseur). ``None`` : la pièce logée est vue comme son encombrement (pièce
     rectangulaire, posée par un chant, contour inexploitable)."""
@@ -179,8 +183,8 @@ def _outline(host: PlacedBlock, guest: PlacedBlock) -> tuple[Piece, ...] | None:
 
 def _oblique_cuts(host: PlacedBlock, guest: PlacedBlock) -> tuple[Box | Polyhedron, ...]:
     """Feuillure entre pièces en biais : :func:`_oblique_values`, limitée au contour réel d'une
-    pièce logée non rectangulaire (ADR 0077) ; ses bouts dépassent comme la boîte prolongée.
-    Les refus de :func:`_oblique_values` portent sur la boîte (refus prudent, ADR 0077)."""
+    pièce logée non rectangulaire (ADR 0087) ; ses bouts dépassent comme la boîte prolongée.
+    Les refus de :func:`_oblique_values` portent sur la boîte (refus prudent, ADR 0087)."""
     cut = _oblique_values(host, guest).cut
     pieces = _pieces_of(guest)
     if pieces is None:

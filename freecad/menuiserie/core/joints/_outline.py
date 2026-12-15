@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Enlèvement limité au contour réel d'une pièce non rectangulaire (ADR 0077).
+"""Enlèvement limité au contour réel d'une pièce non rectangulaire (ADR 0087).
 
 Une pièce en bois (forme dessinée) est vue par les assemblages comme son encombrement. Quand
 elle est logée dans une autre, l'enlèvement doit suivre son contour réel, pas sa boîte : le
@@ -11,6 +11,7 @@ Python pur.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from functools import lru_cache
 from typing import Final
@@ -19,17 +20,22 @@ from freecad.menuiserie.core._polyhedron import MAX_PLANES, Plane, Polyhedron, c
 from freecad.menuiserie.core.geometry import Box, RigidTransform, Vec3
 
 __all__ = [
+    "MAX_OUTLINE_PIECES",
     "MAX_OUTLINE_POINTS",
     "PIECES_CACHE_SIZE",
     "clipped_to_outline",
     "convex_pieces",
+    "reset_outline_cache",
     "widened",
 ]
 
 Point = tuple[float, float]
 Piece = tuple[Point, ...]
 
-MAX_OUTLINE_POINTS: Final = 400  # au-delà, pas de découpage (§ 4.9 : temps borné)
+# Au-delà, pas de découpage, la pièce est vue comme sa boîte (§ 4.9 : temps borné ; la
+# triangulation par oreilles coûte O(n³), soit environ un million d'opérations à 100 points).
+MAX_OUTLINE_POINTS: Final = 100
+MAX_OUTLINE_PIECES: Final = 32  # morceaux convexes au plus (un polyèdre d'enlèvement chacun)
 PIECES_CACHE_SIZE: Final = 64  # contours découpés gardés (aperçu, panneau et recalcul)
 _EPS: Final = 1e-6  # mm : points confondus, côtés alignés
 
@@ -115,6 +121,33 @@ def _merged(first: list[int], second: list[int]) -> list[int] | None:
     return None
 
 
+def _edges(polygon: list[int]) -> list[tuple[int, int]]:
+    return [(polygon[i], polygon[(i + 1) % len(polygon)]) for i in range(len(polygon))]
+
+
+def _merged_convex(polygons: list[list[int]], points: list[Point]) -> list[list[int]]:
+    """Réunit en une passe les polygones voisins tant que l'union reste convexe et d'au plus
+    ``MAX_PLANES`` sommets. Un index des côtés orientés donne le voisin de chaque côté."""
+    owner: dict[tuple[int, int], int] = {}
+    alive: dict[int, list[int]] = dict(enumerate(polygons))
+    for key, polygon in alive.items():
+        owner.update({edge: key for edge in _edges(polygon)})
+    for key in range(len(polygons)):
+        for start, end in _edges(polygons[key]):  # côtés d'origine du triangle
+            first, second = owner.get((start, end)), owner.get((end, start))
+            if first is None or second is None or first == second:
+                continue
+            union = _merged(alive[first], alive[second])
+            if union is None or len(union) > MAX_PLANES or not _convex(union, points):
+                continue
+            for edge in _edges(alive[first]) + _edges(alive[second]):
+                owner.pop(edge, None)
+            del alive[second]
+            alive[first] = union
+            owner.update({edge: first for edge in _edges(union)})
+    return list(alive.values())
+
+
 def _convex(polygon: list[int], points: list[Point]) -> bool:
     count = len(polygon)
     return all(
@@ -128,9 +161,10 @@ def _convex(polygon: list[int], points: list[Point]) -> bool:
 def convex_pieces(loop: Piece) -> tuple[Piece, ...] | None:
     """Contour ``loop`` découpé en morceaux convexes (sens direct) d'au plus ``MAX_PLANES``
     sommets : triangulation par oreilles, puis triangles voisins réunis tant que le morceau reste
-    convexe. ``None`` si le contour est dégénéré, non simple ou trop détaillé. Résultat mémorisé
-    par contour (cache borné, ``convex_pieces.cache_clear()`` le vide)."""
-    if len(loop) > MAX_OUTLINE_POINTS:
+    convexe. ``None`` si le contour est dégénéré, non simple, à coordonnées non finies, trop
+    détaillé (``MAX_OUTLINE_POINTS``) ou donnant plus de ``MAX_OUTLINE_PIECES`` morceaux.
+    Résultat mémorisé par contour (cache borné, ``convex_pieces.cache_clear()`` le vide)."""
+    if len(loop) > MAX_OUTLINE_POINTS or not all(math.isfinite(c) for p in loop for c in p):
         return None
     points = _cleaned(loop)
     if len(points) < 3:
@@ -142,21 +176,15 @@ def convex_pieces(loop: Piece) -> tuple[Piece, ...] | None:
     covered = sum(_area([points[i] for i in triangle]) for triangle in polygons)
     if abs(covered - area) > _EPS * max(1.0, area):  # boucle croisée : triangles en trop
         return None
-    changed = True
-    while changed:
-        changed = False
-        for i, first in enumerate(polygons):
-            for j in range(i + 1, len(polygons)):
-                union = _merged(first, polygons[j])
-                if union is None or len(union) > MAX_PLANES or not _convex(union, points):
-                    continue
-                polygons[i] = union
-                del polygons[j]
-                changed = True
-                break
-            if changed:
-                break
+    polygons = _merged_convex(polygons, points)
+    if len(polygons) > MAX_OUTLINE_PIECES:
+        return None
     return tuple(tuple(points[i] for i in polygon) for polygon in polygons)
+
+
+def reset_outline_cache() -> None:
+    """Vide le cache des contours découpés (rechargement, fermeture du dernier document)."""
+    convex_pieces.cache_clear()
 
 
 def _planes(piece: Piece, to_frame: RigidTransform) -> tuple[Plane, ...]:

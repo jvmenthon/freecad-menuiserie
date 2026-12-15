@@ -1,4 +1,4 @@
-# ADR 0077 — Feuillure d'une pièce logée non rectangulaire : contour réel, pas l'encombrement
+# ADR 0087 — Feuillure d'une pièce logée non rectangulaire : contour réel, pas l'encombrement
 
 - Statut : **proposé** (bug signalé par jv le 2026-12-02 : « la feuillure est calculée sur une
   boîte englobante, pas sur l'arête »)

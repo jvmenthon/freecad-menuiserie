@@ -16,7 +16,7 @@ from collections.abc import Hashable
 from typing import Any, Final
 
 from freecad.menuiserie.core.geometry import PlacedBlock
-from freecad.menuiserie.core.joints import JointPlan
+from freecad.menuiserie.core.joints import JointPlan, reset_outline_cache
 
 __all__ = ["cached_plan", "plan_cache_size", "reset_plan_cache"]
 
@@ -26,8 +26,10 @@ _CACHE: OrderedDict[Hashable, JointPlan] = OrderedDict()
 
 
 def reset_plan_cache() -> None:
-    """Vide le cache (tests, rechargement, fermeture du dernier document : F7)."""
+    """Vide le cache (tests, rechargement, fermeture du dernier document : F7), ainsi que celui
+    des contours découpés en morceaux convexes."""
     _CACHE.clear()
+    reset_outline_cache()
 
 
 def plan_cache_size() -> int:

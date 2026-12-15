@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Feuillure d'une écharpe convertie (pièce en bois non rectangulaire) dans une joue : la joue
-perd la trace réelle de l'écharpe, pas sa boîte d'encombrement (ADR 0077, recette de jv du
+perd la trace réelle de l'écharpe, pas sa boîte d'encombrement (ADR 0087, recette de jv du
 2026-12-02)."""
 
 from __future__ import annotations

@@ -34,6 +34,7 @@ from freecad.menuiserie.core.joints._notes import (
     note_lines_of,
     note_number,
 )
+from freecad.menuiserie.core.joints._outline import reset_outline_cache
 from freecad.menuiserie.core.joints._registry import strategy_for
 from freecad.menuiserie.core.joints._roles import guess_roles
 
@@ -59,5 +60,6 @@ __all__ = [
     "mm_text",
     "note_lines_of",
     "note_number",
+    "reset_outline_cache",
     "strategy_for",
 ]
