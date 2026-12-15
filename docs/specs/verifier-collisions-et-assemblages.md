@@ -1,7 +1,8 @@
 # Vérifier les collisions et les assemblages manquants
 
-- Statut : **brouillon**, en attente des choix de jv (Q1 à Q6, Q8, icône). Choix faits : panneau
-  **maquette B** (tableau ancré, jv 2026-12-15) ; Q7 (pas de « Pièce libre »)
+- Statut : **brouillon**, en attente des choix de jv (Q1 à Q6). Choix faits (jv, 2026-12-15) :
+  panneau **maquette B** (tableau ancré) ; icône **B** (loupe) ; Q7 (pas de « Pièce libre ») ;
+  Q8 (groupe principal par la hiérarchie de Structure, puis boîte englobante)
 - Date : 2026-12-10
 - Issue : #307
 - Demande de jv (2026-12-10) : « un outil qui permette de valider si deux pièces sont en
@@ -45,7 +46,7 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Meuble physique | Groupe de pièces reliées de proche en proche par des contacts, collisions ou liaisons (composante connexe). |
 | Pièce dans le vide | Pièce sans contact, collision ni liaison avec une autre pièce, dans un document qui en compte au moins deux. Toujours signalée (Q7, jv 2026-12-15 : pas de « Pièce libre » pour le moment). |
 | Jeu | Écart voulu entre deux pièces (porte à 2 mm du caisson, tiroir à 12,5 mm des joues, tenon plus fin que sa mortaise). Un jeu n'est ni un contact ni une collision. Une pièce avec jeu est tenue si une liaison la relie au meuble (assemblage, coulisses, plus tard charnières), quel que soit l'écart ; sans liaison, elle est « dans le vide » et l'écart est affiché (« à 2 mm de Joue gauche »). Le jeu intérieur d'un assemblage (tenon dans sa mortaise) est déjà dans sa forme usinée : rien n'est signalé. |
-| Pièce non tenue | Dans un meuble physique, pièce ou groupe de pièces qui n'est pas relié par des liaisons au **groupe principal** : le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds, sinon le premier créé) (Q8). |
+| Pièce non tenue | Dans un meuble physique, pièce ou groupe de pièces qui n'est pas relié par des liaisons au **groupe principal** : celui qui est **le plus haut dans la hiérarchie du panneau Structure** (le moins profond : pièce d'un ensemble avant pièce d'un de ses sous-ensembles) ; à égalité de niveau, celui dont la **boîte englobante** globale est la plus grande (volume) (Q8, jv 2026-12-15). |
 
 ### Natures signalées
 
@@ -140,7 +141,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
 | Q6 | Quincaillerie | ★ exclue des collisions et contacts (plus tard : coulisse qui traverse une joue, etc.) ; les coulisses comptent comme liaison | incluse dès maintenant |
 | Q7 | Pièce isolée voulue | **tranché (jv, 2026-12-15) : pas pour le moment**, toujours signalée | — |
-| Q8 | Groupe principal d'un meuble | ★ le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds) | la pièce qui porte les pieds, sinon le plus grand groupe |
+| Q8 | Groupe principal d'un meuble | **tranché (jv, 2026-12-15)** : le plus haut dans la hiérarchie de Structure ; au même niveau, la plus grande boîte englobante | — |
 
 ## Lots prévus (après choix de jv)
 

@@ -1,7 +1,7 @@
 # ADR 0085 — Vérification des collisions, des contacts sans assemblage et des pièces non tenues
 
-- Statut : **proposé** (demande de jv du 2026-12-10 ; panneau maquette B choisi le 2026-12-15 ;
-  Q1 à Q6, Q8 et icône en attente)
+- Statut : **proposé** (demande de jv du 2026-12-10 ; choix de jv du 2026-12-15 : tableau
+  maquette B, icône B, Q7, Q8 ; Q1 à Q6 en attente)
 - Date : 2026-12-10
 - Issue : #307
 - Spécification : [docs/specs/verifier-collisions-et-assemblages.md](../specs/verifier-collisions-et-assemblages.md)
@@ -47,8 +47,12 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 5. **Pièces non tenues, par graphe et sans géométrie de plus** : les contacts et collisions
    trouvés en 2 donnent les « meubles physiques » (composantes connexes) ; les liaisons
    (assemblages qui tiennent, coulisses, Empreintes, contacts voulus) donnent les groupes tenus.
-   Dans chaque meuble physique, tout groupe hors du groupe principal (le plus grand, à égalité
-   celui qui porte des pieds) est « non tenu » ; une pièce sans aucun contact est « dans le
+   Dans chaque meuble physique, tout groupe hors du groupe principal est « non tenu ». Le groupe
+   principal est celui qui est le plus haut dans la hiérarchie du panneau Structure (niveau du
+   groupe = profondeur de sa pièce la moins profonde ; une pièce d'un ensemble passe avant
+   celles de ses sous-ensembles) ; à niveau égal, celui dont la boîte englobante globale a le
+   plus grand volume (jv, 2026-12-15). La hiérarchie est lue par `core/structure/tree.py`, sans
+   nouvelle donnée dans le document ; une pièce sans aucun contact est « dans le
    vide », avec la distance à la plus proche (`core.near_gap` au-dessous de 20 mm). Logique pure
    dans `core/interference/`, union-find en O(n α(n)). Un **jeu** (écart voulu) ne crée ni
    contact ni collision : une pièce avec jeu est tenue par ses liaisons, quel que soit l'écart.
@@ -60,7 +64,8 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    derrière un protocole `ShapeOracle`), **tableau ancré non modal** (`QDockWidget`, maquette B :
    pas un panneau de tâche, ne grise aucune commande, un rapport gardé par document et celui du
    document actif affiché, ADR 0082) et commande
-   `Menuiserie_CheckInterferences` dans la barre « Assemblages ». API publique en lecture seule
+   `Menuiserie_CheckInterferences` dans la barre « Assemblages », icône **B** (tablette contre une
+   joue, face de contact orange, loupe ; moteur `tools/icones_svg.py`). API publique en lecture seule
    `api.check_interferences`.
 8. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
    et arrêt au-delà d'une seconde.
@@ -85,3 +90,12 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 - **Panneau de tâche** (maquette A) et **section dans Structure** (maquette C) : non retenus par
   jv (2026-12-15) ; le tableau ancré reste ouvert pendant le travail.
 - **Calcul dans un fil séparé** : OCC et le document FreeCAD ne sont pas sûrs entre fils.
+
+## Questions ouvertes (spécification, recommandation ★)
+
+- **Q1** Contact voulu sans usinage : ★ marque « Contact voulu » ; ou assemblage « Bout à bout ».
+- **Q2** Portée : ★ sélection, sinon tout le document.
+- **Q3** Déclenchement : ★ commande, puis revérification auto tant que le tableau est ouvert.
+- **Q4** Solides d'autres ateliers : ★ exclus.
+- **Q5** Seuils : ★ 0,01 mm, 1 mm³, 100 mm².
+- **Q6** Quincaillerie : ★ exclue des collisions et contacts ; les coulisses comptent comme liaison.
