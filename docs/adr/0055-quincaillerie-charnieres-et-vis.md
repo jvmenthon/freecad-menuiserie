@@ -25,12 +25,16 @@ format JSON, sans changement de l'addon.
    (`wood-screw`). Longueur proposée selon l'épaisseur traversée.
 3. **Nouvelles cotes** de famille : charnière `edge_distance`, `screw_pitch`, `screw_diameter` ;
    famille inconnue inchangée (la référence reste dans la liste d'achat, sans forme).
-4. **Liste d'achat** : déjà livrée (propriété `HardwareReference`, colonnes fabricant et référence).
+4. **Liste d'achat** : la référence posée est mémorisée dans la propriété `HardwareReference` de
+   l'assemblage (effacée si une cote de la référence est modifiée à la main) et la liste de débit
+   compte la quincaillerie avec fabricant et référence ; ces colonnes sont livrées avec le lot 1.
 5. **Références de marque** (Blum, Hettich, Salice) : saisies à la main depuis les fiches
    publiques, chacune avec sa source (ADR 0033 §3) ; les marques réellement utilisées par jv
    (question Q6) priment. Tant qu'une référence n'est pas sûre, on ne l'ajoute pas : le catalogue
    intégré ne contient que des entrées génériques (recouvrement total, mi-recouvrement, porte
-   insérée) aux cotes usuelles, source « cotes usuelles, à confirmer sur fiche ».
+   insérée) aux cotes usuelles, source « cotes usuelles, à confirmer sur fiche ». Ces trois
+   variantes génériques ont volontairement les mêmes cotes (la position de la porte détermine la
+   pose, la coudure n'est pas modélisée) : seuls l'identifiant et le libellé les distinguent.
 
 ## Conséquences
 

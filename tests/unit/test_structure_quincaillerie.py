@@ -27,7 +27,10 @@ from tests.unit.aides import ROOT
 
 ICONS = ROOT / "freecad" / "menuiserie" / "resources" / "icons"
 GUI = ROOT / "freecad" / "menuiserie" / "gui"
-COMMANDS = (GUI / "commands" / "joints.py").read_text(encoding="utf-8")
+COMMANDS = "".join(
+    (GUI / "commands" / name).read_text(encoding="utf-8")
+    for name in ("joints.py", "hardware_joints.py")
+)
 
 
 def test_la_table_suit_les_familles_du_catalogue_de_l_adr_0033() -> None:

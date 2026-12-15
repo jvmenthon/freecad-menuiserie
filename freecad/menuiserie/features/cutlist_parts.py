@@ -20,9 +20,10 @@ from freecad.menuiserie.core.cutlist import (
     HardwareKind,
 )
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM, Box
-from freecad.menuiserie.core.hardware import HARDWARE_JOINT_KINDS
+from freecad.menuiserie.core.hardware import HARDWARE_JOINT_KINDS, printable_reference
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.joints import Bevel, JointKind, JointPlan
+from freecad.menuiserie.core.joints.hinges import HingeValues
 from freecad.menuiserie.core.notice import Notice
 from freecad.menuiserie.core.part_model import Allowances, Dimensions, GrainDirection, PartRecord
 from freecad.menuiserie.core.text import quoted_value
@@ -328,7 +329,7 @@ def _hardware(joint: DocumentObject, values: Any, quantity: int) -> Hardware | N
         )
     if hasattr(values, "hole_positions"):  # coulisse : valeurs de SlideValues
         return Hardware(HardwareKind.DRAWER_SLIDE, values.thickness, values.length, quantity)
-    if hasattr(values, "cup_diameter"):  # charnières : valeurs de HingeValues
+    if isinstance(values, HingeValues):  # charnières
         return Hardware(HardwareKind.HINGE, values.cup_diameter, values.cup_depth, quantity)
     kind = (
         HardwareKind.LOOSE_TENON
@@ -346,7 +347,7 @@ def _with_reference(joint: DocumentObject, item: Hardware) -> Hardware:
         return item
     found = get_catalog().find(reference_id)
     if found is None:
-        return replace(item, reference=reference_id)
+        return replace(item, reference=printable_reference(reference_id))
     return replace(item, manufacturer=found.manufacturer, reference=found.purchase_reference)
 
 

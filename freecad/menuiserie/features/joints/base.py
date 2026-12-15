@@ -31,9 +31,9 @@ from freecad.menuiserie.features.freecad_types import (
 from freecad.menuiserie.features.hooks import JOINTS
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.joint_material import check_joint_material
+from freecad.menuiserie.features.joints import hardware_reference as refs
 from freecad.menuiserie.features.joints.footprint import footprint_of
 from freecad.menuiserie.features.joints.frames import placement_in_frame_of
-from freecad.menuiserie.features.joints.hardware_reference import hardware_reference_specs
 from freecad.menuiserie.features.joints.link_migration import migrate_links
 from freecad.menuiserie.features.joints.plan_cache import cached_plan
 from freecad.menuiserie.features.joints.undone import prepare_undone, record_undone
@@ -188,7 +188,7 @@ class JointFeature(StatelessProxy):
     @classmethod
     def specs(cls) -> tuple[PropertySpec, ...]:
         """Propriétés communes puis propres au type."""
-        return COMMON_PROPERTIES + cls.PROPERTIES + hardware_reference_specs(cls.KIND)
+        return COMMON_PROPERTIES + cls.PROPERTIES + refs.hardware_reference_specs(cls.KIND)
 
     @classmethod
     def choices(cls) -> dict[str, list[str]]:
@@ -245,6 +245,10 @@ class JointFeature(StatelessProxy):
             obj.Shape = inserts_shape(plan.inserts)
             assigned.remember(plan.inserts, obj.Shape)
         obj.Placement = obj.HostPart.Placement
+
+    def onChanged(self, obj: DocumentObject, prop: str) -> None:
+        """Cote de la référence de quincaillerie changée à la main : la référence est effacée."""
+        refs.drop_outdated_reference(obj, prop, self.KIND, property_name)
 
     def _drop_inserts(self, obj: DocumentObject) -> None:
         """Pièces rapportées retirées (forme vide) ; la forme suivante sera réécrite."""

@@ -35,7 +35,7 @@ from freecad.menuiserie.features.joints.base import placed_blank
 from freecad.menuiserie.features.joints.feasible import feasible_joint
 from freecad.menuiserie.features.machined_part import blank_of, is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
-from freecad.menuiserie.gui import joint_choice, near_gap, slide_room, task_control
+from freecad.menuiserie.gui import joint_choice, near_gap, task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.task_panels.base import aborted_on_error
@@ -56,8 +56,6 @@ LOOSE_TENON: Final = "Menuiserie_LooseTenon"
 BISCUIT: Final = "Menuiserie_Biscuit"
 FOOT: Final = "Menuiserie_Foot"
 SHELF_PINS: Final = "Menuiserie_ShelfPins"
-DRAWER_SLIDE: Final = "Menuiserie_DrawerSlide"
-HINGE: Final = "Menuiserie_Hinge"
 
 
 class JointCommand(TransactionCommand):
@@ -240,70 +238,6 @@ class BiscuitCommand(JointCommand):
     TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Créer un assemblage à biscuits")
 
 
-class DrawerSlideCommand(JointCommand):
-    """Coulisse de tiroir : côté de caisson et côté de tiroir face à face ; si les côtés se
-    touchent, la coulisse est posée puis une fenêtre propose de réduire le tiroir ou d'élargir le
-    meuble."""
-
-    NAME = DRAWER_SLIDE
-    FACTORY = api.make_drawer_slide
-    MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_DrawerSlide", "Coulisse de tiroir")
-    TOOL_TIP = QT_TRANSLATE_NOOP(
-        "Menuiserie_DrawerSlide",
-        "Pose une coulisse à billes entre le côté de caisson (première pièce) et le côté de "
-        "tiroir (seconde), face à face avec un jeu : longueur du commerce, hauteur et avant-trous "
-        "au pas de 32 mm.",
-    )
-    TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Poser une coulisse de tiroir")
-    PREREQUISITE = hints.SLIDE
-
-    def Activated(self) -> None:
-        """Coulisse posée dans sa transaction ; s'il manque du jeu, la fenêtre propose d'écarter
-        les côtés (dans la même transaction), puis le panneau s'ouvre."""
-        parts = selected_parts()
-        if parts is None:
-            return
-        host, guest = ordered_roles(*parts)
-        doc = App.ActiveDocument
-        doc.openTransaction(translated(self.TRANSACTION))
-        try:
-            with aborted_on_error(task_control.booked_transaction(doc), doc):
-                joint = api.make_drawer_slide(host, guest, check=feasible_joint)
-                missing = api.slide_shortfall(joint)
-                side = slide_room.choose(missing) if missing else None
-                if side is not None:
-                    for message in api.make_room_for_slide(joint, side):
-                        App.Console.PrintWarning(f"{message}\n")
-        except (TypeError, ValueError) as error:
-            report_refusal(str(error))
-            return
-        show_panel(joint)
-
-
-class HingeCommand(JointCommand):
-    """Charnières à cuvette : côté de caisson (première pièce) et porte (seconde pièce)."""
-
-    NAME = HINGE
-    FACTORY = api.make_hinges
-    MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_Hinge", "Charnières à cuvette")
-    TOOL_TIP = QT_TRANSLATE_NOOP(
-        "Menuiserie_Hinge",
-        "Pose des charnières à cuvette entre le côté de caisson (première pièce) et la porte "
-        "(seconde) : cuvette Ø35 dans la porte, deux avant-trous de platine au pas de 32 mm "
-        "dans le côté ; 2 charnières jusqu'à 900 mm de hauteur, 3 puis 4 au-delà.",
-    )
-    TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Poser des charnières à cuvette")
-    PREREQUISITE = hints.HINGE
-
-    @classmethod
-    def roles(
-        cls, first: DocumentObject, second: DocumentObject
-    ) -> tuple[DocumentObject, DocumentObject]:
-        """Le côté du caisson est la première pièce sélectionnée, la porte la seconde : la porte
-        touche le côté par une face, ce qui ferait deviner les rôles à l'envers."""
-        return first, second
-
-
 class SinglePartCommand(JointCommand):
     """Assemblage posé sur une seule pièce sélectionnée (pieds, perçage LR32)."""
 
@@ -440,5 +374,3 @@ def register() -> None:
     Gui.addCommand(BISCUIT, BiscuitCommand())
     Gui.addCommand(FOOT, FootCommand())
     Gui.addCommand(SHELF_PINS, ShelfPinsCommand())
-    Gui.addCommand(DRAWER_SLIDE, DrawerSlideCommand())
-    Gui.addCommand(HINGE, HingeCommand())

@@ -21,7 +21,10 @@ from tests.commandes_ensembles import COMMANDES_ENSEMBLE
 from tests.unit.aides import ROOT
 
 PACKAGE = ROOT / "freecad" / "menuiserie"
-COMMANDS = PACKAGE / "gui" / "commands" / "joints.py"
+COMMANDS = (
+    PACKAGE / "gui" / "commands" / "joints.py",
+    PACKAGE / "gui" / "commands" / "hardware_joints.py",
+)
 VIEW_PROVIDERS = PACKAGE / "gui" / "view_providers"
 
 
@@ -57,7 +60,7 @@ def module_constants(path: Path) -> dict[str, object]:
 
 def joint_commands() -> dict[str, dict[str, ast.expr]]:
     """Attributs des sous-classes de ``JointCommand``, par nom de commande (``NAME``)."""
-    return commands_of(COMMANDS)
+    return {name: attrs for path in COMMANDS for name, attrs in commands_of(path).items()}
 
 
 def commands_of(path: Path) -> dict[str, dict[str, ast.expr]]:

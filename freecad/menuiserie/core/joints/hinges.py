@@ -95,6 +95,12 @@ OUT_OF_DOOR: Final = QT_TRANSLATE_NOOP(
     "Charnières à {distance} mm des angles : la cuvette et la platine demandent {reach} mm au "
     "moins, et la hauteur commune de {height} mm doit laisser la place.",
 )
+DOOR_TOO_SMALL: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Porte trop petite pour deux charnières : sa hauteur commune de {height} mm doit valoir "
+    "{min} mm au moins avec des charnières à {distance} mm des angles. Réduisez cette distance "
+    "ou agrandissez la porte.",
+)
 TOO_CLOSE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "{count} charnières sur {height} mm de hauteur commune : elles se toucheraient (pas de "
@@ -231,11 +237,9 @@ def _gaps(host_box: Box, guest_box: Box) -> list[float]:
     ]
 
 
-def _frame(host: PlacedBlock, guest: PlacedBlock) -> _Frame:
-    relative_axes(host, guest)  # JointError si les pièces ne sont pas d'équerre
-    to_host = relative_transform(host, guest)
-    host_box = host.local_box()
-    guest_box = moved_box(guest.local_box(), to_host)
+def _axes(host_box: Box, guest_box: Box) -> tuple[int, int, int]:
+    """(profondeur, épaisseur du côté, hauteur) : axes de la disposition de la porte devant le
+    côté ou insérée ; ``JointError`` si la porte ne touche pas le côté ou n'est pas de chant."""
     gaps = _gaps(host_box, guest_box)
     touching = [
         i
@@ -255,6 +259,15 @@ def _frame(host: PlacedBlock, guest: PlacedBlock) -> _Frame:
         height = next(i for i in others if i != depth)
     if guest_box.size(depth) > min(guest_box.size(i) for i in range(3)) + CONTACT_TOLERANCE_MM:
         raise JointError(NOT_A_DOOR, {"thickness": mm_text(guest_box.size(depth))})
+    return depth, thin, height
+
+
+def _frame(host: PlacedBlock, guest: PlacedBlock) -> _Frame:
+    relative_axes(host, guest)  # JointError si les pièces ne sont pas d'équerre
+    to_host = relative_transform(host, guest)
+    host_box = host.local_box()
+    guest_box = moved_box(guest.local_box(), to_host)
+    depth, thin, height = _axes(host_box, guest_box)
     front = 1 if guest_box.center(depth) > host_box.center(depth) else -1
     inside = 1 if guest_box.center(thin) >= host_box.center(thin) else -1
     low = max(host_box.lo(height), guest_box.lo(height))
@@ -282,6 +295,13 @@ def _frame(host: PlacedBlock, guest: PlacedBlock) -> _Frame:
 def _values(frame: _Frame, params: HingeParams) -> HingeValues:
     height = frame.span[1] - frame.span[0]
     count = params.count or auto_count(frame.door_height)
+    if not params.count and height < 2 * params.end_distance:
+        text = {
+            "height": mm_text(height),
+            "min": mm_text(2 * params.end_distance),
+            "distance": mm_text(params.end_distance),
+        }
+        raise JointError(DOOR_TOO_SMALL, text)
     reach = max(params.cup_diameter, params.screw_pitch + params.pilot_diameter) / 2 + MIN_WALL_MM
     if params.end_distance < reach - CONTACT_TOLERANCE_MM or height < 2 * params.end_distance:
         text = {
