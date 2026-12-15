@@ -19,13 +19,12 @@ from typing import Any, Final
 from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.machining import PartSize, ShapeEditor, fitted_on_face
+from freecad.menuiserie.core.machining import PartSize, ShapeEditor, Values, fitted_on_face
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.i18n import explain, translated
 from freecad.menuiserie.features.part_machining_frames import part_size
 from freecad.menuiserie.gui.shape_handles import ShapeHandles
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
-from freecad.menuiserie.gui.task_panels.contour import explain
 
 __all__ = ["ShapeTool", "make_shape_tool"]
 
@@ -33,11 +32,14 @@ _FROM_CENTER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Coter depuis le centre")
 _FROM_CENTER_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Cotes de position de la vue 3D mesurées jusqu'au centre de la forme ; décochée, du bord "
-    "de la pièce au bord de la forme. Poignée du centre : déplacer ; poignées des côtés : "
-    "changer la taille ; poignée ronde au bout de la tige : tourner (tous les 15°, Maj : au "
-    "degré) ; clic sur une cote : la taper.",
+    "de la pièce au bord de la forme.",
 )
-Values = dict[str, Any]
+_HELP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Vue 3D : poignée du centre, déplacer ; poignées des côtés, changer la taille ; poignée "
+    "ronde au bout de la tige, tourner (tous les 15°, Maj : au degré) ; clic sur une cote, "
+    "la taper.",
+)
 
 
 class ShapeTool:
@@ -60,6 +62,9 @@ class ShapeTool:
         self.check.setObjectName("fromCenter")
         self.check.setToolTip(translated(_FROM_CENTER_TIP))
         self.check.setChecked(True)
+        self.help: Widget = QtGui.QLabel(translated(_HELP))
+        self.help.setWordWrap(True)
+        self.help.setEnabled(False)  # même style que la légende du formulaire
         connect(self.check, "toggled(bool)", weak_callback(self._toggled))
 
     def _changed(self) -> None:
@@ -98,12 +103,15 @@ class ShapeTool:
 def make_shape_tool(
     machinings: list[DocumentObject],
     values: Values,
-    hooks: tuple[Callable[[Values], None], Callable[[str], None]],
-    place: tuple[Any, Widget],
+    *,
+    apply: Callable[[Values], None],
+    show_message: Callable[[str], None],
+    layout: Any,
+    after: Widget,
 ) -> ShapeTool | None:
-    """Outil de la forme sur la pièce du premier usinage (``hooks`` : écriture des valeurs,
-    message de refus), sa case posée dans ``place[0]`` juste après le widget ``place[1]`` ;
-    ``None`` sans pièce lisible."""
+    """Outil de la forme sur la pièce du premier usinage (``apply`` : écriture des valeurs,
+    ``show_message`` : message de refus), sa case et son aide posées dans ``layout`` juste après
+    le widget ``after`` ; ``None`` sans pièce lisible."""
     host = machinings[0].Part if machinings else None
     if host is None:
         return None
@@ -111,7 +119,8 @@ def make_shape_tool(
         size = part_size(host)
     except ValueError:
         return None
-    tool = ShapeTool(host, size, values, *hooks)
-    layout, after = place
-    layout.insertWidget(layout.indexOf(after) + 1, tool.check)
+    tool = ShapeTool(host, size, values, apply, show_message)
+    index = layout.indexOf(after) + 1
+    layout.insertWidget(index, tool.check)
+    layout.insertWidget(index + 1, tool.help)
     return tool

@@ -102,6 +102,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._names: list[str] = []  # usinages du panneau, relus dans le document à chaque usage
         self._applied: dict[str, Any] | None = None  # dernières valeurs écrites
         self._failed = False
+        self._camera_face: Face | None = None  # face vers laquelle la caméra a été tournée
         self._picker: ReferencePicker | None = None
         self._picking: Slot | None = None  # emplacement qui attend un clic dans la vue 3D
         if machining is None:
@@ -121,8 +122,10 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._shape = make_shape_tool(
             self.machinings(),
             initial,
-            (self._from_view, self.view.show_message),
-            (self.form.layout(), self.view.position.box),
+            apply=self._from_view,
+            show_message=self.view.show_message,
+            layout=self.form.layout(),
+            after=self.view.position.box,
         )
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
@@ -187,9 +190,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._failed = False
         if self._shape is not None:
             self._shape.reset(values)
-        turned = self._applied is None or values.get("Face") != self._applied.get("Face")
         self._applied = values
-        if turned:
+        if self._chosen_face() != self._camera_face:  # tournée une fois par face, jamais deux
             self._face_camera()
         self.view.show_message("")
         set_ok_enabled(self.form, True)
@@ -302,8 +304,9 @@ class MachiningTaskPanel(TransactionTaskPanel):
     def _face_camera(self) -> None:
         """Caméra tournée face à la face choisie de la première pièce usinée."""
         found = self.machinings()
+        self._camera_face = self._chosen_face()
         if found and found[0].Part is not None:
-            face_camera(found[0].Part, self._chosen_face())
+            face_camera(found[0].Part, self._camera_face)
 
     def _chosen_face(self) -> Face:
         """Face choisie dans le panneau (celle d'une esquisse neuve)."""

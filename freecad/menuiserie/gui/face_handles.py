@@ -17,6 +17,7 @@ Module réutilisable, sans panneau :
 from __future__ import annotations
 
 import traceback
+from abc import ABC, abstractmethod
 from typing import Any
 
 import FreeCAD as App
@@ -122,7 +123,7 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
             return False
 
 
-class FaceHandles:
+class FaceHandles(ABC):
     """Poignées sur une face de ``host``, dans la vue 3D de son document, tant qu'elles sont
     posées (:meth:`start` … :meth:`stop`) ; ``node_name`` nomme leur incrustation."""
 
@@ -175,18 +176,18 @@ class FaceHandles:
         self._port = self.port(view)
         self._overlay.draw(self.drawing(self._port))
 
+    @abstractmethod
     def port(self, view: Any) -> FacePort:
         """Plan de la face des poignées dans ``view``."""
-        raise NotImplementedError
 
+    @abstractmethod
     def drawing(self, port: FacePort) -> Drawing:
         """Dessin des poignées sur le plan ``port``."""
-        raise NotImplementedError
 
+    @abstractmethod
     def handle(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
         """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste."""
-        raise NotImplementedError
 
+    @abstractmethod
     def cancel(self) -> None:
         """Geste en cours annulé (après une erreur dans :meth:`handle`)."""
-        raise NotImplementedError

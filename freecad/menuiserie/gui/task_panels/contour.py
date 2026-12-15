@@ -17,7 +17,7 @@ from functools import partial
 from typing import Final
 
 from freecad.menuiserie import api
-from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
     ContourCut,
     ContourEditor,
@@ -26,7 +26,7 @@ from freecad.menuiserie.core.machining import (
     with_reference,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.i18n import templated_message
+from freecad.menuiserie.features.i18n import explain
 from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
@@ -41,11 +41,6 @@ __all__ = ["CREATE_TRANSACTION", "ContourTaskPanel", "show_panel", "start_editin
 
 CREATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Contour")
 _EPSILON: Final = 1e-9
-
-
-def explain(error: Exception) -> str:
-    """Texte (traduit) d'un refus : erreur de calcul de ``core`` ou ``ValueError`` du document."""
-    return templated_message(error) if isinstance(error, TemplatedError) else str(error)
 
 
 class ContourTaskPanel(TransactionTaskPanel):
