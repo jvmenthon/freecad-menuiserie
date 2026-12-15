@@ -35,8 +35,9 @@ def test_meme_point_que_le_dernier_mouvement_donne_son_pixel_exact() -> None:
     assert fit.pixel((320.0, 200.0)) is None  # un seul point : pas de droite
 
 
-def test_deux_mouvements_ecartes_suffisent_pour_convertir_tout_point() -> None:
-    fit = appris((300.0, 200.0), (420.0, 330.0))
+def test_trois_mouvements_ecartes_suffisent_pour_convertir_tout_point() -> None:
+    assert appris((300.0, 200.0), (420.0, 330.0)).pixel((571.0, 500.0)) is None  # deux : non
+    fit = appris((300.0, 200.0), (420.0, 330.0), (500.0, 400.0))
     x, y = fit.pixel((571.0, 500.0))  # type: ignore[misc]
     assert (x, y) == pytest.approx(ecran_150((571.0, 500.0)))
     assert fit.point((x, y)) == pytest.approx((571.0, 500.0))
@@ -47,12 +48,26 @@ def test_mouvements_trop_proches_ne_donnent_pas_de_droite() -> None:
     assert fit.pixel((400.0, 300.0)) is None
 
 
-def test_vue_deplacee_les_anciens_couples_sont_oublies() -> None:
+def deplace(point: tuple[float, float]) -> tuple[float, float]:
+    """La vue a bougé de 100 points vers la droite."""
+    return ecran_150((point[0] - 100.0, point[1]))
+
+
+def test_vue_deplacee_trois_couples_concordants_remplacent_les_anciens() -> None:
     fit = appris((300.0, 200.0), (420.0, 330.0), (500.0, 400.0))
-    deplace = ((350.0, 260.0), (50.0, 300.0))  # la vue a bougé de 100 points
-    fit.add(*deplace)
-    assert fit.pixel((350.0, 260.0)) == (50.0, 300.0)
-    assert fit.pixel((600.0, 600.0)) is None  # un seul couple depuis le déplacement
+    fit.add((350.0, 260.0), deplace((350.0, 260.0)))
+    fit.add((450.0, 300.0), deplace((450.0, 300.0)))
+    assert fit.pixel((600.0, 600.0)) == pytest.approx(ecran_150((600.0, 600.0)))  # pas encore
+    fit.add((520.0, 410.0), deplace((520.0, 410.0)))
+    assert fit.pixel((600.0, 600.0)) == pytest.approx(deplace((600.0, 600.0)))
+
+
+def test_couple_faux_appris_avant_toute_droite_est_oublie() -> None:
+    fit = PixelFit()
+    fit.add((380.0, 300.0), (10.0, 10.0))  # mal apparié, premier de tous
+    for point in ((300.0, 200.0), (420.0, 330.0), (500.0, 400.0)):
+        fit.add(point, ecran_150(point))
+    assert fit.pixel((450.0, 350.0)) == pytest.approx(ecran_150((450.0, 350.0)))
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf])

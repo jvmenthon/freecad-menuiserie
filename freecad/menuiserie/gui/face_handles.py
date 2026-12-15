@@ -117,7 +117,7 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
         """Vrai (consommé) seulement pour un geste des poignées ; une erreur annule le geste et
         rend l'évènement."""
         try:
-            self._handles.pointer.expect(event)
+            self._handles.pointer.expect(event, self._handles.watches(watched))
             used = self._handles.handle(watched, event)
             if used:  # FreeCAD ne verra pas ce mouvement : rien à apparier
                 self._handles.pointer.expect(None)
@@ -148,6 +148,11 @@ class FaceHandles(ABC):
         except (AttributeError, ReferenceError, RuntimeError):  # pièce supprimée
             return None
         return document_view(name)
+
+    def watches(self, watched: QtCore.QObject) -> bool:
+        """Vrai si ``watched`` est la zone d'affichage de la vue des poignées (la fenêtre native
+        qui la porte, qui reçoit la souris en premier sous Windows, n'en est pas)."""
+        return self._port is not None and in_view(self._port, watched)
 
     def shown(self) -> bool:
         """Vrai si les poignées sont posées dans la vue 3D de la pièce."""

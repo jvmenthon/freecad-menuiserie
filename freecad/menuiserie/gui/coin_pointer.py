@@ -56,7 +56,8 @@ class CoinPointer:
         if self._callback is not None:
             return
         with contextlib.suppress(*_ERRORS, ImportError):
-            self._callback = self._view.addEventCallbackPivy(_move_type(), self._on_move)
+            returned = self._view.addEventCallbackPivy(_move_type(), self._on_move)
+            self._callback = self._on_move if returned is None else returned
 
     def stop(self) -> None:
         """Cesse d'écouter et oublie ce qui a été appris."""
@@ -67,13 +68,15 @@ class CoinPointer:
         self._fit.clear()
         self._pending = None
 
-    def expect(self, event: QtCore.QEvent | None) -> None:
-        """Mouvement Qt vu par le filtre, avant que FreeCAD ne le convertisse : son point est
-        apparié au prochain évènement Coin ; ``None`` : plus rien n'est attendu (mouvement
-        consommé par un geste, que FreeCAD ne verra pas)."""
+    def expect(self, event: QtCore.QEvent | None, in_view: bool = True) -> None:
+        """Mouvement Qt vu par le filtre, avant que FreeCAD ne le convertisse : son point, s'il
+        est vu sur la zone d'affichage de la vue (``in_view``), est apparié au prochain évènement
+        Coin ; le même mouvement relayé ensuite à d'autres objets (la vue graphique qui porte la
+        zone) ne l'efface pas. ``None`` : plus rien n'est attendu (mouvement consommé par un
+        geste, que FreeCAD ne verra pas)."""
         if event is None:
             self._pending = None
-        elif event.type() == QtCore.QEvent.MouseMove:
+        elif in_view and event.type() == QtCore.QEvent.MouseMove:
             self._pending = global_point(event)
 
     def _on_move(self, callback: Any) -> None:

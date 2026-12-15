@@ -73,6 +73,7 @@ def test_clic_converti_d_apres_les_mouvements_de_freecad(module: Any) -> None:
     pointeur = module.CoinPointer(vue())
     bouger(pointeur, (300.0, 200.0), (150.0, 808.0))
     bouger(pointeur, (420.0, 330.0), (330.0, 613.0))
+    bouger(pointeur, (500.0, 400.0), (450.0, 508.0))
     clic = souris(Qt.MouseButtonPress, (571.0, 500.0), (371.0, 400.0))
     assert pointeur.pixel(object(), clic) == pytest.approx((556.5, 358.0))
 
@@ -111,6 +112,7 @@ def test_champ_pose_sous_le_pixel_appris(module: Any) -> None:
     pointeur = module.CoinPointer(vue())
     bouger(pointeur, (300.0, 200.0), (150.0, 808.0))
     bouger(pointeur, (420.0, 330.0), (330.0, 613.0))
+    bouger(pointeur, (500.0, 400.0), (450.0, 508.0))
     zone = SimpleNamespace(
         mapFromGlobal=lambda p: SimpleNamespace(x=lambda: p.x() - 200, y=lambda: p.y() - 100)
     )
@@ -121,6 +123,7 @@ def test_deux_vues_ont_chacune_leur_apprentissage(module: Any) -> None:
     premier, second = module.CoinPointer(vue()), module.CoinPointer(vue())
     bouger(premier, (300.0, 200.0), (150.0, 808.0))
     bouger(premier, (420.0, 330.0), (330.0, 613.0))
+    bouger(premier, (500.0, 400.0), (450.0, 508.0))
     clic = souris(Qt.MouseButtonPress, (571.0, 500.0), (371.0, 400.0))
     assert second.pixel(object(), clic) == (371.0, 400.0)  # rien appris : repli
     assert premier.pixel(object(), clic) == pytest.approx((556.5, 358.0))
@@ -132,6 +135,7 @@ def test_mouvement_hors_vue_ne_fausse_pas_le_suivant(module: Any) -> None:
     pointeur.expect(souris(Qt.MouseMove, (5.0, 5.0), (0.0, 0.0)))  # barre d'outils
     bouger(pointeur, (300.0, 200.0), (150.0, 808.0))
     bouger(pointeur, (420.0, 330.0), (330.0, 613.0))
+    bouger(pointeur, (500.0, 400.0), (450.0, 508.0))
     clic = souris(Qt.MouseButtonPress, (300.0, 200.0), (100.0, 100.0))
     assert pointeur.pixel(object(), clic) == (150.0, 808.0)
 
@@ -159,7 +163,11 @@ def test_mouvement_hors_de_la_vue_puis_evenement_coin_sans_qt_est_mal_apparie(
     """Un mouvement Qt ailleurs puis un évènement Coin d'une autre origine ne doivent pas
     donner un couple retenu : ici le couple est faux, la conversion doit rester juste."""
     pointeur = module.CoinPointer(vue())
-    for globale, pixel in (((300.0, 200.0), (150.0, 808.0)), ((420.0, 330.0), (330.0, 613.0))):
+    for globale, pixel in (
+        ((300.0, 200.0), (150.0, 808.0)),
+        ((420.0, 330.0), (330.0, 613.0)),
+        ((500.0, 400.0), (450.0, 508.0)),
+    ):
         bouger(pointeur, globale, pixel)
     pointeur.expect(souris(Qt.MouseMove, (900.0, 900.0), (0.0, 0.0)))  # hors de la vue
     pointeur._on_move(coin(0.0, 0.0))  # pylint: disable=protected-access
@@ -215,3 +223,22 @@ def test_champ_sans_droite_apprise_utilise_le_repli(module: Any) -> None:
     module.qt_point = lambda _viewport, pixel, _view=None: (pixel[0] + 1, pixel[1] + 1)
     pointeur = module.CoinPointer(vue())
     assert pointeur.qt_point(object(), (10.0, 20.0)) == (11.0, 21.0)
+
+
+def test_mouvement_hors_de_la_vue_n_est_pas_attendu(module: Any) -> None:
+    pointeur = module.CoinPointer(vue())
+    pointeur.expect(souris(Qt.MouseMove, (300.0, 200.0), (0.0, 0.0)), in_view=False)
+    pointeur._on_move(coin(1.0, 1.0))  # pylint: disable=protected-access
+    clic = souris(Qt.MouseButtonPress, (300.0, 200.0), (7.0, 8.0))
+    assert pointeur.pixel(object(), clic) == (7.0, 8.0)
+
+
+def test_rappel_retire_meme_si_la_vue_ne_le_rend_pas(module: Any) -> None:
+    view = vue()
+    view.addEventCallbackPivy.return_value = None
+    pointeur = module.CoinPointer(view)
+    pointeur.start()
+    pointeur.start()
+    assert view.addEventCallbackPivy.call_count == 1
+    pointeur.stop()
+    view.removeEventCallbackPivy.assert_called_once()
