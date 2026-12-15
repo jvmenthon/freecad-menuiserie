@@ -3,7 +3,7 @@
 
 Python pur, donc testé seul ; la fenêtre (:mod:`.page_import`) n'en est que l'habillage. Les
 textes passent par une fonction de traduction injectée ; ``IMPORT_TEXTS`` liste ceux de l'aperçu
-et de l'échange, que l'atelier doit déclarer à la traduction.
+et de l'échange, marqués pour ``lupdate`` par :mod:`.texts` (l'atelier ne les recopie pas).
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from .page_model import (
     identity,
     printable,
 )
+from .texts import QT_TRANSLATE_NOOP
 
 __all__ = [
     "IMPORT_TEXTS",
@@ -42,31 +43,40 @@ MAX_NAMES_SHOWN: Final = 5  # clés inconnues citées dans le bandeau, les autre
 MAX_NAME_LENGTH: Final = 40  # caractères d'un nom cité ; le fichier peut en porter des milliers
 MAX_PATH_LENGTH: Final = 120  # caractères du chemin cité dans l'en-tête
 
-TITLE: Final = "Importer les réglages de l'atelier"
-EXCHANGE_LABEL: Final = "Réglages de l'atelier"
-EXCHANGE_TIP: Final = "Exporte ou importe les réglages dans un fichier JSON."
-EXPORT: Final = "Exporter…"
-IMPORT: Final = "Importer…"
-EXPORT_TITLE: Final = "Exporter les réglages de l'atelier"
-IMPORT_FILE_TITLE: Final = "Choisir le fichier des réglages à importer"
-JSON_FILTER: Final = "Fichiers JSON (*.json)"
-EXPORTED: Final = "Réglages exportés dans {path}."
-UNSAVED: Final = "Les modifications non enregistrées ne sont pas exportées."
-NO_CHANGE: Final = "Aucun réglage à changer."
-CHANGES_ONE: Final = "Fichier : {path} · {count} réglage changé"
-CHANGES_MANY: Final = "Fichier : {path} · {count} réglages changés"
-IGNORED_ONE: Final = "{count} réglage inconnu ignoré : {names}."
-IGNORED_MANY: Final = "{count} réglages inconnus ignorés : {names}."
-NOTE: Final = (
-    "Les réglages cochés sont repris dans la page. Ils sont enregistrés avec OK ou Appliquer."
+TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Importer les réglages de l'atelier")
+EXCHANGE_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réglages de l'atelier")
+EXCHANGE_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Exporte ou importe les réglages dans un fichier JSON."
 )
-TAKE: Final = "Reprendre la sélection"
-CANCEL: Final = "Annuler"
-COLUMN_GROUP: Final = "Groupe"
-COLUMN_SETTING: Final = "Réglage"
-COLUMN_CURRENT: Final = "Actuel"
-COLUMN_IMPORTED: Final = "Importé"
-SELECT_TIP: Final = "Reprendre ce réglage"
+EXPORT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter…")
+IMPORT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Importer…")
+EXPORT_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter les réglages de l'atelier")
+IMPORT_FILE_TITLE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Choisir le fichier des réglages à importer"
+)
+JSON_FILTER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Fichiers JSON (*.json)")
+EXPORTED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réglages exportés dans {path}.")
+UNSAVED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Les modifications non enregistrées ne sont pas exportées."
+)
+NO_CHANGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Aucun réglage à changer.")
+CHANGES_ONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Fichier : {path} · {count} réglage changé")
+CHANGES_MANY: Final = QT_TRANSLATE_NOOP("Menuiserie", "Fichier : {path} · {count} réglages changés")
+IGNORED_ONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} réglage inconnu ignoré : {names}.")
+IGNORED_MANY: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "{count} réglages inconnus ignorés : {names}."
+)
+NOTE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Les réglages cochés sont repris dans la page. Ils sont enregistrés avec OK ou Appliquer.",
+)
+TAKE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Reprendre la sélection")
+CANCEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Annuler")
+COLUMN_GROUP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Groupe")
+COLUMN_SETTING: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réglage")
+COLUMN_CURRENT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Actuel")
+COLUMN_IMPORTED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Importé")
+SELECT_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Reprendre ce réglage")
 
 IMPORT_TEXTS: Final = (
     TITLE,

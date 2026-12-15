@@ -11,7 +11,7 @@ face opposée, à l'axe de la face de l'invitée ; leur pente est mesurée par r
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from freecad.menuiserie.core._polyhedron import Plane, Polyhedron, clipped_box
 from freecad.menuiserie.core.geometry import (
@@ -29,7 +29,7 @@ from freecad.menuiserie.core.vectors import dot, unit
 if TYPE_CHECKING:
     from freecad.menuiserie.core.joints.dovetail import DovetailValues
 
-__all__ = ["oblique_dovetail_plan"]
+__all__ = ["PinSpan", "oblique_dovetail_plan"]
 
 _IDENTITY: Final = RigidTransform.identity()
 _EMPTY: Final = QT_TRANSLATE_NOOP(
@@ -56,12 +56,7 @@ class _Layout:
         # Étendue de l'hôte selon la normale de l'invitée, pour dimensionner la boîte.
         to_guest = contact.transform.inverse()
         host = frame.host_box
-        reaches = [
-            to_guest.apply(Vec3(x, y, z)).component(self.normal_axis)
-            for x in (host.lo(0), host.hi(0))
-            for y in (host.lo(1), host.hi(1))
-            for z in (host.lo(2), host.hi(2))
-        ]
+        reaches = [to_guest.apply(corner).component(self.normal_axis) for corner in host.corners()]
         self.low_n, self.high_n = min(reaches) - 10.0, max(reaches) + 10.0
         self.reach = self.high_n - self.low_n
 
@@ -113,14 +108,26 @@ def _tail(layout: _Layout, span: tuple[float, float], overrun: float) -> Polyhed
     return layout.solid(Box.from_ranges(ranges), (*layout.planes(overrun), left, right))
 
 
-def _pin(layout: _Layout, span: tuple[float, float], overrun: float, width: float) -> Polyhedron:
-    first, last = span
+class PinSpan(NamedTuple):
+    """Griffe entre deux queues, côté face extérieure : ``first`` et ``last`` (position sur la
+    largeur du contact) et les bords du contact qu'elle touche. L'information est portée
+    explicitement, non déduite d'une égalité entre flottants (audit du 2026-12-06, m8) : une
+    griffe de bord est droite du côté du bord."""
+
+    first: float
+    last: float
+    at_start: bool
+    at_end: bool
+
+
+def _pin(layout: _Layout, span: PinSpan, overrun: float) -> Polyhedron:
+    first, last = span.first, span.last
     flank = layout.slope
     thickness = layout.thickness
     inward = 1.0 if layout.outer_side < 0 else -1.0  # de la face extérieure vers l'intérieure
     outer = 0.0 if layout.outer_side < 0 else thickness
     inner = thickness if layout.outer_side < 0 else 0.0
-    edge_first, edge_last = first == 0.0, last == width
+    edge_first, edge_last = span.at_start, span.at_end
     reach = thickness * flank
     planes = list(layout.planes(overrun))
     if not edge_first:
@@ -151,7 +158,7 @@ def oblique_dovetail_plan(
     frame: ObliqueFrame,
     outer_side: int,
     values: DovetailValues,
-    pin_spans: tuple[tuple[float, float], ...] | None,
+    pin_spans: tuple[PinSpan, ...] | None,
 ) -> JointPlan:
     """Queues (ou griffes si ``pin_spans`` est donné) ajoutées à l'invitée, logements enlevés à
     l'hôte, coin ajouté ou retiré par le contact en biais."""
@@ -161,9 +168,8 @@ def oblique_dovetail_plan(
         parts = [_tail(layout, span, 0.0) for span in values.tails]
         sockets = [_tail(layout, span, CUT_OVERRUN_MM) for span in values.tails]
     else:
-        width = frame.contact_width
-        parts = [_pin(layout, span, 0.0, width) for span in pin_spans]
-        sockets = [_pin(layout, span, CUT_OVERRUN_MM, width) for span in pin_spans]
+        parts = [_pin(layout, span, 0.0) for span in pin_spans]
+        sockets = [_pin(layout, span, CUT_OVERRUN_MM) for span in pin_spans]
     wedge = () if contact.added is None else (contact.added,)
     trims = () if contact.removed is None else (contact.removed,)
     bevels: tuple[Bevel, ...] = (frame.bevel(),) if contact.angle > _BEVEL_MIN_DEG else ()

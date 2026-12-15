@@ -23,6 +23,7 @@ from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.freecad_types import Document
 from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels.base import close_transaction
 
 REFUSAL_DISPLAY_MS: Final = 15_000  # durée d'affichage d'un refus dans la barre d'état
@@ -69,18 +70,17 @@ def refusable_transaction(doc: Document, title: str) -> Iterator[None]:
     (une entrée d'annulation) à la sortie normale ; sur un refus de l'api (``TypeError`` ou
     ``ValueError``), abandonnée et signalée par :func:`report_refusal`, le bloc étant alors
     interrompu sans exception ; toute autre exception l'abandonne et se propage."""
-    doc.openTransaction(translated(title))
-    transaction = App.getActiveTransaction()
+    transaction = task_control.open_transaction(doc, translated(title))
     try:
         yield
     except (TypeError, ValueError) as error:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         report_refusal(str(error))
         return
     except BaseException:
-        close_transaction(transaction, abort=True)
+        close_transaction(transaction, abort=True, doc=doc)
         raise
-    close_transaction(transaction, abort=False)
+    close_transaction(transaction, abort=False, doc=doc)
 
 
 def report_refusal(message: str) -> None:
@@ -96,17 +96,16 @@ def report_refusal(message: str) -> None:
 def show_refusal_box(window: Any, message: str) -> Any:
     """Affiche ``message`` dans la boîte d'avertissement de l'atelier (une seule à la fois,
     remplacée au refus suivant) ; non modale, elle ne bloque ni FreeCAD ni les scripts."""
-    from PySide import QtCore, QtGui
+    from PySide import QtGui
+
+    from freecad.menuiserie.kit.config.message_box import plain_box
 
     box = _REFUSAL_BOX.get("box")
     if box is None:
-        box = QtGui.QMessageBox(window)
+        box = plain_box(window, translated(REFUSAL_TITLE), message, QtGui.QMessageBox.Warning)
         box.setObjectName(REFUSAL_BOX_NAME)
-        box.setIcon(QtGui.QMessageBox.Warning)
-        box.setWindowTitle(translated(REFUSAL_TITLE))
         box.setModal(False)
         _REFUSAL_BOX["box"] = box
-    box.setTextFormat(QtCore.Qt.PlainText)
     box.setText(message)
     box.show()
     box.raise_()

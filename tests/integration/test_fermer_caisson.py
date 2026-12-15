@@ -5,10 +5,12 @@ liste de débit, pièces lisibles hors de l'atelier, refus avant création."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.debit import marks_of
@@ -17,7 +19,7 @@ from tests.integration.pieces_galbees import curved_rail
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 X_AXIS = App.Vector(1, 0, 0)
 ALL_ELEMENTS = frozenset(api.ClosingElement)
@@ -136,7 +138,7 @@ def test_autres_assemblages_des_angles(document: Any, joinery: Any) -> None:
     assert count == {"Dovetail": 4, "Rabbet": 8, "None": 0}[joinery.value]  # feuillures du fond
     assert stale_or_invalid(document) == []
     assert all(o.Shape.isValid() for o in members(furniture))
-    assert not [o for o in document.Objects if "Invalid" in o.State]
+    assert not [o for o in document.Objects if objet_casse(o)]
     assert furniture.Template == "ClosedCarcass"
 
 

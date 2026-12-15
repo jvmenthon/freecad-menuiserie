@@ -4,18 +4,20 @@ par caractère, cote trop petite, sous-ensemble membre."""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_ensemble_epaisseurs_au_prorata import empilees, etat
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 
 def test_reouverture_apres_changement_de_hauteur(
@@ -45,7 +47,7 @@ def test_assemblage_entre_pieces_empilees_suit(document: Any, maker: str) -> Non
     document.recompute()
     assert etat(fond, dessus) == (27.5, 22.5, 0.0, 27.5, 50.0)
     assert stale_or_invalid(document) == []
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_saisie_caractere_par_caractere(document: Any) -> None:
@@ -128,24 +130,18 @@ def test_piece_en_bois_a_cotes_dessinees_refuse(document: Any) -> None:
 
 
 def test_sous_ensemble_seul_dans_l_ensemble(document: Any) -> None:
-    """Le sous-ensemble suit son parent par expression : on ne change pas les épaisseurs
-    de ses planches en cachette ; la cote est soit refusée, soit suivie sans toucher aux
-    épaisseurs, mais jamais à moitié écrite."""
+    """Le sous-ensemble suit son parent par expression : rien n'y écrirait les épaisseurs de ses
+    planches (ADR 0062, point 3 ; ``test_sous_ensemble_suivant_son_parent_refuse`` côté
+    ``core``). La cote est refusée avant toute écriture."""
     inner, fond, dessus = empilees(document)
     outer, _ = api.make_furniture([inner], label="Parent")
     document.recompute()
     before = (outer.Height.Value, inner.Height.Value, etat(fond, dessus))
-    try:
+    with pytest.raises(ValueError):
         api.resize_furniture(outer, height=50)
-    except ValueError:
-        assert (outer.Height.Value, inner.Height.Value, etat(fond, dessus)) == before
-    else:
-        document.recompute()
-        assert stale_or_invalid(document) == []
-        assert outer.Height.Value == pytest.approx(inner.Height.Value)
-        assert (fond.Thickness.Value, dessus.Thickness.Value) in {(22.0, 18.0), (27.5, 22.5)}
-        top = max(dessus.Shape.BoundBox.ZMax, fond.Shape.BoundBox.ZMax)
-        assert top <= outer.Height.Value + 1e-6
+    document.recompute()
+    assert (outer.Height.Value, inner.Height.Value, etat(fond, dessus)) == before
+    assert stale_or_invalid(document) == []
 
 
 def test_planches_cote_a_cote_dans_une_couche_par_l_api(document: Any) -> None:

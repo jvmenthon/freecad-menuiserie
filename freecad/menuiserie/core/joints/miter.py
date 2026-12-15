@@ -24,6 +24,7 @@ from freecad.menuiserie.core.contact import Overlap
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
     CUT_OVERRUN_MM,
+    Axis,
     Box,
     JointError,
     PlacedBlock,
@@ -39,7 +40,10 @@ from freecad.menuiserie.core.geometry import (
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints._base import JointKind, JointPlan, square_relation
 from freecad.menuiserie.core.joints._bridge import cut_plan, through_host
+from freecad.menuiserie.core.joints._link_types import LocalLink
+from freecad.menuiserie.core.joints._links import contact_links, flush_link
 from freecad.menuiserie.core.joints._miter_oblique import oblique_miter
+from freecad.menuiserie.core.joints._notes import NoteLine, miter_note
 
 __all__ = ["MiterParams", "MiterStrategy", "MiterValues"]
 
@@ -76,6 +80,10 @@ class MiterValues:
     host_cut: Solid | Polyhedron  # prisme (ou polyèdre en biais), repère de l'hôte
     guest_cut: Solid | Polyhedron  # idem, repère de l'invitée
 
+    def note_lines(self, label: str, is_host: bool) -> list[NoteLine]:
+        """Note du plan : angle de la coupe de la pièce dessinée."""
+        return miter_note(label, self.host_angle if is_host else self.guest_angle)
+
 
 class MiterStrategy:
     """Coupe d'onglet par le coin extérieur et le coin intérieur de la boîte commune : chaque
@@ -97,6 +105,25 @@ class MiterStrategy:
             host_cut=_cut(corner, host_side=True),
             guest_cut=bridge.back(moved(_cut(corner, host_side=False), corner.to_host.inverse())),
         )
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: MiterParams
+    ) -> tuple[LocalLink, ...]:
+        """Pièces posées au contact : face de contact. Pièces qui se chevauchent : faces
+        extérieures à fleur, celle de l'hôte au bout de l'invitée et celle de l'invitée au bout de
+        l'hôte (coin extérieur gardé)."""
+        del params
+        if not is_square(host, guest):
+            return ()
+        if not isinstance(square_relation(host, guest), Overlap):
+            return contact_links(host, guest)
+        try:
+            corner = _corner(host, guest)
+        except JointError:
+            return ()
+        host_end = Axis.of(corner.host_axis, -corner.host_sign)
+        guest_end = Axis.of(corner.guest_axis, -corner.guest_sign)
+        return (flush_link(host, guest, host_end), flush_link(host, guest, guest_end))
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: MiterParams) -> JointPlan:
         """Un prisme triangulaire enlevé à chaque pièce ; l'invitée posée au contact est

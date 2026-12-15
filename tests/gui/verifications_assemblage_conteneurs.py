@@ -15,6 +15,7 @@ from typing import Any
 
 import FreeCAD as App
 
+from freecad.menuiserie import api
 from tests.gui.verifications_assemblages import (
     TENON_MORTAISE,
     assembler,
@@ -82,7 +83,7 @@ def verifier_tourillons_entre_piece_libre_et_caisson() -> list[str]:
 
 def verifier_assemblage_suit_le_caisson_deplace() -> list[str]:
     """Std Part du caisson déplacé (atelier actif) : l'assemblage est recalculé. Les pièces ne se
-    touchent plus, il devient donc invalide."""
+    touchent plus, il est donc défait (ADR 0077)."""
     with cadre("Conteneurs3") as (doc, pieces):
         preparer(doc)
         caisson = _dans_un_caisson(doc, pieces["T1"])
@@ -94,7 +95,7 @@ def verifier_assemblage_suit_le_caisson_deplace() -> list[str]:
         problemes = ecarts("assemblage touché par le déplacement", "Touched" in joint.State, True)
         doc.recompute()
         problemes += ecarts(
-            "assemblage recalculé (plus de contact)", "Invalid" in joint.State, True
+            "assemblage recalculé et défait (plus de contact)", bool(api.joint_problem(joint)), True
         )
         caisson.Placement = App.Placement(App.Vector(DECALAGE, 0, 0), App.Rotation())
         doc.recompute()

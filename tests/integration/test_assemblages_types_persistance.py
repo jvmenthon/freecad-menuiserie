@@ -5,6 +5,7 @@ d'aronde et l'onglet)."""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
 # Modification annulable de chaque type qui a des propriétés propres (pas l'onglet) : propriété,

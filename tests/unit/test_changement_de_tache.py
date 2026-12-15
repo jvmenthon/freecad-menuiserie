@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 
 from freecad.menuiserie.core.document_state import changed_objects, differs, is_tracked
-from freecad.menuiserie.core.structure_highlight import SCOPE_BY_KIND, Scope, scope_of
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.highlight import SCOPE_BY_KIND, Scope, scope_of
+from freecad.menuiserie.core.structure.tree import NodeKind
 from freecad.menuiserie.core.task_switch import Action, Choice, plan, resolve
 from tests.unit.aides import ROOT
 from tests.unit.aides_freecad import simulated_freecad
@@ -185,7 +185,8 @@ def source(name: str) -> str:
 
 def test_la_boite_de_choix_est_en_texte_brut_sans_lambda() -> None:
     text = source("structure_switch.py")
-    assert "Qt.PlainText" in text  # texte brut : pas d'interprétation du nom d'objet
+    assert "plain_box(" in text  # fabrique en texte brut : pas d'interprétation du nom d'objet
+    assert "QMessageBox(" not in text
     assert "lambda" not in text
 
 

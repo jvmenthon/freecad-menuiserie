@@ -36,6 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import (
     MAGNET_PX,
     Guide,
@@ -47,7 +48,9 @@ from freecad.menuiserie.core.snap import Frame
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_container import carried_furniture
+from freecad.menuiserie.features.i18n import report_error, report_warning, translated
 from freecad.menuiserie.features.part_drag import raw_part
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.drag.copying import (
     Copying,
@@ -97,6 +100,14 @@ __all__ = ["DragSession", "PanelContext"]
 
 _RESIZE_ERRORS: Final = (RuntimeError, ValueError, TypeError, AttributeError, ReferenceError)
 _VIEW_ERRORS: Final = (*_RESIZE_ERRORS, App.Base.FreeCADError)  # erreurs levées par FreeCAD
+_NOT_SETTLED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Le panneau n'a pas été figé avant le geste : {error}"
+)
+_ABORT_FAILED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Glissement annulé avec une erreur (pièce disparue ou à moitié détruite) : la transaction est "
+    "abandonnée ({error}).",
+)
 
 
 class DragSession:
@@ -155,7 +166,7 @@ class DragSession:
         try:
             if self._panel_open() and self.panel is not None:
                 obj = self.panel.part
-            elif Gui.Control.activeDialog():
+            elif task_control.dialog_open():
                 return None
             else:
                 selection = Gui.Selection.getSelection()
@@ -310,9 +321,16 @@ class DragSession:
         self.state.shift_changed(self, shift)
 
     def abort(self) -> None:
-        """Annule le glissement en cours, quel que soit son état (erreur, atelier quitté)."""
+        """Annule le glissement en cours, quel que soit son état (erreur, atelier quitté). Ne lève
+        jamais : appelée par un gestionnaire d'erreur, hors de la boucle Qt. Toute exception de la
+        restauration (pièce disparue : ``ReferenceError``, ``RuntimeError`` ; pièce à moitié
+        détruite : ``ValueError``, ``AttributeError``…) est consignée dans la vue rapport ; la
+        transaction est abandonnée et l'état quitté malgré tout (:meth:`Gesture.escape`)."""
         if self.dragging:
-            self.state.escape(self)
+            try:
+                self.state.escape(self)
+            except Exception as error:  # pylint: disable=broad-exception-caught  # ne lève jamais
+                report_warning(translated(_ABORT_FAILED, {"error": str(error)}))
 
     # --- Rayon et cibles ----------------------------------------------------------------
 
@@ -471,7 +489,7 @@ class DragSession:
         try:
             panel.settle()
         except _RESIZE_ERRORS as error:  # rappel de la souris : rien ne doit en sortir
-            App.Console.PrintError(f"Menuiserie : panneau non figé avant le geste : {error}\n")
+            report_error(translated(_NOT_SETTLED, {"error": str(error)}))
 
     def written(self, guides: Sequence[Guide], guides_frame: Frame) -> None:
         """La pièce a été écrite : flèches redessinées avec les ``guides`` aimantés (dans le repère

@@ -79,7 +79,7 @@ def test_panneau_ouvert_dans_une_transaction() -> None:
     assert "doc.openTransaction(translated(self.TRANSACTION))" in source
     assert "open_panel(aligned)" in source
     assert "report_refusal(str(error))" in source
-    assert "Gui.Control.activeDialog()" in source
+    assert "task_control.dialog_open()" in source
     panel = (PACKAGE / "gui" / "task_panels" / "align.py").read_text(encoding="utf-8")
     for needle in ("def accept", "def reject", "def _swapped", "joint_choice.choose"):
         assert needle in panel

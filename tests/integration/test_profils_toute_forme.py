@@ -7,6 +7,7 @@ cette arête quand l'esquisse du corps change ; une arête coupée en deux est p
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Iterable
 from itertools import pairwise
@@ -14,14 +15,16 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
-edge_profile = pytest.importorskip("freecad.menuiserie.features.edge_profile")
-edge_frames = pytest.importorskip("freecad.menuiserie.features.edge_frames")
+api = importlib.import_module("freecad.menuiserie.api")
+edge_profile = importlib.import_module("freecad.menuiserie.features.edge_profile")
+edge_frames = importlib.import_module("freecad.menuiserie.features.edge_frames")
 
 Point = tuple[float, float]
 L_SHAPE: tuple[Point, ...] = ((0, 0), (400, 0), (400, 80), (150, 80), (150, 200), (0, 200))
@@ -104,7 +107,7 @@ def test_le_profil_suit_son_arete_quand_l_esquisse_change(document: Any) -> None
     machined = api.machined_part_of(shaped)
     assert machined.Shape.isValid()
     assert shaped.Shape.Volume - machined.Shape.Volume == pytest.approx(2.0 * 400.0, rel=1e-3)
-    assert "Invalid" not in profile.State
+    assert not objet_casse(profile)
 
 
 def test_arete_perdue_signalee_le_reste_de_la_piece_suit(document: Any, vue_rapport: Any) -> None:
@@ -115,10 +118,10 @@ def test_arete_perdue_signalee_le_reste_de_la_piece_suit(document: Any, vue_rapp
     profile = api.edge_profiles_of(shaped)[0]
     assert edge_profile.lost_edges(profile)
     # signalée sans mettre le profil en erreur, sinon FreeCAD ne recalculerait plus la pièce
-    assert "Invalid" not in profile.State
+    assert not objet_casse(profile)
     assert any("perdues" in text for text in vue_rapport.de_niveau("Warning"))
     machined = api.machined_part_of(shaped)
-    assert "Invalid" not in machined.State
+    assert not objet_casse(machined)
     assert machined.Shape.isValid()
     # la pièce suit l'encoche, et l'arête encore suivie garde son chanfrein
     removed = shaped.Shape.Volume - machined.Shape.Volume

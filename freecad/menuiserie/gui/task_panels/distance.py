@@ -30,7 +30,7 @@ from freecad.menuiserie.features.distance_move import AXES, DistanceMove
 from freecad.menuiserie.features.drag_joints import DragCancelledError
 from freecad.menuiserie.features.furniture_bindings import report
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.gui import joint_choice
+from freecad.menuiserie.gui import joint_choice, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.task_panels.base import (
     DeletionWatcher,
@@ -92,7 +92,7 @@ class DistanceTaskPanel(TransactionTaskPanel):
 
     def __init__(self, move: DistanceMove) -> None:
         part = move.moving_part
-        watcher = DeletionWatcher(part, Gui.Control.closeDialog)
+        watcher = DeletionWatcher(part, partial(task_control.close_dialog, part.Document))
         super().__init__(part.Document, creating=True, watcher=watcher)
         self._move = move
         self._guard = UpdateGuard()

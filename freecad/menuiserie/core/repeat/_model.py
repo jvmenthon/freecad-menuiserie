@@ -8,7 +8,12 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Final, TypeVar
 
-from freecad.menuiserie.core._validation import decimal_text, to_finite_float
+from freecad.menuiserie.core._validation import (
+    MAX_DIMENSION_MM,
+    MIN_DIMENSION_MM,
+    decimal_text,
+    to_finite_float,
+)
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 
 MAX_COPIES: Final = 100
@@ -34,6 +39,10 @@ COUNT_RANGE: Final = QT_TRANSLATE_NOOP(
 )
 POSITIVE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Répétition : {field} = {value} mm ; il faut un nombre fini supérieur à 0."
+)
+DIMENSION_RANGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Répétition : {field} = {value} mm ; il faut un nombre de {min} à {max} mm.",
 )
 GRID_COUNT_RANGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -105,6 +114,66 @@ def positive(name: str, value: object, axis: RepeatAxis | None = None) -> float:
     return number
 
 
+def bounded(name: str, value: object, axis: RepeatAxis | None = None) -> float:
+    """Pas ou longueur (mm) : nombre fini de ``MIN_DIMENSION_MM`` à ``MAX_DIMENSION_MM``, sinon
+    :class:`RepeatError`. La borne haute évite un rapport longueur / pas qui déborde le calcul du
+    nombre de copies (``OverflowError`` avec 1e-200 et 1e200)."""
+    number = positive(name, value, axis)
+    if not MIN_DIMENSION_MM <= number <= MAX_DIMENSION_MM:
+        raise RepeatError(
+            DIMENSION_RANGE,
+            {
+                "field": field_name(name, axis),
+                "value": shown(value),
+                "min": decimal_text(MIN_DIMENSION_MM),
+                "max": decimal_text(MAX_DIMENSION_MM),
+            },
+        )
+    return number
+
+
+@dataclass(frozen=True)
+class Clamped:
+    """Valeur ramenée aux bornes par :func:`clamp_grid` : ``field`` (nom du champ, axe compris),
+    valeur gardée par le document et valeur retenue (mm)."""
+
+    field: str
+    old: float
+    new: float
+
+
+def clamp_grid(
+    grid: tuple[AxisRepeat, ...], spacing: SpacingMode
+) -> tuple[tuple[AxisRepeat, ...], tuple[Clamped, ...]]:
+    """Lignes de ``grid`` dont le pas et la longueur utilisés par ``spacing`` sont ramenés dans
+    ``MIN_DIMENSION_MM`` à ``MAX_DIMENSION_MM``, et la liste de ce qui a été ramené. Sert à relire
+    un document enregistré avant ces bornes (pas de 0,05 mm, longueur de 30 000 mm) sans le
+    refuser. Une valeur nulle, négative ou non finie reste telle quelle : :class:`RepeatParams`
+    la refuse."""
+    lines: list[AxisRepeat] = []
+    found: list[Clamped] = []
+    for line in grid:
+        step = _clamped("step", line.step, line.axis, spacing is not SpacingMode.COUNT_ON_SPAN)
+        span = _clamped("span", line.span, line.axis, spacing is not SpacingMode.COUNT_AND_STEP)
+        found.extend(item for item in (step, span) if item is not None)
+        lines.append(
+            replace(
+                line,
+                step=line.step if step is None else step.new,
+                span=line.span if span is None else span.new,
+            )
+        )
+    return tuple(lines), tuple(found)
+
+
+def _clamped(name: str, value: float, axis: RepeatAxis, used: bool) -> Clamped | None:
+    number = to_finite_float(value)
+    if not used or number is None or number <= 0.0:
+        return None
+    kept = min(max(number, MIN_DIMENSION_MM), MAX_DIMENSION_MM)
+    return None if kept == number else Clamped(field_name(name, axis), number, kept)
+
+
 def _check_count(count: object) -> None:
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_COPIES:
         raise RepeatError(
@@ -159,9 +228,9 @@ def checked_grid(grid: tuple[AxisRepeat, ...], spacing: SpacingMode) -> tuple[Ax
         raise RepeatError(NO_AXIS, {})
     for line in active:
         if spacing is not SpacingMode.COUNT_ON_SPAN:
-            positive("step", line.step, line.axis)
+            bounded("step", line.step, line.axis)
         if spacing is not SpacingMode.COUNT_AND_STEP:
-            positive("span", line.span, line.axis)
+            bounded("span", line.span, line.axis)
     if spacing is not SpacingMode.STEP_ON_SPAN:
         _check_total(tuple(active))
     return tuple(active)
@@ -250,9 +319,9 @@ class RepeatParams:
         if spacing is not SpacingMode.STEP_ON_SPAN:
             _check_count(self.count)
         if spacing is not SpacingMode.COUNT_ON_SPAN:
-            positive("step", self.step)
+            bounded("step", self.step)
         if spacing is not SpacingMode.COUNT_AND_STEP:
-            positive("span", self.span)
+            bounded("span", self.span)
 
     def _set_grid(self, lines: tuple[AxisRepeat, ...]) -> None:
         first = lines[0]

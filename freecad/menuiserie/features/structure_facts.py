@@ -2,14 +2,14 @@
 """Faits du document pour les actions du panneau « Structure » (ADR 0046, lots 3 et 4).
 
 :func:`facts_of` lit un document FreeCAD et en tire le :class:`MoveFacts` de
-``core/structure_actions.py`` (libellés, ensemble de chaque pièce, pièces assemblées, copies de
+``core/structure/actions.py`` (libellés, ensemble de chaque pièce, pièces assemblées, copies de
 répétition, objets d'autres ateliers). Lecture seule : aucun objet, propriété ni transaction, et
 aucun import de l'interface. Les clés sont celles des lignes du panneau (``row_key_of``).
 """
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.structure_actions import MoveFacts
+from freecad.menuiserie.core.structure.actions import MoveFacts
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.joints.base import is_joint

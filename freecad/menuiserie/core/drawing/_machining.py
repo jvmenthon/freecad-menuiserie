@@ -22,6 +22,7 @@ from freecad.menuiserie.core._polyhedron import PlanSolid, Polyhedron, SlantedCy
 from freecad.menuiserie.core.drawing._names import NAMES
 from freecad.menuiserie.core.geometry import Box, Cylinder, Prism, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM
 
 __all__ = [
     "CONTINUATION",
@@ -35,7 +36,6 @@ __all__ = [
     "machinings",
 ]
 
-_TOLERANCE_MM: Final = 0.01
 MAX_POSITIONS: Final = 4  # positions écrites sur une ligne, au plus
 MAX_NOTE_LINES: Final = 8  # lignes du tableau des usinages, titre compris (bande de 45 mm)
 CONTINUATION: Final = "    "  # retrait des suites d'une ligne coupée à la largeur de la bande
@@ -140,8 +140,8 @@ def _face(
     contre-face, puis chants, puis bouts. Un usinage débouchant (qui touche les deux faces
     opposées) s'ouvre sur la première des deux."""
     for index in (2, 1, 0):
-        touches_high = high[index] >= size[index] - _TOLERANCE_MM
-        touches_low = low[index] <= _TOLERANCE_MM
+        touches_high = high[index] >= size[index] - CONTACT_TOLERANCE_MM
+        touches_low = low[index] <= CONTACT_TOLERANCE_MM
         if touches_high:
             return index, 1
         if touches_low:
@@ -170,7 +170,7 @@ def _inside(start: Vec3, end: Vec3, size: Sequence[float]) -> tuple[Vec3, Vec3] 
     delta = (end.x - start.x, end.y - start.y, end.z - start.z)
     for value, step, limit in zip(origin, delta, size, strict=True):
         if abs(step) < 1e-12:
-            if value < -_TOLERANCE_MM or value > limit + _TOLERANCE_MM:
+            if value < -CONTACT_TOLERANCE_MM or value > limit + CONTACT_TOLERANCE_MM:
                 return None
             continue
         low, high = sorted(((0.0 - value) / step, (limit - value) / step))
@@ -229,7 +229,7 @@ def _one(
     low = [_clipped(value, limit) for value, limit in zip(raw_low, size, strict=True)]
     high = [_clipped(value, limit) for value, limit in zip(raw_high, size, strict=True)]
     extent = [high[i] - low[i] for i in range(3)]
-    if min(extent) <= _TOLERANCE_MM:
+    if min(extent) <= CONTACT_TOLERANCE_MM:
         return None  # rien n'entre dans la pièce
     if isinstance(solid, (Cylinder, SlantedCylinder)):
         return _hole(label, solid, low, high, size)
@@ -243,7 +243,9 @@ def _added(
 ) -> Machining | None:
     """Ajout (tenon, languette) : ignoré s'il ne touche pas la pièce ; sa face est celle d'où
     il dépasse le plus, sa profondeur ce dépassement."""
-    if any(low[i] > size[i] + _TOLERANCE_MM or high[i] < -_TOLERANCE_MM for i in range(3)):
+    if any(
+        low[i] > size[i] + CONTACT_TOLERANCE_MM or high[i] < -CONTACT_TOLERANCE_MM for i in range(3)
+    ):
         return None
     face = _added_face(low, high, size)
     extent = [high[i] - low[i] for i in range(3)]
@@ -264,7 +266,7 @@ def _added_face(
         beyond.append((high[index] - size[index], (index, 1)))
         beyond.append((-low[index], (index, -1)))
     amount, face = max(beyond, key=lambda item: item[0])
-    return face if amount > _TOLERANCE_MM else None
+    return face if amount > CONTACT_TOLERANCE_MM else None
 
 
 def _triple(values: Sequence[float]) -> tuple[float, float, float]:

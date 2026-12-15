@@ -10,6 +10,7 @@ guides. Flèche (``magnet``) et poignée de taille (``resize``) lisent les même
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -19,12 +20,12 @@ from tests.integration.bureau import LAYOUT, build_parts
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-magnet = pytest.importorskip("freecad.menuiserie.core.magnet")
-guides_module = pytest.importorskip("freecad.menuiserie.features.magnet_guides")
-container_module = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
+api = importlib.import_module("freecad.menuiserie.api")
+magnet = importlib.import_module("freecad.menuiserie.core.magnet")
+guides_module = importlib.import_module("freecad.menuiserie.features.magnet_guides")
+container_module = importlib.import_module("freecad.menuiserie.features.furniture_container")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
 
 Vec3 = geometry.Vec3
 TOLERANCE_MM = 10.0
@@ -107,7 +108,7 @@ def test_les_voisines_hors_ensemble_guident_aussi_un_membre(document: Any) -> No
 def furniture_guides(furniture: Any) -> tuple[Any, ...]:
     """Guides de l'ensemble comme ``FurnitureTarget.guides`` les lit : repère du Std Part, objets
     du Std Part exclus."""
-    drag_state = pytest.importorskip("freecad.menuiserie.features.furniture_drag_state")
+    drag_state = importlib.import_module("freecad.menuiserie.features.furniture_drag_state")
     std = container_module.std_part_of(furniture)
     found: tuple[Any, ...] = guides_module.collect_guides(
         furniture,

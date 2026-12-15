@@ -5,19 +5,21 @@ est recalée ; tirée vers l'intérieur, la rangée absorbe (ADR 0019)."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 App = pytest.importorskip("FreeCAD")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-api = pytest.importorskip("freecad.menuiserie.api")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-envelope = pytest.importorskip("freecad.menuiserie.features.furniture_envelope")
-reframe = pytest.importorskip("freecad.menuiserie.features.furniture_reframe")
-part_drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+api = importlib.import_module("freecad.menuiserie.api")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+envelope = importlib.import_module("freecad.menuiserie.features.furniture_envelope")
+reframe = importlib.import_module("freecad.menuiserie.features.furniture_reframe")
+part_drag = importlib.import_module("freecad.menuiserie.features.part_drag")
 
 pytestmark = pytest.mark.integration
 
@@ -70,7 +72,7 @@ def test_vers_l_exterieur_la_face_tiree_decide(document: Any) -> None:
     assert parts["CB"].Length.Value == pytest.approx(longueur)
     assert envelope.frame_of(sub) == envelope.member_envelope(sub)
     assert bindings.workshop_expressions(parts["CB"])  # liaisons reposées
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert not stale_or_invalid(document)
 
 

@@ -13,7 +13,6 @@ from freecad.menuiserie.core.align._align import (
     AlignError,
     Alignment,
     AlignMode,
-    face_center,
 )
 from freecad.menuiserie.core.align._layout import (
     NO_LAYOUT,
@@ -33,5 +32,4 @@ __all__ = [
     "Layout",
     "align",
     "crosses_faces",
-    "face_center",
 ]

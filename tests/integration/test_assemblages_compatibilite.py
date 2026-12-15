@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre
 
 pytestmark = pytest.mark.integration
@@ -24,8 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # Script lancé dans un interpréteur où seul FreeCAD est importable : ouvre le document et
 # écrit, en JSON, la présence de l'atelier et le volume et la validité de chaque forme non vide.
 WITHOUT_WORKBENCH = """
-import importlib.util, json, sys
+# FreeCAD d'abord : depuis 26.3, l'import de FreeCAD retire de __main__ les modules déjà importés.
 import FreeCAD
+import importlib.util, json, sys
 found = importlib.util.find_spec("freecad.menuiserie") is not None
 doc = FreeCAD.openDocument(sys.argv[1])
 shapes = {
@@ -70,7 +72,7 @@ def test_vue_techdraw_d_une_piece_usinee(cadre_assemble: Cadre) -> None:
     view.Source = [cadre_assemble.machined("M1")]
     doc.recompute()
     assert view.isValid()
-    assert "Invalid" not in view.State
+    assert not objet_casse(view)
 
 
 def test_export_et_import_step(cadre_assemble: Cadre, tmp_path: Path) -> None:

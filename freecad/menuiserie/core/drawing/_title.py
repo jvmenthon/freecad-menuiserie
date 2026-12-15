@@ -58,7 +58,7 @@ _ALIASES: Final[dict[str, tuple[str, ...]]] = {
 
 @dataclass(frozen=True)
 class TitleFields:
-    """Valeurs du cartouche. ``kind`` est le genre du document (« Plan de l'ouvrage »).
+    """Valeurs du cartouche. ``kind`` est le genre du document (« Plan de l'ensemble »).
     ``client`` et ``quote`` (numéro de devis) sont facultatifs : vides, leurs cases sont vidées
     aussi."""
 
@@ -83,7 +83,7 @@ def title_block_texts(keys: Iterable[str], values: TitleFields) -> dict[str, str
     gabarit. Chaque champ remplit la première de ses cases connues que le gabarit possède et
     qu'un champ précédent n'a pas prise ; les autres cases ne sont pas citées. Sans case pour le
     client, un client saisi est écrit après le titre (« Bureau - Mme Dupont ») ; sans case pour
-    le matériau, il suit le genre du document (« Plan de l'ouvrage - Chêne »)."""
+    le matériau, il suit le genre du document (« Plan de l'ensemble - Chêne »)."""
     by_lower = {key.lower(): key for key in keys}
     taken: set[str] = set()
     placed: dict[str, str] = {}  # champ → case

@@ -3,24 +3,26 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 from tests.elements_choisis import element_name
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
+from tests.etat_objets import objet_casse
+from tests.integration.bureau import LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-magnet = pytest.importorskip("freecad.menuiserie.core.magnet")
-guides_module = pytest.importorskip("freecad.menuiserie.features.magnet_guides")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-machined_module = pytest.importorskip("freecad.menuiserie.features.machined_part")
-wood_part_module = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+magnet = importlib.import_module("freecad.menuiserie.core.magnet")
+guides_module = importlib.import_module("freecad.menuiserie.features.magnet_guides")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+machined_module = importlib.import_module("freecad.menuiserie.features.machined_part")
+wood_part_module = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Vec3 = geometry.Vec3
 GuideKind = magnet.GuideKind
@@ -164,12 +166,15 @@ def test_voile_glisse_de_100_mm(bureau: Bureau) -> None:
         "<<Bureau>>.Origin.y + <<Bureau>>.Depth - 41 mm"
     )
     assert bureau.bounds("V")[1] == (541, 559)
-    expected = {**EXPRESSIONS["V"], "Placement.Base.y": bureau.expressions("V")["Placement.Base.y"]}
+    expected = {
+        **bureau.expected["V"],
+        "Placement.Base.y": bureau.expressions("V")["Placement.Base.y"],
+    }
     assert bureau.expressions("V") == expected
     assert bureau.furniture.Width.Value == 1200
     assert bureau.sizes("V")[0] == 1156
     assert {mark: bureau.expressions(mark) for mark in ("P", "JG", "JD")} == {
-        mark: EXPRESSIONS[mark] for mark in ("P", "JG", "JD")
+        mark: bureau.expected[mark] for mark in ("P", "JG", "JD")
     }
     assert stale_or_invalid(bureau.doc) == []
 
@@ -181,7 +186,7 @@ def test_echap_retablit_les_liaisons(bureau: Bureau) -> None:
     drag.move_part(memento, Vec3(0, 0, -100))
     drag.restore(memento)
     bureau.doc.recompute()
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
     assert dict(voile.FurnitureBindings) == recorded
     assert bureau.bounds("V")[1] == (441, 459)
 
@@ -311,7 +316,7 @@ def test_epaisseur_d_un_panneau_avec_les_epaisseurs_personnelles(
     """Les épaisseurs personnelles du matériau (ADR 0028, par matériau depuis le 2026-11-29)
     sont des crans de plus, au-delà de celles du matériau compris ; celles d'un autre matériau
     ne comptent pas ; le massif reste libre."""
-    user_dimensions = pytest.importorskip("freecad.menuiserie.features.user_dimensions")
+    user_dimensions = importlib.import_module("freecad.menuiserie.features.user_dimensions")
     user_dimensions.add_thickness("cp-bouleau", 30.0)
     user_dimensions.add_thickness("mdf", 40.0)
     panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
@@ -423,7 +428,7 @@ def test_epaisseur_tiree_echap_retablit_l_ensemble(bureau: Bureau) -> None:
     drag.restore(memento)
     bureau.doc.recompute()
     assert joue.Thickness.Value == 22
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
     assert bureau.bounds("JG")[0] == (0, 22)
     assert bureau.sizes("V")[0] == 1156
 
@@ -439,7 +444,7 @@ def test_epaisseur_tiree_refusee_par_la_rangee_bloquee(bureau: Bureau) -> None:
     bureau.doc.recompute()
     assert bureau.parts["JG"].Thickness.Value == 22
     assert {mark: bureau.sizes(mark) for mark in LAYOUT} == before
-    assert snapshot(bureau)["JG"] == EXPRESSIONS["JG"]
+    assert snapshot(bureau)["JG"] == bureau.expected["JG"]
 
 
 # --- B6 : Distance gardée ---------------------------------------------------------------------
@@ -507,7 +512,7 @@ def test_poignee_sur_une_piece_dont_l_assemblage_ne_tient_plus(document: Any) ->
     memento = drag.begin_drag(voile)
     drag.move_part(memento, Vec3(60, 0, 0))
     drag.resize_part(memento, "Length", voile.Length.Value - 10, Vec3(0, 0, 0))
-    assert "Invalid" not in machined.State
+    assert not objet_casse(machined)
     drag.end_drag(memento)  # un recalcul du document, sans exception
 
 

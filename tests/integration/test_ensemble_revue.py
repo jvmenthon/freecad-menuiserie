@@ -4,10 +4,12 @@ messages de sortie, Std Parts de l'utilisateur."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import build_parts
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_ensemble_membres import caisson
@@ -16,9 +18,9 @@ from tests.integration.test_ensemble_std_part import geometry
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-entry = pytest.importorskip("freecad.menuiserie.features.furniture_entry")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+entry = importlib.import_module("freecad.menuiserie.features.furniture_entry")
 
 
 # --- 1 : ensemble déjà tourné, puis rangé dans un parent ----------------------------------------
@@ -245,7 +247,7 @@ def test_piece_libre_assemblee_a_un_membre_reste_libre(document: Any) -> None:
     assert api.furniture_of(desk.parts["V"]) is None  # sans être membre
     assert notices == ()
     document.recompute()
-    assert [o.Name for o in document.Objects if "Invalid" in o.State] == []
+    assert [o.Name for o in document.Objects if objet_casse(o)] == []
 
 
 # --- 9 : le libellé du Std Part suit le renommage de l'ensemble ---------------------------------

@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any, Final
+from typing import Final
 
-import FreeCAD as App
-
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie._api.joints import show_joint
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import RepeatParams
@@ -20,27 +19,22 @@ from freecad.menuiserie.features import (
     repeat,
     repeat_copies,
     repeat_joints,
-    repeat_links,
     repeat_stop,
 )
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_bindings import report
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.repeat_dissociate import dissociate_repeat
 from freecad.menuiserie.features.repeat_stop_raw import raw_stops
 from freecad.menuiserie.features.shaped_part import is_shaped_part
+from freecad.menuiserie.features.transactions import in_transaction
 
 __all__ = ["dissociate", "edit_repeat", "make_repeat", "repeat_of"]
 
 _MAKE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter")
 _EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier la répétition")
 _DISSOCIATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dissocier la répétition")
-_MAX_NAMED: Final = 5  # objets nommés au plus dans un avertissement
-_STILL_CITED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie",
-    "« {label} » est dissociée et supprimée, mais d'autres objets la citaient (formule, lien) : "
-    "{others}. Ces liens sont rompus ; corrigez-les ou annulez (Ctrl+Z).",
-)
 _NOT_A_REPEAT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {label} » n'est ni une répétition ni une copie liée à une répétition."
 )
@@ -52,34 +46,20 @@ def _undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
     validée après le recalcul, ou abandonnée si une erreur survient (rien ne reste à moitié
     écrit) ; sinon elle est celle de l'appelant, qui la valide (FreeCAD ne permet pas de savoir
     si une transaction encore vide est ouverte)."""
-    if own:
-        doc.openTransaction(translated(title))
-    try:
+    with in_transaction(doc, translated(title), own=own):
         yield
         doc.recompute()
-    except BaseException:
-        if own:
-            doc.abortTransaction()
-        raise
-    if own:
-        doc.commitTransaction()
 
 
 def _show(created: repeat_copies.Created) -> None:
     """ViewProviders des copies et des assemblages créés, quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-        from freecad.menuiserie.gui.view_providers.shaped_part import ViewProviderShapedPart
-        from freecad.menuiserie.gui.view_providers.wood_part import ViewProviderWoodPart
-
-        for copy in created.copies:
-            if is_furniture(copy):
-                provider: Any = ViewProviderFurniture
-            elif is_shaped_part(copy):
-                provider = ViewProviderShapedPart
-            else:
-                provider = ViewProviderWoodPart
-            provider(copy.ViewObject)
+    for copy in created.copies:
+        if is_furniture(copy):
+            attach(copy, "furniture", "ViewProviderFurniture")
+        elif is_shaped_part(copy):
+            attach(copy, "shaped_part", "ViewProviderShapedPart")
+        else:
+            attach(copy, "wood_part", "ViewProviderWoodPart")
     for joint in created.joints:
         show_joint(joint)
     report(created.notices)
@@ -144,10 +124,7 @@ def make_repeat(
 
 def _show_repeat(obj: DocumentObject) -> None:
     """ViewProvider de la répétition (icône, double-clic), quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.repeat import ensure_view_provider
-
-        ensure_view_provider(obj)
+    attach(obj, "repeat", "ViewProviderRepeat")
 
 
 def _checked_repeat(obj: DocumentObject) -> DocumentObject:
@@ -196,26 +173,8 @@ def dissociate(obj: DocumentObject, *, transaction: bool = True) -> None:
     found = repeat.repeat_of(obj)
     if found is None:
         raise TypeError(translated(_NOT_A_REPEAT, {"label": quoted_value(obj.Label)}))
-    doc = found.Document
-    with _undoable(doc, _DISSOCIATE_TRANSACTION, own=transaction):
-        doc.recompute()  # les valeurs gardées sont celles des sources à jour
-        repeat_links.unlink_repeat(found)
-        _warn_still_cited(found)
-        doc.removeObject(found.Name)  # plus aucune copie liée : rien n'est supprimé avec elle
-
-
-def _warn_still_cited(rep: DocumentObject) -> None:
-    """Avertit si d'autres objets que le conteneur de ``rep`` la citent encore (formule d'un
-    tableur, lien d'un autre atelier) : sa suppression romprait leurs liens sans le dire. Ces
-    objets ne sont jamais modifiés."""
-    others = [obj for obj in rep.InList if rep not in (getattr(obj, "Group", None) or ())]
-    if not others:
-        return
-    labels = list(dict.fromkeys(f"« {quoted_value(obj.Label)} »" for obj in others))
-    shown = labels[:_MAX_NAMED] + (["…"] if len(labels) > _MAX_NAMED else [])
-    report(
-        [translated(_STILL_CITED, {"label": quoted_value(rep.Label), "others": ", ".join(shown)})]
-    )
+    with _undoable(found.Document, _DISSOCIATE_TRANSACTION, own=transaction):
+        dissociate_repeat(found)
 
 
 def repeat_of(obj: DocumentObject) -> DocumentObject | None:

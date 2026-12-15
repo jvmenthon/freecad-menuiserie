@@ -120,7 +120,8 @@ def is_membership(obj: DocumentObject, other: DocumentObject) -> bool:
 
 def closure(start: DocumentObject, through_joints: bool = True) -> dict[str, DocumentObject]:
     """Objets de l'atelier liés à ``start`` (dans les deux sens, de proche en proche), par nom :
-    ce que FreeCAD range avec lui, une fois les liaisons à son ensemble défaites. Sans
+    ce qui est rangé avec lui (FreeCAD pour les liens locaux, l'atelier pour la source d'une pièce
+    en bois, ADR 0076), une fois les liaisons à son ensemble défaites. Sans
     ``through_joints``, les assemblages ne sont pas suivis : leurs liens sont globaux (ADR 0054),
     FreeCAD ne range pas l'autre pièce avec celle-ci."""
     found: dict[str, DocumentObject] = {}

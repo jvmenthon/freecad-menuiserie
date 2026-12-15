@@ -4,11 +4,13 @@ N10, N14 ; ADR 0007, ADR 0008)."""
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import LAYOUT, Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_assemblages_compatibilite import (
@@ -22,7 +24,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 TURNED = App.Placement(App.Vector(150, -80, 25), App.Rotation(App.Vector(0, 0, 1), 30))
 
@@ -118,7 +120,7 @@ def test_vue_techdraw_du_std_part(meuble: tuple[Any, Bureau]) -> None:
     bureau.furniture.Depth = 800
     doc.recompute()
     assert view.isValid()
-    assert "Invalid" not in view.State
+    assert not objet_casse(view)
 
 
 def leaves(container: Any) -> list[Any]:

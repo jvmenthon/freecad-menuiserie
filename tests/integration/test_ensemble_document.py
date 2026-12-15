@@ -3,19 +3,21 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
 import pytest
 
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_desk, build_parts
+from tests.etat_objets import objet_invalide
+from tests.integration.bureau import LAYOUT, Bureau, build_desk, build_parts
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import DOVETAIL, HALF_LAP, MITER, blanks
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 EDGES = ("Left", "Right", "Front", "Back", "Bottom", "Top")
 DEFAULT_FIXED = {  # tableau de référence (§ 3)
@@ -50,8 +52,8 @@ def test_creation_du_bureau(document: Any) -> None:
         assert part.Furniture == furniture
         assert part.PositionMode == "Stay"
         assert fixed(part) == DEFAULT_FIXED[mark], mark
-        assert bureau.expressions(mark) == EXPRESSIONS[mark], mark
-        assert dict(part.FurnitureBindings) == EXPRESSIONS[mark], mark
+        assert bureau.expressions(mark) == bureau.expected[mark], mark
+        assert dict(part.FurnitureBindings) == bureau.expected[mark], mark
     assert volumes(bureau) == reference
     assert stale_or_invalid(document) == []
     assert notices == ()
@@ -174,7 +176,7 @@ def test_option_changee_dans_l_editeur(bureau: Bureau) -> None:
     doc.openTransaction("Modifier FixedBack")
     joue.FixedBack = False
     doc.commitTransaction()
-    without_width = {k: v for k, v in EXPRESSIONS["JG"].items() if k != "Width"}
+    without_width = {k: v for k, v in bureau.expected["JG"].items() if k != "Width"}
     assert bureau.expressions("JG") == without_width
     assert dict(joue.FurnitureBindings) == without_width
     assert bureau.expressions("JD") == before
@@ -182,12 +184,12 @@ def test_option_changee_dans_l_editeur(bureau: Bureau) -> None:
     assert bureau.sizes("JG")[1] == 560
     doc.undo()
     assert joue.FixedBack is True
-    assert bureau.expressions("JG") == EXPRESSIONS["JG"]
-    assert dict(joue.FurnitureBindings) == EXPRESSIONS["JG"]
+    assert bureau.expressions("JG") == bureau.expected["JG"]
+    assert dict(joue.FurnitureBindings) == bureau.expected["JG"]
     doc.redo()
     assert bureau.expressions("JG") == without_width
     joue.FixedBack = True
-    assert bureau.expressions("JG") == EXPRESSIONS["JG"]
+    assert bureau.expressions("JG") == bureau.expected["JG"]
 
 
 def test_mode_proportion_dans_l_editeur(bureau: Bureau) -> None:
@@ -310,7 +312,7 @@ def test_cote_qui_casse_une_piece_appliquee(bureau: Bureau, vue_rapport: Any) ->
     assert stale_or_invalid(doc) != []
     for mark in ("JG", "JD"):
         shown = bureau.shown(mark)
-        assert not shown.isValid() or shown.Shape.Volume == pytest.approx(720 * 560 * 22, rel=0.1)
+        assert objet_invalide(shown) or shown.Shape.Volume == pytest.approx(720 * 560 * 22, rel=0.1)
     doc.undo()
     doc.recompute()
     assert bureau.furniture.Depth.Value == 600

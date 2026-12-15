@@ -9,6 +9,7 @@ mixte et refus, annulation en un bloc, enregistrer et rouvrir.
 
 from __future__ import annotations
 
+import importlib
 import re
 from collections.abc import Callable
 from typing import Any
@@ -22,9 +23,9 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
 
 Reopen = Callable[[Any], Any]
 Y_AXIS = App.Vector(0, 1, 0)
@@ -623,8 +624,9 @@ def test_supprimer_la_source_ou_la_repetition(undoable: Any) -> None:
     other = caisson(undoable, origin=Vec3(0, 2000, 0))
     rep2 = api.make_repeat([other], row(count=1))
     (copy2,) = copies(rep2, other)
+    rep2_name = rep2.Name
     undoable.removeObject(other.Name)
-    assert rep2.Source == [] and not repeat.is_copy(copy2)
+    assert undoable.getObject(rep2_name) is None and not repeat.is_copy(copy2)
     assert engine(copy2) == {}
     undoable.recompute()
     assert stale_or_invalid(undoable) == []

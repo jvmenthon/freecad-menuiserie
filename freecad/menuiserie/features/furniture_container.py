@@ -34,6 +34,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.shaped_sources import source_holder
 
 __all__ = [
     "STD_PART",
@@ -98,8 +99,8 @@ def carried_furniture(obj: object) -> DocumentObject | None:
 
 def own_std_part(furniture: DocumentObject) -> DocumentObject | None:
     """Std Part **propre** à l'ensemble : celui qui ne contient que l'ensemble, ses membres (pièces,
-    pièces usinées, assemblages, Distances), les Std Parts de ses sous-ensembles et les objets que
-    FreeCAD y range avec ses pièces (source d'une pièce en bois). ``None`` sans Std Part (ancien
+    pièces usinées, assemblages, Distances), les Std Parts de ses sous-ensembles et la source d'une
+    pièce en bois, que l'atelier range avec elle (ADR 0076). ``None`` sans Std Part (ancien
     document) ou si le Std Part contient autre chose (objet de l'utilisateur, autre ensemble, Std
     Part de l'utilisateur) : le tourner ou le déplacer entraînerait ces objets."""
     part = std_part_of(furniture)
@@ -110,10 +111,16 @@ def own_std_part(furniture: DocumentObject) -> DocumentObject | None:
     for obj in others:
         if obj in ours:
             continue
-        linked = any(obj in item.OutList for item in ours)  # source tirée dans le Std Part
+        linked = any(obj in item.OutList or _holds_source(obj, item) for item in ours)
         if not (_sub_std_part(obj, furniture) or (linked and not is_std_part(obj))):
             return None
     return part
+
+
+def _holds_source(obj: DocumentObject, item: DocumentObject) -> bool:
+    """Vrai si ``obj`` range la source de la pièce en bois ``item`` (corps de son esquisse)."""
+    source = getattr(item, "Source", None)
+    return source is not None and source_holder(source) == obj
 
 
 def placement_container(obj: DocumentObject) -> DocumentObject | None:
@@ -155,9 +162,20 @@ def outer_container(container: DocumentObject | None) -> DocumentObject | None:
 
 
 def guide_container(part: DocumentObject) -> DocumentObject | None:
-    """Conteneur dont les objets guident l'aimant de la pièce ``part`` : les Std Parts d'ensemble
-    sont transparents, la pièce voit aussi ce qui entoure son ensemble (E6)."""
-    return outer_container(part.getParentGeoFeatureGroup())
+    """Conteneur dont les objets guident l'aimant de la pièce ``part`` : les Std Parts **propres**
+    d'ensemble (:func:`own_std_part`) sont transparents, la pièce voit aussi ce qui entoure son
+    ensemble (E6). Un ``App::Part`` de l'utilisateur qui range un ensemble avec d'autres objets
+    reste un conteneur opaque : ses objets ne sont pas ceux de l'ensemble (mineur e11)."""
+    container = part.getParentGeoFeatureGroup()
+    while _is_own_container(container):
+        container = container.getParentGeoFeatureGroup()
+    return container
+
+
+def _is_own_container(container: DocumentObject | None) -> bool:
+    """Vrai si ``container`` est le Std Part propre de l'ensemble qu'il porte."""
+    furniture = carried_furniture(container)
+    return furniture is not None and own_std_part(furniture) == container
 
 
 # --- Liaisons portées par le Std Part d'un sous-ensemble --------------------------------------

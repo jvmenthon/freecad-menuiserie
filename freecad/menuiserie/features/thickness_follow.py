@@ -14,7 +14,7 @@ lui-même. Aucun import de ``FreeCADGui``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import FreeCAD as App
@@ -25,7 +25,7 @@ from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.core.thickness_follow import follow_shift, touches_raised_face
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import placed_blank
 from freecad.menuiserie.features.joints.frames import direction_in_frame_of
 from freecad.menuiserie.features.solids import rigid_transform
@@ -84,7 +84,7 @@ def _partners(
 def _blocker(
     group: Sequence[DocumentObject],
     fixed: Sequence[DocumentObject],
-    free: DocumentObject | None,
+    free: Collection[DocumentObject],
 ) -> str | None:
     """Raison pour laquelle ``group`` ne peut pas bouger, ``None`` s'il le peut. ``fixed`` :
     pièces assemblées à la pièce modifiée ailleurs que sur sa face haute ; ``free`` : voir
@@ -143,11 +143,11 @@ def follow_plan(
     thickness: float,
     *,
     lowered: bool = False,
-    free: DocumentObject | None = None,
+    free: Collection[DocumentObject] = (),
 ) -> FollowPlan | None:
     """Pièces posées sur la face haute de ``part`` (face basse si ``lowered``), prise à
     l'épaisseur ``thickness`` et à son placement actuel ; ``None`` sans assemblage. ``free`` :
-    ensemble dont les membres peuvent suivre (liaisons mises de côté)."""
+    ensembles dont les membres peuvent suivre (liaisons mises de côté)."""
     if not has_joints(part):
         return None
     size = dimensions_of(part)
@@ -174,7 +174,7 @@ def follow_thickness(
     new: float,
     *,
     lowered: bool = False,
-    free: DocumentObject | None = None,
+    free: Collection[DocumentObject] = (),
 ) -> list[str]:
     """Les pièces posées sur la face haute de ``part`` (épaisseur ``old`` avant, ``new`` après)
     suivent la face ; renvoie les messages (vue rapport) : pièces qui ont suivi, pièces laissées
@@ -187,9 +187,3 @@ def follow_thickness(
         return []
     plan.apply(new - old)
     return plan.messages(part)
-
-
-def report_following(part: DocumentObject, old: float, new: float) -> None:
-    """:func:`follow_thickness`, messages dans la vue rapport."""
-    for message in follow_thickness(part, old, new):
-        report_warning(message)

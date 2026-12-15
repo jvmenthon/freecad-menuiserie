@@ -17,7 +17,6 @@ from freecad.menuiserie.core.align import (
     Layout,
     align,
     crosses_faces,
-    face_center,
 )
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.snap import FaceTarget, Frame
@@ -83,6 +82,12 @@ def _signed_distance(plane: FaceTarget, point: Vec3) -> float:
 
 def _fixed_and_small() -> tuple[FaceTarget, FaceTarget]:
     return _top(Vec3(0, 0, 10), (100, 40)), _top(Vec3(300, 70, 50), (20, 20))
+
+
+def face_center(face: FaceTarget) -> Vec3:
+    """Centre du rectangle englobant de ``face`` (repère au coin, axes vers l'intérieur)."""
+    frame = face.frame
+    return frame.origin + frame.x.scaled(face.extent[0] / 2) + frame.y.scaled(face.extent[1] / 2)
 
 
 def _anchors(*pairs: tuple[Vec3, Anchor]) -> Layout:

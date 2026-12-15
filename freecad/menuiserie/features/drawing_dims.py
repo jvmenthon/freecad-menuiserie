@@ -78,7 +78,7 @@ def dimension_row_mm() -> float:
 
 
 def overall_band_mm(chains: bool = True) -> float:
-    """Place des cotes au-dessus et à gauche de la face du plan de l'ouvrage : traits de coupe,
+    """Place des cotes au-dessus et à gauche de la face du plan de l'ensemble : traits de coupe,
     cotes de détail (si ``chains``), cotes hors tout."""
     return section_clearance_mm() + (2 if chains else 1) * dimension_row_mm()
 

@@ -41,6 +41,7 @@ from freecad.menuiserie.core.rotation import (
     ring_angle,
     snapped_turn,
 )
+from freecad.menuiserie.core.throttle import Throttle
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.i18n import report_warning, translate_text, translated
 from freecad.menuiserie.features.interface_settings import handle_step, rotation_step
@@ -51,7 +52,6 @@ from freecad.menuiserie.gui.drag.drawing import (
     HOVER_COLOR,
     REFUSAL_COLOR,
     Label,
-    Throttle,
     is_locked_key,
     parse_key,
 )
@@ -223,11 +223,11 @@ class Gesture(State):
     def escape(self, session: DragSession) -> bool:
         """Échap : la pièce revient où elle était au début du geste (le panneau, s'il est ouvert,
         reste) ; le relâchement du bouton est consommé."""
-        self.target.restore(self.memento)
-        if self.own:
-            self.target.document.abortTransaction()
         session.swallow_release = True
-        session.leave()
+        try:
+            self.target.restore(self.memento)
+        finally:  # pièce disparue pendant le geste : la transaction est tout de même abandonnée
+            self._close(session, commit=False)
         return True
 
     def _finish(self, session: DragSession) -> None:
@@ -255,12 +255,14 @@ class Gesture(State):
     def _close(self, session: DragSession, *, commit: bool) -> None:
         """Fin du geste : transaction validée (``commit``) ou abandonnée."""
         document = self.target.document
-        if self.own:
-            if commit:
-                document.commitTransaction()
-            else:
-                document.abortTransaction()
-        session.leave()
+        try:
+            if self.own:
+                if commit:
+                    document.commitTransaction()
+                else:
+                    document.abortTransaction()
+        finally:
+            session.leave()
 
     def _follow(self, session: DragSession) -> None:
         """Pièce placée d'après le curseur."""

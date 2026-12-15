@@ -35,7 +35,7 @@ from freecad.menuiserie.features.joints.base import placed_blank
 from freecad.menuiserie.features.joints.feasible import feasible_joint
 from freecad.menuiserie.features.machined_part import blank_of, is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
-from freecad.menuiserie.gui import joint_choice, near_gap, slide_room
+from freecad.menuiserie.gui import joint_choice, near_gap, slide_room, task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.task_panels.base import aborted_on_error
@@ -71,7 +71,7 @@ class JointCommand(TransactionCommand):
         sélectionnées."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_parts() is not None
         )
 
@@ -90,7 +90,7 @@ class JointCommand(TransactionCommand):
         doc = App.ActiveDocument
         doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 if closing != near_gap.KEEP:
                     for message in api.close_gap(host, guest, closing, joint_choice.choose):
                         App.Console.PrintWarning(f"{message}\n")
@@ -255,9 +255,10 @@ class DrawerSlideCommand(JointCommand):
         if parts is None:
             return
         host, guest = ordered_roles(*parts)
-        App.ActiveDocument.openTransaction(translated(self.TRANSACTION))
+        doc = App.ActiveDocument
+        doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 joint = api.make_drawer_slide(host, guest, check=feasible_joint)
                 missing = api.slide_shortfall(joint)
                 side = slide_room.choose(missing) if missing else None
@@ -279,7 +280,7 @@ class SinglePartCommand(JointCommand):
         """Active si aucun panneau n'est ouvert et qu'une seule pièce est sélectionnée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_part() is not None
         )
 
@@ -289,9 +290,10 @@ class SinglePartCommand(JointCommand):
         part = selected_part()
         if part is None:
             return
-        App.ActiveDocument.openTransaction(translated(self.TRANSACTION))
+        doc = App.ActiveDocument
+        doc.openTransaction(translated(self.TRANSACTION))
         try:
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 joint = type(self).FACTORY(part, check=feasible_joint, **self.options(part))
         except (TypeError, ValueError) as error:
             report_refusal(str(error))

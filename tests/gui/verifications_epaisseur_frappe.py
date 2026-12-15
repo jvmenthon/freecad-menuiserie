@@ -24,6 +24,7 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie import api
 from freecad.menuiserie.features.machined_part import machined_part_of
 from freecad.menuiserie.gui.task_panels.unlock_widgets import OkGate
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import cadre
 from tests.gui.verifications_epaisseur_cote import encadre
 from tests.gui.verifications_panneau import (
@@ -55,7 +56,7 @@ def taper(champ: Any, texte: str) -> None:
 
 
 def invalides(doc: Any) -> list[str]:
-    return [o.Label for o in doc.Objects if "Invalid" in o.State]
+    return [o.Label for o in doc.Objects if objet_casse(o)]
 
 
 def verifier_frappe_passe_par_deux() -> list[str]:
@@ -195,14 +196,14 @@ def verifier_saisies_successives_laisser() -> list[str]:
             return ["panneau de la pièce non ouvert"]
         w = encadre(form)
         problemes: list[str] = []
-        for texte, valeur in (("30", 30.0), ("24", 24.0)):
+        for texte, attendue in (("30", 30.0), ("24", 24.0)):
             taper(form.thicknessEdit, texte)
             problemes += [
                 *ecarts(f"{texte} : encadré affiché", w["thicknessConflict"].isHidden(), False),
                 *ecarts(
                     f"{texte} : laisser coché", widget(form, "conflict_as_typed").isChecked(), True
                 ),
-                *ecarts(f"{texte} : I suit", invitee.Placement.Base.z, valeur),
+                *ecarts(f"{texte} : I suit", invitee.Placement.Base.z, attendue),
                 *ecarts(f"{texte} : objets en erreur", invalides(doc), []),
             ]
         taper(form.thicknessEdit, "18")

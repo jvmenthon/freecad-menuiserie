@@ -6,12 +6,14 @@ des assemblages, valeurs limites (tourillons sur 40 à 51 mm, pièces de 12 mm).
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import STILE_VOLUME, Cadre, stale_or_invalid
 from tests.integration.test_assemblages_persistance import snapshot
 from tests.integration.types_assemblages import FRAME, RABBET, TONGUE_GROOVE, blanks, wood
@@ -19,8 +21,8 @@ from tests.integration.types_assemblages import FRAME, RABBET, TONGUE_GROOVE, bl
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-joints_base = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+joints_base = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 Reopen = Callable[[Any], Any]
 HOLE = math.pi * 5**2 * 21  # perçage Ø 10, profondeur 20 + 1 de jeu (cadre, tourillons auto)
@@ -301,8 +303,8 @@ def test_pieces_de_12_mm(document: Any, factory: str) -> None:
     host.Thickness = guest.Thickness = 11.99
     document.recompute()
     if factory == "make_dowels":
-        assert "trop minces" in joint.getStatusString()
-        assert "Invalid" in joint.State
+        assert "trop minces" in raison_casse(joint)
+        assert objet_casse(joint)
     else:
         assert stale_or_invalid(document) == []
 
@@ -320,7 +322,7 @@ def joints_consistent(doc: Any) -> list[str]:
             for joint in obj.Joints:
                 if obj.Base not in (joint.HostPart, joint.GuestPart):
                     problems.append(f"{obj.Label} liste {joint.Label} sans en être une pièce")
-        elif hasattr(obj, "HostPart") and "Invalid" not in obj.State:
+        elif hasattr(obj, "HostPart") and not objet_casse(obj):
             for blank in (obj.HostPart, obj.GuestPart):
                 machined = api.machined_part_of(blank)
                 if machined is None or obj not in machined.Joints:
@@ -335,8 +337,8 @@ def test_changer_la_piece_hote_d_un_assemblage(cadre: Cadre) -> None:
     assert joint.getEditorMode("GuestPart") == ["ReadOnly"]
     joint.HostPart = cadre.parts["M2"]  # T1 touche aussi M2 par son autre bout
     cadre.doc.recompute()
-    assert "Invalid" in joint.State
-    assert PARTS_MISMATCH in joint.getStatusString()
+    assert objet_casse(joint)
+    assert PARTS_MISMATCH in raison_casse(joint)
     machined = cadre.machined("M1")
     with pytest.raises(ValueError, match=PARTS_MISMATCH):
         machined.Proxy.execute(machined)

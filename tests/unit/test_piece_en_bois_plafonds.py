@@ -153,3 +153,43 @@ def test_sondes_bornees(material: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     box = Body(100.0)
     worst(material, monkeypatch, box, Body(100.0), cuts=material.MAX_PROBES + 40)
     assert box.calls == material.MAX_PROBES
+
+
+# --- Avertissement non répété à chaque recalcul (mineur p7) -----------------------------------
+
+
+def announced(module: Any, monkeypatch: pytest.MonkeyPatch, ratios: list[float]) -> list[str]:
+    """Avertissements écrits par des recalculs successifs (matière manquante : ``ratios``)."""
+    written: list[str] = []
+    values = iter(ratios)
+    plan = types.SimpleNamespace(host_cuts=[], host_additions=[], guest_cuts=[], guest_additions=[])
+    part = types.SimpleNamespace(Name="Forme", Label="Forme")
+    joint = types.SimpleNamespace(
+        Name="Joint",
+        Label="Joint",
+        Document=types.SimpleNamespace(Name="Doc"),
+        HostPart=part,
+        GuestPart=types.SimpleNamespace(),
+    )
+    monkeypatch.setattr(module, "is_shaped_part", lambda obj: obj is part)
+    monkeypatch.setattr(module, "worst_missing_ratio", lambda *_args: next(values))
+    monkeypatch.setattr(module, "report_warning", written.append)
+    module.reset_material_warnings()
+    for _ in ratios:
+        module.check_joint_material(joint, plan)
+    return written
+
+
+def test_meme_manque_annonce_une_seule_fois(material: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert len(announced(material, monkeypatch, [0.4, 0.4, 0.4])) == 1
+
+
+def test_manque_qui_change_ou_revient_est_annonce_de_nouveau(
+    material: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = announced(material, monkeypatch, [0.4, 0.6, 0.0, 0.6])
+    assert len(found) == 3 and "40 %" in found[0] and "60 %" in found[1]
+
+
+def test_aucun_manque_n_avertit_pas(material: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert announced(material, monkeypatch, [0.0, 0.0]) == []

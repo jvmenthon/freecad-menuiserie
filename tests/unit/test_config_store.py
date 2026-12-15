@@ -138,3 +138,19 @@ def test_valeur_enregistree_hors_bornes_ou_non_finie_donne_le_defaut() -> None:
     for raw in (20.001, math.nan, math.inf, -0.5):
         store.write("Jeu", Kind.FLOAT, raw)
         assert settings.value("Jeu") == 2.0
+
+
+def test_ecriture_hors_de_portee_de_freecad_est_un_refus_type() -> None:
+    """Un ``OverflowError`` du stockage devient un ``SettingError`` (audit du 2026-12-06, m9)."""
+
+    class Overflowing:
+        def SetInt(self, key: str, value: int) -> None:
+            raise OverflowError(key)
+
+    store = FreeCADStore(lambda _path: Overflowing(), "p")
+    with pytest.raises(SettingError) as refus:
+        store.write("Nombre", Kind.INT, 2**40)
+    assert refus.value.reason is Reason.ABOVE_MAXIMUM
+    with pytest.raises(SettingError) as refus:
+        store.write("Nombre", Kind.INT, -(2**40))
+    assert refus.value.reason is Reason.BELOW_MINIMUM

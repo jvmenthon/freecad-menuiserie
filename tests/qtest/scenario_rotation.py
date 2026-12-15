@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 import FreeCAD as App
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.qtest.aides import (
     Etapes,
     ReponseAuxBoites,
@@ -180,7 +181,7 @@ class PieceAssemblee(ScenarioDeRotation):
         self.verifier_les_angles(avant)
         self.assertEqual(etendues(self.traverse), debout)
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
 
     def test_2_supprimer_l_assemblage(self) -> None:
         with ReponseAuxBoites(SUPPRIMER_L_ASSEMBLAGE) as boites:
@@ -197,7 +198,7 @@ class PieceAssemblee(ScenarioDeRotation):
         lancer("Std_Undo")
         self.doc.recompute()
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
         controler_le_document(self, self.doc)
         retablir_tout(self.doc)
         self.assertEqual(assemblages(self.doc), [])

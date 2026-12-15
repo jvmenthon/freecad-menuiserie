@@ -104,9 +104,13 @@ def in_controlled_transaction() -> bool:
     l'affichage temporaire avant de la solder."""
     import FreeCAD as App
 
+    from freecad.menuiserie.gui import task_control
     from freecad.menuiserie.gui.task_panels import active
 
-    return App.getActiveTransaction() is not None and active.current() is not None
+    return (
+        App.getActiveTransaction() is not None
+        and active.current(task_control.panel_key()) is not None
+    )
 
 
 def in_foreign_transaction() -> bool:

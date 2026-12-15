@@ -32,6 +32,7 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._bridge import Bridge, bridged
+from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._outline import (
     Piece,
     clipped_to_outline,
@@ -85,7 +86,7 @@ class RabbetValues:
         return box.size(_run_axis(box))
 
 
-class RabbetStrategy:
+class RabbetStrategy(ContactLinks):
     """Enlèvement = boîte commune aux deux pièces, prolongée d'un bout à l'autre de l'hôte, dans
     le sens où la pièce logée l'occupe, si la feuillure est filante (ADR 0027)."""
 

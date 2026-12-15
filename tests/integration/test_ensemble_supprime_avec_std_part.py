@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -14,9 +15,9 @@ from tests.integration.test_ensemble_std_part import geometry
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-watch = pytest.importorskip("freecad.menuiserie.features.std_part_watch")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+watch = importlib.import_module("freecad.menuiserie.features.std_part_watch")
 
 
 class Observer:

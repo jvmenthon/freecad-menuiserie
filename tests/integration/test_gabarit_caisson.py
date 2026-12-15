@@ -7,6 +7,7 @@ d'annulation, refus avant création, redimensionnements successifs, réouverture
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +20,7 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 EDGES = ("Left", "Right", "Front", "Back", "Bottom", "Top")
 KEYS = {  # libellé → clé du gabarit

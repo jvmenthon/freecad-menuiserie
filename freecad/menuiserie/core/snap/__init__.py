@@ -10,19 +10,13 @@ import de FreeCAD ni de Qt.
 from __future__ import annotations
 
 from freecad.menuiserie.core.snap._frames import tangent_frame, turned_in_place
-from freecad.menuiserie.core.snap._limit import DimensionsFree, limit_dimensions
+from freecad.menuiserie.core.snap._limit import Axis, DimensionsHits, limit_dimensions
 from freecad.menuiserie.core.snap._model import (
-    EdgeTarget,
-    FaceTarget,
-    Frame,
     FreeTest,
     Orientation,
     SnapNotice,
     SnapNoticeKind,
     SnapResult,
-    Target,
-    Turn,
-    VertexTarget,
 )
 from freecad.menuiserie.core.snap._orientation import (
     all_orientations,
@@ -34,13 +28,23 @@ from freecad.menuiserie.core.snap._perpendicular import (
     along_edge,
     face_section,
     footprint,
+    owner_aligned_frame,
     perpendicular_orientation,
 )
 from freecad.menuiserie.core.snap._solve import MAX_TARGETS, snap
+from freecad.menuiserie.core.targets import (
+    EdgeTarget,
+    FaceTarget,
+    Frame,
+    Target,
+    Turn,
+    VertexTarget,
+)
 
 __all__ = [
     "MAX_TARGETS",
-    "DimensionsFree",
+    "Axis",
+    "DimensionsHits",
     "EdgeTarget",
     "FaceTarget",
     "Frame",
@@ -58,6 +62,7 @@ __all__ = [
     "footprint",
     "initial_orientation",
     "limit_dimensions",
+    "owner_aligned_frame",
     "perpendicular_orientation",
     "snap",
     "source_orientation",

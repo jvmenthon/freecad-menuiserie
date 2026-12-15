@@ -25,7 +25,6 @@ from freecad.menuiserie.core.furniture._messages import (
     DRAWN_SIZE,
     GAP_SPLIT,
     INVALID_BOX,
-    NOT_SQUARE,
     OUTSIDE_BOX,
     THICKNESS_KEPT,
     USER_FORMULA,
@@ -281,7 +280,6 @@ class NoticeKind(str, Enum):
     """Nature d'un avertissement."""
 
     USER_FORMULA = "UserFormula"
-    NOT_SQUARE = "NotSquare"
     THICKNESS_KEPT = "ThicknessKept"
     OUTSIDE_BOX = "OutsideBox"
     GAP_SPLIT = "GapSplit"
@@ -296,7 +294,6 @@ class NoticeKind(str, Enum):
 _NOTICE_TEMPLATES: Final[Mapping[NoticeKind, str]] = MappingProxyType(
     {
         NoticeKind.USER_FORMULA: USER_FORMULA,
-        NoticeKind.NOT_SQUARE: NOT_SQUARE,
         NoticeKind.THICKNESS_KEPT: THICKNESS_KEPT,
         NoticeKind.OUTSIDE_BOX: OUTSIDE_BOX,
         NoticeKind.GAP_SPLIT: GAP_SPLIT,

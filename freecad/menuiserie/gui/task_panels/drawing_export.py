@@ -2,7 +2,7 @@
 """Panneau « Exporter en PDF » (issue #153, retour de jv du 24/11, maquette B choisie).
 
 Même arbre à cocher que « Plans de pièce » (ensembles, pièces, copies par lien), précédé des
-plans de l'ouvrage (existants, ou à créer) et des autres pages. Une seconde colonne dit pour
+plans de l'ensemble (existants, ou à créer) et des autres pages. Une seconde colonne dit pour
 chaque pièce si son plan existe ou s'il sera créé. Ce qui était sélectionné avant le clic est
 déjà coché. « OK » crée les plans qui manquent puis écrit toutes les pages cochées dans un seul
 PDF, ouvert ensuite si la case « Ouvrir le PDF » (précochée) le demande ; « Annuler » ne laisse
@@ -17,7 +17,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -40,7 +39,7 @@ from freecad.menuiserie.features.drawing_export import (
 from freecad.menuiserie.features.drawing_parts import blanks_of
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated
-from freecad.menuiserie.gui import existing_file
+from freecad.menuiserie.gui import existing_file, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.commands.cutlist import show_status
 from freecad.menuiserie.gui.drawing_hlr import HlrWait
@@ -56,7 +55,7 @@ from freecad.menuiserie.gui.task_panels.part_drawings import (
 __all__ = ["FORM_NAME", "ExportPdfTaskPanel", "open_url"]
 
 FORM_NAME: Final = "MenuiserieExportPdfPanel"
-KIND_ROLE: Final = QtCore.Qt.UserRole + 1  # genre du plan de l'ouvrage à créer
+KIND_ROLE: Final = QtCore.Qt.UserRole + 1  # genre du plan de l'ensemble à créer
 _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter en PDF")
 _HINT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -135,7 +134,7 @@ class ExportPdfTaskPanel(PartDrawingsTaskPanel):
         layout.addWidget(self.open_pdf)
 
     def _fill(self) -> None:
-        """Plans de l'ouvrage (à créer s'il n'y en a pas), autres pages, puis l'arbre des
+        """Plans de l'ensemble (à créer s'il n'y en a pas), autres pages, puis l'arbre des
         ensembles avec l'état du plan de chaque pièce ; la sélection d'avant est cochée."""
         for kind, title in ((PlanKind.OVERALL, OVERALL_TITLE), (PlanKind.EXPLODED, EXPLODED_TITLE)):
             if kind not in self.plans.kinds:
@@ -238,7 +237,7 @@ class ExportPdfTaskPanel(PartDrawingsTaskPanel):
             report_refusal(str(error))
             return False
         self.detach()
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         values = {"path": escaped_text(str(self.written))}
         show_status(counted(len(found), _DONE_ONE, _DONE, values))
         if wants_open:

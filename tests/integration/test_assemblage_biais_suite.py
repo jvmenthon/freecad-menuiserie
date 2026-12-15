@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -16,16 +17,23 @@ from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.test_assemblage_biais import placement_of
 from tests.integration.types_assemblages import wood
 from tests.unit.aides_assemblages import block, placed, rotation_z
-from tests.unit.aides_biais import product, rotation_x, rotation_y
+from tests.unit.aides_biais import (
+    product,
+    rotation_x,
+    rotation_y,
+    stile_block,
+    tilted_rail,
+)
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 
 def volume_of(solid: object) -> float:
@@ -53,7 +61,7 @@ def check(
     document.recompute()
     joint = make(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     plan = strategy_for(kind).plan(host_block, guest_block, params)
     # Les enlèvements débordent de la matière (surépaisseur de coupe, queues ou plan qui sortent de
     # l'hôte) : le volume réel est compris entre « tout enlevé » et « rien enlevé », et au moins
@@ -112,32 +120,37 @@ def test_queue_d_aronde_en_biais(document: Any, degrees: float) -> None:
 
 
 def test_tourillons_en_biais_pieces_valides(document: Any) -> None:
-    from tests.unit.aides_biais import stile_block, tilted_rail
-
     host_block, guest_block = stile_block(), tilted_rail(10.0)
     host = wood(document, "H", (600, 60, 22), (0, 0, 0))
     guest = wood(document, "I", (280, 60, 22), placement_of(guest_block))
     document.recompute()
     joint = api.make_dowels(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert api.machined_part_of(host).Shape.isValid()
     assert api.machined_part_of(guest).Shape.isValid()
     assert host_block and stale_or_invalid(document) == []
 
 
 def test_feuillure_en_biais_qui_coupe_l_hote_en_deux_est_refusee(document: Any) -> None:
-    host_block = placed((300.0, 40.0, 20.0), rotation_z(0.0), (0.0, 0.0, 0.0))
-    guest_block = placed((300.0, 40.0, 20.0), rotation_z(45.0), (100.0, -100.0, 0.0))
+    # Mêmes pièces que ``test_la_feuillure_en_biais_refuse_une_piece_qui_coupe_l_hote_en_deux``
+    # (``core``) : le plan est refusé avec ``NO_MATERIAL_LEFT``.
+    host_block = stile_block()
+    guest_block = placed((300.0, 20.0, 22.0), rotation_z(30.0), (230.0, -50.0, 0.0))
     host = wood(document, "H", size_of(host_block), placement_of(host_block))
     guest = wood(document, "I", size_of(guest_block), placement_of(guest_block))
     document.recompute()
-    try:
-        joint = api.make_rabbet(host, guest)
-        document.recompute()
-    except ValueError:
-        return  # refus à la création
-    # Sinon l'assemblage est en erreur au recalcul : jamais une forme en deux morceaux.
+    # Pas de ``ValueError`` : l'assemblage est créé puis défait au recalcul (ADR 0077, R2 de
+    # la spécification), jamais une forme en deux morceaux.
+    joint = api.make_rabbet(host, guest)
+    document.recompute()
+    assert objet_casse(joint)
+    assert "part en part" in raison_casse(joint)
     machined = api.machined_part_of(host)
-    assert not machined.isValid() or not joint.isValid()
-    assert len(machined.Shape.Solids) <= 1
+    assert not objet_invalide(machined)
+    # Pas de forme précédente à garder (assemblage défait dès sa création) : la pièce usinée garde
+    # la forme brute de l'hôte, un solide valide (ADR 0077), jamais vide ni en deux morceaux.
+    assert not machined.Shape.isNull()
+    assert machined.Shape.isValid()
+    assert len(machined.Shape.Solids) == 1
+    assert machined.Shape.Volume == pytest.approx(math.prod(size_of(host_block)), abs=1e-3)

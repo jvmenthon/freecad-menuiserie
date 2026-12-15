@@ -21,7 +21,7 @@ paramétrique : pièces de bois réelles, assemblages classiques et liste de dé
 
 ## Prérequis
 
-- FreeCAD **1.1** ou plus récent.
+- FreeCAD **26.3** ou plus récent.
 
 ## Installation (développement)
 
@@ -38,6 +38,10 @@ git clone https://github.com/jvmenthon/freecad-menuiserie.git <dossier Mod>/Menu
 ```
 
 L'atelier **Menuiserie** apparaît alors dans la liste des ateliers.
+
+Depuis FreeCAD 26.3, un fichier ne recharge que les modules situés dans un dossier `Mod` (ou
+installés par le gestionnaire d'extensions) : un atelier ajouté par `PYTHONPATH` ou `pip` ne
+retrouverait pas ses pièces à la réouverture d'un fichier.
 
 ## Pièce de bois (barre d'outils)
 
@@ -153,9 +157,9 @@ changer sa valeur ; décochez la case puis **OK** pour ne plus la garder. Une ra
 la distance est refusée avec le bouton **Ne plus garder et appliquer**. Depuis un script :
 `api.set_distance(a, b, 320, keep=True)`.
 
-## Modifier un meuble (ensemble)
+## Modifier un ensemble
 
-Sélectionnez les pièces d'un meuble, puis **Ensemble** : l'atelier crée un ensemble (largeur,
+Sélectionnez les pièces à regrouper, puis **Ensemble** : l'atelier crée un ensemble (largeur,
 profondeur, hauteur de la boîte qui contient les pièces) et relie chaque pièce à ses cotes par
 des expressions FreeCAD ordinaires, visibles dans l'éditeur de propriétés. Par défaut, toute
 distance entre une face et le bord de l'ensemble de son côté est **fixe** : la pièce suit ce
@@ -167,7 +171,7 @@ casserait une pièce ou un assemblage est refusée dans le panneau (dans l'édit
 propriétés, elle est appliquée avec un avertissement et reste annulable). Vos propres formules
 sont toujours gardées. **Ajouter à l'ensemble** et **Retirer de l'ensemble** changent ses
 pièces ; après une retouche à la main (plateau passé de 30 à 40 mm), **Relier les pièces**
-recalcule les expressions. Pour déplacer, tourner ou dupliquer le meuble, rangez l'ensemble et
+recalcule les expressions. Pour déplacer, tourner ou dupliquer l'ensemble, rangez l'ensemble et
 ses pièces dans un **Std Part**, puis utilisez **App::Link**.
 
 Depuis la console Python, `api.set_edge_distance(piece, "Left", 10)` règle la distance entre

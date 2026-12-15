@@ -3,7 +3,7 @@
 - Statut : **validée par jv** (2026-11-12, réponses en § 6 ; « go maintenant »)
 - Issue : #153 (étude de marché du 2026-11-04, sous-issue de la revue UX #217)
 - ADR : [0053](../adr/0053-plans-cotes-avec-techdraw.md)
-- Demande : plan de l'ouvrage coté (vues, cotes principales) en PDF pour l'atelier ; vue 3D soignée
+- Demande : plan de l'ensemble coté (vues, cotes principales) en PDF pour l'atelier ; vue 3D soignée
   pour le client et le devis ; plan par pièce avec ses usinages. Piste : TechDraw, sans modifier
   FreeCAD globalement (ADR 0007). Besoin à valider en entretiens : on vise donc un premier lot
   petit et utile seul.
@@ -12,7 +12,7 @@
 
 | Livrable | Public | Contenu |
 |---|---|---|
-| **Plan de l'ouvrage** | atelier | une page : face, coupe verticale A-A, coupe horizontale B-B, perspective filaire, cotes hors tout (L × l × H), cartouche (nom, matériau, échelle, date) ; choix de jv du 2026-11-13 au lieu de « face, dessus, côté » |
+| **Plan de l'ensemble** | atelier | une page : face, coupe verticale A-A, coupe horizontale B-B, perspective filaire, cotes hors tout (L × l × H), cartouche (nom, matériau, échelle, date) ; choix de jv du 2026-11-13 au lieu de « face, dessus, côté » |
 | **Vue client** | client, devis | une page : vue 3D ombrée avec textures, fond blanc, cotes hors tout, sans traits cachés |
 | **Plan de pièce** | atelier | une page par pièce : vues utiles, cotes de la pièce, cotes des usinages (tenons, mortaises, rainures, perçages), repère, matériau, quantité |
 | **Vue éclatée** | atelier, client | une page : perspective de l'ouvrage dont chaque pièce s'écarte du centre (demande de jv du 2026-11-13) |
@@ -62,7 +62,7 @@ document.
 | Lot | Contenu | CI |
 |---|---|---|
 | P-a | preuve de faisabilité : page + 3 vues + cotes hors tout sur un meuble de test, régénération, export PDF (tests d'intégration FreeCAD) | oui |
-| P-b | plan de l'ouvrage : commande, panneau (format, échelle, orientation des vues), cartouche | oui |
+| P-b | plan de l'ensemble : commande, panneau (format, échelle, orientation des vues), cartouche | oui |
 | P-c | plan de pièce avec usinages ; vue éclatée (ajoutée le 2026-11-13) ; PDF multi-pages reporté | oui |
 | P-d | vue client (capture ombrée + page) | oui |
 | P-e | icônes, infobulle avec prérequis (ADR 0052), traductions, documentation | oui |
@@ -76,7 +76,7 @@ cette PR.
 
 ## 6. Réponses de jv (2026-11-12)
 
-1. **Premier lot** : pas de réponse ; recommandation appliquée, le plan de l'ouvrage d'abord.
+1. **Premier lot** : pas de réponse ; recommandation appliquée, le plan de l'ensemble d'abord.
 2. **Format de page** : A3 paysage par défaut, **réglable dans la configuration de l'atelier**
    (ADR 0031 : réglages `DrawingPageFormat` et `DrawingPageOrientation`), et modifiable dans le
    panneau pour un plan donné.
@@ -135,7 +135,7 @@ Les réglages de plan s'ajoutent au catalogue de la configuration de l'atelier (
   - cotes écartées de leur vue selon la taille du texte des cotes réglée dans TechDraw (lue,
     jamais changée) et selon la pièce réelle (queues et tenons qui dépassent) ; place réservée
     aux cotes au-dessus et à gauche de la face dans la mise en page ;
-  - face du plan de l'ouvrage : chaîne de cotes de détail en largeur et en hauteur (début et fin
+  - face du plan de l'ensemble : chaîne de cotes de détail en largeur et en hauteur (début et fin
     de chaque pièce, points trop proches fusionnés) et angle des pièces en biais. Ces cotes sont
     posées entre deux points (`TechDraw.makeDistanceDim3d`) : elles ne suivent pas le modèle,
     relancer la commande les refait (ADR 0053, amendement du 2026-11-13).

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Cotes de détail et angles de la face du plan de l'ouvrage (retour de jv du 2026-11-13).
+"""Cotes de détail et angles de la face du plan de l'ensemble (retour de jv du 2026-11-13).
 
 Sous les cotes hors tout, une chaîne de cotes donne les positions où commence ou finit chaque
 pièce, en largeur et en hauteur : épaisseur d'un plateau, débord d'une pièce, étendue d'une

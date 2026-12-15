@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.part_align import FaceAlign
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
 from freecad.menuiserie.gui.commands.distance import selected_pair
@@ -49,7 +50,7 @@ class AlignFacesCommand(TransactionCommand):
     def IsActive(self) -> bool:
         """Active avec un document, aucun panneau ouvert et deux faces de deux objets."""
         return (
-            App.ActiveDocument is not None and not Gui.Control.activeDialog() and selected_faces()
+            App.ActiveDocument is not None and not task_control.dialog_open() and selected_faces()
         )
 
     def Activated(self) -> None:

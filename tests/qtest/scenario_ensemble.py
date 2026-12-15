@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 
 from PySide import QtCore, QtGui
 
+from tests.etat_objets import objet_casse
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
@@ -162,7 +163,7 @@ class Ensemble(Etapes):
             self.assertAlmostEqual(boite.ZMin, 0.0, delta=TOLERANCE_MM)
             self.assertAlmostEqual(boite.ZLength, hauteur, delta=TOLERANCE_MM)
             for obj in self.doc.Objects:  # panneau ouvert : sa transaction l'est aussi
-                self.assertNotIn("Invalid", obj.State, obj.Label)
+                self.assertFalse(objet_casse(obj), obj.Label)
 
     def test_4_cotes_fixes_puis_deverrouiller(self) -> None:
         """« Cotes fixes » sur M1 : la largeur suivante est refusée avec une explication et rien
@@ -240,7 +241,7 @@ class Ensemble(Etapes):
         [joint] = assemblages(self.doc)
         self.assertEqual({joint.HostPart, joint.GuestPart}, {traverse, voisin})
         self.doc.recompute()
-        self.assertEqual([o.Name for o in self.doc.Objects if "Invalid" in o.State], [])
+        self.assertEqual([o.Name for o in self.doc.Objects if objet_casse(o)], [])
         controler_le_document(self, self.doc)
 
     def test_8_rien_dans_la_vue_rapport(self) -> None:

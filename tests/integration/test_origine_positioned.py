@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -11,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-entry = pytest.importorskip("freecad.menuiserie.features.furniture_entry")
+entry = importlib.import_module("freecad.menuiserie.features.furniture_entry")
 
 
 def test_origine_d_un_std_part_non_positionnee(document: Any) -> None:

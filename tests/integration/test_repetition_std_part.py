@@ -10,6 +10,7 @@ sans Std Part orphelin, annulation, enregistrer et rouvrir.
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -33,16 +34,16 @@ from tests.integration.test_repetition_ensembles import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-entry = pytest.importorskip("freecad.menuiserie.features.furniture_entry")
-furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
-release_furniture = pytest.importorskip(
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+entry = importlib.import_module("freecad.menuiserie.features.furniture_entry")
+furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
+release_furniture = importlib.import_module(
     "freecad.menuiserie.features.furniture_detach"
 ).release_furniture
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-watch = pytest.importorskip("freecad.menuiserie.features.std_part_watch")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+watch = importlib.import_module("freecad.menuiserie.features.std_part_watch")
 
 Reopen = Callable[[Any], Any]
 
@@ -312,12 +313,13 @@ def test_supprimer_la_source_dissocie_les_copies(document: Any) -> None:
     source = caisson(document, shelf_count=0)
     rep = api.make_repeat([source], row())
     first, second = copies(rep, source)
+    rep_name = rep.Name
     delete_like_the_interface(source)
     document.recompute()
     assert stale_or_invalid(document) == []
     assert not repeat.is_copy(first) and engine(std_of(first)) == {} and engine(first) == {}
     assert corner(second) == (1400.0, 0.0, 0.0)
-    assert rep.Source == [] or source.Name not in [o.Name for o in rep.Source]
+    assert document.getObject(rep_name) is None  # plus aucune copie (jv, 2026-12-04)
     api.move_furniture(first, (0, 10, 0))
     assert corner(first) == (700.0, 10.0, 0.0) and orphans(document) == []
 

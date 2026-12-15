@@ -68,7 +68,7 @@ def verifier_panneau_et_page() -> list[str]:
             avant = noms_selectionnes()
             panneau = _panneau(bureau.doc)
             if panneau is None:
-                return ["panneau « Plan de l'ouvrage » non ouvert"]
+                return ["panneau « Plan de l'ensemble » non ouvert"]
             problemes = ecarts("format prérempli", panneau.page_format.currentText(), "A2")
             problemes += ecarts("objets", [o.Name for o in panneau.objects], [ensemble.Name])
             panneau.client.setText("Mme Dupont")

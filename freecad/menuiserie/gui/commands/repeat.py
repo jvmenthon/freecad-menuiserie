@@ -25,7 +25,7 @@ from freecad.menuiserie.features.machined_part import blank_or_self
 from freecad.menuiserie.features.repeat import is_copy, repeats_of
 from freecad.menuiserie.features.repeat_copies import checked_sources
 from freecad.menuiserie.features.shaped_part import is_timber
-from freecad.menuiserie.gui import dissociate_confirm
+from freecad.menuiserie.gui import dissociate_confirm, task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import (
     TransactionCommand,
@@ -94,7 +94,7 @@ class RepeatCommand(TransactionCommand):
         """Active avec un document, aucun panneau ouvert et des pièces à répéter sélectionnées."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_repeatable() is not None
         )
 
@@ -132,7 +132,7 @@ class EditRepeatCommand(TransactionCommand):
         sélectionnée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_repeat() is not None
         )
 
@@ -167,7 +167,7 @@ class DissociateCommand(TransactionCommand):
         copies liées sélectionnées."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and selected_repeats() is not None
         )
 

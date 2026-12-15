@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import (
     NOT_TOUCHING,
     PAIRS,
@@ -21,12 +23,12 @@ from tests.integration.cadre import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
-joints = pytest.importorskip("freecad.menuiserie.features.joints.factories")
-machined_part = pytest.importorskip("freecad.menuiserie.features.machined_part")
-mortise_tenon = pytest.importorskip("freecad.menuiserie.features.joints.mortise_tenon")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
+joints = importlib.import_module("freecad.menuiserie.features.joints.factories")
+machined_part = importlib.import_module("freecad.menuiserie.features.machined_part")
+mortise_tenon = importlib.import_module("freecad.menuiserie.features.joints.mortise_tenon")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 LENGTH = "App::PropertyLength"
 DISTANCE = "App::PropertyDistance"
@@ -245,10 +247,10 @@ def test_pieces_ecartees_puis_remises(cadre_assemble: Cadre) -> None:
     rail.Placement = rail.Placement
     doc.recompute()
     joint = cadre_assemble.joints["M1", "T1"]
-    assert "Invalid" in joint.State
-    assert NOT_TOUCHING in joint.getStatusString()
+    assert objet_casse(joint)
+    assert NOT_TOUCHING in raison_casse(joint)
     machined = cadre_assemble.machined("T1")
-    assert "Invalid" in machined.State or "Touched" in machined.State
+    assert not objet_casse(machined)  # ADR 0077 : recalculée, forme d'avant gardée
     assert machined.Shape.Volume == pytest.approx(RAIL_VOLUME)  # jamais de forme partielle
     rail.Placement.Base.z = 0
     rail.Placement = rail.Placement
@@ -256,6 +258,34 @@ def test_pieces_ecartees_puis_remises(cadre_assemble: Cadre) -> None:
     assert stale_or_invalid(doc) == []
     assert_frame_volumes(cadre_assemble)
     assert_follow_blanks(cadre_assemble)
+
+
+def test_raison_forgee_bornee_et_echappee(cadre_assemble: Cadre) -> None:
+    """``Undone`` lue dans un fichier retouché : raison bornée, caractères non imprimables
+    échappés (ADR 0077)."""
+    joint = cadre_assemble.joints["M1", "T1"]
+    joint.Undone = "<b>x</b>\n" * 1000
+    reason = api.joint_problem(joint)
+    assert len(reason) <= 300
+    assert "\n" not in reason
+    assert reason.endswith("…")
+
+
+def test_undone_d_un_autre_type_ignoree(cadre_assemble: Cadre) -> None:
+    """Une propriété ``Undone`` d'un autre type (script, fichier retouché) n'est ni lue ni écrite :
+    pas d'exception au recalcul."""
+    doc, joint = cadre_assemble.doc, cadre_assemble.joints["M1", "T1"]
+    joint.setPropertyStatus("Undone", ["-ReadOnly", "-Output"])
+    joint.removeProperty("Undone")
+    joint.addProperty("App::PropertyInteger", "Undone")
+    joint.Proxy.onDocumentRestored(joint)
+    rail = cadre_assemble.parts["T1"]
+    rail.Placement.Base.z = 27
+    rail.Placement = rail.Placement
+    doc.recompute()
+    assert joint.Undone == 0
+    assert api.joint_problem(joint) == ""
+    assert "Invalid" not in joint.State
 
 
 def count_and_raise(doc: Any, error: type[Exception], host: Any, guest: Any) -> None:

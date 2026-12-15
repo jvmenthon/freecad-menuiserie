@@ -318,12 +318,7 @@ def wanted_extents(layout: Layout, key: str) -> tuple[Span, Span, Span]:
     ramené dans le repère du caisson ; utile aux tests et au schéma."""
     block = _absolute(layout.piece(key), layout.origin)
     box = block.local_box()
-    corners = [
-        block.placement.apply(Vec3(x, y, z))
-        for x in (box.lo(0), box.hi(0))
-        for y in (box.lo(1), box.hi(1))
-        for z in (box.lo(2), box.hi(2))
-    ]
+    corners = [block.placement.apply(corner) for corner in box.corners()]
 
     def extent(axis: int) -> Span:
         values = [corner.component(axis) for corner in corners]

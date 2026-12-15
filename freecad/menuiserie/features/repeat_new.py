@@ -33,6 +33,7 @@ from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.repeat import Cell, copy_name
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.drag_joints import remove_joints
+from freecad.menuiserie.features.drawn_reference import copy_reference
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import (
     create_furniture,
@@ -58,6 +59,7 @@ from freecad.menuiserie.features.machined_part import (
 )
 from freecad.menuiserie.features.part_names import label_of_mark
 from freecad.menuiserie.features.repeat import COPY_PROPERTIES, cell_of, is_copy, write_cell
+from freecad.menuiserie.features.repeat_empty import dropping
 from freecad.menuiserie.features.shaped_part import (
     OBJECT_NAME,
     ShapedPart,
@@ -164,6 +166,7 @@ def new_shaped_copy(
     copy.Source = source.Source
     for name in _SHAPED_VALUES:
         setattr(copy, name, getattr(source, name))
+    copy_reference(copy, source)  # sa référence est celle de la source (ADR 0074)
     with proxy.synchronizing():
         copy.Mark = copy_name(source.Label, at.rank)
         copy.Label = label_of_mark(copy, copy.Mark)
@@ -294,7 +297,13 @@ def _drop_part(copy: DocumentObject) -> None:
 
 def drop_copy(copy: DocumentObject) -> None:
     """Supprime une copie. Une copie d'ensemble emporte les copies de ses membres (les pièces
-    qu'on y aurait ajoutées à la main restent, libres)."""
+    qu'on y aurait ajoutées à la main restent, libres). Suppression par l'atelier : la répétition
+    reste, même vide un instant (:func:`.repeat_empty.dropping`)."""
+    with dropping():
+        _drop(copy)
+
+
+def _drop(copy: DocumentObject) -> None:
     if is_furniture(copy):
         for member in members_of(copy):
             if is_copy(member) and member.Repeat == copy.Repeat:

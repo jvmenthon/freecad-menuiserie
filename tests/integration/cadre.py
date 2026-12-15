@@ -8,13 +8,16 @@ montants. Module d'aide des tests d'intégration (importé seulement avec FreeCA
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
+
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 # Volumes attendus (mm³) des pièces usinées du cadre aux valeurs automatiques (critère O1).
 RAIL_VOLUME = 280 * 60 * 22 + 2 * 40 * 40 * 7
@@ -39,6 +42,12 @@ class Cadre:
     def volume(self, mark: str) -> float:
         """Volume de la pièce usinée de ``mark``."""
         return float(self.machined(mark).Shape.Volume)
+
+    def assemble_pair(self, host: str, guest: str) -> Any:
+        """Crée le tenon-mortaise de la paire (hôte, invitée), recalculé, et le renvoie."""
+        self.assemble(((host, guest),))
+        self.doc.recompute()
+        return self.joints[host, guest]
 
     def assemble(self, pairs: tuple[tuple[str, str], ...] = PAIRS) -> None:
         """Crée un tenon-mortaise par paire (hôte, invitée)."""
@@ -80,8 +89,4 @@ def assert_follow_blanks(cadre: Cadre) -> None:
 
 def stale_or_invalid(doc: Any) -> list[str]:
     """Noms des objets marqués « Touched » ou invalides."""
-    return [
-        obj.Name
-        for obj in doc.Objects
-        if "Touched" in obj.State or "Invalid" in obj.State or not obj.isValid()
-    ]
+    return [obj.Name for obj in doc.Objects if "Touched" in obj.State or objet_invalide(obj)]

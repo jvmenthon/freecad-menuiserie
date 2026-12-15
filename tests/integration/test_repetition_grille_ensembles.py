@@ -4,6 +4,7 @@ Part par copie, assemblages internes recopiés, « Suivre le redimensionnement �
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -26,8 +27,8 @@ from tests.integration.test_repetition_std_part import orphans, std_of, std_part
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 
 def two_by_two(columns: int = 2, rows: int = 2, **values: Any) -> Any:

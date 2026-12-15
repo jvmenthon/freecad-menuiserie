@@ -8,7 +8,7 @@ import math
 
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Box, Vec3
 from freecad.menuiserie.core.magnet._model import Arrow, Handle, Ray
-from freecad.menuiserie.core.snap import Frame
+from freecad.menuiserie.core.targets import Frame
 from freecad.menuiserie.core.vectors import dot
 
 MAGNET_PX = 10.0  # tolérance de l'aimant à l'écran (pixels)

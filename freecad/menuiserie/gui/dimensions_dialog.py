@@ -29,7 +29,7 @@ from freecad.menuiserie.core.user_dimensions import (
 )
 from freecad.menuiserie.features import dimensions_edit as edit
 from freecad.menuiserie.features.i18n import translate_text, translated_errors
-from freecad.menuiserie.kit.config.page_dialogs import plain_message
+from freecad.menuiserie.kit.config.message_box import plain_message
 from freecad.menuiserie.kit.config.page_rows import ignoring_arguments
 
 __all__ = ["TEXTS", "DimensionsDialog", "edit_dimensions"]

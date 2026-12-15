@@ -9,21 +9,23 @@ annulation en un bloc, réouverture, répétition d'une pièce usinée, temps de
 
 from __future__ import annotations
 
+import importlib
 import time
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement, stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repeat_joints = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repeat_joints = importlib.import_module("freecad.menuiserie.features.repeat_joints")
 
 Reopen = Callable[[Any], Any]
 TRAVERSE = (600, 60, 22)
@@ -179,7 +181,7 @@ def test_cas_a_assemblage_entre_les_copies_homologues(document: Any) -> None:
     assert len(kids) == 2 and len(joints_of(document)) == 3
     assert [(k.HostPart, k.GuestPart) for k in kids] == list(zip(hosts, guests, strict=True))
     assert all(k.TenonThickness.Value == 8.0 for k in kids)
-    assert all(k.Shape is not None and "Invalid" not in k.State for k in kids)
+    assert all(k.Shape is not None and not objet_casse(k) for k in kids)
     assert stale_or_invalid(document) == []
 
 
@@ -203,11 +205,11 @@ def test_cas_d_copie_hors_de_l_hote_assemblage_non_recopie(scene: Scene) -> None
     doc = scene.doc
     assert len(all_children(rep)) == 2 and len(joints_of(doc)) == 4  # seule la copie 1 touche
     assert {j.GuestPart.RepeatIndex for j in all_children(rep)} == {1}
-    assert [j for j in joints_of(doc) if "Invalid" in j.State] == []
+    assert [j for j in joints_of(doc) if objet_casse(j)] == []
     assert stale_or_invalid(doc) == []
     copies(rep)[1].Length = 300
     api.edit_repeat(rep, api.RepeatParams(count=3, step=100.0, axis="X"))
-    assert len(joints_of(doc)) == 8 and [j for j in joints_of(doc) if "Invalid" in j.State] == []
+    assert len(joints_of(doc)) == 8 and [j for j in joints_of(doc) if objet_casse(j)] == []
     assert stale_or_invalid(doc) == []
 
 

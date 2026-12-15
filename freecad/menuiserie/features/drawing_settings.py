@@ -68,7 +68,7 @@ def default_author(doc_author: str = "") -> str:
 class DrawingOptions:
     """Feuille et cartouche du plan. ``None`` : le réglage de la configuration de l'atelier pour
     le format et le sens ; pour le titre, le client et le numéro de devis, la valeur déjà
-    enregistrée sur la page que l'on refait, sinon le nom de l'ouvrage (titre) ou rien."""
+    enregistrée sur la page que l'on refait, sinon le nom de l'ensemble (titre) ou rien."""
 
     page_format: str | None = None
     orientation: Orientation | None = None

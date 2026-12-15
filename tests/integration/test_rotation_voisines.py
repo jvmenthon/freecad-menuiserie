@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -10,9 +11,9 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-guides_module = pytest.importorskip("freecad.menuiserie.features.magnet_guides")
-rotation = pytest.importorskip("freecad.menuiserie.core.rotation")
+api = importlib.import_module("freecad.menuiserie.api")
+guides_module = importlib.import_module("freecad.menuiserie.features.magnet_guides")
+rotation = importlib.import_module("freecad.menuiserie.core.rotation")
 
 
 def box(doc: Any, x: float, angle: float = 0.0, visible: bool = True) -> Any:

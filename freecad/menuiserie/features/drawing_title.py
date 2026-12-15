@@ -36,7 +36,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machined_part import blank_of, is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
 
-__all__ = ["STORED", "fill_title_block"]
+__all__ = ["STORED", "TITLE", "fill_title_block"]
 
 # Saisies du cartouche gardées sur la page, pour les retrouver quand le plan est refait.
 STORED: Final = {
@@ -47,7 +47,8 @@ STORED: Final = {
 MAX_MATERIALS: Final = 3  # au-delà, le cartouche écrit « divers »
 
 _VARIOUS: Final = QT_TRANSLATE_NOOP("Menuiserie", "divers")
-_KIND: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
+# Titre unique du plan (page, transaction, panneau, cartouche) : un seul texte à traduire.
+TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ensemble")
 
 
 def _materials(objects: Sequence[DocumentObject], seen: set[str], walk: LinkWalk) -> set[str]:
@@ -76,7 +77,7 @@ def _material_text(objects: Sequence[DocumentObject]) -> str:
 
 
 def _default_title(doc: Document, objects: Sequence[DocumentObject]) -> str:
-    """Nom de l'ouvrage : le libellé de l'objet dessiné s'il est seul, sinon celui du document."""
+    """Nom de l'ensemble : le libellé de l'objet dessiné s'il est seul, sinon celui du document."""
     return str(objects[0].Label if len(objects) == 1 else doc.Label)
 
 
@@ -99,13 +100,13 @@ def fill_title_block(
 ) -> None:
     """Écrit le cartouche du gabarit de ``page`` (``inputs`` : saisies ``title``, ``client`` et
     ``quote``, ``None`` pour garder celle de la page ; ``kind`` : genre du document, déjà traduit,
-    « Plan de l'ouvrage » par défaut) ; les cases que l'atelier ne connaît pas (et
+    « Plan de l'ensemble » par défaut) ; les cases que l'atelier ne connaît pas (et
     celles que le menuisier a remplies lui-même dans ces cases-là) ne sont pas touchées."""
     doc = page.Document
     values = TitleFields(
         title=_stored(page, "title", inputs.get("title"), _default_title(doc, objects)),
         material=_material_text(objects),
-        kind=kind if kind is not None else translated(_KIND),
+        kind=kind if kind is not None else translated(TITLE),
         scale=scale_text(scale),
         date=date.today().isoformat(),
         author=drawing_settings.default_author(str(getattr(doc, "CreatedBy", ""))),

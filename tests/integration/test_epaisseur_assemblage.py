@@ -4,16 +4,19 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 
 def stand_on(guest: Any, x: float, z: float) -> None:
@@ -33,7 +36,7 @@ def pieces(document: Any) -> Iterator[tuple[Any, Any, Any]]:
 
 def assert_joint_holds(document: Any, joint: Any) -> None:
     document.recompute()
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert base.plan_for(joint)  # le plan d'usinage existe : les pièces se touchent
 
 

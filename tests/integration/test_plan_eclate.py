@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 
@@ -14,9 +16,9 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 pytest.importorskip("TechDraw", reason="TechDraw non importable dans freecadcmd")
-api = pytest.importorskip("freecad.menuiserie.api")
-drawing = pytest.importorskip("freecad.menuiserie.features.drawing")
-exploded = pytest.importorskip("freecad.menuiserie.features.drawing_exploded")
+api = importlib.import_module("freecad.menuiserie.api")
+drawing = importlib.import_module("freecad.menuiserie.features.drawing")
+exploded = importlib.import_module("freecad.menuiserie.features.drawing_exploded")
 
 
 @pytest.fixture
@@ -41,7 +43,7 @@ def test_page_de_vue_eclatee(bureau: Bureau) -> None:
     original = drawing.global_box(drawing.drawing_sources(bureau.doc, [bureau.furniture]))
     assert shape.Shape.BoundBox.XLength > original.XLength
     assert shape.Shape.BoundBox.ZLength > original.ZLength
-    assert all(view.isValid() and "Invalid" not in view.State for view in page.Views)
+    assert all(view.isValid() and not objet_casse(view) for view in page.Views)
     assert stale_or_invalid(bureau.doc) == []
 
 

@@ -18,8 +18,6 @@ from dataclasses import replace
 from functools import partial
 from typing import Any, Final
 
-import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
@@ -39,6 +37,7 @@ from freecad.menuiserie.features.closing import (
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import templated_message, translated, translated_errors
 from freecad.menuiserie.features.library import display_language, get_library
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.display_layers import object_alive
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
@@ -217,8 +216,8 @@ class ClosingTaskPanel(TransactionTaskPanel):
             if self.doc.getObject(name) is not None:
                 self.doc.removeObject(name)
         self.furniture = None
-        close_transaction(self._transaction, abort=False)
-        Gui.Control.closeDialog()
+        close_transaction(self._transaction, abort=False, doc=self.doc)
+        task_control.close_dialog(self.doc)
 
     def _preview_names(self) -> list[str]:
         """Noms des objets créés depuis l'ouverture du panneau, les derniers créés d'abord."""
@@ -391,9 +390,8 @@ class ClosingTaskPanel(TransactionTaskPanel):
 
     def _restart(self) -> None:
         """Transaction abandonnée (l'aperçu disparaît, l'ancre est rétablie) puis rouverte."""
-        close_transaction(self._transaction, abort=True)
-        self.doc.openTransaction(translated(CLOSE_TRANSACTION))
-        self._transaction = App.getActiveTransaction()
+        close_transaction(self._transaction, abort=True, doc=self.doc)
+        self._transaction = task_control.open_transaction(self.doc, translated(CLOSE_TRANSACTION))
 
     # --- Cycle de vie (FreeCAD) -----------------------------------------------------------
 

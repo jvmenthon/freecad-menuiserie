@@ -44,6 +44,7 @@ from freecad.menuiserie.features.thickness_common import is_alive
 
 __all__ = [
     "frame_of",
+    "is_driven",
     "kept_inside",
     "member_envelope",
     "reframe",
@@ -79,7 +80,7 @@ def _workshop_texts(obj: DocumentObject, furniture: DocumentObject) -> set[str]:
     return set(workshop_expressions(owner).values())
 
 
-def _driven(furniture: DocumentObject) -> bool:
+def is_driven(furniture: DocumentObject) -> bool:
     """Vrai si une formule autre qu'une liaison de l'atelier pilote ``Origin`` ou une cote de
     ``furniture``, ou les lit depuis un objet qui en dépend."""
     workshop = workshop_expressions(furniture)
@@ -163,7 +164,7 @@ def _frames(furniture: DocumentObject) -> tuple[Box, Box] | None:
     """Boîte actuelle de ``furniture`` et enveloppe de ses membres ; ``None`` pour un ensemble
     qu'on ne recale pas : piloté ou lu par une formule, sans membre, sous-ensemble dont le
     contenu ne peut pas être décalé."""
-    if _driven(furniture):
+    if is_driven(furniture):
         return None
     if furniture_of(furniture) is not None and not _movable(furniture):
         return None

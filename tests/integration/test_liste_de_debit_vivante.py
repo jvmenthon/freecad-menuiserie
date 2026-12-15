@@ -8,6 +8,7 @@ aucun cycle ; document ouvert sans l'atelier ; suppression de l'objet ou de la f
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import subprocess
@@ -18,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_invalide
 from tests.integration.aides import touched_names
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import Cadre
@@ -26,8 +28,8 @@ from tests.integration.debit import SHEET_NAME, column, link, part, row_of, shee
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-cutlist_object = pytest.importorskip("freecad.menuiserie.features.cutlist_object")
+api = importlib.import_module("freecad.menuiserie.api")
+cutlist_object = importlib.import_module("freecad.menuiserie.features.cutlist_object")
 
 Reopen = Callable[[Any], Any]
 
@@ -46,7 +48,7 @@ def length_of(sheet: Any, mark: str) -> float:
 
 def in_error(doc: Any) -> list[str]:
     """Objets invalides du document."""
-    return [obj.Name for obj in doc.Objects if "Invalid" in obj.State or not obj.isValid()]
+    return [obj.Name for obj in doc.Objects if objet_invalide(obj)]
 
 
 # --- L'objet créé par make_cut_list ----------------------------------------------------------
@@ -320,8 +322,9 @@ def test_reouverture_avec_l_atelier_la_liste_reste_vivante(
 
 
 PROBE = """
-import json, sys
+# FreeCAD d'abord : depuis 26.3, l'import de FreeCAD retire de __main__ les modules déjà importés.
 import FreeCAD as App
+import json, sys
 doc = App.openDocument(sys.argv[1])
 by_label = {o.Label: o for o in doc.Objects}
 sheet = by_label["Liste de débit"]

@@ -35,7 +35,7 @@ from freecad.menuiserie.core.edges import (
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.part_model import Dimensions
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.i18n import face_text, translated
 
 __all__ = ["BOX", "NET", "VIEWS", "EdgeDiagram"]
 
@@ -173,7 +173,9 @@ class EdgeDiagram(QtGui.QWidget):  # type: ignore[misc]
                 painter.drawLine(*_inset_segment(start, end, side, inset))
             painter.setPen(QtGui.QColor(_LINE))
             painter.drawText(
-                rect, QtCore.Qt.AlignmentFlag.AlignCenter, FACE_NAMES[parse_face(cell.face)]
+                rect,
+                QtCore.Qt.AlignmentFlag.AlignCenter,
+                face_text(FACE_NAMES[parse_face(cell.face)]),
             )
 
     def _paint_box(self, painter: QtGui.QPainter) -> None:
@@ -204,7 +206,7 @@ class EdgeDiagram(QtGui.QWidget):  # type: ignore[misc]
             painter.setPen(pen)
             painter.drawLine(_qpoint(edge.start), _qpoint(edge.end))
         for face in view.faces:
-            name = FACE_NAMES[parse_face(face.code)]
+            name = face_text(FACE_NAMES[parse_face(face.code)])
             text = f"{name}\n{translated(_HIDDEN_NOTE)}" if face.hidden else name
             _label(painter, face.outline, text, italic=face.hidden)
 

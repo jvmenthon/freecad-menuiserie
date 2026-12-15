@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 
 from PySide import QtGui
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
@@ -97,7 +98,7 @@ class TenonEnBiais(Etapes):
         """Assemblage valide, chaque pièce en un seul solide, mortaise creusée, et les deux
         pièces usinées ne se traversent pas."""
         (assemblage,) = assemblages(self.doc)
-        self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+        self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
         controler_le_document(self, self.doc)
         formes = [usinee_de(brute).Shape for brute in (self.montant, self.traverse)]
         for forme in formes:
@@ -211,7 +212,7 @@ class MiBoisEnBiais(unittest.TestCase):
                 cliquer(bouton_ok())
                 self.assertFalse(panneau_ouvert())
                 (assemblage,) = assemblages(doc)
-                self.assertTrue(assemblage.isValid(), assemblage.getStatusString())
+                self.assertFalse(objet_casse(assemblage), raison_casse(assemblage))
                 controler_le_document(self, doc)
                 formes = [usinee_de(a).Shape for a in (assemblage.HostPart, assemblage.GuestPart)]
                 self.assertAlmostEqual(formes[0].common(formes[1]).Volume, 0.0, delta=TOLERANCE_MM3)

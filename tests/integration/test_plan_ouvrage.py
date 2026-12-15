@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Plan de l'ouvrage dans une page TechDraw standard (issue #153, ADR 0053, lot P-a)."""
+"""Plan de l'ensemble dans une page TechDraw standard (issue #153, ADR 0053, lot P-a)."""
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import Bureau, build_desk
 from tests.integration.cadre import stale_or_invalid
 
@@ -15,8 +17,8 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 TechDraw = pytest.importorskip("TechDraw", reason="TechDraw non importable dans freecadcmd")
-api = pytest.importorskip("freecad.menuiserie.api")
-drawing = pytest.importorskip("freecad.menuiserie.features.drawing")
+api = importlib.import_module("freecad.menuiserie.api")
+drawing = importlib.import_module("freecad.menuiserie.features.drawing")
 
 VIEWS = ("MenuiseriePlanFront", "MenuiseriePlanCutV", "MenuiseriePlanCutH", "MenuiseriePlanIso")
 
@@ -42,7 +44,7 @@ def test_page_standard_marquee(bureau: Bureau) -> None:
     assert page.Scale == pytest.approx(0.1)
     views = [bureau.doc.getObject(name) for name in VIEWS]
     assert all(view is not None and view in page.Views for view in views)
-    assert all(view.isValid() and "Invalid" not in view.State for view in views)
+    assert all(view.isValid() and not objet_casse(view) for view in views)
     assert stale_or_invalid(bureau.doc) == []
 
 
@@ -193,7 +195,7 @@ def test_gabarit_francais_de_l_atelier(bureau: Bureau) -> None:
     assert texts["client"] == "Mme Dupont", texts
     assert texts["quote"] == "D-2026-014", texts
     assert texts["scale"] == "1 : 10", texts
-    assert texts["document_type"] == "Plan de l'ouvrage", texts
+    assert texts["document_type"] == "Plan de l'ensemble", texts
     assert str(bureau.parts["P"].Material) in texts["material"], texts
 
 

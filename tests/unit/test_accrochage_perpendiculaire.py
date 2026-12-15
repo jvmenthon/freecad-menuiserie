@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from freecad.menuiserie.core.geometry import Matrix3, Vec3
@@ -14,10 +16,12 @@ from freecad.menuiserie.core.snap import (
     along_edge,
     face_section,
     footprint,
+    owner_aligned_frame,
     perpendicular_orientation,
     snap,
     support_rotation,
 )
+from freecad.menuiserie.core.vectors import cross
 
 X, Y, Z = Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1)
 MINUS_X = Vec3(-1, 0, 0)
@@ -316,3 +320,90 @@ def test_section_le_long_d_une_arete_oblique() -> None:
         30.0,
     )
     assert face_section(support, IDENTITY, turned, (1343.4, 274.0), (100.0, 30.0)) == (100.0, 30.0)
+
+
+_HALF = 0.5**0.5
+
+
+def test_repere_en_biais_redresse_sur_les_axes_de_la_piece() -> None:
+    """Face à arête oblique : son repère suit le rectangle englobant à 45° ; redressé, il suit les
+    axes de la pièce qui la porte, et la pièce perpendiculaire redevient possible."""
+    slanted = Frame(Vec3(-2235, -135, 1244), Vec3(_HALF, -_HALF, 0), Vec3(_HALF, _HALF, 0), Z)
+    assert (
+        perpendicular_orientation(support_rotation([face_of(slanted)]) or IDENTITY, IDENTITY)
+        is None
+    )
+    aligned = owner_aligned_frame(slanted, IDENTITY)
+    assert aligned is not None
+    assert aligned.origin == slanted.origin
+    assert aligned.z == Z
+    assert abs(aligned.x.x) == pytest.approx(1.0) or abs(aligned.x.y) == pytest.approx(1.0)
+    support = support_rotation([face_of(aligned)])
+    assert support is not None
+    assert perpendicular_orientation(support, IDENTITY) is not None
+
+
+def face_of(frame: Frame) -> FaceTarget:
+    return FaceTarget("Face", frame, (100.0, 30.0), planar=True)
+
+
+def test_repere_deja_d_equerre_inchange() -> None:
+    """Repère déjà selon les axes de la pièce : rien à redresser."""
+    assert owner_aligned_frame(Frame(Vec3(0, 0, 30), Y, MINUS_X, Z), IDENTITY) is None
+
+
+def test_face_en_biais_avec_la_piece_non_redressee() -> None:
+    """Normale qui ne suit aucun axe de la pièce : la règle habituelle s'applique."""
+    tilted = Frame(Vec3(0, 0, 0), X, Vec3(0, _HALF, _HALF), Vec3(0, -_HALF, _HALF))
+    assert owner_aligned_frame(tilted, IDENTITY) is None
+
+
+def _turned_about_z(angle_deg: float) -> Matrix3:
+    cos, sin = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    return ((cos, -sin, 0.0), (sin, cos, 0.0), (0.0, 0.0, 1.0))
+
+
+def test_repere_en_biais_pieces_tournee_suit_les_axes_de_la_piece() -> None:
+    """Pièce porteuse tournée de 30 degrés autour de Z : le repère redressé suit ses axes, pas
+    ceux du document, reste direct et garde origine et normale."""
+    owner = _turned_about_z(30.0)
+    slanted = Frame(Vec3(5, 6, 30), Vec3(_HALF, _HALF, 0), Vec3(-_HALF, _HALF, 0), Z)
+    aligned = owner_aligned_frame(slanted, owner)
+    assert aligned is not None
+    assert aligned.origin == slanted.origin
+    assert aligned.z == Z
+    assert aligned.x.x == pytest.approx(math.cos(math.radians(30.0)))
+    assert aligned.x.y == pytest.approx(math.sin(math.radians(30.0)))
+    assert (aligned.y.x, aligned.y.y, aligned.y.z) == pytest.approx(
+        (-aligned.x.y, aligned.x.x, 0.0)
+    )
+
+
+def test_repere_deja_d_equerre_avec_la_piece_tournee_inchange() -> None:
+    owner = _turned_about_z(30.0)
+    aligned_x = Vec3(math.cos(math.radians(30.0)), math.sin(math.radians(30.0)), 0.0)
+    frame = Frame(Vec3(0, 0, 0), aligned_x, cross(Z, aligned_x), Z)
+    assert owner_aligned_frame(frame, owner) is None
+    # Redressé sur l'autre axe de la pièce (y de la pièce) : encore d'équerre.
+    other = Vec3(-aligned_x.y, aligned_x.x, 0.0)
+    assert owner_aligned_frame(Frame(Vec3(0, 0, 0), other, cross(Z, other), Z), owner) is None
+
+
+def test_repere_face_orientee_vers_le_bas_reste_direct() -> None:
+    """Normale opposée à l'axe z de la pièce : le repère redressé reste direct (x ^ y = z)."""
+    down = Vec3(0, 0, -1)
+    slanted = Frame(Vec3(0, 0, 0), Vec3(_HALF, _HALF, 0), Vec3(_HALF, -_HALF, 0), down)
+    aligned = owner_aligned_frame(slanted, IDENTITY)
+    assert aligned is not None
+    assert aligned.z == down
+    normal = cross(aligned.x, aligned.y)
+    assert (normal.x, normal.y, normal.z) == pytest.approx((0.0, 0.0, -1.0))
+
+
+def test_repere_en_biais_sur_une_extremite_de_la_piece() -> None:
+    """Face sur l'extrémité (normale selon x de la pièce) : le repère se redresse sur y et z."""
+    slanted = Frame(Vec3(800, 0, 0), Vec3(0, _HALF, _HALF), Vec3(0, -_HALF, _HALF), X)
+    aligned = owner_aligned_frame(slanted, IDENTITY)
+    assert aligned is not None
+    assert aligned.z == X
+    assert aligned.x in (Y, Z)

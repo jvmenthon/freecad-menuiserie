@@ -263,17 +263,117 @@ def test_le_glissement_et_le_panneau_de_distance_proposent_le_choix() -> None:
     assert "except DragCancelledError" in panel
 
 
-def test_la_fenetre_a_deux_boutons_et_annuler_par_defaut() -> None:
-    text = source(GUI / "joint_choice.py")
-    for expected in (
-        "Annuler le déplacement",
-        "Supprimer l'assemblage",
-        "Supprimer les assemblages",
-        "setDefaultButton(cancel)",
-        "setEscapeButton(cancel)",
-    ):
-        assert expected in text
-    assert "chooser: JointChoice = ask" in text  # remplaçable hors écran
+class FakeMessageBox:
+    """``QMessageBox`` de remplacement : garde le titre, le texte, les boutons et le bouton
+    « cliqué » à l'appel de ``exec`` (``FakeMessageBox.clicked`` : ``"cancel"``, ``"remove"`` ou
+    ``None`` pour Échap / fermeture, que Qt rend par le bouton d'échappement)."""
+
+    Warning = "warning"
+    Icon = SimpleNamespace(Information="information")
+    RejectRole = "reject"
+    DestructiveRole = "destructive"
+    clicked = "remove"
+    last: FakeMessageBox
+
+    def __init__(self, _parent: Any = None) -> None:
+        self.buttons: dict[str, str] = {}
+        self.title = self.text = ""
+        self.text_format: Any = None
+        self.default: str | None = None
+        self.escape: str | None = None
+        self.pressed: str | None = None
+        FakeMessageBox.last = self
+
+    def setIcon(self, _icon: Any) -> None:
+        pass
+
+    def setTextFormat(self, text_format: Any) -> None:
+        self.text_format = text_format
+
+    def setWindowTitle(self, title: str) -> None:
+        self.title = title
+
+    def setText(self, text: str) -> None:
+        self.text = text
+
+    def addButton(self, label: str, role: str) -> str:
+        self.buttons[role] = label
+        return role
+
+    def setDefaultButton(self, button: str) -> None:
+        self.default = button
+
+    def setEscapeButton(self, button: str) -> None:
+        self.escape = button
+
+    def exec(self) -> None:
+        """Clic sur « Supprimer », sinon Échap : Qt rend alors le bouton d'échappement."""
+        self.pressed = self.DestructiveRole if self.clicked == "remove" else self.escape
+
+    def clickedButton(self) -> str | None:
+        return self.pressed
+
+
+@pytest.fixture
+def joint_choice_gui(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
+    """``gui/joint_choice`` importé avec ``FreeCADGui`` et ``PySide`` simulés (``QMessageBox`` :
+    :class:`FakeMessageBox`) ; les modules importés sont retirés ensuite."""
+    with simulated_freecad(monkeypatch):
+        gui_module = types.ModuleType("FreeCADGui")
+        gui_module.getMainWindow = lambda: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "FreeCADGui", gui_module)
+        pyside = types.ModuleType("PySide")
+        pyside.QtGui = types.SimpleNamespace(QMessageBox=FakeMessageBox)  # type: ignore[attr-defined]
+        pyside.QtCore = types.SimpleNamespace(  # type: ignore[attr-defined]
+            Qt=types.SimpleNamespace(TextFormat=types.SimpleNamespace(PlainText="plain"))
+        )
+        monkeypatch.delitem(sys.modules, "freecad.menuiserie.kit.config.message_box", raising=False)
+        monkeypatch.setitem(sys.modules, "PySide", pyside)
+        monkeypatch.delitem(sys.modules, "freecad.menuiserie.gui.joint_choice", raising=False)
+        FakeMessageBox.clicked = "remove"
+        from freecad.menuiserie.gui import joint_choice
+
+        try:
+            yield joint_choice
+        finally:
+            sys.modules.pop("freecad.menuiserie.gui.joint_choice", None)
+            sys.modules.pop("freecad.menuiserie.kit.config.message_box", None)  # lié au faux PySide
+
+
+def test_la_fenetre_a_deux_boutons_et_annuler_par_defaut(joint_choice_gui: ModuleType) -> None:
+    assert joint_choice_gui.ask(["« Aronde »"]) is True
+    box = FakeMessageBox.last
+    assert box.buttons == {
+        FakeMessageBox.RejectRole: "Annuler le déplacement",
+        FakeMessageBox.DestructiveRole: "Supprimer l'assemblage",
+    }
+    assert box.default == box.escape == FakeMessageBox.RejectRole  # annuler : défaut et Échap
+    assert box.title == "Menuiserie : assemblage défait"
+    assert box.text_format == "plain"  # S2 : les libellés du document ne sont jamais du HTML
+    assert "« Aronde »" in box.text
+    assert joint_choice_gui.ask(["« A »", "« B »"]) is True
+    assert (
+        FakeMessageBox.last.buttons[FakeMessageBox.DestructiveRole] == "Supprimer les assemblages"
+    )
+
+
+@pytest.mark.parametrize("ask_name", ["ask", "ask_removal"])
+def test_echap_ou_annuler_ne_supprime_rien(joint_choice_gui: ModuleType, ask_name: str) -> None:
+    FakeMessageBox.clicked = "cancel"
+    asker = getattr(joint_choice_gui, ask_name)
+    arguments = (["« A »"],) if ask_name == "ask" else ("« P »", ["« A »"])
+    assert asker(*arguments) is False
+
+
+def test_le_choix_remplacable_est_lu_a_l_appel(
+    joint_choice_gui: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``choose`` délègue à ``chooser`` lu à l'appel : le glissement et le panneau de distance
+    reçoivent ``choose``, les tests remplacent ``chooser`` hors écran."""
+    asked: list[list[str]] = []
+    monkeypatch.setattr(joint_choice_gui, "chooser", lambda labels: asked.append(list(labels)))
+    assert joint_choice_gui.choose(["« A »"]) is False
+    assert asked == [["« A »"]]
 
 
 # --- Rotation du panneau de la pièce ----------------------------------------------------------
@@ -455,44 +555,38 @@ def test_piece_non_retrouvee_par_ses_assemblages_est_retiree(
     assert s.removed_parts == ["MV"]
 
 
-def test_la_fenetre_de_suppression_et_son_branchement() -> None:
-    text = source(GUI / "joint_choice.py")
-    for expected in (
-        "Menuiserie : assemblage lié",
-        "Menuiserie : assemblages liés",
-        "porte encore l'assemblage",
-        "Supprimer la pièce et l'assemblage",
-        "Supprimer la pièce et les assemblages",
-        "assemblages :",
-        "setDefaultButton(cancel)",
-        "part_chooser: RemovalChoice = ask_removal",
-    ):
-        assert expected in text
+def test_la_fenetre_de_suppression_a_ses_textes(joint_choice_gui: ModuleType) -> None:
+    assert joint_choice_gui.ask_removal("« P »", ["« A »"]) is True
+    box = FakeMessageBox.last
+    assert box.title == "Menuiserie : assemblage lié"
+    assert box.buttons == {
+        FakeMessageBox.RejectRole: "Annuler",
+        FakeMessageBox.DestructiveRole: "Supprimer la pièce et l'assemblage",
+    }
+    assert box.default == box.escape == FakeMessageBox.RejectRole
+    assert joint_choice_gui.ask_removal("« P »", ["« A »", "« B »"]) is True
+    box = FakeMessageBox.last
+    assert box.title == "Menuiserie : assemblages liés"
+    assert box.buttons[FakeMessageBox.DestructiveRole] == "Supprimer la pièce et les assemblages"
+    assert "assemblages :" in box.text
+
+
+def test_la_suppression_d_une_piece_usinee_passe_par_la_fenetre() -> None:
+    """Le fournisseur de vue branche la fenêtre sur la suppression de la pièce usinée."""
     provider = source(GUI / "view_providers" / "machined_part.py")
     assert "vobj.Object, joint_choice.choose_removal, selected_with_contents()" in provider
 
 
 def test_fenetre_de_suppression_texte_singulier_et_pluriel(
-    monkeypatch: pytest.MonkeyPatch,
+    joint_choice_gui: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with simulated_freecad(monkeypatch):
-        monkeypatch.setitem(sys.modules, "FreeCADGui", types.ModuleType("FreeCADGui"))
-        pyside = types.ModuleType("PySide")
-        pyside.QtGui = types.SimpleNamespace()  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, "PySide", pyside)
-        monkeypatch.delitem(sys.modules, "freecad.menuiserie.gui.joint_choice", raising=False)
-        from freecad.menuiserie.gui import joint_choice
-
-        try:
-            one = joint_choice.removal_message_for("« P (usinée) »", ["« Aronde »"])
-            many = joint_choice.removal_message_for("« P (usinée) »", ["« A »", "« B »"])
-            calls: list[tuple[str, list[str]]] = []
-            monkeypatch.setattr(
-                joint_choice, "part_chooser", lambda p, labels: calls.append((p, list(labels)))
-            )
-            assert joint_choice.choose_removal("« P »", ["« A »"]) is False
-        finally:
-            sys.modules.pop("freecad.menuiserie.gui.joint_choice", None)
+    one = joint_choice_gui.removal_message_for("« P (usinée) »", ["« Aronde »"])
+    many = joint_choice_gui.removal_message_for("« P (usinée) »", ["« A »", "« B »"])
+    calls: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(
+        joint_choice_gui, "part_chooser", lambda p, labels: calls.append((p, list(labels)))
+    )
+    assert joint_choice_gui.choose_removal("« P »", ["« A »"]) is False
     assert one.startswith("La pièce usinée « P (usinée) » porte encore l'assemblage « Aronde ».")
     assert "Annuler garde tout. Supprimer retire la pièce et ses assemblages." in one
     assert "porte encore 2 assemblages :\n- « A »\n- « B »" in many

@@ -86,6 +86,7 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | Module | Ce qui est joué |
 |---|---|
 | `scenario_queue_aronde` | Deux pièces de 20 cm, la seconde tournée de 90°, queue d'aronde à 10° avec 4 griffes de 30 mm ; capture de la vue 3D. |
+| `scenario_textures_selection` | Pièce texturée de rayures rendue vue de dessus sans sélection, face survolée, face sélectionnée, pièce sélectionnée, pièce en édition, pièce transparente : la texture reste visible ; pick sur la pièce, survol d'une pièce sélectionnée ; voile de la pièce sélectionnée entière (teinte mesurée, retiré avec la sélection) (écart de luminosité mesuré, témoin uni) ; ADR 0086. |
 | `scenario_annuler_retablir` | Le même, puis Ctrl+Z jusqu'au document vide et Ctrl+Y jusqu'à la fin. |
 | `scenario_reouverture` | Enregistrer, fermer, rouvrir (par l'API `saveAs`, `closeDocument`, `openDocument` : les boîtes de fichier ne sont pas jouées), puis modifier l'assemblage par double-clic. |
 | `scenario_annulation_panneau` | Chaque panneau ouvert, rempli, puis annulé (bouton Annuler et touche Échap), en création et en modification. |
@@ -107,7 +108,9 @@ FreeCAD doit tourner sans traduction de l'atelier vers une autre langue, ce qui 
 | `scenario_piece_depuis_un_corps` | Corps PartDesign converti en pièce en bois, tenon-mortaise dessus, corps allongé. |
 | `scenario_panneau_structure` | Panneau « Structure » : clic sur une ligne, menu contextuel (renommer, sortir de l'ensemble, supprimer), touche F2, pièce glissée dans un ensemble. |
 | `scenario_autres_ateliers` | Passage par l'atelier Part avec un panneau ouvert, commandes de Part, vue TechDraw de la pièce usinée, retour dans l'atelier. |
+| `scenario_dock_structure_atelier` | Panneau « Structure » lié à l'atelier actif (ADR 0046) : Part masque le dock et retire les observateurs, le retour dans Menuiserie le rouvre, un dock fermé par l'utilisateur reste fermé après un aller-retour. |
 | `scenario_activation_des_commandes` | Boutons actifs pour 0, 1, 2 et 3 pièces sélectionnées, avec un panneau ouvert, et pour des faces, un ensemble, un membre ; ligne « Prérequis » des infobulles. |
+| `scenario_reparer_assemblages` | Réparer les assemblages (ADR 0074, RA-e) : commande grisée avec son prérequis, retour dans l'atelier après la modification du corps, panneau proposé, OK en une entrée d'annulation, Annuler/Rétablir sans proposition, Annuler mémorisé, règle de boucle à choisir (OK inactif jusque-là). |
 | `scenario_deux_documents` | L'angle à queue d'aronde construit dans deux documents en alternance, puis comparés. |
 
 Chaque scénario finit par les contrôles communs : aucun objet « Invalid » ni « Touched », formes
@@ -146,8 +149,9 @@ Les scénarios dont les tests sont des étapes numérotées sur un même documen
 - Les boîtes de message de FreeCAD sont répondues par leur bouton standard et comptées, pas
   reconnues à leur titre (il dépend de la langue).
 
-- L'image capturée n'est pas contrôlée (elle sert à la relecture) ; seul `scenario_queue_aronde`
-  en prend une, car le rendu `softpipe` qu'elle demande est dix fois plus lent.
+- L'image capturée par `scenario_queue_aronde` n'est pas contrôlée (elle sert à la relecture) ;
+  `scenario_textures_selection` mesure ses rendus. Seuls ces deux scénarios rendent la vue 3D,
+  car le rendu `softpipe` qu'ils demandent est dix fois plus lent.
 - À l'arrêt normal de FreeCAD (`-t`), les enveloppes PySide des widgets sont parfois détruites
   après leurs objets C++ : SIGSEGV dans `Shiboken::BindingManager` après un scénario réussi.
   Le lanceur l'évite (`os._exit`) ; à la main, relancer.

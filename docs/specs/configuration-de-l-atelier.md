@@ -190,6 +190,7 @@ assemblage). Les règles :
   |---|---|---|
   | Pièces neuves | Sens du fil (`NewPartGrain`, Automatique = celui du matériau ; Longueur, Largeur) | copié dans la pièce neuve (`apply_new_grain`) ; sans effet sur une pièce sans fil ; pas sur les pièces des gabarits |
   | Pièces neuves | Surcotes de débit du panneau | déjà fait (CA-b) |
+  | Pièces neuves | Distance d'une copie (`RepeatCopyDistance`, 800 mm ; jv, 2026-12-04) | lue à l'ouverture de « Répéter » : copie parallèle proposée tant qu'aucune butée n'est choisie (`docs/specs/repetition.md` § 10) |
   | Taquets | Pas (`ShelfPinPitch`, 32 mm), diamètre (`ShelfPinDiameter`, 5 mm), profondeur (`ShelfPinDepth`, 12 mm) ; dernier utilisé | copiés dans le perçage LR32 à sa création quand ils sont modifiés (`HoleDiameter` et `HoleDepth` restent à 0 = automatique sinon) ; les gabarits gardent leurs choix |
   | Gabarits | Caisson : largeur, profondeur, hauteur, épaisseur, fond, feuillure du fond (`CarcassWidth`…, 600 × 400 × 720, 18, 8, 10 mm) ; dernier utilisé | proposés à l'ouverture du formulaire du caisson ; l'API `make_carcass` reste sur les valeurs de `core` |
   | Liste de débit | Préfixe des repères (`CutListMarkPrefix`, « M ») | copié dans les repères écrits par « Numéroter les repères » |

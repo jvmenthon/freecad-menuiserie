@@ -35,7 +35,7 @@ from freecad.menuiserie.core.align._align import (
 )
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.snap import FaceTarget
+from freecad.menuiserie.core.targets import FaceTarget
 from freecad.menuiserie.core.vectors import cross, dot, is_finite, norm, unit
 
 SKEWED_AXES: Final = QT_TRANSLATE_NOOP(

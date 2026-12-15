@@ -238,11 +238,12 @@ class MachinedPart(SyncingProxy):
             machining = machining_of(obj, blank)
             profiles = finishes_of(obj, blank)
         except JointFailedError:
-            # Un assemblage impossible signale lui-même son erreur (une seule trace, ADR 0026) ;
-            # la forme reste celle d'avant (jamais partielle hors aperçu), le placement suit.
-            with self._executing():
-                obj.Placement = blank.Placement
-            return
+            # Assemblage défait (ADR 0077) : forme d'avant gardée, sinon forme brute (jamais vide).
+            machining, profiles = ([], [], []), []
+            if not obj.Shape.isNull():
+                with self._executing():
+                    obj.Placement = blank.Placement
+                return
         self._show(obj, blank, machining, profiles)
 
     def preview(self, obj: DocumentObject) -> None:

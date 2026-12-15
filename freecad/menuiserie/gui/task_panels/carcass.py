@@ -27,6 +27,7 @@ from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture_container import own_std_part
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.template_settings import carcass_proposals, record_carcass_used
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     TransactionTaskPanel,
@@ -182,9 +183,8 @@ class CarcassTaskPanel(TransactionTaskPanel):
 
     def _restart(self) -> None:
         """Transaction abandonnée (l'aperçu disparaît) puis rouverte, vide."""
-        close_transaction(self._transaction, abort=True)
-        self.doc.openTransaction(translated(CREATE_TRANSACTION))
-        self._transaction = App.getActiveTransaction()
+        close_transaction(self._transaction, abort=True, doc=self.doc)
+        self._transaction = task_control.open_transaction(self.doc, translated(CREATE_TRANSACTION))
 
     # --- Cycle de vie (FreeCAD) -----------------------------------------------------------
 

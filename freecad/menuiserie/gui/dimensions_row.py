@@ -21,7 +21,7 @@ from freecad.menuiserie.features.i18n import translate_text
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.user_dimensions import read_dimensions, write_dimensions
 from freecad.menuiserie.gui.dimensions_dialog import edit_dimensions
-from freecad.menuiserie.kit.config.page_dialogs import plain_message
+from freecad.menuiserie.kit.config.message_box import plain_message
 from freecad.menuiserie.kit.config.page_model import ExtraRow, Widget
 from freecad.menuiserie.kit.config.page_rows import ignoring_arguments
 

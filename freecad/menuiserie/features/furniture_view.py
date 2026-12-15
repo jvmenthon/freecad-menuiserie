@@ -4,7 +4,7 @@
 Lecture seule : pour chaque membre, son mode, ce qu'il fait quand une cote change (colonne
 « Suit »), ses six distances aux bords, ses options « fixe » et les faces pilotées par une
 formule de l'utilisateur ; puis les avertissements des liaisons (``UserFormula``,
-``NotSquare``, ``ThicknessKept``), traduits. Rien n'est écrit dans le document.
+``ThicknessKept``), traduits. Rien n'est écrit dans le document.
 """
 
 from __future__ import annotations
@@ -25,19 +25,19 @@ from freecad.menuiserie.core.furniture import (
     follow_summary,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.text import bounded_text, quoted_value
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.distance import distances_of, is_distance
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_bindings import (
-    common_furniture,
     members_of,
     notice_messages,
     read_members,
 )
+from freecad.menuiserie.features.furniture_scope import common_furniture
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint
-from freecad.menuiserie.features.joints.feasible import joints_in_error
+from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error
 from freecad.menuiserie.features.machined_part import machined_part_of
 
 __all__ = [
@@ -151,7 +151,7 @@ def undone_joints(
             _UNDONE,
             {
                 "label": quoted_value(joint.Label),
-                "detail": bounded_text(str(joint.getStatusString())),
+                "detail": joint_problem(joint),  # déjà borné
             },
         )
         for name, joint in sorted(invalid_joints_below(furniture).items())

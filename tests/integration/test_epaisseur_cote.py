@@ -7,19 +7,21 @@ bout de H. Épaissir I déplace sa face extérieure : H n'arrive plus à fleur (
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-choice = pytest.importorskip("freecad.menuiserie.features.thickness_choice")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+choice = importlib.import_module("freecad.menuiserie.features.thickness_choice")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 STANDING = App.Rotation(App.Vector(0, 1, 0), -90)
 
@@ -44,7 +46,7 @@ def holds(doc: Any, joint: Any) -> bool:
         base.plan_for(joint)
     except ValueError:
         return False
-    return "Invalid" not in joint.State and stale_or_invalid(doc) == []
+    return not objet_casse(joint) and stale_or_invalid(doc) == []
 
 
 def test_epaisseur_qui_ne_defait_rien_propose_laisser_en_l_etat(document: Any) -> None:
@@ -203,9 +205,9 @@ def test_piece_posee_sur_la_face_basse_suit(document: Any) -> None:
 
 # --- À la souris (maquette souris B) : la face tirée décide ----------------------------------
 
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-thickness_drag = pytest.importorskip("freecad.menuiserie.features.thickness_drag")
-Vec3 = pytest.importorskip("freecad.menuiserie.core.geometry").Vec3
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+thickness_drag = importlib.import_module("freecad.menuiserie.features.thickness_drag")
+Vec3 = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
 
 
 def test_face_exterieure_tiree_l_autre_piece_s_allonge(document: Any) -> None:

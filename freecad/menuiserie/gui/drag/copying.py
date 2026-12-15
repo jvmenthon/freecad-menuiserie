@@ -32,7 +32,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.geometry import Vec3
@@ -44,6 +43,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.part_drag import DragMemento
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.drag.copy_rules import copy_params, global_axis
 from freecad.menuiserie.gui.drag.drawing import parse_key
@@ -81,7 +81,7 @@ def check_copyable(part: DocumentObject) -> None:
     liée, ou panneau de tâche ouvert (celui de la copie ne pourrait pas s'ouvrir)."""
     if is_copy(part):
         raise ValueError(translated(_IS_A_COPY, {"label": quoted_value(part.Label)}))
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open():
         raise ValueError(translated(_PANEL_OPEN))
 
 
@@ -127,14 +127,15 @@ class Copying(Moving):
 
     def _finish(self, session: DragSession) -> None:
         """Relâchement : une copie liée est créée (une transaction) puis son panneau s'ouvre ;
-        un refus de l'api est affiché, rien n'est créé."""
+        un refus (de l'api, ou un glissement hors des bornes du pas : ``RepeatError``) est affiché,
+        rien n'est créé."""
         part = self.target.obj
         offset = self.ghost.component(self._local_axis()) if self.ghost else 0.0
         session.leave()
-        params = copy_params(self.axis, self.sign, offset)
-        if params is None:
-            return
         try:
+            params = copy_params(self.axis, self.sign, offset)
+            if params is None:
+                return
             repeat = api.make_repeat([part], params)
         except (TypeError, ValueError, KeyError) as error:
             report_refusal(str(error.args[0] if isinstance(error, KeyError) else error))

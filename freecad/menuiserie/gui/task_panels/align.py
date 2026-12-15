@@ -17,7 +17,6 @@ from __future__ import annotations
 from functools import partial
 from typing import Final
 
-import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie import icon_path
@@ -29,7 +28,7 @@ from freecad.menuiserie.features.drag_joints import DragCancelledError
 from freecad.menuiserie.features.furniture_bindings import report
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.part_align import FaceAlign
-from freecad.menuiserie.gui import joint_choice
+from freecad.menuiserie.gui import joint_choice, task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.task_panels.align_layout import AXES, LayoutGrid
 from freecad.menuiserie.gui.task_panels.base import (
@@ -103,7 +102,7 @@ class AlignTaskPanel(TransactionTaskPanel):
 
     def __init__(self, align: FaceAlign) -> None:
         part = align.moving_part
-        watcher = DeletionWatcher(part, Gui.Control.closeDialog)
+        watcher = DeletionWatcher(part, partial(task_control.close_dialog, part.Document))
         super().__init__(part.Document, creating=True, watcher=watcher)
         self._align = align
         self._guard = UpdateGuard()

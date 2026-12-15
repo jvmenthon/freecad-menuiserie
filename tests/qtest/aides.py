@@ -14,6 +14,7 @@ from __future__ import annotations
 import faulthandler
 import os
 import sys
+import traceback
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +24,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
+from freecad.menuiserie.gui import task_control
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.gui.verifications_panneau import formulaire_nomme
 from tests.qtest.qttest import QTest
@@ -91,8 +93,9 @@ def passer_a(doc: Any) -> None:
 
 def fermer(doc: Any) -> None:
     """Panneau éventuel annulé, sélection vidée, document fermé."""
-    if Gui.Control.activeDialog():
-        Gui.Control.activeTaskDialog().reject()
+    tache = task_control.active_task_dialog(doc)
+    if tache is not None:
+        tache.reject()
     Gui.Selection.clearSelection()
     App.closeDocument(doc.Name)
     traiter_les_evenements()
@@ -226,7 +229,7 @@ def appuyer_sur_echap(widget: Widget) -> None:
 
 
 def panneau_ouvert() -> bool:
-    return bool(Gui.Control.activeDialog())
+    return task_control.dialog_open()
 
 
 def attendre(condition: Callable[[], bool], delai_ms: int = DELAI_MS) -> bool:
@@ -594,7 +597,7 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
     """Glisser-déposer à la souris dans ``zone``, de ``depart()`` à ``arrivee()`` (points lus au
     moment du geste). Le glissement de Qt bloque la boucle d'événements dès qu'il commence : la
     fin du geste (approche, puis relâchement) part d'une minuterie."""
-    etapes = {"faites": 0}
+    etapes: dict[str, Any] = {"faites": 0, "erreur": ""}
     minuterie = QtCore.QTimer()
     minuterie.setInterval(ATTENTE_BOITE_MS // 2)
 
@@ -603,9 +606,11 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
         try:
             cible = arrivee()
         except Exception:  # pylint: disable=broad-exception-caught
-            # Sans relâchement, le glissement bloquerait FreeCAD : on lâche sur place.
+            # Sans relâchement, le glissement bloquerait FreeCAD : on lâche sur place. La cause
+            # est gardée pour le message de l'échec.
             minuterie.stop()
             etapes["faites"] = -1
+            etapes["erreur"] = traceback.format_exc()
             QTest.mouseRelease(zone, QtCore.Qt.MouseButton.LeftButton)
             return
         if etapes["faites"] <= PAS_DE_GLISSEMENT:
@@ -630,4 +635,5 @@ def glisser(zone: Widget, depart: Callable[[], Any], arrivee: Callable[[], Any])
         minuterie.stop()
     QTest.qWait(4 * PAS_MS)
     if not termine or etapes["faites"] < 0:
-        raise AssertionError("glisser-déposer non terminé")
+        cause = f" : {etapes['erreur']}" if etapes["erreur"] else ""
+        raise AssertionError(f"glisser-déposer non terminé{cause}")

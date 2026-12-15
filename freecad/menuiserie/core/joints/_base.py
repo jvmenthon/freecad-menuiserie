@@ -18,6 +18,7 @@ from freecad.menuiserie.core._validation import MAX_DIMENSION_MM, bounded_float,
 from freecad.menuiserie.core.contact import Contact, Overlap, Relation, classify
 from freecad.menuiserie.core.geometry import Axis, JointError, PlacedBlock, Vec3, is_square
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.text import quoted_value
 
 MAX_COUNT: Final = 50
@@ -148,6 +149,10 @@ class JointStrategy(Protocol[P, R]):
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: P) -> JointPlan:
         """Plan d'usinage ; lève :class:`JointError` si l'assemblage est impossible."""
+
+    def face_links(self, host: PlacedBlock, guest: PlacedBlock, params: P) -> tuple[LocalLink, ...]:
+        """Liens de faces (ADR 0074) : faces de l'hôte et de l'invitée qui gardent leur écart quand
+        l'une bouge. Aucun lien : l'assemblage ne retient pas les pièces l'une à l'autre."""
 
 
 def mm_round(value: float) -> float:

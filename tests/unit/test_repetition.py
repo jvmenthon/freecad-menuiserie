@@ -194,3 +194,41 @@ def test_r6_reverse() -> None:
 def test_params_are_frozen() -> None:
     with pytest.raises(AttributeError):
         linear().count = 3  # type: ignore[misc]
+
+
+# --- Bornes du pas et de la longueur (audit M1) --------------------------------------------
+
+MIN_MM = 0.1
+MAX_MM = 20_000.0
+
+
+def test_m1_extremes_donnent_une_erreur_traduite_pas_un_debordement() -> None:
+    """1e-200 de pas sur 1e200 de longueur levait ``OverflowError`` au calcul du nombre."""
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        resolve(RepeatParams(spacing=SpacingMode.STEP_ON_SPAN, step=1e-200, span=1e200), 10.0)
+
+
+@pytest.mark.parametrize("field", ["step", "span"])
+@pytest.mark.parametrize("value", [MIN_MM - 0.001, 1e-200, MAX_MM + 0.001, 1e200, 1e308])
+def test_m1_pas_et_longueur_hors_bornes_refuses(field: str, value: float) -> None:
+    changes: dict[str, object] = {"spacing": SpacingMode.STEP_ON_SPAN, "step": 10.0, "span": 100.0}
+    changes[field] = value
+    with pytest.raises(RepeatError, match="de 0,1 à 20000 mm"):
+        RepeatParams(**changes)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", [MIN_MM, 1.0, MAX_MM])
+def test_m1_bornes_incluses_acceptees(value: float) -> None:
+    RepeatParams(spacing=SpacingMode.STEP_ON_SPAN, step=value, span=value)
+    RepeatParams(spacing=SpacingMode.COUNT_AND_STEP, count=2, step=value)
+    RepeatParams(spacing=SpacingMode.COUNT_ON_SPAN, count=2, span=value)
+
+
+def test_m1_pas_minimal_sur_longueur_maximale_trop_de_copies_sans_debordement() -> None:
+    params = RepeatParams(spacing=SpacingMode.STEP_ON_SPAN, step=MIN_MM, span=MAX_MM)
+    with pytest.raises(RepeatError, match="100"):
+        resolve(params, 10.0)
+
+
+def test_m1_champ_inutilise_non_borne() -> None:
+    RepeatParams(spacing=SpacingMode.COUNT_ON_SPAN, count=3, span=100.0, step=1e300)

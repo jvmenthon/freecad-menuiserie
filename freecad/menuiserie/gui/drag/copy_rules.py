@@ -9,12 +9,15 @@ from typing import Final
 
 from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
+from freecad.menuiserie.core.part_model import MIN_DIMENSION_MM
 from freecad.menuiserie.core.repeat import RepeatAxis, RepeatParams, SpacingMode
 from freecad.menuiserie.core.snap import Frame
 
 __all__ = ["MIN_MOVE", "copy_params", "global_axis"]
 
-MIN_MOVE: Final = 0.01  # mm : en deçà, le glissement n'est qu'un clic, aucune copie
+# mm : en deçà, le glissement n'est qu'un clic, aucune copie (le pas d'une répétition est d'au
+# moins ``MIN_DIMENSION_MM``)
+MIN_MOVE: Final = MIN_DIMENSION_MM
 _AXES: Final = (RepeatAxis.X, RepeatAxis.Y, RepeatAxis.Z)
 _NOT_ON_AN_AXIS: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",

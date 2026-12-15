@@ -14,6 +14,7 @@ import time
 import unittest
 from typing import Any, ClassVar
 
+from tests.etat_objets import objet_casse
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
@@ -88,7 +89,7 @@ class SaisiesHostilesDeLAssemblage(Etapes):
         self.assertTrue(panneau_ouvert(), "panneau fermé par la saisie")
         self.assertEqual(refuse, bool(erreur.text().strip()), "message vide ou resté affiché")
         self.assertEqual(bouton_ok().isEnabled(), not refuse, "bouton OK incohérent")
-        self.assertEqual("Invalid" in self.assemblage.State, refuse, "état incohérent")
+        self.assertEqual(objet_casse(self.assemblage), refuse, "état incohérent")
         return refuse
 
     def champ_et_propriete(self, nom: str) -> tuple[float, float]:

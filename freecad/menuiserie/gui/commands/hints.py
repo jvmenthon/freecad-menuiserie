@@ -64,3 +64,8 @@ SHAPED_PART: Final = QT_TRANSLATE_NOOP(
     "un corps PartDesign, une forme Part ou une esquisse fermée sélectionné, qui n'est pas déjà "
     "une pièce en bois.",
 )
+REPAIR_JOINTS: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "une pièce en bois dont le dessin a changé depuis ses assemblages (dans la sélection, ou dans "
+    "le document si aucune pièce n'est sélectionnée).",
+)

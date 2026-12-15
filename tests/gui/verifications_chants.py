@@ -15,6 +15,7 @@ from typing import Any
 
 import FreeCADGui as Gui
 
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_panneau import (
     annuler,
     avec_document,
@@ -90,7 +91,7 @@ def verifier_commande() -> list[str]:
     problemes = [
         *ecarts("libellé", infos["menuText"], "Finition des chants"),
         *ecarts("infobulle renseignée", bool(infos["toolTip"].strip()), True),
-        *ecarts("icône", infos["pixmap"], icon_path("Menuiserie_FinitionChants.svg")),
+        *ecarts("icône", infos["pixmap"], icon_path("Menuiserie_EdgeFinish.svg")),
         *ecarts(
             "emplacements",
             sorted(emplacements(COMMANDE)),
@@ -151,7 +152,11 @@ def _creer(doc: Any) -> list[str]:
         *ecarts("panneau fermé", formulaire() is None, True),
         *ecarts("entrée d'annulation", doc.UndoNames, ["Finition des chants"]),
         *ecarts("profil", [p.Edges for p in machined.Finishes], [["Z+Y-"]]),
-        *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+        *ecarts(
+            "objets invalides",
+            [o.Name for o in doc.Objects if objet_invalide(o)],
+            [],
+        ),
     ]
 
 
@@ -385,6 +390,31 @@ def verifier_arete_deja_profilee() -> list[str]:
     return avec_document("VerifChantsConflit", _conflit)
 
 
+def _piece_supprimee(doc: Any) -> list[str]:
+    from PySide import QtGui
+
+    blank = piece(doc)
+    lancer(blank)
+    if not Gui.Control.activeDialog():
+        return ["panneau de finition non ouvert"]
+    doc.removeObject(blank.Name)
+    for _ in range(3):  # la fermeture est différée (minuterie à 0 ms)
+        QtGui.QApplication.processEvents()
+    problemes = ecarts(
+        "panneau fermé par la suppression de la seule pièce",
+        bool(Gui.Control.activeDialog()),
+        False,
+    )
+    if Gui.Control.activeDialog():
+        annuler()
+    return problemes
+
+
+def verifier_piece_supprimee_en_creation() -> list[str]:
+    """Pièce du panneau supprimée pendant la création : le panneau se ferme (mineur c2)."""
+    return avec_document("VerifChantsPieceSupprimee", _piece_supprimee)
+
+
 VERIFICATIONS_CHANTS: tuple[Callable[[], list[str]], ...] = (
     verifier_commande,
     verifier_creation,
@@ -395,4 +425,5 @@ VERIFICATIONS_CHANTS: tuple[Callable[[], list[str]], ...] = (
     verifier_preselection,
     verifier_sans_selection,
     verifier_selection_dans_un_ensemble,
+    verifier_piece_supprimee_en_creation,
 )

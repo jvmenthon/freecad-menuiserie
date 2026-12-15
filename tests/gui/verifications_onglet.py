@@ -15,6 +15,7 @@ import FreeCAD as App
 from PySide import QtGui
 
 from freecad.menuiserie import api
+from tests.etat_objets import objet_invalide
 from tests.gui.verifications_assemblages import assembler, cadre, usinee_de
 from tests.gui.verifications_panneau import ecarts, valider
 from tests.gui.verifications_panneau_assemblage import panneau, texte, widget
@@ -88,7 +89,11 @@ def verifier_formulaire_de_l_onglet() -> list[str]:
                 [round(usinee_de(p).Shape.Volume) for p in (hote, invitee)],
                 [round(500 * 60 * 20 - DEMI_COIN), round(500 * 40 * 20 - DEMI_COIN)],
             ),
-            *ecarts("objets invalides", [o.Name for o in doc.Objects if not o.isValid()], []),
+            *ecarts(
+                "objets invalides",
+                [o.Name for o in doc.Objects if objet_invalide(o)],
+                [],
+            ),
         ]
         return problemes
 

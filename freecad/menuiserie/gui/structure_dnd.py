@@ -14,7 +14,7 @@ from typing import Any
 
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.core.structure_actions import drop_blocked, drop_target, plain_tooltip
+from freecad.menuiserie.core.structure.actions import drop_blocked, drop_target, plain_tooltip
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.structure_tree_widget import draggable_keys, row_path
 

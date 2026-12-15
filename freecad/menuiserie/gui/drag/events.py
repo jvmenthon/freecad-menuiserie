@@ -22,7 +22,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.features.i18n import report_warning
-from freecad.menuiserie.features.joints.frames import touch_framed_joints
+from freecad.menuiserie.features.joints.touch import touch_framed_joints
 from freecad.menuiserie.features.std_part_watch import (
     left_furnitures,
     remove_left_furnitures,

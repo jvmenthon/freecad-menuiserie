@@ -5,7 +5,9 @@ La pièce en bois (``ShapedPart``, ADR 0020) enveloppe la forme d'un corps FreeC
 propriétés de menuiserie de la pièce de bois (:data:`.wood_material.MATERIAL_PROPERTIES`, mêmes
 noms, types et énumérations) et les siennes : la forme liée (``Source``), le repère de la pièce
 dans le repère de la source (``SourceAxes``), l'épaisseur du profil d'une esquisse, l'indice et
-l'empreinte du solide d'une forme importée, et ses trois cotes d'encombrement, en sortie. Les
+l'empreinte du solide d'une forme importée, ses trois cotes d'encombrement, en sortie, et l'état
+de référence de l'encombrement du dessin (``DrawnBounds``, ``SourceBounds``,
+``SourceBoundsAxes``, ADR 0074). Les
 noms et valeurs écrits dans les documents relèvent du contrat de persistance (ADR 0003).
 """
 
@@ -21,6 +23,7 @@ from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import (
     EDITABLE,
     HIDDEN,
+    HIDDEN_READ_ONLY,
     READ_ONLY,
     DocumentObject,
 )
@@ -37,10 +40,15 @@ from freecad.menuiserie.features.wood_material import (
 __all__ = [
     "DEFAULT_PROFILE_THICKNESS",
     "DIMENSION_NAMES",
+    "DRAWN_BOUNDS",
     "MODEL_VERSION",
     "NOUN",
     "PROPERTIES",
+    "REFERENCE_NAMES",
+    "SOURCE_BOUNDS",
+    "SOURCE_BOUNDS_AXES",
     "add_missing_properties",
+    "add_reference_properties",
     "apply_editor_modes",
     "is_from_newer_version",
 ]
@@ -50,6 +58,11 @@ DEFAULT_PROFILE_THICKNESS: Final = 22.0
 MODEL_VERSION: Final = 1
 # Cotes d'encombrement, écrites par ``execute()`` (exception documentée de CONTRIBUTING).
 DIMENSION_NAMES: Final = ("Length", "Width", "Thickness")
+# Encombrement du dessin (écrit par ``execute()``), sa référence et les axes de celle-ci.
+DRAWN_BOUNDS: Final = "DrawnBounds"
+SOURCE_BOUNDS: Final = "SourceBounds"
+SOURCE_BOUNDS_AXES: Final = "SourceBoundsAxes"
+REFERENCE_NAMES: Final = (DRAWN_BOUNDS, SOURCE_BOUNDS, SOURCE_BOUNDS_AXES)
 # Statut des propriétés que ``execute()`` écrit : FreeCAD ne remet pas l'objet à recalculer.
 OUTPUT_STATUS: Final = "Output"
 # Genre de l'objet cité par les avertissements de la réouverture.
@@ -58,7 +71,7 @@ NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièce en bois")
 _SHAPE_PROPERTIES: Final = (
     PropertySpec(
         "Source",
-        "App::PropertyLink",
+        "App::PropertyLinkGlobal",  # ADR 0076 : une copie d'ensemble est dans un autre Std Part
         "Forme",
         QT_TRANSLATE_NOOP(
             "App::Property",
@@ -146,13 +159,55 @@ _DIMENSIONS: Final = (
         mode=READ_ONLY,
     ),
 )
+_REFERENCE_PROPERTIES: Final = (
+    PropertySpec(
+        DRAWN_BOUNDS,
+        "App::PropertyVectorList",
+        "Forme",
+        QT_TRANSLATE_NOOP(
+            "App::Property",
+            "Coins minimal et maximal de l'encombrement du dessin, dans le repère de SourceAxes. "
+            "Calculé à chaque recalcul (lecture seule).",
+        ),
+        mode=HIDDEN_READ_ONLY,
+    ),
+    PropertySpec(
+        SOURCE_BOUNDS,
+        "App::PropertyVectorList",
+        "Forme",
+        QT_TRANSLATE_NOOP(
+            "App::Property",
+            "Référence de l'encombrement du dessin (coins minimal et maximal), avec laquelle les "
+            "assemblages ont été faits. Écrite à la conversion et à la réparation des "
+            "assemblages (lecture seule).",
+        ),
+        mode=HIDDEN_READ_ONLY,
+    ),
+    PropertySpec(
+        "SourceBoundsAxes",
+        "App::PropertyPlacement",
+        "Forme",
+        QT_TRANSLATE_NOOP(
+            "App::Property",
+            "Repère de la pièce avec lequel SourceBounds a été mesurée (lecture seule).",
+        ),
+        mode=HIDDEN_READ_ONLY,
+    ),
+)
 _VERSION: Final = (VERSION_SPEC,)
-# Toutes les propriétés, dans l'ordre d'ajout : forme, cotes, matériau et repère, version.
-PROPERTIES: Final = (*_SHAPE_PROPERTIES, *_DIMENSIONS, *MATERIAL_PROPERTIES, *_VERSION)
+# Toutes les propriétés, dans l'ordre d'ajout : forme, cotes, référence, matériau, version.
+PROPERTIES: Final = (
+    *_SHAPE_PROPERTIES,
+    *_DIMENSIONS,
+    *_REFERENCE_PROPERTIES,
+    *MATERIAL_PROPERTIES,
+    *_VERSION,
+)
 # Propriétés au mode d'édition fixe (les autres dépendent de la pièce, cf. apply_editor_modes).
 _FIXED_MODES: Final = (
     *(spec for spec in _SHAPE_PROPERTIES if spec.name not in ("ProfileThickness", "SolidIndex")),
     *_DIMENSIONS,
+    *_REFERENCE_PROPERTIES,
     *_VERSION,
 )
 
@@ -180,10 +235,17 @@ def add_missing_properties(
     mark_outputs(obj)
 
 
+def add_reference_properties(obj: DocumentObject) -> None:
+    """Ajoute à ``obj`` les trois propriétés de l'état de référence si elles manquent (document
+    d'avant l'ADR 0074), vides, sans changer ``Version`` : rien n'est lu ni calculé ici."""
+    schema.add_missing_properties(obj, _REFERENCE_PROPERTIES)
+    mark_outputs(obj)
+
+
 def mark_outputs(obj: DocumentObject) -> None:
-    """Statut ``Output`` des cotes d'encombrement présentes (écrit seulement s'il manque) : leur
-    écriture par ``execute()`` ne remet pas l'objet à recalculer."""
-    for name in DIMENSION_NAMES:
+    """Statut ``Output`` des cotes d'encombrement et de l'état de référence présents (écrit
+    seulement s'il manque) : leur écriture ne remet pas l'objet à recalculer."""
+    for name in (*DIMENSION_NAMES, *REFERENCE_NAMES):
         if name in obj.PropertiesList and OUTPUT_STATUS not in obj.getPropertyStatus(name):
             obj.setPropertyStatus(name, OUTPUT_STATUS)
 

@@ -2,7 +2,8 @@
 """Taille initiale d'une nouvelle pièce limitée par la collision avec les autres pièces.
 
 À l'ouverture du panneau de création, les cotes par défaut (ou étirées par l'accrochage) sont
-ramenées au jeu libre avant les autres pièces de bois du document (:func:`limit_initial_size`) ;
+ramenées au jeu libre avant les autres pièces de bois du document (:func:`limit_initial_size`) :
+la pièce s'arrête à la première pièce qu'elle rencontre, même si elle en touche déjà une au départ ;
 ensuite le menuisier saisit ce qu'il veut. Aucun import de ``FreeCADGui``.
 """
 
@@ -26,14 +27,21 @@ __all__ = ["limit_initial_size"]
 
 def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
     """Ramène les cotes de la nouvelle pièce ``obj`` au jeu libre avant les autres pièces de bois
-    (aucune cote écrite si elle est pilotée par une expression), puis la repose. Vrai si une cote
-    a changé."""
+    (aucune cote écrite si elle est pilotée par une expression), puis la repose. Une pièce déjà
+    chevauchée à la valeur minimale d'une cote ne l'arrête pas : la pièce peut la traverser et
+    s'arrête à la suivante. Pièce perpendiculaire à une face (``session.section_fixed``) : seule
+    la longueur est limitée, la largeur reste la longueur du chant. Vrai si une cote a
+    changé."""
     others = _other_shapes(obj)
     if not others:
         return False
     current = dimensions_of(obj)
 
-    def is_free(dimensions: Dimensions) -> bool:
+    seen: dict[Dimensions, frozenset[int]] = {}  # la recherche repasse par les mêmes cotes
+
+    def hits(dimensions: Dimensions) -> frozenset[int]:
+        if dimensions in seen:
+            return seen[dimensions]
         result = snap(
             dimensions,
             session.orientation,
@@ -43,9 +51,10 @@ def limit_initial_size(obj: DocumentObject, session: SnapSession) -> bool:
         )
         box = Part.makeBox(dimensions.length, dimensions.width, dimensions.thickness)
         box.Placement = to_placement(result.placement)
-        return not any(_overlaps(box, shape) for shape in others)
+        seen[dimensions] = frozenset(i for i, shape in enumerate(others) if _overlaps(box, shape))
+        return seen[dimensions]
 
-    limited = limit_dimensions(current, is_free)
+    limited = limit_dimensions(current, hits, ("length",) if session.section_fixed else None)
     if limited == current:
         return False
     changed = False

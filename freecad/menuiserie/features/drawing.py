@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Plan de l'ouvrage dans une page TechDraw standard (issue #153, ADR 0053, lot P-a).
+"""Plan de l'ensemble dans une page TechDraw standard (issue #153, ADR 0053, lot P-a).
 
 Une ``TechDraw::DrawPage`` ordinaire, sans proxy, marquée par la propriété booléenne masquée
 ``MenuiserieDrawing`` : face, coupe verticale A-A à droite, coupe horizontale B-B dessous et
@@ -14,8 +14,7 @@ se charge sans lui.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
@@ -37,7 +36,7 @@ from freecad.menuiserie.features.drawing_details import front_details, global_sh
 from freecad.menuiserie.features.drawing_dims import overall_band_mm
 from freecad.menuiserie.features.drawing_scope import NOTHING, document_scope, drawing_sources
 from freecad.menuiserie.features.drawing_settings import DrawingOptions
-from freecad.menuiserie.features.drawing_title import STORED, fill_title_block
+from freecad.menuiserie.features.drawing_title import STORED, TITLE, fill_title_block
 from freecad.menuiserie.features.drawing_views import (
     PAGE_NAME,
     VIEW_TYPE,
@@ -47,6 +46,7 @@ from freecad.menuiserie.features.drawing_views import (
 )
 from freecad.menuiserie.features.freecad_types import HIDDEN, Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = [
     "KIND",
@@ -61,7 +61,6 @@ __all__ = [
     "create_page",
     "document_scope",
     "drawing_sources",
-    "drawing_transaction",
     "find_overall_drawing",
     "global_box",
     "global_shape",
@@ -81,13 +80,12 @@ __all__ = [
 MARKER: Final = "MenuiserieDrawing"
 OWNED: Final = "MenuiserieDrawingViews"  # noms des vues et cotes posées par l'atelier
 EXTENT_TYPE: Final = "TechDraw::DrawViewDimExtent"  # cotes hors tout (d'étendue)
-KIND: Final = "MenuiserieDrawingKind"  # « part » : plan de pièce ; absent ou vide : de l'ouvrage
+KIND: Final = "MenuiserieDrawingKind"  # « part » : plan de pièce ; absent ou vide : de l'ensemble
 PART_KIND: Final = "part"
 PAGE_TYPE: Final = "TechDraw::DrawPage"
 TEMPLATE_TYPE: Final = "TechDraw::DrawSVGTemplate"
 MAX_TEMPLATES: Final = 2000  # plafond du balayage du dossier de gabarits de TechDraw
 
-TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
 _MARKER_TOOLTIP: Final = QT_TRANSLATE_NOOP(
     "App::Property", "Page de plan construite par l'atelier Menuiserie."
 )
@@ -98,7 +96,7 @@ _NO_TECHDRAW: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Plan impossible : l'atelier TechDraw de FreeCAD n'est pas disponible."
 )
 _KIND_TOOLTIP: Final = QT_TRANSLATE_NOOP(
-    "App::Property", "Genre du plan construit par l'atelier Menuiserie (vide : de l'ouvrage)."
+    "App::Property", "Genre du plan construit par l'atelier Menuiserie (vide : de l'ensemble)."
 )
 _STORED_TOOLTIP: Final = QT_TRANSLATE_NOOP(
     "App::Property", "Saisie du cartouche de ce plan (atelier Menuiserie)."
@@ -172,18 +170,6 @@ def require_techdraw() -> None:
         raise ValueError(translated(_NO_TECHDRAW))
 
 
-@contextmanager
-def drawing_transaction(doc: Document, title: str) -> Iterator[None]:
-    """Une transaction ``title`` (déjà traduit) : validée à la fin, annulée sur une erreur."""
-    doc.openTransaction(title)
-    try:
-        yield
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.commitTransaction()
-
-
 def owned_names(page: DocumentObject) -> list[str]:
     """Noms des vues et cotes que l'atelier a posées sur ``page``."""
     return [name for name in str(getattr(page, OWNED, "")).split(";") if name]
@@ -205,7 +191,7 @@ def _front_view(page: DocumentObject) -> DocumentObject | None:
 def find_overall_drawing(
     doc: Document, sources: Sequence[DocumentObject], kind: str = ""
 ) -> DocumentObject | None:
-    """Page de plan de l'atelier du genre ``kind`` (« » : de l'ouvrage, ``PART_KIND`` : de
+    """Page de plan de l'atelier du genre ``kind`` (« » : de l'ensemble, ``PART_KIND`` : de
     pièce) qui dessine exactement ``sources`` et que le menuisier n'a pas modifiée ; ``None`` s'il
     n'y en a pas."""
     wanted = sorted(obj.Name for obj in sources)
@@ -270,7 +256,7 @@ def set_owned(page: DocumentObject, names: Sequence[str]) -> None:
 
 @dataclass(frozen=True)
 class _Placed:
-    """Mise en page du plan de l'ouvrage, et ses chaînes de cotes de détail ou non."""
+    """Mise en page du plan de l'ensemble, et ses chaînes de cotes de détail ou non."""
 
     layout: OverallLayout
     chains: bool
@@ -301,11 +287,16 @@ def _fill(
 
 
 def make_overall_drawing(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> DocumentObject:
-    """Crée ou refait le plan de l'ouvrage de ``objects`` dans ``doc`` et renvoie sa page.
+    """Crée ou refait le plan de l'ensemble de ``objects`` dans ``doc`` et renvoie sa page.
 
-    Une seule transaction « Plan de l'ouvrage ». ``ValueError`` traduite, avant toute
+    Une seule transaction « Plan de l'ensemble » (``transaction=False`` : celle de
+    l'appelant, qui la valide). ``ValueError`` traduite, avant toute
     modification, si TechDraw manque, s'il n'y a rien à dessiner, pour un objet d'un autre
     document ou un format de page inconnu."""
     require_techdraw()
@@ -315,7 +306,7 @@ def make_overall_drawing(
     with translated_errors():
         size = page_size(chosen.resolved_format(), chosen.resolved_orientation())
         placed = _placed(box, size)
-    with drawing_transaction(doc, translated(TITLE)):
+    with in_transaction(doc, translated(TITLE), own=own_for(transaction)):
         page = find_overall_drawing(doc, sources)
         if page is None:
             page = create_page(doc)

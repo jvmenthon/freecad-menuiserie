@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -13,9 +14,9 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-part_rotate = pytest.importorskip("freecad.menuiserie.features.part_rotate")
-part_drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+part_rotate = importlib.import_module("freecad.menuiserie.features.part_rotate")
+part_drag = importlib.import_module("freecad.menuiserie.features.part_drag")
 
 
 def placement_angles(obj: Any) -> tuple[float, float, float]:
@@ -53,7 +54,7 @@ def test_b1_expression_sur_le_placement_rien_n_est_ecrit(document: Any, piece: A
 
 
 def test_b2_piece_usinee_ecrit_la_brute(document: Any, piece: Any) -> None:
-    machined = pytest.importorskip("freecad.menuiserie.features.machined_part")
+    machined = importlib.import_module("freecad.menuiserie.features.machined_part")
     wrapper = machined.create_machined_part(piece)
     document.recompute()
     assert part_rotate.rotate_to(wrapper, (0.0, 0.0, 30.0))

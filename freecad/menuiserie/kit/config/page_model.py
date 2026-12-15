@@ -2,8 +2,8 @@
 """Logique de la page de préférences, sans Qt : filtre, comptes et affichage des valeurs (ADR 0069).
 
 Python pur, donc testé seul. La page Qt (:mod:`.page`) n'en est que l'habillage. Les textes
-passent par une fonction de traduction injectée ; ``PAGE_TEXTS`` liste ceux de la page, que
-l'atelier doit déclarer à la traduction.
+passent par une fonction de traduction injectée ; ``PAGE_TEXTS`` liste ceux de la page, marqués pour
+``lupdate`` par :mod:`.texts` (l'atelier ne les recopie pas).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .catalog import REMEMBER_SUFFIX, Catalog, Kind, Setting, Value
+from .texts import QT_TRANSLATE_NOOP
 
 __all__ = [
     "PAGE_TEXTS",
@@ -40,27 +41,35 @@ Translate = Callable[[str], str]
 Widget = Any  # widget Qt, sans importer Qt ici
 Choices = Mapping[str, Sequence[tuple[Value, str]]]  # clé → (valeur enregistrée, libellé traduit)
 
-SEARCH: Final = "Rechercher un réglage"
-ADVANCED: Final = "Afficher les réglages avancés"
-LAST_USED: Final = "Dernier utilisé"
-LAST_USED_TIP: Final = "Retient la valeur utilisée lors de la dernière création."
-RESET: Final = "Rétablir"
-RESET_TIP: Final = "Rétablir la valeur par défaut"
-RESET_ALL: Final = "Rétablir tout"
-RESET_ALL_TIP: Final = "Rétablit tous les réglages à leur valeur par défaut (à valider par OK)."
+SEARCH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rechercher un réglage")
+ADVANCED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Afficher les réglages avancés")
+LAST_USED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dernier utilisé")
+LAST_USED_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Retient la valeur utilisée lors de la dernière création."
+)
+RESET: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rétablir")
+RESET_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rétablir la valeur par défaut")
+RESET_ALL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rétablir tout")
+RESET_ALL_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Rétablit tous les réglages à leur valeur par défaut (à valider par OK)."
+)
 BROWSE: Final = "…"
-BROWSE_TIP: Final = "Choisir un dossier"
-NOTHING_FOUND: Final = "Aucun réglage ne correspond à la recherche."
-DEFAULT_VALUE: Final = "Par défaut : {value}"
-ABSENT_VALUE: Final = "{value} (absente)"
-EMPTY: Final = "vide"
-YES: Final = "oui"
-NO: Final = "non"
-ONE_SETTING: Final = "{count} réglage"
-MANY_SETTINGS: Final = "{count} réglages"
-INCONSISTENT: Final = "Valeurs incompatibles entre elles, non enregistrées : {names}."
-ONE_MODIFIED: Final = "{count} modifié"
-MANY_MODIFIED: Final = "{count} modifiés"
+BROWSE_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Choisir un dossier")
+NOTHING_FOUND: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Aucun réglage ne correspond à la recherche."
+)
+DEFAULT_VALUE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Par défaut : {value}")
+ABSENT_VALUE: Final = QT_TRANSLATE_NOOP("Menuiserie", "{value} (absente)")
+EMPTY: Final = QT_TRANSLATE_NOOP("Menuiserie", "vide")
+YES: Final = QT_TRANSLATE_NOOP("Menuiserie", "oui")
+NO: Final = QT_TRANSLATE_NOOP("Menuiserie", "non")
+ONE_SETTING: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} réglage")
+MANY_SETTINGS: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} réglages")
+INCONSISTENT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Valeurs incompatibles entre elles, non enregistrées : {names}."
+)
+ONE_MODIFIED: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} modifié")
+MANY_MODIFIED: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} modifiés")
 
 PAGE_TEXTS: Final = (
     SEARCH,

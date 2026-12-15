@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Entrées et sorties d'objets dans le Std Part d'un ensemble (EN-e, ADR 0038, critères E1 à E3).
 
-FreeCAD déplace avec un objet toute sa **fermeture de liens** (pièce usinée, assemblages, pièces
-assemblées, objet cité par une expression, source d'une pièce en bois) : on range donc un
-sous-ensemble avant de poser ses liaisons, on défait ses liaisons avant de le sortir, et une pièce
-assemblée à une pièce qui reste ne peut pas sortir seule (:func:`stays`). Les positions globales de
-tout ce que FreeCAD range ainsi sont conservées (:func:`relocate`). Ni transaction ni recalcul :
-c'est à l'appelant de les faire.
+FreeCAD déplace avec un objet toute sa **fermeture de liens** locaux (pièce usinée, assemblages,
+pièces assemblées, objet cité par une expression) : on range donc un sous-ensemble avant de poser
+ses liaisons, on défait ses liaisons avant de le sortir, et une pièce assemblée à une pièce qui
+reste ne peut pas sortir seule (:func:`stays`). La source d'une pièce en bois est liée globalement
+(ADR 0076) : c'est l'atelier qui la range avec la pièce (:func:`relocate`). Les positions globales
+de tout ce qui est rangé ainsi sont conservées. Ni transaction ni recalcul : c'est à l'appelant de
+les faire.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Final
 
 import FreeCAD as App
@@ -44,7 +45,8 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.placement import local_placement
-from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
+from freecad.menuiserie.features.shaped_sources import source_holder
 
 __all__ = [
     "EntryNoticeKind",
@@ -121,6 +123,43 @@ def write_placement(obj: DocumentObject, placement: App.Placement) -> None:
         obj.Placement = placement
 
 
+def _with_sources(objects: Sequence[DocumentObject]) -> list[DocumentObject]:
+    """``objects`` suivis de la source de chaque pièce en bois qui la range avec elle : le lien
+    ``Source`` est global (ADR 0076), c'est donc l'atelier, et non FreeCAD, qui range la source
+    avec la pièce."""
+    moving = {obj.Name for obj in objects}
+    found = list(objects)
+    for obj in objects:
+        holder = _own_source(obj, moving)
+        if holder is not None and holder.Name not in {item.Name for item in found}:
+            found.append(holder)
+    return found
+
+
+def _own_source(part: DocumentObject, moving: Collection[str]) -> DocumentObject | None:
+    """Ce qui range la source de la pièce en bois ``part`` (son corps si c'est une esquisse ou une
+    fonction d'un corps PartDesign) quand il est au même endroit que ``part`` et que toutes les
+    pièces en bois rangées là qui en dépendent sont déplacées avec elle (``moving``, par
+    ``Name`` : une copie de répétition restée là garde la source de l'original) ; sinon
+    ``None``."""
+    source = getattr(part, "Source", None) if is_shaped_part(part) else None
+    if source is None:
+        return None
+    holder = source_holder(source)
+    where = part.getParentGeoFeatureGroup()
+    if holder.getParentGeoFeatureGroup() != where:
+        return None
+    users = {
+        obj.Name
+        for obj in part.Document.Objects
+        if is_shaped_part(obj)
+        and obj.getParentGeoFeatureGroup() == where
+        and (linked := getattr(obj, "Source", None)) is not None
+        and source_holder(linked) == holder
+    }
+    return holder if users <= set(moving) else None
+
+
 def _depth(obj: DocumentObject) -> int:
     count, parent = 0, obj.getParentGeoFeatureGroup()
     while parent is not None:
@@ -130,7 +169,7 @@ def _depth(obj: DocumentObject) -> int:
 
 def _kept_places(doc: Document) -> dict[str, App.Placement]:
     """Position globale des objets de ``doc`` que FreeCAD pourrait ranger ailleurs avec ceux qu'on
-    déplace (pièces, Std Parts, source d'une pièce en bois, corps d'un autre atelier) : à la
+    déplace (pièces, Std Parts, source rangée par l'atelier, corps d'un autre atelier) : à la
     racine ou dans un Std Part, sans expression sur leur ``Placement``."""
     found = {}
     for obj in doc.Objects:
@@ -149,7 +188,7 @@ def relocate(objects: Sequence[DocumentObject], target: DocumentObject | None) -
         return
     doc = objects[0].Document
     kept = _kept_places(doc)
-    for obj in objects:
+    for obj in _with_sources(objects):
         current = obj.getParentGeoFeatureGroup()
         if current == target:
             continue

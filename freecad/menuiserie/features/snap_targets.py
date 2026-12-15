@@ -34,7 +34,8 @@ from freecad.menuiserie.core.snap import (
     tangent_frame,
 )
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.picked import PickedElement, container_of, furniture_candidate
+from freecad.menuiserie.features.picked import PickedElement, container_of
+from freecad.menuiserie.features.picked_furniture import furniture_candidate
 from freecad.menuiserie.features.placement import SnapSession, to_placement
 from freecad.menuiserie.features.snap_geometry import (
     EPSILON,
@@ -315,7 +316,8 @@ def new_session(
     """Session d'accrochage d'une pièce de cotes ``dimensions`` d'après ``reading`` : orientation
     de départ (celle qui permet l'étirement entre deux faces en vis-à-vis), Std Part qui reçoit
     la pièce et ensemble candidat, tous deux d'après le **premier** élément (T4, T5).
-    ``orientation`` impose l'orientation de départ (pièce perpendiculaire à une face, #136)."""
+    ``orientation`` impose l'orientation de départ (pièce perpendiculaire à une face, #136) ; elle
+    n'est donnée qu'avec la section lue sur la face, d'où ``SnapSession.section_fixed``."""
     first = reading.elements[0] if reading.elements else None
     is_vertex = bool(reading.targets) and isinstance(reading.targets[0], VertexTarget)
     free = free_test(reading.owner_shape) if is_vertex and reading.owner_shape is not None else None
@@ -327,4 +329,5 @@ def new_session(
         free=free,
         shapes=reading.shapes,
         ignored=reading.ignored,
+        section_fixed=orientation is not None,
     )

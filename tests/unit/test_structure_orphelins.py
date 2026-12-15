@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     DRAGGABLE_KINDS,
     NO_DROP_KINDS,
     decide_delete,
@@ -21,9 +21,9 @@ from freecad.menuiserie.core.structure_actions import (
     drop_blocked,
     drop_target,
 )
-from freecad.menuiserie.core.structure_icons import icon_name
-from freecad.menuiserie.core.structure_sync import keys_to_select_in_freecad, rows_for_selection
-from freecad.menuiserie.core.structure_tree import (
+from freecad.menuiserie.core.structure.icons import icon_name
+from freecad.menuiserie.core.structure.sync import keys_to_select_in_freecad, rows_for_selection
+from freecad.menuiserie.core.structure.tree import (
     HARDWARE_TITLE,
     JOINTS_TITLE,
     LEFTOVERS_TITLE,

@@ -11,11 +11,11 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-import FreeCADGui as Gui
 from pivy import coin
 
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.joints.footprint import footprint_of
+from freecad.menuiserie.gui.camera import scene_graph
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.task_panels.part_axes_drawing import axes_drawing, grain_axis
 
@@ -36,7 +36,7 @@ class AxesView:
         self._group: Any = None
         self._transform: Any = None
         self._overlay: Overlay | None = None
-        root = _scene_graph(part)
+        root = scene_graph(part.Document.Name)
         if root is None:
             return
         self._root = root
@@ -80,12 +80,3 @@ class AxesView:
             overlay.remove()
         if root is not None and root.findChild(self._group) >= 0:
             root.removeChild(self._group)
-
-
-def _scene_graph(part: DocumentObject) -> Any:
-    """Racine Coin de la vue 3D du document de ``part``, ``None`` sans vue 3D."""
-    try:
-        view = Gui.getDocument(part.Document.Name).ActiveView
-        return view.getSceneGraph()
-    except (AttributeError, RuntimeError, KeyError):
-        return None

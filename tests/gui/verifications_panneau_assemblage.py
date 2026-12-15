@@ -325,7 +325,8 @@ def verifier_erreur_affichee() -> list[str]:
         return [
             *problemes,
             *ecarts("valeur gardée", joint.TenonLength.Value, 100.0),
-            *ecarts("assemblage en erreur", "Invalid" in joint.State, True),
+            *ecarts("assemblage défait", bool(api.joint_problem(joint)), True),
+            *ecarts("sans erreur FreeCAD (ADR 0077)", "Invalid" in joint.State, False),
             *ecarts("entrées", doc.UndoNames, [MODIFICATION]),
         ]
 

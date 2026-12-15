@@ -209,9 +209,48 @@ def verifier_panneau_ensemble_cotes_fixes_du_sous_ensemble() -> list[str]:
         return problemes
 
 
+# --- e14 : « Annuler » après un geste et une saisie d'angle ---------------------------------
+
+
+def _annuler_apres_geste_et_saisie(bureau: Any) -> list[str]:
+    """Panneau ouvert : un anneau tire l'ensemble de 45°, puis un angle est saisi dans un champ ;
+    « Annuler » ramène l'orientation, le centre et les cotes d'avant, sans entrée d'annulation."""
+    ensemble, doc = bureau.furniture, bureau.doc
+    session = preparer(doc)
+    vue_isometrique()
+    doc.clearUndos()
+    avant = centre(ensemble)
+    selection_dessinee(ensemble)
+    form = ouvrir(ensemble)
+    if form is None:
+        return ["panneau non ouvert"]
+    _, depart = saisir_anneau(session, 2)
+    arrivee = tourner_de(session, 2, 45.0, depart)
+    session.release(arrivee)
+    problemes = proche("l'anneau a tourné l'ensemble de 45°", lacet(ensemble), 45.0, 0.01)
+    saisir(widget(form, "angleXEdit"), 20.0)
+    fin_de_saisie(form, "angleXEdit")
+    problemes += ecarts("la saisie a tourné autour de X", angles(form)[0] != 0.0, True)
+    annuler()
+    return [
+        *problemes,
+        *proche("« Annuler » : lacet d'avant", lacet(ensemble), 0.0, 1e-6),
+        *ecarts("« Annuler » : cotes d'avant", cotes(ensemble), (1200.0, 600.0, 750.0)),
+        *ecarts("« Annuler » : centre d'avant", centre(ensemble), avant),
+        *ecarts("« Annuler » : aucune entrée", doc.UndoNames, []),
+    ]
+
+
+def verifier_panneau_ensemble_annuler_apres_geste_et_saisie() -> list[str]:
+    """e14 : « Annuler » défait ensemble un geste d'anneau et une saisie d'angle du panneau."""
+    with bureau_regroupe("VerifPanneauEnsembleAnnulerGeste") as bureau:
+        return _annuler_apres_geste_et_saisie(bureau)
+
+
 VERIFICATIONS_PANNEAU_ENSEMBLE_ROTATION: tuple[Callable[[], list[str]], ...] = (
     verifier_panneau_ensemble_champs_d_angle,
     verifier_panneau_ensemble_angle_relu_apres_un_geste,
     verifier_panneau_ensemble_champs_d_angle_grises,
     verifier_panneau_ensemble_cotes_fixes_du_sous_ensemble,
+    verifier_panneau_ensemble_annuler_apres_geste_et_saisie,
 )

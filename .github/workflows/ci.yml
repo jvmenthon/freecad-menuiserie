@@ -16,6 +16,7 @@ jobs:
   qualite:
     name: Lint, typage et tests unitaires
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -43,10 +44,12 @@ jobs:
   integration:
     name: Intégration FreeCAD ${{ matrix.freecad }}
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        freecad: ["1.1"]  # version minimale prise en charge (ADR 0023)
+        # 26.3 : version minimale prise en charge (ADR 0084).
+        freecad: ["26.3"]
     defaults:
       run:
         shell: bash -el {0}
@@ -60,6 +63,7 @@ jobs:
           create-args: >-
             freecad=${{ matrix.freecad }}.*
             pytest
+            pytest-cov
           condarc: |
             channels:
               - conda-forge
@@ -71,11 +75,17 @@ jobs:
       - name: Tests d'intégration
         # Dossier utilisateur temporaire : la fixture de tests/integration/conftest.py modifie
         # UserLibraryPath dans user.cfg, qui ne doit pas être celui du runner.
+        # MENUISERIE_REFUSER_SKIPS : FreeCAD est présent, donc un test ou un module sauté
+        # (import cassé de l'atelier, par exemple) est un échec (tests/integration/controle_skips.py).
+        # Couverture de features/ et de _api/, que les tests unitaires n'exercent pas : rapportée
+        # sans seuil (--cov-fail-under=0 écarte celui des tests unitaires).
+        env:
+          MENUISERIE_REFUSER_SKIPS: "1"
         run: |
           export PYTHONPATH="$CONDA_PREFIX/lib:$PYTHONPATH"
           export FREECAD_USER_HOME="$RUNNER_TEMP/freecad-home-tests"
           mkdir -p "$FREECAD_USER_HOME"
-          pytest tests/integration -m integration
+          pytest tests/integration -m integration --cov --cov-report=term-missing --cov-fail-under=0
       - name: Chargement dans l'interface de FreeCAD
         env:
           QT_QPA_PLATFORM: offscreen
@@ -109,8 +119,9 @@ jobs:
         # Chaque module tests/qtest/scenario_*.py dans un vrai FreeCAD, sur un vrai serveur X :
         # claviers et clics de QTest sur les panneaux. Lancés par tests/qtest/lanceur.py (rapport
         # dans un fichier, sortie par os._exit). « timeout » met fin à un FreeCAD bloqué.
-        # softpipe seulement pour le scénario qui prend une capture : avec llvmpipe la vue 3D
-        # hors écran sort blanche, mais softpipe est dix fois plus lent.
+        # softpipe seulement pour les scénarios qui rendent la vue 3D (capture, mesure des
+        # textures) : avec llvmpipe la vue 3D hors écran sort blanche, mais softpipe est dix fois
+        # plus lent.
         # Même dossier utilisateur que l'étape précédente, qui y a lié l'atelier (Mod/Menuiserie)
         # et coupé la zone de notifications.
         env:
@@ -127,12 +138,13 @@ jobs:
             module="tests.qtest.$(basename "$fichier" .py)"
             echo "=== $module" >> "$journal"
             rm -f "$RAPPORT_QTEST" "$PILE_EN_CAS_DE_PLANTAGE"
-            if [ "$module" = tests.qtest.scenario_queue_aronde ]; then
-              export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest"
-            else
-              export GALLIUM_DRIVER=llvmpipe
-              unset CAPTURES_QTEST
-            fi
+            case "$module" in
+              tests.qtest.scenario_queue_aronde | tests.qtest.scenario_textures_selection)
+                export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest" ;;
+              *)
+                export GALLIUM_DRIVER=llvmpipe
+                unset CAPTURES_QTEST ;;
+            esac
             SCENARIO="$module" timeout --kill-after=10 600 \
               xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/qtest/lanceur.py \
               >> "$journal" 2>&1 || { echo "ÉCHEC de $module (statut $?)" >> "$journal"; statut=1; }
@@ -152,7 +164,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: captures-qtest
+          name: captures-qtest-${{ matrix.freecad }}
           path: ${{ runner.temp }}/captures-qtest/*.png
           if-no-files-found: ignore
           retention-days: 14

@@ -170,3 +170,50 @@ def test_choix_lu_dans_une_autre_casse() -> None:
     assert coerce(setting, "Z9") == "A3"
     with pytest.raises(SettingError):
         setting.check("a4")  # la lecture stricte (import) ne tolère pas la casse
+
+
+# --- bornes d'entrée d'une brique réutilisable (audit du 2026-12-06, m9) ---------------------
+
+
+def _text_setting(max_length: int | None) -> Setting:
+    return Setting("Texte", Kind.TEXT, "", "Texte", "Un texte.", "Groupe", max_length=max_length)
+
+
+def test_longueur_maximale_d_un_texte_bornee_par_le_catalogue() -> None:
+    assert _text_setting(MAX_TEXT_LENGTH).max_length == MAX_TEXT_LENGTH
+    with pytest.raises(ValueError, match="longueur maximale"):
+        _text_setting(MAX_TEXT_LENGTH + 1)
+    with pytest.raises(ValueError, match="longueur maximale"):
+        _text_setting(-1)
+
+
+def test_entier_sans_bornes_prend_celles_de_freecad() -> None:
+    from freecad.menuiserie.kit.config.catalog import INT_MAXIMUM, INT_MINIMUM
+
+    setting = Setting("Nombre", Kind.INT, 0, "Nombre", "Un entier.", "Groupe")
+    assert (setting.minimum, setting.maximum) == (INT_MINIMUM, INT_MAXIMUM)
+    # valeurs littérales d'un entier 32 bits signé de FreeCAD (pas de test circulaire)
+    assert (INT_MINIMUM, INT_MAXIMUM) == (-2147483648, 2147483647)
+    assert setting.check(2147483647) == 2147483647
+    with pytest.raises(SettingError):
+        setting.check(2147483648)
+    with pytest.raises(SettingError):
+        setting.check(-2147483649)
+    assert setting.check(INT_MAXIMUM) == INT_MAXIMUM
+    assert setting.check(INT_MINIMUM) == INT_MINIMUM
+    with pytest.raises(SettingError) as refus:
+        setting.check(INT_MAXIMUM + 1)
+    assert refus.value.reason is Reason.ABOVE_MAXIMUM
+    with pytest.raises(SettingError) as refus:
+        setting.check(INT_MINIMUM - 1)
+    assert refus.value.reason is Reason.BELOW_MINIMUM
+
+
+def test_entier_aux_bornes_au_dela_de_32_bits_refuse_au_catalogue() -> None:
+    with pytest.raises(ValueError, match="32 bits"):
+        Setting("Nombre", Kind.INT, 0, "N", "Un entier.", "G", maximum=2.0**40)
+
+
+def test_reel_sans_bornes_reste_sans_bornes() -> None:
+    setting = Setting("Reel", Kind.FLOAT, 0.0, "R", "Un réel.", "G")
+    assert (setting.minimum, setting.maximum) == (None, None)

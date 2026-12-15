@@ -4,6 +4,7 @@ membre, épaisseur, suppression ou retrait d'une pièce ; cycle avec une formule
 
 from __future__ import annotations
 
+import importlib
 from itertools import pairwise
 from typing import Any
 
@@ -15,8 +16,8 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-furniture_locks = pytest.importorskip("freecad.menuiserie.features.furniture_locks")
+api = importlib.import_module("freecad.menuiserie.api")
+furniture_locks = importlib.import_module("freecad.menuiserie.features.furniture_locks")
 
 Y_AXIS = App.Vector(0, 1, 0)
 TOLERANCE = 1e-6

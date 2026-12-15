@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Panneau « Plan de l'ouvrage » (issue #153, ADR 0053, lot P-b).
+"""Panneau « Plan de l'ensemble » (issue #153, ADR 0053, lot P-b).
 
 Format et sens de la feuille (préremplis par la configuration de l'atelier), titre, client et
 numéro de devis (facultatifs), case « Exporter en PDF ». « OK » crée ou refait la page par l'api
@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
-import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie import api
@@ -20,17 +19,16 @@ from freecad.menuiserie.core.drawing import MAX_FIELD_LENGTH, PAGE_FORMATS, Orie
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.features import drawing_settings
 from freecad.menuiserie.features.drawing import drawing_sources, find_overall_drawing
-from freecad.menuiserie.features.drawing_title import STORED
+from freecad.menuiserie.features.drawing_title import STORED, TITLE
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.gui import drawing_pdf
+from freecad.menuiserie.gui import drawing_pdf, task_control
 from freecad.menuiserie.gui.drawing_hlr import HlrWait
 from freecad.menuiserie.gui.task_panels.base import ok_cancel_buttons
 
 __all__ = ["FORM_NAME", "DrawingTaskPanel"]
 
 FORM_NAME: Final = "MenuiserieDrawingPanel"
-_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Plan de l'ouvrage")
 _SCOPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dessine : {labels}")
 _FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Format")
 _ORIENTATION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sens")
@@ -56,7 +54,7 @@ def _scope_text(objects: Sequence[DocumentObject]) -> str:
 
 
 class DrawingTaskPanel:
-    """Panneau du plan de l'ouvrage de ``objects`` dans ``doc``."""
+    """Panneau du plan de l'ensemble de ``objects`` dans ``doc``."""
 
     def __init__(self, doc: Document, objects: Sequence[DocumentObject]) -> None:
         self.doc = doc
@@ -64,7 +62,7 @@ class DrawingTaskPanel:
         self.page: DocumentObject | None = None
         self.form = QtGui.QWidget()
         self.form.setObjectName(FORM_NAME)
-        self.form.setWindowTitle(translated(_TITLE))
+        self.form.setWindowTitle(translated(TITLE))
         layout = QtGui.QFormLayout(self.form)
         layout.addRow(QtGui.QLabel(_scope_text(self.objects)))
         self.page_format = QtGui.QComboBox()
@@ -102,7 +100,7 @@ class DrawingTaskPanel:
 
     def options(self) -> api.DrawingOptions:
         """Choix du panneau ; un titre laissé vide (même vidé après coup) reprend le nom de
-        l'ouvrage."""
+        l'ensemble."""
         return api.DrawingOptions(
             page_format=self.page_format.currentText(),
             orientation=Orientation(self.orientation.currentData()),
@@ -125,7 +123,7 @@ class DrawingTaskPanel:
             report_refusal(str(error))
             return False
         drawing_settings.record_format(str(options.page_format))  # « Dernier utilisé »
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         drawing_pdf.show_page(self.page)
         if wants_pdf:
             drawing_pdf.export_with_dialog(self.page)
@@ -133,7 +131,7 @@ class DrawingTaskPanel:
 
     def reject(self) -> bool:
         """Ferme sans rien créer."""
-        Gui.Control.closeDialog()
+        task_control.close_dialog(self.doc)
         return True
 
     def getStandardButtons(self) -> int:

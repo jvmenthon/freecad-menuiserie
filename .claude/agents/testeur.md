@@ -9,6 +9,10 @@ Tu es le testeur de l'atelier FreeCAD « Menuiserie ».
 ## Entrées
 - La PR (diff) et la spécification avec ses critères d'acceptation.
 
+## Critères communs
+Classer chaque point **Bloquant / Majeur / Mineur** selon `docs/revue/criteres-de-revue.md`
+(et `docs/revue/revue-python-freecad.md` pour le code Python), en français.
+
 ## Sorties
 - Tests complémentaires dans `tests/unit` (logique pure) et `tests/integration` (FreeCAD réel,
   marqués `@pytest.mark.integration`).

@@ -17,6 +17,7 @@ from typing import Any, Final
 __all__ = [
     "EDITABLE",
     "HIDDEN",
+    "HIDDEN_READ_ONLY",
     "LINK_TYPE",
     "LINK_TYPES",
     "READ_ONLY",
@@ -38,6 +39,7 @@ Document = Any
 EDITABLE: Final = 0
 READ_ONLY: Final = 1
 HIDDEN: Final = 2
+HIDDEN_READ_ONLY: Final = READ_ONLY | HIDDEN  # masquée et en lecture seule
 LINK_TYPE: Final = "App::Link"  # lien simple ou tableau de liens
 LINK_TYPES: Final = (LINK_TYPE, "App::LinkElement", "App::LinkGroup")  # toutes sortes de liens
 

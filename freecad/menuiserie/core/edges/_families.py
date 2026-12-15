@@ -34,7 +34,7 @@ class EdgeFamily(str, Enum):
     CHAMFER = "Chamfer"  # chanfrein
     ROUND = "Round"  # quart de rond, et arête cassée
     COVE = "Cove"  # gorge
-    BULLNOSE = "Bullnose"  # demi-rond : quart de rond sur les deux arêtes d'un chant
+    BULLNOSE = "Bullnose"  # demi-rond : quart de rond B = A, une arête à la fois
     BEAK = "Beak"  # bec-de-corbin
     OGEE = "Ogee"  # doucine
 
@@ -131,6 +131,10 @@ class _RightAngleOnly(_Chamfer):
 
 
 class _Bullnose(_RightAngleOnly):
+    """Demi-rond : la section d'**une** arête est celle du quart de rond avec B = A (la cote B est
+    ignorée) ; le chant entier est arrondi en choisissant ses deux arêtes (l'atelier n'ajoute pas
+    l'arête opposée, mineur c4, spécification § familles)."""
+
     family = EdgeFamily.BULLNOSE
     second = SecondSize.IGNORED
 

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     BUSY,
     DRAGGABLE_KINDS,
     MAX_NAME_LENGTH,
@@ -26,8 +26,8 @@ from freecad.menuiserie.core.structure_actions import (
     plain_tooltip,
     top_level,
 )
-from freecad.menuiserie.core.structure_decision import Move
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.decision import Move
+from freecad.menuiserie.core.structure.tree import NodeKind
 from tests.unit.aides import ROOT
 
 GUI = ROOT / "freecad" / "menuiserie" / "gui"

@@ -5,6 +5,7 @@ arête cassée sans casser la création ; annuler / rétablir, sauvegarde et ré
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -15,11 +16,11 @@ from tests.integration.cadre import placement, stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-config = pytest.importorskip("freecad.menuiserie.features.settings")
-new_part_settings = pytest.importorskip("freecad.menuiserie.features.new_part_settings")
-edge_profile_create = pytest.importorskip("freecad.menuiserie.features.edge_profile_create")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+config = importlib.import_module("freecad.menuiserie.features.settings")
+new_part_settings = importlib.import_module("freecad.menuiserie.features.new_part_settings")
+edge_profile_create = importlib.import_module("freecad.menuiserie.features.edge_profile_create")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 Reopen = Callable[[Any], Any]
 

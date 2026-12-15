@@ -1,6 +1,7 @@
 # ADR 0023 — FreeCAD 1.1 minimum
 
-- Statut : **accepté** (demande de jv le 2026-10-26 : « Supprime la compatibilité avec FreeCAD 1.0 »)
+- Statut : **remplacé** par [0084 — FreeCAD 26.3 minimum](0084-freecad-26-3-minimum.md)
+  (2026-12-10) ; accepté le 2026-10-26 (jv : « Supprime la compatibilité avec FreeCAD 1.0 »)
 - Date : 2026-10-26
 - ADR liés : [0001 — Structure de l'atelier](0001-structure-de-l-atelier.md) (point 3 remplacé)
 

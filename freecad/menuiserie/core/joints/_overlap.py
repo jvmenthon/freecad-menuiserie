@@ -66,12 +66,7 @@ class ObliqueOverlap:
         dirs = {
             axis: to_host.rotate(Vec3(0.0, 0.0, 0.0).with_component(axis, 1.0)) for axis in range(3)
         }
-        corners = [
-            Vec3(x, y, z)
-            for x in (self.host_box.lo(0), self.host_box.hi(0))
-            for y in (self.host_box.lo(1), self.host_box.hi(1))
-            for z in (self.host_box.lo(2), self.host_box.hi(2))
-        ]
+        corners = self.host_box.corners()
         origin = to_host.apply(Vec3(0.0, 0.0, 0.0))
 
         def coords(axis: int) -> list[float]:

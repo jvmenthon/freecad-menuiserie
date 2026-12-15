@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-from .catalog import REMEMBER_SUFFIX, Catalog, Kind, SettingError, Value, coerce
+from .catalog import REMEMBER_SUFFIX, Catalog, Kind, Reason, SettingError, Value, coerce
 
 __all__ = ["REMEMBER_SUFFIX", "FreeCADStore", "MemoryStore", "ParamStore", "Settings"]
 
@@ -121,7 +121,13 @@ class FreeCADStore:
         return None
 
     def write(self, key: str, kind: Kind, value: Value) -> None:
-        _STORAGE[kind].write(self._group(), key, value)
+        try:
+            _STORAGE[kind].write(self._group(), key, value)
+        except OverflowError as error:  # entier hors de portée de FreeCAD : refus typé
+            above = isinstance(value, (int, float)) and value > 0
+            raise SettingError(
+                key, Reason.ABOVE_MAXIMUM if above else Reason.BELOW_MINIMUM
+            ) from error
 
     def remove(self, key: str, kind: Kind) -> None:
         _STORAGE[kind].remove(self._group(), key)

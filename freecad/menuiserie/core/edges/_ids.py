@@ -33,14 +33,16 @@ __all__ = [
 UNKNOWN_EDGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Arête inconnue : {text}.")
 UNKNOWN_FACE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Face inconnue : {text}.")
 
-# Face (axe signé) → nom français : « dessus » = Z+, « avant » = Y-, « gauche » = X-.
+# Face (axe signé) → nom français : « dessus » = Z+, « avant » = Y-, « gauche » = X-. Les noms sont
+# des gabarits marqués : les messages et le schéma les traduisent (``features.i18n.face_text``),
+# les entrées de l'API (``parse_face``) restent les noms français.
 FACE_NAMES: Final = {
-    Axis.Z_POS: "dessus",
-    Axis.Z_NEG: "dessous",
-    Axis.Y_NEG: "avant",
-    Axis.Y_POS: "arrière",
-    Axis.X_NEG: "gauche",
-    Axis.X_POS: "droite",
+    Axis.Z_POS: QT_TRANSLATE_NOOP("Menuiserie", "dessus"),
+    Axis.Z_NEG: QT_TRANSLATE_NOOP("Menuiserie", "dessous"),
+    Axis.Y_NEG: QT_TRANSLATE_NOOP("Menuiserie", "avant"),
+    Axis.Y_POS: QT_TRANSLATE_NOOP("Menuiserie", "arrière"),
+    Axis.X_NEG: QT_TRANSLATE_NOOP("Menuiserie", "gauche"),
+    Axis.X_POS: QT_TRANSLATE_NOOP("Menuiserie", "droite"),
 }
 _FACE_BY_NAME: Final = {name: face for face, name in FACE_NAMES.items()}
 _FACE_ORDER: Final = (2, 1, 0)  # indices d'axe dans l'ordre d'écriture : Z, Y, X

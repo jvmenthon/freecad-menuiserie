@@ -25,12 +25,12 @@ from freecad.menuiserie.core.geometry import (
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
+from freecad.menuiserie.core.tolerances import PARALLEL_TOLERANCE
 from freecad.menuiserie.core.vectors import dot, norm, unit
 
 __all__ = ["ObliqueMiter", "oblique_miter"]
 
 ANGLE_DECIMALS: Final = 2
-_PARALLEL: Final = 1e-6
 _IDENTITY: Final = RigidTransform.identity()
 
 MITER_COMPOUND: Final = QT_TRANSLATE_NOOP(
@@ -59,7 +59,7 @@ def _fixed_axis(transform: RigidTransform) -> int:
     for index in range(3):
         unit_axis = Vec3(0.0, 0.0, 0.0).with_component(index, 1.0)
         turned = transform.inverse().rotate(unit_axis)
-        if any(abs(abs(turned.component(j)) - 1.0) < _PARALLEL for j in range(3)):
+        if any(abs(abs(turned.component(j)) - 1.0) < PARALLEL_TOLERANCE for j in range(3)):
             return index
     raise JointError(MITER_COMPOUND, {})
 
@@ -91,7 +91,7 @@ def _line_crossing(
     determinant = direction_a.component(i) * direction_b.component(j) - direction_a.component(
         j
     ) * direction_b.component(i)
-    if abs(determinant) < _PARALLEL:
+    if abs(determinant) < PARALLEL_TOLERANCE:
         raise JointError(MITER_COMPOUND, {})
     delta_i = point_b.component(i) - point_a.component(i)
     delta_j = point_b.component(j) - point_a.component(j)
@@ -118,7 +118,7 @@ def oblique_miter(host: PlacedBlock, guest: PlacedBlock) -> ObliqueMiter:
         if abs(
             abs(to_host.rotate(Vec3(0.0, 0.0, 0.0).with_component(j, 1.0)).component(edge)) - 1.0
         )
-        < _PARALLEL
+        < PARALLEL_TOLERANCE
     )
     along = [
         to_host.apply(Vec3(0.0, 0.0, 0.0).with_component(guest_edge, v)).component(edge)
@@ -174,7 +174,7 @@ def oblique_miter(host: PlacedBlock, guest: PlacedBlock) -> ObliqueMiter:
     normal = Vec3(0.0, 0.0, 0.0).with_component(plane[0], -diagonal.component(plane[1]))
     normal = normal.with_component(plane[1], diagonal.component(plane[0]))
     toward_host = normal if dot(centre_host - outer, normal) > 0 else normal.scaled(-1.0)
-    if norm(toward_host) < _PARALLEL:
+    if norm(toward_host) < PARALLEL_TOLERANCE:
         raise JointError(MITER_COMPOUND, {})
     host_plane = Plane(outer, toward_host)
     guest_plane = Plane(outer, toward_host.scaled(-1.0))

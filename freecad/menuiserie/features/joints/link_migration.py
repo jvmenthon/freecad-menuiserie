@@ -17,14 +17,6 @@ def migrate_links(obj: DocumentObject, specs: Iterable[PropertySpec]) -> None:
     (``App::PropertyLink``) recréés en ``App::PropertyLinkGlobal`` (liens entre Std Part), sans
     perdre leurs pièces ; lien ``Frames`` des essais de la PR #249 retiré (cycle avec le Std
     Part)."""
-    for spec in specs:
-        if obj.getTypeIdOfProperty(spec.name) != "App::PropertyLink":
-            continue
-        part = getattr(obj, spec.name)
-        obj.setPropertyStatus(spec.name, "-ReadOnly")
-        obj.removeProperty(spec.name)
-        schema.add_missing_properties(obj, [spec])
-        setattr(obj, spec.name, part)
-        schema.apply_editor_modes(obj, [spec])
+    schema.globalize_links(obj, specs)
     if "Frames" in obj.PropertiesList:
         obj.removeProperty("Frames")

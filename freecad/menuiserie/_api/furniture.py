@@ -7,17 +7,19 @@ Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.align import AlignMode
 from freecad.menuiserie.core.furniture import Notice
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_rename import cleaned_name, decide_rename
+from freecad.menuiserie.core.structure.rename import cleaned_name, decide_rename
 from freecad.menuiserie.core.templates.carcass import CarcassParams
 from freecad.menuiserie.core.templates.closing_params import ClosingParams
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import (
     closing,
     distance_move,
@@ -69,10 +71,7 @@ def make_furniture(
     transaction n'est ouverte : c'est à l'appelant de le faire pour pouvoir annuler.
     """
     furniture, notices = furniture_members.build_furniture(objects, label)
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-
-        ViewProviderFurniture(furniture.ViewObject)
+    attach(furniture, "furniture", "ViewProviderFurniture")
     return furniture, _reported(notices, furniture.Document)
 
 
@@ -304,10 +303,7 @@ def furniture_of(obj: DocumentObject) -> DocumentObject | None:
 
 def _show_distance(distance: DocumentObject) -> None:
     """ViewProvider de la Distance créée, quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.distance import ViewProviderDistance
-
-        ViewProviderDistance(distance.ViewObject)
+    attach(distance, "distance", "ViewProviderDistance")
 
 
 def set_distance(
@@ -381,22 +377,15 @@ def make_carcass(
 def _finished(built: templates.Built, document: Document) -> tuple[DocumentObject, _Notices]:
     """ViewProviders des objets créés par un gabarit (pièces, pièces usinées, assemblages,
     ensemble) en interface, document recalculé, avertissements traduits."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.edge_profile import ViewProviderEdgeProfile
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-        from freecad.menuiserie.gui.view_providers.joint import ViewProviderJoint
-        from freecad.menuiserie.gui.view_providers.machined_part import ViewProviderMachinedPart
-        from freecad.menuiserie.gui.view_providers.wood_part import ViewProviderWoodPart
-
-        for group, provider in (
-            (built.parts, ViewProviderWoodPart),
-            (built.machined, ViewProviderMachinedPart),
-            (built.profiles, ViewProviderEdgeProfile),
-            (built.joints, ViewProviderJoint),
-            ((built.furniture,), ViewProviderFurniture),
-        ):
-            for obj in group:
-                provider(obj.ViewObject)
+    for group, module, provider in (
+        (built.parts, "wood_part", "ViewProviderWoodPart"),
+        (built.machined, "machined_part", "ViewProviderMachinedPart"),
+        (built.profiles, "edge_profile", "ViewProviderEdgeProfile"),
+        (built.joints, "joint", "ViewProviderJoint"),
+        ((built.furniture,), "furniture", "ViewProviderFurniture"),
+    ):
+        for obj in group:
+            attach(obj, module, provider)
     return built.furniture, _reported(built.notices, document)
 
 
@@ -428,6 +417,9 @@ def make_closed_carcass(
         raise TypeError(translated(_CLOSING_ARGUMENTS))
     chosen = params if params is not None else closing.closing_params(anchor, **values)
     return _finished(closing.build_closing(anchor.Document, anchor, chosen), anchor.Document)
+
+
+_UNKNOWN_MODE: Final = QT_TRANSLATE_NOOP("Menuiserie", "mode d'alignement inconnu : « {mode} ».")
 
 
 def align_faces(
@@ -463,7 +455,7 @@ def align_faces(
     try:
         chosen = AlignMode(mode)
     except ValueError:
-        raise ValueError(f"mode d'alignement inconnu : {mode!r}") from None
+        raise ValueError(translated(_UNKNOWN_MODE, {"mode": quoted_value(mode)})) from None
     aligner = part_align.FaceAlign(first, second)
     _alignment, messages = aligner.apply(chosen, Vec3(*offset), axis=axis, layout=layout)
     report(messages)

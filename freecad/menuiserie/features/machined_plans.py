@@ -65,7 +65,7 @@ def machining_of(
         except ValueError:
             if holding_only:  # aperçu : l'assemblage est repris au relâchement
                 continue
-            raise JointFailedError from None  # l'assemblage signale lui-même son erreur
+            raise JointFailedError from None  # défait, l'assemblage le signale (ADR 0077)
         if joint.HostPart == blank:
             additions.extend(plan.host_additions)
             cuts.extend(plan.host_cuts)

@@ -6,18 +6,20 @@ STEP et compatibilité sont couverts avec les autres types
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import MITER, MITER_CUT, build, wood
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 RAIL = 500 * 60 * 20
 COMMON = 60 * 60 * 20
@@ -118,8 +120,8 @@ def test_refus_avant_et_apres_creation(document: Any) -> None:
         api.make_miter(host, guest, reinforcement=1)
     assert len(document.Objects) == count
     joint = api.make_miter(host, guest)
-    assert not joint.isValid()
-    assert "s'arrêter au même coin" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "s'arrêter au même coin" in raison_casse(joint)
     guest.Placement.Base.x = 60
     document.recompute()
     assert joint.isValid()

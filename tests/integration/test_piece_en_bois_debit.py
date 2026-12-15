@@ -8,6 +8,7 @@ remarque « forme » ; numérotation des repères.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -20,9 +21,9 @@ from tests.integration.test_piece_en_bois import box, leg
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-cutlist_object = pytest.importorskip("freecad.menuiserie.features.cutlist_object")
-cutlist_thumbnail = pytest.importorskip("freecad.menuiserie.features.cutlist_thumbnail")
+api = importlib.import_module("freecad.menuiserie.api")
+cutlist_object = importlib.import_module("freecad.menuiserie.features.cutlist_object")
+cutlist_thumbnail = importlib.import_module("freecad.menuiserie.features.cutlist_thumbnail")
 
 REMARK_COLUMN = "O"
 FINISHED_LENGTH = "C"
