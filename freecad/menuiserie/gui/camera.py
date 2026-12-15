@@ -59,7 +59,7 @@ def scene_graph(document_name: str) -> Any | None:
 
 
 def _fit(view: Any) -> None:
-    with suppress(RuntimeError, ReferenceError):  # vue fermée entre-temps
+    with suppress(AttributeError, RuntimeError, ReferenceError):  # vue fermée entre-temps
         view.fitAll()
 
 

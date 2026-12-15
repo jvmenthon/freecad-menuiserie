@@ -47,14 +47,16 @@ def test_sans_document_ou_sans_vue_3d(camera: Any) -> None:
     assert camera.module.scene_graph("Doc") is None
 
 
-def test_camera_tournee_vers_la_face_seulement_si_la_vue_existe(camera: Any) -> None:
+def test_camera_tournee_vers_la_face_seulement_si_la_vue_existe(
+    camera: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Vrai seulement si la caméra a tourné : le panneau retente sinon (revue sécurité PR #300)."""
     part = MagicMock()
     camera.gui.getDocument.return_value = None
     assert camera.module.face_camera(part, camera.module.Face("Z+")) is False
     view = MagicMock()
     camera.gui.getDocument.return_value = types.SimpleNamespace(ActiveView=view)
-    camera.module.face_rotation = lambda _face: MagicMock()
+    monkeypatch.setattr(camera.module, "face_rotation", lambda _face: MagicMock())
     assert camera.module.face_camera(part, camera.module.Face("Z+")) is True
     view.setCameraOrientation.assert_called_once()
     view.setCameraOrientation.side_effect = RuntimeError("vue fermée")
