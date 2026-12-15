@@ -82,6 +82,14 @@ l'échelle du rendu de la vue (`gui/view_pixels.py` : `getSize` rapporté à la 
 car sous Windows le widget de la vue peut annoncer une échelle de 100 % quand l'écran est à 150 % ;
 les étiquettes et les pointes suivent la même échelle.
 
+**Retour de jv du 2026-12-15** (« trouve une solution plus fiable ») : même avec cette échelle,
+des clics sur les étiquettes restaient sans effet sous Windows. Les poignées posées sur une face
+ne convertissent plus le clic elles-mêmes : `gui/coin_pointer.py` écoute les mouvements de la
+souris que FreeCAD a déjà convertis en évènements Coin (le repère de sa sélection et du dessin
+des étiquettes) et les apparie au point Qt du même mouvement ; `core/pixel_fit.py` en tire la
+conversion (point du dernier mouvement, sinon droite apprise par axe). Le calcul de
+`view_pixels` ne sert plus que de repli tant qu'aucun mouvement n'a été vu.
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

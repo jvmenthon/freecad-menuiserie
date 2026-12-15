@@ -115,9 +115,14 @@ def shape_handles(
         edit=None,
         label_size=None,
     )
-    module.view_point = lambda _viewport, x, y, _view=None: (x, y)
     module.is_viewport_3d = lambda _widget: True
-    return module.ShapeHandles(editor, MagicMock(), size)
+    handles = module.ShapeHandles(editor, MagicMock(), size)
+    handles.pointer = SimpleNamespace(
+        pixel=lambda _viewport, event: (event.position().x(), event.position().y()),
+        expect=lambda _event: None,
+        stop=lambda: None,
+    )
+    return handles
 
 
 def mouse_event(kind: str, button: int = Qt.LeftButton, modifiers: int = 0) -> Any:

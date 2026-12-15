@@ -50,7 +50,6 @@ from freecad.menuiserie.gui.drag.drawing import (
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
-from freecad.menuiserie.gui.view_pixels import qt_point, view_point
 
 __all__ = ["ShapeHandles", "shape_drawing"]
 
@@ -286,8 +285,8 @@ class ShapeHandles(FaceHandles):
             return
         middle = dimension.label
         viewport = view.graphicsView().viewport()
-        # point Qt de l'étiquette à l'échelle du rendu, comme le clic (écran à 150 % sous Windows)
-        x, y = qt_point(viewport, port.to_screen(middle), view)
+        # point Qt de l'étiquette, converti comme le clic (appris des mouvements de FreeCAD)
+        x, y = self.pointer.qt_point(viewport, port.to_screen(middle))
         self._close_field()
         field = ValueField(viewport, lambda text: self._typed(key, text))
         field.setText(f"{value:g}")
@@ -349,9 +348,7 @@ class ShapeHandles(FaceHandles):
     def _mouse(self, port: FacePort, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
         """Évènement souris de la vue 3D : saisie, glissement ou relâchement d'une poignée."""
         kind = event.type()
-        position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
-        pixel = view_point(watched, position.x(), position.y(), getattr(port, "view", None))
-        at = (float(pixel[0]), float(pixel[1]))
+        at = self.pointer.pixel(watched, event)
         if kind == QtCore.QEvent.MouseMove:
             fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré
             return self.editor.move(port, at, fine)

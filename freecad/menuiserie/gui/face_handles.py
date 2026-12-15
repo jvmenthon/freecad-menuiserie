@@ -28,6 +28,7 @@ from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.machining import PartSize, face_frame, ray_plane_hit
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.camera import document_view
+from freecad.menuiserie.gui.coin_pointer import CoinPointer
 from freecad.menuiserie.gui.drag.drawing import Drawing
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.drag.view import ViewPort
@@ -116,7 +117,11 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
         """Vrai (consommé) seulement pour un geste des poignées ; une erreur annule le geste et
         rend l'évènement."""
         try:
-            return self._handles.handle(watched, event)
+            self._handles.pointer.expect(event)
+            used = self._handles.handle(watched, event)
+            if used:  # FreeCAD ne verra pas ce mouvement : rien à apparier
+                self._handles.pointer.expect(None)
+            return used
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
             self._handles.cancel()
@@ -133,6 +138,7 @@ class FaceHandles(ABC):
         self._overlay: Overlay | None = None
         self._filter: _Filter | None = None
         self._port: FacePort | None = None
+        self.pointer = CoinPointer(None)  # pixels du pointeur appris de FreeCAD (posé à start)
 
     def _view(self) -> Any:
         """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui
@@ -153,6 +159,8 @@ class FaceHandles(ABC):
         if self._filter is not None or not hasattr(view, "getSceneGraph"):
             return
         self._overlay = Overlay(ViewPort(view).scene_graph(), self._node_name)
+        self.pointer = CoinPointer(view)
+        self.pointer.start()
         self._filter = _Filter(self)
         QtGui.QApplication.instance().installEventFilter(self._filter)
         self.refresh()
@@ -163,6 +171,7 @@ class FaceHandles(ABC):
         if self._filter is not None and application is not None:
             application.removeEventFilter(self._filter)
         self._filter = None
+        self.pointer.stop()
         if self._overlay is not None:
             self._overlay.remove()
         self._overlay = None
