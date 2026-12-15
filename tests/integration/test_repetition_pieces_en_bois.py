@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,10 +17,10 @@ from tests.integration.test_piece_en_bois import box
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-wood = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+wood = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 SIZE = (200.0, 100.0, 50.0)
 DIMENSIONS = ("Length", "Width", "Thickness")
@@ -258,7 +259,7 @@ def test_annulation_et_retablissement_en_un_bloc(undoable: Any) -> None:
 def test_ensemble_repete_la_source_reste_dans_son_std_part(document: Any) -> None:
     """Le lien ``Source`` est global : ranger une copie dans le Std Part de son ensemble copie
     n'y entraîne plus l'original ni son corps."""
-    container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+    container = importlib.import_module("freecad.menuiserie.features.furniture_container")
     pied = shaped_source(document, "Pied")
     planche = api.make_wood_part(600, 400, 18, "chene", mark="Plateau", doc=document)
     document.recompute()

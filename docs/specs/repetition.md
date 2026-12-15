@@ -100,6 +100,20 @@ Piège connu : un membre qui lit une cote par expression vers son ensemble donne
 reference » si l'ensemble était un conteneur ; l'Ensemble étant un objet de cotes (ADR 0008), les
 liaisons source → copie ne forment pas de cycle. Vérifié au lot R-a.
 
+### Bornes du pas et de la longueur, anciens documents
+
+Le pas et la longueur d'une ligne vont de 0,1 à 20 000 mm (audit du 2026-12-06, M1) : le noyau
+refuse le reste (`RepeatError`, message « il faut un nombre de 0,1 à 20000 mm »). Un glissement
+Ctrl au-delà de 20 000 mm est refusé de la même façon dans la vue rapport (rien n'est créé).
+
+Un document enregistré avant ces bornes peut garder un pas de 0,05 mm (par exemple 100 copies « sur
+une longueur » de 5 mm) ou une longueur de 30 000 mm. Il s'ouvre et se recalcule comme avant : aucune
+validation à la relecture. Quand l'atelier relit le réglage gardé (`stored_params` : butée,
+« décocher Suivre le redimensionnement »), une valeur **utilisée par le mode de saisie** hors
+bornes est ramenée à la borne, avec un avertissement dans la vue rapport ; le document n'est
+modifié que par l'écriture qui suit (décocher Suivre pose alors le pas à 0,1 mm). Dans le panneau
+Répéter, la saisie hors bornes reste refusée avec son message.
+
 ## 3. Ce que « copier » veut dire
 
 1. Copie d'une pièce : mêmes cotes, matériau, sens du fil, finitions ; nom « {nom} {k+1} ».

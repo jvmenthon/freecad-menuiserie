@@ -4,6 +4,7 @@ onglet) et dessin piloté par un tableur (U14), dans un vrai document (ADR 0074)
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,9 +18,9 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Sketcher = pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-model = pytest.importorskip("freecad.menuiserie.features.joint_repair_model")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+model = importlib.import_module("freecad.menuiserie.features.joint_repair_model")
 
 
 # --- Coulisse : le tiroir garde son jeu (Q11) -------------------------------------------------

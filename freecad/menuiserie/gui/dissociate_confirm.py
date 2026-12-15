@@ -11,13 +11,14 @@ from collections.abc import Callable, Sequence
 from typing import Final
 
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui
+from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat import copies_of
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["ask", "confirmed", "confirmer", "message_for"]
 
@@ -64,11 +65,12 @@ def message_for(labels: Sequence[str], copies: int) -> str:
 def ask(labels: Sequence[str], copies: int) -> bool:
     """Fenêtre modale ; vrai si « Dissocier » est cliqué, faux pour « Annuler » (choix par
     défaut), Échap ou la fermeture de la fenêtre."""
-    box = QtGui.QMessageBox(Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Question)
-    box.setWindowTitle(translated(_TITLE))
-    box.setTextFormat(QtCore.Qt.PlainText)  # libellés du document : jamais lus comme HTML
-    box.setText(message_for(labels, copies))
+    box = plain_box(
+        Gui.getMainWindow(),
+        translated(_TITLE),
+        message_for(labels, copies),
+        QtGui.QMessageBox.Question,
+    )
     cancel = box.addButton(translated(_CANCEL), QtGui.QMessageBox.RejectRole)
     dissociate = box.addButton(translated(_DISSOCIATE), QtGui.QMessageBox.AcceptRole)
     box.setDefaultButton(cancel)

@@ -6,6 +6,7 @@ des assemblages, valeurs limites (tourillons sur 40 à 51 mm, pièces de 12 mm).
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Callable
 from typing import Any
@@ -20,8 +21,8 @@ from tests.integration.types_assemblages import FRAME, RABBET, TONGUE_GROOVE, bl
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-joints_base = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+joints_base = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 Reopen = Callable[[Any], Any]
 HOLE = math.pi * 5**2 * 21  # perçage Ø 10, profondeur 20 + 1 de jeu (cadre, tourillons auto)

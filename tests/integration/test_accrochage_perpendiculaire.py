@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Sequence
 from typing import Any
 
@@ -16,14 +17,14 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-picked = pytest.importorskip("freecad.menuiserie.features.picked")
-perpendicular = pytest.importorskip("freecad.menuiserie.features.perpendicular")
-placement_module = pytest.importorskip("freecad.menuiserie.features.placement")
-geometry = pytest.importorskip("freecad.menuiserie.features.snap_geometry")
-local_face = pytest.importorskip("freecad.menuiserie.features.snap_local_face")
-targets = pytest.importorskip("freecad.menuiserie.features.snap_targets")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+picked = importlib.import_module("freecad.menuiserie.features.picked")
+perpendicular = importlib.import_module("freecad.menuiserie.features.perpendicular")
+placement_module = importlib.import_module("freecad.menuiserie.features.placement")
+geometry = importlib.import_module("freecad.menuiserie.features.snap_geometry")
+local_face = importlib.import_module("freecad.menuiserie.features.snap_local_face")
+targets = importlib.import_module("freecad.menuiserie.features.snap_targets")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 pieces_galbees = pytest.importorskip("tests.integration.pieces_galbees")
 cadre = pytest.importorskip("tests.integration.cadre")
 types_assemblages = pytest.importorskip("tests.integration.types_assemblages")

@@ -4,6 +4,7 @@ U1, U2, U3, U4, U10 et U13 de ``docs/specs/reparer-les-assemblages.md``), dans u
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -15,10 +16,10 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-model = pytest.importorskip("freecad.menuiserie.features.joint_repair_model")
-kit = pytest.importorskip("freecad.menuiserie.kit.resolve")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+model = importlib.import_module("freecad.menuiserie.features.joint_repair_model")
+kit = importlib.import_module("freecad.menuiserie.kit.resolve")
 
 SPAN = 320.0
 

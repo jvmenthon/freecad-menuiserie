@@ -22,6 +22,8 @@ from freecad.menuiserie.core.geometry import (
     relative_transform,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.intervals import intervals_overlap
+from freecad.menuiserie.core.tolerances import LENGTH_EPSILON_MM, TILT_TOLERANCE
 
 __all__ = [
     "NOT_UPRIGHT",
@@ -38,9 +40,8 @@ __all__ = [
 
 _TOUCH_BELOW_MM: Final = 0.5  # la voisine peut entrer de 0,5 mm dans le côté
 _TOUCH_ABOVE_MM: Final = 1.0  # ou rester à 1 mm de sa face
-_OVERLAP_MM: Final = 1e-6
+_OVERLAP_MM: Final = LENGTH_EPSILON_MM  # recouvrement minimal d'une voisine avec le côté
 _DOWN: Final = Vec3(0.0, 0.0, -1.0)
-_TILT_TOLERANCE: Final = 1e-3
 
 NOT_UPRIGHT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -67,8 +68,10 @@ class Layout:
     pin_rows: tuple[int, ...]
 
 
-def _overlap(low_a: float, high_a: float, low_b: float, high_b: float) -> bool:
-    return min(high_a, high_b) - max(low_a, low_b) > _OVERLAP_MM
+def _overlaps_on(box: Box, other: Box, axis: int) -> bool:
+    return intervals_overlap(
+        box.lo(axis), box.hi(axis), other.lo(axis), other.hi(axis), _OVERLAP_MM
+    )
 
 
 def side_boxes(
@@ -82,13 +85,7 @@ def side_boxes(
         if not is_square(host, neighbor.block):
             continue
         other = moved_box(neighbor.block.local_box(), relative_transform(host, neighbor.block))
-        if _overlap(
-            box.lo(vertical), box.hi(vertical), other.lo(vertical), other.hi(vertical)
-        ) and (
-            _overlap(
-                box.lo(horizontal), box.hi(horizontal), other.lo(horizontal), other.hi(horizontal)
-            )
-        ):
+        if _overlaps_on(box, other, vertical) and _overlaps_on(box, other, horizontal):
             found.append((other, neighbor.fixed))
     return found
 
@@ -229,6 +226,6 @@ def upright(host: PlacedBlock) -> tuple[int, float]:
     """(axe local vertical, sens vers le bas sur cet axe) d'un côté debout, sinon refus."""
     down = host.placement.inverse().rotate(_DOWN)
     vertical = 0 if abs(down.component(0)) > abs(down.component(1)) else 1
-    if abs(abs(down.component(vertical)) - 1.0) > _TILT_TOLERANCE:
+    if abs(abs(down.component(vertical)) - 1.0) > TILT_TOLERANCE:
         raise JointError(NOT_UPRIGHT, {})
     return vertical, 1.0 if down.component(vertical) > 0 else -1.0

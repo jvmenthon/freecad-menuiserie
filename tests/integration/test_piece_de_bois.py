@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -15,8 +16,8 @@ from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-part_model = pytest.importorskip("freecad.menuiserie.core.part_model")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+part_model = importlib.import_module("freecad.menuiserie.core.part_model")
 
 Reopen = Callable[[Any], Any]
 OAK_LABEL = "Chêne"

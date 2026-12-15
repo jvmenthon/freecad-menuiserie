@@ -22,11 +22,11 @@ from freecad.menuiserie.core.joints._profile import (
     ContactFrame,
     contact_frame,
 )
+from freecad.menuiserie.core.tolerances import FLOAT_MARGIN
 from freecad.menuiserie.core.vectors import dot, norm, unit
 
 __all__ = ["Frame", "ObliqueFrame", "profile_frame"]
 
-_MARGIN: Final = 1e-9
 _TENON: Final = ObliqueReference.TENON_PIECE.value
 _MIN_WALL_MM: Final = 1.0  # paroi laissée au fond par la longueur automatique
 
@@ -112,17 +112,12 @@ class ObliqueFrame:
     def _tilt_reach(self) -> float:
         """Plus grand écart d'un coin de la face à son centre, dans le sens de l'inclinaison."""
         tilt = self.outward + self.direction.scaled(self.cosine)
-        if norm(tilt) < _MARGIN:
+        if norm(tilt) < FLOAT_MARGIN:
             return 0.0
         tilt = unit(tilt)
         face = self.face
         centre = Vec3(face.center(0), face.center(1), face.center(2))
-        return max(
-            abs(dot(Vec3(x, y, z) - centre, tilt))
-            for x in (face.lo(0), face.hi(0))
-            for y in (face.lo(1), face.hi(1))
-            for z in (face.lo(2), face.hi(2))
-        )
+        return max(abs(dot(corner - centre, tilt)) for corner in face.corners())
 
     def bevel(self) -> Bevel:
         """Bout coupé en biais : face, normale du plan d'épaulement et long point (coordonnée,
@@ -132,13 +127,8 @@ class ObliqueFrame:
         face, sign, index = self.face, self.sign, self.normal
         bound = face.hi(index) if sign > 0 else face.lo(index)
         # Le long point se mesure le long du fil de l'invitée, quelle que soit la référence.
-        grain_cosine = max(abs(dot(self.fibre, outward)), _MARGIN)
-        reaches = [
-            dot(Vec3(x, y, z) - plane.point, outward) / grain_cosine
-            for x in (face.lo(0), face.hi(0))
-            for y in (face.lo(1), face.hi(1))
-            for z in (face.lo(2), face.hi(2))
-        ]
+        grain_cosine = max(abs(dot(self.fibre, outward)), FLOAT_MARGIN)
+        reaches = [dot(corner - plane.point, outward) / grain_cosine for corner in face.corners()]
         return Bevel(self.contact.guest_face, plane.normal, bound + sign * max(reaches))
 
     def oblique_values(self) -> dict[str, float]:

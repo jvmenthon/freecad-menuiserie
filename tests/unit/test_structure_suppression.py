@@ -5,7 +5,7 @@ hors écran, ``tests/gui/verifications_structure_suppression.py``)."""
 
 from __future__ import annotations
 
-from freecad.menuiserie.core.structure_actions import split_delete
+from freecad.menuiserie.core.structure.actions import split_delete
 from tests.unit.test_structure_actions import make_facts
 
 

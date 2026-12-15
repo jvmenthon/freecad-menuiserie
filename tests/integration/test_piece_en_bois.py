@@ -22,9 +22,9 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-shaped_part = pytest.importorskip("freecad.menuiserie.features.shaped_part")
+api = importlib.import_module("freecad.menuiserie.api")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+shaped_part = importlib.import_module("freecad.menuiserie.features.shaped_part")
 Sketcher = pytest.importorskip("Sketcher")
 
 Reopen = Callable[[Any], Any]

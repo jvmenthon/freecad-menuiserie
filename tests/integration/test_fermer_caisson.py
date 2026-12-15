@@ -5,6 +5,7 @@ liste de débit, pièces lisibles hors de l'atelier, refus avant création."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -18,7 +19,7 @@ from tests.integration.pieces_galbees import curved_rail
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 X_AXIS = App.Vector(1, 0, 0)
 ALL_ELEMENTS = frozenset(api.ClosingElement)

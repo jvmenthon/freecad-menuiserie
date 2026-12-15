@@ -6,6 +6,7 @@ est vérifié par ``tests/gui`` et ``tests/qtest``."""
 
 from __future__ import annotations
 
+import importlib
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,11 +20,11 @@ from tests.integration.test_reparation_repetitions import build_rail
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-check = pytest.importorskip("freecad.menuiserie.features.joint_repair_check")
-reference = pytest.importorskip("freecad.menuiserie.features.drawn_reference")
-summary = pytest.importorskip("freecad.menuiserie.features.joint_repair_summary")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+check = importlib.import_module("freecad.menuiserie.features.joint_repair_check")
+reference = importlib.import_module("freecad.menuiserie.features.drawn_reference")
+summary = importlib.import_module("freecad.menuiserie.features.joint_repair_summary")
 
 WIDTH = 120.0
 

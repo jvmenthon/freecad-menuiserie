@@ -10,6 +10,7 @@ sans Std Part orphelin, annulation, enregistrer et rouvrir.
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -33,16 +34,16 @@ from tests.integration.test_repetition_ensembles import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-entry = pytest.importorskip("freecad.menuiserie.features.furniture_entry")
-furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
-release_furniture = pytest.importorskip(
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+entry = importlib.import_module("freecad.menuiserie.features.furniture_entry")
+furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
+release_furniture = importlib.import_module(
     "freecad.menuiserie.features.furniture_detach"
 ).release_furniture
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-watch = pytest.importorskip("freecad.menuiserie.features.std_part_watch")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+watch = importlib.import_module("freecad.menuiserie.features.std_part_watch")
 
 Reopen = Callable[[Any], Any]
 

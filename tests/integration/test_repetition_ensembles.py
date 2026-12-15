@@ -9,6 +9,7 @@ mixte et refus, annulation en un bloc, enregistrer et rouvrir.
 
 from __future__ import annotations
 
+import importlib
 import re
 from collections.abc import Callable
 from typing import Any
@@ -22,9 +23,9 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
 
 Reopen = Callable[[Any], Any]
 Y_AXIS = App.Vector(0, 1, 0)

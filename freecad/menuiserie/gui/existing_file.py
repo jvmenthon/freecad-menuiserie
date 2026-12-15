@@ -14,6 +14,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import escaped_text
 from freecad.menuiserie.features.cutlist_export import NUMBERED, OVERWRITE
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["ask"]
 
@@ -31,10 +32,12 @@ def ask(path: Path, other: Path) -> str | None:
     « Annuler », Échap ou la fermeture."""
     names = {"name": escaped_text(path.name), "other": escaped_text(other.name)}
     button = {"other": other.name.replace("&", "&&")}  # texte brut : « & » marque un raccourci
-    box = QtGui.QMessageBox(Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Question)
-    box.setWindowTitle(translated(_TITLE))
-    box.setText(translated(_TEXT, names))
+    box = plain_box(
+        Gui.getMainWindow(),
+        translated(_TITLE),
+        translated(_TEXT, names),
+        QtGui.QMessageBox.Question,
+    )
     overwrite = box.addButton(translated(_OVERWRITE), QtGui.QMessageBox.DestructiveRole)
     numbered = box.addButton(translated(_NUMBERED, button), QtGui.QMessageBox.AcceptRole)
     cancel = box.addButton(translated(_CANCEL), QtGui.QMessageBox.RejectRole)

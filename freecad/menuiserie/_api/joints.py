@@ -10,13 +10,14 @@ from collections.abc import Callable
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
 from freecad.menuiserie.core.hardware import joint_params
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.furniture_bindings import common_furniture
+from freecad.menuiserie.features.furniture_scope import common_furniture
 from freecad.menuiserie.features.hardware import get_catalog
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joints import slide_room
@@ -279,18 +280,11 @@ def show_joint(joint: DocumentObject) -> None:
     """Pose les ViewProviders de l'assemblage et des pièces usinées de ses deux brutes, si
     l'interface est chargée. Sans recalcul."""
     if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.joint import ViewProviderJoint
-        from freecad.menuiserie.gui.view_providers.machined_part import (
-            ViewProviderMachinedPart,
-        )
-
-        ViewProviderJoint(joint.ViewObject)
+        attach(joint, "joint", "ViewProviderJoint")
         for blank in (joint.HostPart, joint.GuestPart):
             machined = machined_part_of(blank)
-            if machined is not None and not isinstance(
-                machined.ViewObject.Proxy, ViewProviderMachinedPart
-            ):
-                ViewProviderMachinedPart(machined.ViewObject)
+            if machined is not None:
+                attach(machined, "machined_part", "ViewProviderMachinedPart")
 
 
 def _shown_and_recomputed(joint: DocumentObject) -> DocumentObject:

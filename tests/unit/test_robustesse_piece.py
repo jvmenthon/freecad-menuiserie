@@ -71,13 +71,18 @@ def modules(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.SimpleNamespace]:
     """``wood_part``, ``wood_part_restore`` et ``wood_part_schema`` sur un FreeCAD simulé, avec
     la bibliothèque intégrée et la langue française."""
     with simulated_freecad(monkeypatch):
-        from freecad.menuiserie.features import wood_part, wood_part_restore, wood_part_schema
+        from freecad.menuiserie.features import (
+            wood_material_restore,
+            wood_part,
+            wood_part_restore,
+            wood_part_schema,
+        )
 
-        for module in (wood_part, wood_part_restore):
+        for module in (wood_part, wood_part_restore, wood_material_restore):
             monkeypatch.setattr(module, "get_library", lambda: LIBRARY, raising=False)
-            monkeypatch.setattr(module, "display_language", lambda: "fr")
+            monkeypatch.setattr(module, "display_language", lambda: "fr", raising=False)
         yield types.SimpleNamespace(
-            wood=wood_part, restore=wood_part_restore, schema=wood_part_schema
+            wood=wood_part, restore=wood_material_restore, schema=wood_part_schema
         )
 
 

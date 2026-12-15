@@ -14,26 +14,21 @@ contournable), **mineur** (confort, docs, dette de test).
 |----|--------|----|----------|---------------------|
 | M1 | mineur | `freecad/menuiserie/gui/task_panels/furniture.py` (`_locked_toggled`) | Une cote refusée reste affichée en rouge, avec ses cases, après qu'on a décoché « Cotes fixes » de la pièce en cause : le refus ne se réévalue qu'à la saisie suivante. | Après un changement de verrou, recontrôler la cote refusée (`check_resize`) et effacer le refus s'il ne tient plus. |
 | M2 | mineur | `freecad/menuiserie/features/furniture_locks.py` (`_locked_keys`) | `unlock_and_resize` et `unlock_and_set_thickness` acceptent des pièces d'un **autre** ensemble : elles sont déverrouillées sans que cela serve. | Refuser (`ValueError` traduite, avant toute écriture) une pièce dont l'ensemble n'est pas celui visé. |
-| M3 | mineur | `CHANGELOG.md:13`, `tests/integration/bureau.py:28`, ADR 0009, `docs/specs/J4-ensembles.md` | Docs périmées : le CHANGELOG cite `<<Joue gauche>>.Thickness` et `bureau.py` parle de « libellé » alors que les pièces sont citées par leur `Name` ; l'ADR 0009 et la spécification J4 ne renvoient pas à l'ADR 0019 qui les complète. | Écrire `WoodPart001.Thickness` / « Name » ; ajouter un lien « complété par l'ADR 0019 ». |
-| M4 | mineur | `tests/integration/bureau.py`, `test_ensemble_membres.py`, `test_ensemble_epaisseurs.py` | Les attentes codent en dur les `Name` générés (`WoodPart001`…) : un ordre de création différent casse les tests sans régression réelle. | Construire les expressions attendues à partir des objets (`f"{joue.Name}.Thickness"`). |
-| M5 | mineur | `freecad/menuiserie/core/furniture/_bindings.py` (`same_binding`) | La normalisation des `Name.Thickness` rend une formule de l'utilisateur `Autre.Thickness` égale à une liaison de l'atelier qui citait une autre pièce : « Relier les pièces » peut la prendre pour la sienne et la remplacer. | Ne normaliser que les `Name` des membres de l'ensemble (ou de sa copie), pas tout identifiant suivi de `.Thickness`. |
+| M3 | mineur | `CHANGELOG.md:13`, ADR 0009, `docs/specs/J4-ensembles.md` | Docs périmées : le CHANGELOG cite `<<Joue gauche>>.Thickness` alors que les pièces sont citées par leur `Name` ; l'ADR 0009 et la spécification J4 ne renvoient pas à l'ADR 0019 qui les complète. | Écrire `WoodPart001.Thickness` / « Name » ; ajouter un lien « complété par l'ADR 0019 ». |
+| M5 | mineur | `freecad/menuiserie/core/furniture/_bindings.py` (`same_binding`) | La normalisation des `Name.Thickness` rend une formule de l'utilisateur `Autre.Thickness` égale à une liaison de l'atelier qui citait une autre pièce : « Relier les pièces » peut la prendre pour la sienne et la remplacer. | Ne normaliser que les `Name` des membres de l'ensemble (ou de sa copie), pas tout identifiant suivi de `.Thickness`. Tenté puis annulé (audit du 2026-12-06) : la liste des membres est lue après la sortie de la pièce citée (`detach_members`, ensemble supprimé), qui n'en fait plus partie ; les liaisons des voisines n'étaient plus reconnues, donc ni retirées ni recalculées (14 échecs d'intégration). Une bonne correction doit connaître les pièces citées par les liaisons enregistrées (`FurnitureBindings`) plutôt que les membres actuels. |
 
 ## Relecture « souris et distances » (issue #65, ADR 0021 et 0022), 2026-10-25
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
-| m8 | mineur | `.github/workflows/ci.yml` (étape « Chargement dans l'interface de FreeCAD ») | Le commentaire sur la zone de notifications coupée ne cite pas le ticket FreeCAD de l'interblocage des notifications hors écran. | Citer le ticket FreeCAD dans le commentaire. |
+| m8 | mineur | `.github/workflows/ci.yml` (étape « Chargement dans l'interface de FreeCAD ») | Le commentaire sur la zone de notifications coupée ne cite pas le ticket FreeCAD de l'interblocage des notifications hors écran. | Citer le ticket FreeCAD dans le commentaire. Recherché le 2026-12-06 (API de recherche de GitHub, mots-clés « notification », « offscreen », « hang »), aucun ticket FreeCAD correspondant trouvé : à citer quand jv ou un contributeur en connaît le numéro. |
 
 ## Relecture de fin de jalon « Pièce en bois » (issue #73, ADR 0020), 2026-10-26
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | p1 | mineur | `freecad/menuiserie/features/shaped_create.py` (`reframe`), `api.reset_shaped_axes` | La garde « Placement piloté par une expression » n'existe que dans le panneau : par l'API, un membre d'ensemble change de repère puis l'expression remet son `Placement`, et la forme bouge. | Déplacer la garde dans `reframe` (`ValueError` traduite), le panneau la réutilise. |
-| p3 | mineur | `features/wood_material_proxy.py`, `features/shaped_part.py` | La base commune `MaterialProxy` importe ses aides de `wood_part_restore` ; `shaped_part` ré-exporte `dimensions_of` / `record_of` de `wood_part_record`. | Déplacer les aides de matériau dans `wood_material_restore.py`. |
-| p4 | mineur | `features/picked.py` (`furniture_candidate`) | Imports différés pour casser le cycle `picked → machined_part → … → shaped_frame → placement`. | Sortir `to_placement` vers un module de bas niveau (à côté de `rigid_transform`). |
-| p5 | mineur | `features/shaped_create.py` (`create_shaped_part`) | La source est lue deux fois (booléennes, `isValid`). | Passer la lecture déjà faite à une fonction interne commune. |
 | p6 | mineur | `features/shaped_sources.py` | Une esquisse dans un corps encore sans solide est ramenée au corps et refusée (« corps sans protrusion ») ; cas non testé. | Retomber sur la lecture de profil si le corps n'a pas de solide, ou au moins tester et documenter. |
-| p7 | mineur | `features/joints/base.py` | L'avertissement de matière manquante (E3) est réémis à chaque recalcul de l'assemblage. | N'avertir que si le ratio change, ou exposer l'état dans une propriété masquée. |
 | p8 | mineur | `docs/specs/piece-en-bois.md` (F2) | Seule la case « Cotes fixes » est grisée ; les options « fixe » des bords restent actives (elles choisissent le côté suivi). | Aligner la formulation de F2 sur ce comportement. |
 | p9 | mineur | recette D4, D6 | Texture et accrochage à la conversion ne sont vérifiés que par la recette manuelle. | Ajouter une vérification hors écran. |
 
@@ -41,26 +36,18 @@ contournable), **mineur** (confort, docs, dette de test).
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
-| r2 | mineur | `tests/gui/` | Test manquant, non ajouté : Ctrl+Z dans le panneau ouvert après un geste d'anneau (la transaction du panneau est celle qui annule). | Ajouter une vérification hors écran : panneau ouvert, anneau tiré, Ctrl+Z, angle d'avant. |
-| r3 | mineur | `tests/gui/verifications_souris_rotation.py` | Test manquant, non ajouté : anneaux d'une pièce rangée dans un conteneur `App::Part` ou `PartDesign::Body` (B5 : les anneaux suivent les axes du conteneur ; seul le calcul pur est testé). | Ajouter une vérification hors écran avec un conteneur tourné. |
 
 ## Relecture de fin de jalon « Assemblages en biais » (issue #114, ADR 0024), 2026-11-01
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | b1 | mineur | spec § 7, `features/joints/base.py` | L'avertissement « épaulement très aigu » au-delà de 45° n'est pas implémenté ; B8 prévoit « Biais : 10° », le code affiche une phrase plus longue. | Ajouter l'avertissement dans la vue rapport ; aligner le texte ou la spec. |
-| b2 | mineur | `core/furniture/_model.py`, `_edit.py` | `NoticeKind.NOT_SQUARE` et `Follow.NOT_SQUARE` ne sont plus produits depuis AB-d (toute pièce non d'équerre suit par translation). | Retirer les deux valeurs et leurs gabarits à la prochaine évolution du modèle d'ensemble. |
 | b3 | mineur | `tests/unit/test_assemblage_biais.py` | Chemins refusés sans test : `NO_WALL` en biais, invitée qui entre par un chant (`OVERLAPPING`), `TOO_SMALL` (polyèdre vide), rainure-languette en biais composé. | Ajouter les cas. |
 
 ## Relecture de fin de jalon « Profils d'arête » (issue #5, ADR 0029), 2026-11-01
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
-| c1 | mineur | `tests/integration/test_profils_piece.py` | L'avertissement d'un profil qui touche un assemblage (B3) n'a pas de test d'intégration. | Ajouter le cas (profil sur l'arête d'un tenon ou d'une rainure, avertissement cité). |
-| c2 | mineur | `gui/task_panels/edge_finish.py` | Le panneau ne se ferme pas si la pièce ou le profil est supprimé pendant l'édition (pas de surveillance de suppression). | Fermer le panneau à la suppression de l'objet, comme les autres panneaux. |
-| c3 | mineur | `features/edge_profile.py` | Une famille inconnue relue d'un fichier devient silencieusement un chanfrein. | Avertir dans le rapport de l'objet. |
-| c4 | mineur | `core/edges/_families.py` | « Demi-rond » donne la même section que « Congé » (b = a) ; seule la cote B ignorée les distingue. | Documenter, ou ajouter automatiquement l'arête opposée. |
-| c5 | mineur | `core/edges/_ids.py`, messages | Noms et codes d'arêtes cités dans les messages non traduisibles. | Passer les noms par `QT_TRANSLATE_NOOP`. |
 | c6 | mineur | `gui/task_panels/edge_finish.py` | Aperçu lourd : recalcul complet du document et rapport bavard à chaque saisie. | Utiliser `recompute_preview`, regrouper les rapports. |
 | c7 | mineur | `docs/specs/finition-des-chants.md`, `CONTRIBUTING.md` | Écarts spec/docs : A3 `profile_section` n'existe pas, « carré a×b » faux pour le bec, liste d'objets de CONTRIBUTING.md non mise à jour, `getattr(..., "Finishes", ())` à harmoniser. | Aligner la spec et la liste. |
 ## Relecture de fin de jalon « Ensemble à la souris » (ADR 0038), 2026-11-07
@@ -72,9 +59,6 @@ Les points majeurs et les mineurs 8, 9 et 13 de cette relecture sont corrigés d
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | e10 | mineur | `gui/drag/furniture_target.py:117-127` | Ensemble ancien sans Std Part : les poignées avant, gauche et basse sont affichées mais toujours refusées. | Les masquer, ou retomber sur `Origin` pour ces trois faces. |
-| e11 | mineur | `features/furniture_container.py:135` (`guide_container`) | Un ancien ensemble rangé dans un `App::Part` de l'utilisateur rend ce conteneur transparent pour l'aimant. | Limiter la transparence aux Std Parts propres (`carried_furniture`). |
-| e12 | mineur | `features/states.py` (`_finish`), `features/furniture_drag.py:297` | `LockedPiecesError` au relâchement n'est traitée que dans la vue rapport : pas de « Déverrouiller et appliquer » dans la vue 3D, contrairement à ce que dit la docstring. | Corriger la docstring, ou ajouter la proposition dans la vue 3D. |
-| e14 | mineur | `tests/` | Tests manquants : Ctrl+Z / Ctrl+Y de `make_furniture` (Std Part), Ctrl+Y d'un geste, « Annuler » du panneau après un geste et une saisie d'angle, réouverture d'un document au sous-ensemble déplacé ou tourné, taille et rotation d'un sous-sous-ensemble. | Ajouter les vérifications (intégration et GUI hors écran). |
 | e15 | mineur | `gui/drag/furniture_target.py:137`, `core/geometry.py` (`_box_drawing`), `features/furniture_drag.py:131` et `:216` | Code dupliqué : les huit coins d'une boîte ; le décalage tourné suivi de `write_std_placement`. | Factoriser en `box_corners` et en `_shifted_placement`. |
 | e16 | mineur | `tests/gui/verifications_souris_ensemble.py` | Le fichier fait 661 lignes. | Le découper par thème (taille, déplacement, rotation, sous-ensemble, panneau). |
 
@@ -133,7 +117,7 @@ de répétitions m5) sont corrigés.
 |----|--------|----|----------|---------------------|
 | rg1 | mineur | `core/repeat/_model.py` (`RepeatParams._set_grid`) | Pour une grille, `axis`, `count`, `step`, `span` et `reverse` reflètent la première ligne (compatibilité avec le code à un axe) : `replace(params, axis=...)` est sans effet sur une grille, qui l'emporte. | Retirer les champs reflets quand plus aucun appelant ne lit `params.axis` / `params.count`, et ne garder que `lines`. |
 | rg2 | mineur | `features/repeat_props.py` | Les propriétés `Step2`/`Reverse2`/`Step3`/`Reverse3` restent visibles et modifiables dans l'éditeur quand la ligne est inutilisée (`Axis2` = `None`) ; même réserve que rp1 (ensemble non relié). | Les masquer (mode d'édition) tant que la ligne n'est pas utilisée ; voir rp1. |
-| rg3 | mineur | `core/repeat/_grid.py` (`grid_overlaps`, `rank_of`) | Comparaison deux à deux de toutes les boîtes (101 au plus, environ 5 000 paires) à chaque saisie du panneau, et recherche linéaire du rang. Sans effet mesurable à 100 copies, mais inutilement quadratique ; `grid_overlaps` vaut d'ailleurs « un axe au moins se chevauche » (vérifié par tests). | Sortie anticipée ou test par axe seulement ; table cellule → rang calculée une fois par grille. |
+| rg3 | mineur | `core/repeat/_grid.py` (`grid_overlaps`) | Comparaison deux à deux de toutes les boîtes (101 au plus, environ 5 000 paires) à chaque saisie du panneau. Sans effet mesurable à 100 copies, mais inutilement quadratique ; `grid_overlaps` vaut d'ailleurs « un axe au moins se chevauche » (vérifié par tests). | Sortie anticipée ou test par axe seulement ; table cellule → rang calculée une fois par grille. |
 | rg4 | mineur | `features/repeat_copies.py` (`_renumber`) | Le rang et les libellés automatiques suivent la grille, mais un libellé de copie que l'utilisateur a tapé à la main et qui ressemble au libellé automatique d'un autre rang est pris pour automatique. | Mémoriser le libellé attribué (propriété cachée) plutôt que le déduire. |
 | rg5 | mineur | `gui/task_panels/repeat.py` | En « pas sur une longueur », le nombre calculé d'un axe est écrit dans son champ masqué : si l'on revient en « nombre et pas », le nombre repart de cette valeur et pas de celle que l'on avait saisie. Même comportement qu'avant la grille. | Garder la saisie et la valeur calculée dans deux champs distincts. |
 
@@ -208,7 +192,6 @@ de répétitions m5) sont corrigés.
 
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
-| al1 | mineur | `core/align/_align.py` (`face_center`) | Plus utilisée en production (seulement par les tests), mais toujours exportée par la façade ; `_layout._corners` fait presque le même calcul. | La déplacer dans les tests ou la calculer depuis `_corners`. |
 | al2 | mineur | `gui/task_panels/align_layout.py` (`_ANCHORS`, `"parallel"`) | Les chaînes `start` / `center` / `end` / `parallel` sont répétées dans la GUI et dans `features/part_align.py` sans test qui fixe le contrat. | Importer des constantes publiques (`Anchor.value`, une clé `PARALLEL_KEY`) ou ajouter un test de cohérence. |
 | al3 | mineur | `gui/task_panels/align_layout.py` (`_COLORS`) | Couleurs des axes répétées en littéraux (aussi dans les outils d'icônes). | Une constante partagée si un 3e usage apparaît. |
 | al4 | mineur | `features/part_align.py` (`_shown`), `align_layout.py` (`_refresh`), `align.py` | `_shown` après la classe avec une fonction imbriquée ; `axis not in self._across` sur une chaîne ; `with self._guard` redondant autour des réglages de la grille. | Remonter `_shown`, utiliser un `frozenset`, retirer la garde redondante. |
@@ -265,3 +248,9 @@ de répétitions m5) sont corrigés.
 | np1 | mineur | `features/size_limit.py` (`_overlaps`) | Une panne OCC sur `common` compte comme « pas de chevauchement » sans trace ; avec les pièces déjà touchées ignorées, un essai peut passer pour libre à tort (préexistant). | Journaliser l'échec ; compter la panne comme un chevauchement pour la cote haute seulement. |
 | np2 | mineur | `features/size_limit.py` (`hits`) | `Part.makeBox` et `snap` ne sont pas protégés : une cote de départ invalide lèverait dans le panneau (préexistant, la validation des cotes l'empêche). | `except ERRORS` qui laisse les cotes telles quelles. |
 | np3 | mineur | `features/perpendicular.py` | Si la tranche au clic échoue sur une face redressée, la cible d'origine en biais est gardée et le départ perpendiculaire reste refusé (pas de régression). | Repli sur la cible redressée avec son étendue recalculée. |
+
+## Audit de main du 2026-12-06 (PR #303) : reportés
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| S7b | mineur | `.github/securite/*/requirements.txt` | Dépendances transitives de bandit et semgrep non épinglées par empreinte. | `pip-compile --generate-hashes` puis `--require-hashes` (exige le réseau). |

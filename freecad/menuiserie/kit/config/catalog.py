@@ -18,6 +18,8 @@ from pathlib import PurePath
 from typing import Final, TypeAlias
 
 __all__ = [
+    "INT_MAXIMUM",
+    "INT_MINIMUM",
     "MAX_TEXT_LENGTH",
     "REMEMBER_SUFFIX",
     "Catalog",
@@ -33,6 +35,8 @@ __all__ = [
 Value: TypeAlias = bool | int | float | str
 
 MAX_TEXT_LENGTH: Final = 1024  # caractères d'un texte ou d'un chemin
+INT_MINIMUM: Final = -(2**31)  # bornes d'un entier de FreeCAD (``SetInt`` : 32 bits signés)
+INT_MAXIMUM: Final = 2**31 - 1
 REMEMBER_SUFFIX: Final = "RememberLast"  # clé de la case « Dernier utilisé » : <clé>RememberLast
 _KEY_PATTERN: Final = re.compile(r"[A-Za-z][A-Za-z0-9]{0,63}")
 # Contrôle, format, demi-substituts, usage privé, non attribués, séparateurs de ligne.
@@ -105,9 +109,21 @@ class Setting:
             raise ValueError(f"{self.key} : un choix sans valeurs possibles")
         if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
             raise ValueError(f"{self.key} : minimum au-dessus du maximum")
-        if self.max_length is not None and self.max_length < 0:
-            raise ValueError(f"{self.key} : longueur maximale négative")
+        if self.max_length is not None and not 0 <= self.max_length <= MAX_TEXT_LENGTH:
+            raise ValueError(f"{self.key} : longueur maximale hors de 0 à {MAX_TEXT_LENGTH}")
+        if self.kind is Kind.INT:
+            self._bound_integer()
         self.check(self.default)  # une valeur par défaut refusée est une erreur de catalogue
+
+    def _bound_integer(self) -> None:
+        """Un entier est borné par ceux de FreeCAD (32 bits) : ``SetInt`` lèverait ``OverflowError``
+        au-delà. Une borne absente prend la limite ; une borne au-delà est refusée."""
+        low = INT_MINIMUM if self.minimum is None else self.minimum
+        high = INT_MAXIMUM if self.maximum is None else self.maximum
+        if low < INT_MINIMUM or high > INT_MAXIMUM:
+            raise ValueError(f"{self.key} : bornes d'un entier hors de 32 bits")
+        object.__setattr__(self, "minimum", low)
+        object.__setattr__(self, "maximum", high)
 
     def check(self, value: object) -> Value:
         """Valeur acceptée (un entier devient un réel pour ``FLOAT``), sinon

@@ -31,6 +31,7 @@ __all__ = [
     "MAX_FILE_BYTES",
     "MAX_MATERIALS",
     "MAX_SHEETS",
+    "REASONS",
     "UserDimensions",
     "dimensions_from_document",
     "dimensions_from_text",
@@ -54,6 +55,36 @@ _SAME_MM: Final = 0.05  # deux valeurs plus proches sont la même
 
 INVALID_FILE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Fichier des dimensions personnelles invalide : {reason}."
+)
+# Motifs de refus du fichier (``{reason}`` de ``INVALID_FILE``) : chacun est un gabarit traduit
+# à part par ``features.i18n.templated_message`` (clé « reason_template » des paramètres).
+_TOO_BIG: Final = QT_TRANSLATE_NOOP("Menuiserie", "fichier trop volumineux")
+_TOO_MANY: Final = QT_TRANSLATE_NOOP("Menuiserie", "trop de valeurs")
+_UNREADABLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "JSON illisible ({kind})")
+_NOT_OBJECT: Final = QT_TRANSLATE_NOOP("Menuiserie", "un objet JSON est attendu")
+_BAD_SHEET: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "format de panneau : [longueur, largeur] en mm attendu"
+)
+_THICKNESS_LISTS: Final = QT_TRANSLATE_NOOP("Menuiserie", "les épaisseurs sont des listes")
+_THICKNESS_RANGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "épaisseur hors de {min} à {max} mm")
+_BY_MATERIAL: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "« thicknesses » associe un matériau à ses épaisseurs"
+)
+_BAD_MATERIAL_ID: Final = QT_TRANSLATE_NOOP("Menuiserie", "identifiant de matériau invalide")
+_BAD_FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "« format » doit valoir 1 ou 2")
+_SHEETS_LIST: Final = QT_TRANSLATE_NOOP("Menuiserie", "« sheets » est une liste")
+REASONS: Final = (
+    _TOO_BIG,
+    _TOO_MANY,
+    _UNREADABLE,
+    _NOT_OBJECT,
+    _BAD_SHEET,
+    _THICKNESS_LISTS,
+    _THICKNESS_RANGE,
+    _BY_MATERIAL,
+    _BAD_MATERIAL_ID,
+    _BAD_FORMAT,
+    _SHEETS_LIST,
 )
 THICKNESS_OUT_OF_RANGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "L'épaisseur doit être comprise entre {min} et {max} mm."
@@ -107,14 +138,17 @@ def _unique(values: list[float]) -> tuple[float, ...]:
     return tuple(kept)
 
 
-def _invalid(reason: str) -> TemplatedError:
-    return TemplatedError(INVALID_FILE, {"reason": reason})
+def _invalid(reason: str, **values: str) -> TemplatedError:
+    """Fichier refusé pour ``reason`` (un gabarit de ``REASONS`` rempli par ``values``) : le
+    gabarit reste dans les paramètres (« reason_template ») pour être traduit à l'affichage."""
+    params = {"reason": reason.format_map(values), "reason_template": reason, **values}
+    return TemplatedError(INVALID_FILE, params)
 
 
 def _document(text: str) -> dict[str, Any]:
     """Objet JSON du fichier (taille, constantes, clés en double vérifiées)."""
     if len(text.encode("utf-8")) > MAX_FILE_BYTES:
-        raise _invalid("fichier trop volumineux")
+        raise _invalid(_TOO_BIG)
 
     def refuse_constant(name: str) -> Any:
         raise ValueError(name)
@@ -130,9 +164,9 @@ def _document(text: str) -> dict[str, Any]:
             text, parse_constant=refuse_constant, object_pairs_hook=refuse_duplicates
         )
     except (ValueError, RecursionError) as error:
-        raise _invalid(f"JSON illisible ({type(error).__name__})") from None
+        raise _invalid(_UNREADABLE, kind=type(error).__name__) from None
     if not isinstance(document, dict):
-        raise _invalid("un objet JSON est attendu")
+        raise _invalid(_NOT_OBJECT)
     return dict(document)
 
 
@@ -142,20 +176,22 @@ def _sheet(item: Any) -> tuple[float, float]:
         length, width = _dimension(item[0]), _dimension(item[1])
         if length is not None and width is not None:
             return (length, width)
-    raise _invalid("format de panneau : [longueur, largeur] en mm attendu")
+    raise _invalid(_BAD_SHEET)
 
 
 def _thickness_list(raw: Any) -> tuple[float, ...]:
     """Liste d'épaisseurs du fichier, triée sans doublon, ou erreur."""
     if not isinstance(raw, list):
-        raise _invalid("les épaisseurs sont des listes")
+        raise _invalid(_THICKNESS_LISTS)
     if len(raw) > MAX_THICKNESSES:
-        raise _invalid("trop de valeurs")
+        raise _invalid(_TOO_MANY)
     thicknesses: list[float] = []
     for value in raw:
         number = _thickness(value)
         if number is None:
-            raise _invalid(f"épaisseur hors de {MIN_DIMENSION_MM:g} à {MAX_THICKNESS_MM:g} mm")
+            raise _invalid(
+                _THICKNESS_RANGE, min=f"{MIN_DIMENSION_MM:g}", max=f"{MAX_THICKNESS_MM:g}"
+            )
         thicknesses.append(number)
     return _unique(thicknesses)
 
@@ -163,13 +199,13 @@ def _thickness_list(raw: Any) -> tuple[float, ...]:
 def _by_material(raw: Any) -> tuple[tuple[str, tuple[float, ...]], ...]:
     """Épaisseurs du format 2 : ``{"<id du matériau>": [mm...]}``, ou erreur."""
     if not isinstance(raw, dict):
-        raise _invalid("« thicknesses » associe un matériau à ses épaisseurs")
+        raise _invalid(_BY_MATERIAL)
     if len(raw) > MAX_MATERIALS:
-        raise _invalid("trop de valeurs")
+        raise _invalid(_TOO_MANY)
     pairs = []
     for key, values in raw.items():
         if normalized_id(key) is None:
-            raise _invalid("identifiant de matériau invalide")
+            raise _invalid(_BAD_MATERIAL_ID)
         thicknesses = _thickness_list(values)
         if thicknesses:
             pairs.append((str(key), thicknesses))
@@ -188,12 +224,12 @@ def dimensions_from_document(document: dict[str, Any]) -> UserDimensions:
     communes à tous les matériaux, sont vérifiées puis ignorées."""
     version = document.get("format")
     if isinstance(version, bool) or version not in (_FIRST_FORMAT, FORMAT_VERSION):
-        raise _invalid("« format » doit valoir 1 ou 2")
+        raise _invalid(_BAD_FORMAT)
     raw_sheets = document.get("sheets", [])
     if not isinstance(raw_sheets, list):
-        raise _invalid("« sheets » est une liste")
+        raise _invalid(_SHEETS_LIST)
     if len(raw_sheets) > MAX_SHEETS:
-        raise _invalid("trop de valeurs")
+        raise _invalid(_TOO_MANY)
     sheets = _unique_sheets([_sheet(item) for item in raw_sheets])
     if document["format"] == _FIRST_FORMAT:
         _thickness_list(document.get("thicknesses", []))

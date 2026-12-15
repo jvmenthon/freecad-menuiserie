@@ -12,26 +12,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide import QtCore, QtGui
+from PySide import QtGui
 
 from . import import_model as model
 from .import_model import ImportRow
+from .message_box import plain_message
 from .page_import import ImportPreview
 from .page_model import Translate, Widget
 
 __all__ = ["Dialogs", "plain_message", "qt_dialogs"]
-
-
-def plain_message(parent: Widget, title: str, text: str, *, error: bool) -> None:
-    """Boîte de message en texte brut : ``text`` peut venir d'un fichier ou d'un document, Qt n'y
-    interprète jamais de HTML (les fonctions statiques de ``QMessageBox`` le feraient)."""
-    box = QtGui.QMessageBox(parent)
-    icon = QtGui.QMessageBox.Icon.Warning if error else QtGui.QMessageBox.Icon.Information
-    box.setIcon(icon)
-    box.setWindowTitle(title)
-    box.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-    box.setText(text)
-    box.exec()
 
 
 @dataclass(frozen=True)

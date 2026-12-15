@@ -2,7 +2,7 @@
 """Lecture du document pour le panneau « Structure » (ADR 0046, lot 1).
 
 :class:`DocumentStructure` adapte un document FreeCAD à la :class:`StructureSource` de
-``core/structure_tree.py`` avec les aides existantes (membres d'un ensemble, assemblages,
+``core/structure/tree.py`` avec les aides existantes (membres d'un ensemble, assemblages,
 pièce usinée de sa brute). Lecture seule : aucun objet, propriété ni dossier n'est créé ni
 modifié, et aucun import de l'interface.
 """
@@ -12,10 +12,10 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 
 from freecad.menuiserie.core.joints import JointKind
-from freecad.menuiserie.core.structure_hardware import is_hardware_kind
-from freecad.menuiserie.core.structure_icons import DISTANCE_SUBTYPE, SHAPED_SUBTYPE
-from freecad.menuiserie.core.structure_roots import with_cycle_entries
-from freecad.menuiserie.core.structure_tree import (
+from freecad.menuiserie.core.structure.hardware import is_hardware_kind
+from freecad.menuiserie.core.structure.icons import DISTANCE_SUBTYPE, SHAPED_SUBTYPE
+from freecad.menuiserie.core.structure.roots import with_cycle_entries
+from freecad.menuiserie.core.structure.tree import (
     HARDWARE_TITLE,
     JOINTS_TITLE,
     LEFTOVERS_TITLE,
@@ -116,7 +116,7 @@ class DocumentStructure:
         return [obj.Name for obj in self._children_of(furniture) if _is_plain_joint(obj)]
 
     def hardware(self, furniture: str) -> Sequence[str]:
-        """Objets de quincaillerie de ``furniture`` (voir ``core/structure_hardware``)."""
+        """Objets de quincaillerie de ``furniture`` (voir ``core/structure/hardware``)."""
         return [obj.Name for obj in self._children_of(furniture) if _is_hardware(obj)]
 
     def loose_joints(self) -> Sequence[str]:

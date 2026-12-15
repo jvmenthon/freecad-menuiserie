@@ -8,12 +8,11 @@ matériau sans fil, filtre qui applique le premier matériau du type). Module im
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from tests.gui.aides_panneau import ERABLE, bibliotheque, editer
+from tests.gui.temporaire import dossier_temporaire
 from tests.gui.verifications_panneau import (
     CREATE,
     EDIT,
@@ -123,7 +122,7 @@ def verifier_type_sans_materiau() -> list[str]:
     """C12 : un type sans aucun matériau laisse la liste vide et la pièce inchangée."""
 
     def verification(doc: Any) -> list[str]:
-        with bibliotheque(Path(tempfile.mkdtemp()) / "absente.json", ERABLE):
+        with bibliotheque(dossier_temporaire() / "absente.json", ERABLE):
             obj = creer_par_la_commande(doc)
             avant = valeurs(obj)
             formulaire().kindCombo.setCurrentIndex(MELAMINE)

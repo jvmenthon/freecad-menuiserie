@@ -28,7 +28,7 @@ from tests.gui.verifications_panneau_ensemble import (
     lignes,
     ouvrir,
 )
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau
+from tests.integration.bureau import LAYOUT, Bureau
 
 BLOQUEE_LARGEUR = "Impossible de changer la largeur de l'ensemble à"
 BLOQUEE_EPAISSEUR = "Impossible de changer l'épaisseur de « Joue gauche » à 25 mm"
@@ -104,7 +104,7 @@ def verifier_case_cotes_fixes() -> list[str]:
             *ecarts(
                 "joue droite reliée",
                 joue_droite,
-                "<<Bureau>>.Origin.x + WoodPart001.Thickness + Thickness + 1156 mm",
+                f"<<Bureau>>.Origin.x + {bureau.parts['JG'].Name}.Thickness + Thickness + 1156 mm",
             ),
             *ecarts("aperçu", [p.Name for p in bureau.parts.values() if "Touched" in p.State], []),
             *ecarts(
@@ -115,7 +115,7 @@ def verifier_case_cotes_fixes() -> list[str]:
         ]
         case.setChecked(False)
         problemes += ecarts(
-            "liaisons rétablies", {m: bureau.expressions(m) for m in LAYOUT}, EXPRESSIONS
+            "liaisons rétablies", {m: bureau.expressions(m) for m in LAYOUT}, bureau.expected
         )
         case.setChecked(True)
         valider()

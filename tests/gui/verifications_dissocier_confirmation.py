@@ -13,7 +13,7 @@ from typing import Any
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
-from freecad.menuiserie.core.structure_menu import Action
+from freecad.menuiserie.core.structure.menu import Action
 from freecad.menuiserie.features import repeat
 from freecad.menuiserie.gui import dissociate_confirm
 from tests.gui.verifications_ensemble import lancer

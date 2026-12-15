@@ -231,15 +231,20 @@ class TransactionTaskPanel:
         self._remove_watcher()
         if self.creating:
             self._restore_styles()  # dans la transaction de création : rien d'enregistré en plus
-        self._release_display()
-        withdrawn = (
-            DISPLAY.withdraw()
-        )  # sélection de ligne retirée de la transaction avant son solde
-        abort = abort or (withdrawn and self._unchanged())
-        close_transaction(self._transaction, abort=abort, doc=self.doc)
-        self._restore_styles()  # modification : transaction close, aucune entrée d'annulation
-        _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
-        DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
+        aborted = abort  # une étape annexe qui échoue ne change pas le choix de l'utilisateur
+        try:
+            self._release_display()
+            withdrawn = (
+                DISPLAY.withdraw()
+            )  # sélection de ligne retirée de la transaction avant son solde
+            aborted = abort or (withdrawn and self._unchanged())
+        finally:  # jamais de transaction laissée ouverte alors que le panneau se croit fermé
+            close_transaction(self._transaction, abort=aborted, doc=self.doc)
+            try:
+                self._restore_styles()  # modification : aucune entrée d'annulation
+            finally:
+                _close(self.doc)  # le recalcul peut rétablir la couleur des pièces usinées
+                DISPLAY.flush()  # transaction close : sélection de ligne reposée en dernier
 
     def _on_closed_by_freecad(self) -> None:
         """Formulaire détruit sans « OK » ni « Annuler » (document fermé, objet supprimé,
@@ -419,6 +424,27 @@ class DeletionWatcher:
         if self._on_deleted is None:
             return
         if (obj.Document.Name, obj.Name) == (self.document_name, self.object_name):
+            self._on_deleted()
+
+
+class PiecesDeletionWatcher(DeletionWatcher):
+    """Comme :class:`DeletionWatcher`, pour un panneau qui travaille sur plusieurs objets
+    (``is_listed`` dit si un nom d'objet du document en fait partie) : ``on_deleted`` est appelé à
+    la suppression de l'un d'eux."""
+
+    def __init__(
+        self, document_name: str, is_listed: Callable[[str], bool], on_deleted: Callable[[], None]
+    ) -> None:  # pylint: disable=super-init-not-called  # pas d'objet unique à retenir
+        self.document_name = document_name
+        self.object_name = ""
+        self._is_listed = is_listed
+        self._on_deleted = on_deleted
+
+    def slotDeletedObject(self, obj: DocumentObject) -> None:
+        """Objet d'une liste du panneau supprimé : ``on_deleted`` est appelé."""
+        if self._on_deleted is None:
+            return
+        if obj.Document.Name == self.document_name and self._is_listed(obj.Name):
             self._on_deleted()
 
 

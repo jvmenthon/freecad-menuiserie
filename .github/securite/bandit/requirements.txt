@@ -1,0 +1,2 @@
+# Épinglé ici pour que Dependabot (pip) propose les mises à jour ; utilisé par securite.yml.
+bandit==1.9.4

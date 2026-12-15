@@ -7,6 +7,7 @@ dans la vue rapport, ses énumérations et sa ``Version`` sont contrôlées avan
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -15,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Reopen = Callable[[Any], Any]
 HOSTILE = "\n‮" + "x" * 40

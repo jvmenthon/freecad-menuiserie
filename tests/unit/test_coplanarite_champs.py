@@ -158,6 +158,7 @@ def field_snap() -> Iterator[Any]:
         "PySide": pyside,
         "FreeCAD": MagicMock(),
         "FreeCADGui": MagicMock(),
+        "Part": MagicMock(),  # features/__init__ inscrit les crochets (ADR 0081)
     }
     name = "freecad.menuiserie.gui.task_panels.repeat_field_snap"
     with imported_with_stubs(name, stubs) as module:

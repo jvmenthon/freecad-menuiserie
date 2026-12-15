@@ -8,6 +8,7 @@ quart de tour de ``SourceAxes``, copies de répétition et dissociation, réouve
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -21,11 +22,11 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 Sketcher = pytest.importorskip("Sketcher")
-api = pytest.importorskip("freecad.menuiserie.api")
-reference = pytest.importorskip("freecad.menuiserie.features.drawn_reference")
-store = pytest.importorskip("freecad.menuiserie.features.drawn_bounds_store")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-shaped_part = pytest.importorskip("freecad.menuiserie.features.shaped_part")
+api = importlib.import_module("freecad.menuiserie.api")
+reference = importlib.import_module("freecad.menuiserie.features.drawn_reference")
+store = importlib.import_module("freecad.menuiserie.features.drawn_bounds_store")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+shaped_part: Any = importlib.import_module("freecad.menuiserie.features.shaped_part")
 
 Reopen = Callable[[Any], Any]
 TOLERANCE_MM = 0.01

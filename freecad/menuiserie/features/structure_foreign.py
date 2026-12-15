@@ -13,7 +13,7 @@ et jamais ce que l'atelier range ou consomme lui-même. Un objet est montré si 
   ensemble ;
 - ce n'est pas une Origine.
 
-Le panneau n'ouvre, ne renomme, ne range ni ne supprime ces objets (``core/structure_actions``).
+Le panneau n'ouvre, ne renomme, ne range ni ne supprime ces objets (``core/structure/actions``).
 """
 
 from __future__ import annotations

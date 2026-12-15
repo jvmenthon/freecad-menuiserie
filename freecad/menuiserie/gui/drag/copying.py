@@ -127,14 +127,15 @@ class Copying(Moving):
 
     def _finish(self, session: DragSession) -> None:
         """Relâchement : une copie liée est créée (une transaction) puis son panneau s'ouvre ;
-        un refus de l'api est affiché, rien n'est créé."""
+        un refus (de l'api, ou un glissement hors des bornes du pas : ``RepeatError``) est affiché,
+        rien n'est créé."""
         part = self.target.obj
         offset = self.ghost.component(self._local_axis()) if self.ghost else 0.0
         session.leave()
-        params = copy_params(self.axis, self.sign, offset)
-        if params is None:
-            return
         try:
+            params = copy_params(self.axis, self.sign, offset)
+            if params is None:
+                return
             repeat = api.make_repeat([part], params)
         except (TypeError, ValueError, KeyError) as error:
             report_refusal(str(error.args[0] if isinstance(error, KeyError) else error))

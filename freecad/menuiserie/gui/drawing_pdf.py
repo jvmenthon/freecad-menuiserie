@@ -19,13 +19,14 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import escaped_text
 from freecad.menuiserie.features.cutlist_export import (
     PDF_SUFFIX,
+    completed_target,
     replace_atomically,
     validated_path,
-    with_suffix,
 )
 from freecad.menuiserie.features.drawing import is_page
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.gui import existing_file
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.commands.cutlist import show_status
 
@@ -76,7 +77,7 @@ def ask_save_path(start: Path | str, parent: Any = None, title: str = _DIALOG_TI
         parent or Gui.getMainWindow(), translated(title), str(start), translated(_PDF_FILTER)
     )
     chosen = answer[0] if isinstance(answer, tuple) else answer
-    return Path(with_suffix(chosen, PDF_SUFFIX)) if chosen else None
+    return completed_target(chosen, PDF_SUFFIX, existing_file.ask) if chosen else None
 
 
 def ask_pdf_path(page: DocumentObject, parent: Any = None) -> Path | None:

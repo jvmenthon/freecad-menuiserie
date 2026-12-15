@@ -29,10 +29,10 @@ from freecad.menuiserie.features.freecad_types import (
     Document,
     DocumentObject,
     StatelessProxy,
-    has_expression,
     proxy_is,
     restoring_or_undoing,
 )
+from freecad.menuiserie.features.hooks import FURNITURE
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.schema import LENGTH, PropertySpec, version_spec
 
@@ -261,12 +261,11 @@ class Furniture(StatelessProxy):
 
     def onDocumentRestored(self, obj: DocumentObject) -> None:
         """Version et types contrôlés (ADR 0003), puis ses propriétés de membre s'il est un
-        sous-ensemble (:func:`.furniture_restore.restore_member`), sans réécrire les liaisons."""
-        from freecad.menuiserie.features.furniture_restore import restore_member
-
+        sous-ensemble (crochets ``FURNITURE.restored``, :func:`.furniture_restore.restore_member`),
+        sans réécrire les liaisons."""
         with writing(obj):
             schema.restore_schema(obj, FURNITURE_PROPERTIES, self.VERSION, NOUN)
-        restore_member(obj)
+        FURNITURE.restored.run(obj)
 
     def onBeforeChange(self, obj: DocumentObject, prop: str) -> None:
         """Cotes et options avant une saisie de l'utilisateur, pour :meth:`onChanged`."""
@@ -274,41 +273,32 @@ class Furniture(StatelessProxy):
             self.previous_box = box_of(obj) if follows_user_changes(obj) else None
         remember_before_change(obj, prop)
 
+    def take_previous_box(self) -> FurnitureBox | None:
+        """Boîte d'avant la saisie en cours (mémorisée par :meth:`onBeforeChange`), une seule
+        fois : ``None`` ensuite, ou si la saisie ne vient pas de l'utilisateur."""
+        previous: FurnitureBox | None = getattr(self, "previous_box", None)
+        self.previous_box = None
+        return previous
+
     def onChanged(self, obj: DocumentObject, prop: str) -> None:
         """Saisie de l'utilisateur : cote → avertissements (formules, pièce cassée : la cote
         est appliquée, Q4) ; option d'un sous-ensemble → ses liaisons ; libellé → celui de son Std
-        Part. N'écrit que dans lui-même (et le libellé de son Std Part), sauf une cote que
-        remplissent des pièces à plat : leur épaisseur suit (ADR 0062) ; rien pendant une
-        restauration, une annulation ou un recalcul."""
-        if not follows_user_changes(obj):
-            return
-        from freecad.menuiserie.features import furniture_edits
-
-        if prop == "Label":  # le Std Part suit le nom de l'ensemble
-            from freecad.menuiserie.features.furniture_container import follow_label
-
-            follow_label(obj)
-        elif prop in DIMENSIONS and not has_expression(obj, prop):
-            previous: FurnitureBox | None = getattr(self, "previous_box", None)
-            self.previous_box = None
-            current = box_of(obj)
-            if previous is not None and previous != current:
-                furniture_edits.report_resize(obj, previous, current, prop)
-        elif prop in MEMBER_OPTIONS:
-            furniture_edits.member_option_changed(obj, prop)
+        Part (crochets ``FURNITURE.changed``, :func:`.furniture_hooks.furniture_changed`). N'écrit
+        que dans lui-même (et le libellé de son Std Part), sauf une cote que remplissent des
+        pièces à plat : leur épaisseur suit (ADR 0062) ; rien pendant une restauration, une
+        annulation ou un recalcul."""
+        if follows_user_changes(obj):
+            FURNITURE.changed.run(obj, prop)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
-        """Suppression de l'ensemble (``removeObject``, interface comprise) : les liaisons de
-        l'atelier sont retirées de ses membres, dans la même transaction, pour qu'aucune
-        expression ne vise un objet absent ; les membres gardent leur géométrie et deviennent
-        des orphelins (propriétés de membre sans ensemble), que ``make_furniture``,
-        ``add_to_furniture`` et ``remove_from_furniture`` acceptent. Seule exception à « un
-        objet n'écrit que dans lui-même » (ADR 0008 : retrait au moment de la suppression)."""
-        from freecad.menuiserie.features.furniture_bindings import release_members
-        from freecad.menuiserie.features.repeat_links import part_removed
-
-        part_removed(obj)  # dernière copie (ADR 0078) ; ses copies dissociées (ADR 0043)
-        release_members(obj)
+        """Suppression de l'ensemble (``removeObject``, interface comprise) : crochets
+        ``FURNITURE.removed``. Les liaisons de l'atelier sont retirées de ses membres, dans la même
+        transaction, pour qu'aucune expression ne vise un objet absent ; les membres gardent leur
+        géométrie et deviennent des orphelins (propriétés de membre sans ensemble), que
+        ``make_furniture``, ``add_to_furniture`` et ``remove_from_furniture`` acceptent. Seule
+        exception à « un objet n'écrit que dans lui-même » (ADR 0008 : retrait au moment de la
+        suppression)."""
+        FURNITURE.removed.run(obj)
 
     def execute(self, obj: DocumentObject) -> None:
         """Aucune forme : vérifie seulement les cotes (``ValueError`` traduite sinon)."""

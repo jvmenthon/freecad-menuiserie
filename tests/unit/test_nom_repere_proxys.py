@@ -255,12 +255,18 @@ def test_aucune_synchronisation_pendant_une_annulation(parts: Any, document: Fak
 
 
 def test_reouverture_sans_changement(parts: Any, document: FakeDocument) -> None:
-    """Q5 : ni ``onDocumentRestored`` ni un chargement n'écrivent le libellé ou le repère."""
+    """Q5 : ni ``onDocumentRestored`` ni un chargement n'écrivent le libellé ou le repère ; la
+    fin commune de la réouverture (``MaterialProxy.finish_restore``) ne fait qu'un doublon."""
     source = Path(str(parts.wood.__file__))
     text = source.read_text(encoding="utf-8")
-    restored = text.split("def onDocumentRestored", 1)[1].split("def onChanged", 1)[0]
+    restored = text.split("def onDocumentRestored", 1)[1].split("def onBeforeChange", 1)[0]
     assert "Label" not in restored and "Mark" not in restored
-    assert "make_label_unique(obj)" in restored  # seule écriture : un doublon (L5 bis)
+    assert "self.finish_restore(obj)" in restored
+    shared = Path(str(parts.wood.MaterialProxy.__module__.replace(".", "/") + ".py"))
+    proxy_text = (source.parents[3] / shared).read_text(encoding="utf-8")
+    finish = proxy_text.split("def finish_restore", 1)[1].split("def unsetupObject", 1)[0]
+    assert "Label" not in finish.split('"""')[2] and "Mark" not in finish.split('"""')[2]
+    assert "make_label_unique(obj)" in finish  # seule écriture : un doublon (L5 bis)
 
 
 # --- L5 bis (J6) : copie, duplication, fusion ----------------------------------------------

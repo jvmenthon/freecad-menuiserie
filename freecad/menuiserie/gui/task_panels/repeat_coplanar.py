@@ -12,12 +12,11 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from typing import Any
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie.core.magnet import PlaneIndex, snap_field
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.repeat import copies_of
 from freecad.menuiserie.features.repeat_coplanar import RepeatPlanes
+from freecad.menuiserie.gui.camera import scene_graph
 from freecad.menuiserie.gui.drag.drawing import Drawing, guides_drawing
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.drag.parts import frame_of
@@ -26,14 +25,6 @@ from freecad.menuiserie.gui.task_panels.repeat_preview import copy_parts, shown_
 __all__ = ["NODE_NAME", "CoplanarCues"]
 
 NODE_NAME = "MenuiserieRepeatCoplanar"
-
-
-def _scene_graph(doc_name: str) -> Any:
-    """Racine Coin de la vue 3D du document, ``None`` sans vue 3D."""
-    try:
-        return Gui.getDocument(doc_name).ActiveView.getSceneGraph()
-    except (AttributeError, RuntimeError, KeyError):
-        return None
 
 
 def _never(_value: float) -> float | None:
@@ -109,7 +100,7 @@ class CoplanarCues:
             self.clear()
             return
         if self._overlay is None:
-            root = _scene_graph(doc_name)
+            root = scene_graph(doc_name)
             if root is None:
                 return
             self._overlay = Overlay(root, NODE_NAME)

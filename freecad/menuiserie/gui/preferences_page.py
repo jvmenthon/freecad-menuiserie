@@ -34,7 +34,7 @@ from freecad.menuiserie.kit.config.page import SettingsPage
 from freecad.menuiserie.kit.config.page_exchange import ExchangeRow
 from freecad.menuiserie.kit.config.page_model import Choices
 
-__all__ = ["GROUP_NAME", "IMPORT_TEXTS", "PAGE_TEXTS", "TITLE", "MenuiseriePreferencePage"]
+__all__ = ["GROUP_NAME", "TITLE", "MenuiseriePreferencePage"]
 
 GROUP_NAME: Final = "Menuiserie"  # entrée de la liste des pages (nom du paramètre d'icône)
 TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réglages de l'atelier")
@@ -48,64 +48,7 @@ GRAIN_CHOICES: Final = (  # sens du fil d'une pièce neuve : valeur enregistrée
     ("Width", QT_TRANSLATE_NOOP("Menuiserie", "Largeur")),
 )
 
-# Textes de la page générique (``kit.config.page_model.PAGE_TEXTS``), déclarés ici pour la
-# traduction : le paquet ``kit`` ne connaît pas le contexte de l'atelier. Un test les compare.
-PAGE_TEXTS: Final = (
-    QT_TRANSLATE_NOOP("Menuiserie", "Rechercher un réglage"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Afficher les réglages avancés"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Dernier utilisé"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Retient la valeur utilisée lors de la dernière création."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Rétablir"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Rétablir la valeur par défaut"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Rétablir tout"),
-    QT_TRANSLATE_NOOP(
-        "Menuiserie", "Rétablit tous les réglages à leur valeur par défaut (à valider par OK)."
-    ),
-    QT_TRANSLATE_NOOP("Menuiserie", "Choisir un dossier"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Aucun réglage ne correspond à la recherche."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Par défaut : {value}"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{value} (absente)"),
-    QT_TRANSLATE_NOOP("Menuiserie", "vide"),
-    QT_TRANSLATE_NOOP("Menuiserie", "oui"),
-    QT_TRANSLATE_NOOP("Menuiserie", "non"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} réglage"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} réglages"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} modifié"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} modifiés"),
-    QT_TRANSLATE_NOOP(
-        "Menuiserie", "Valeurs incompatibles entre elles, non enregistrées : {names}."
-    ),
-)
-
-# Textes de l'aperçu et de l'échange de la page générique (``kit.config.import_model``).
-IMPORT_TEXTS: Final = (
-    QT_TRANSLATE_NOOP("Menuiserie", "Importer les réglages de l'atelier"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Réglages de l'atelier"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Exporte ou importe les réglages dans un fichier JSON."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Exporter…"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Importer…"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Exporter les réglages de l'atelier"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Choisir le fichier des réglages à importer"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Fichiers JSON (*.json)"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Réglages exportés dans {path}."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Les modifications non enregistrées ne sont pas exportées."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Aucun réglage à changer."),
-    QT_TRANSLATE_NOOP("Menuiserie", "Fichier : {path} · {count} réglage changé"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Fichier : {path} · {count} réglages changés"),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} réglage inconnu ignoré : {names}."),
-    QT_TRANSLATE_NOOP("Menuiserie", "{count} réglages inconnus ignorés : {names}."),
-    QT_TRANSLATE_NOOP(
-        "Menuiserie",
-        "Les réglages cochés sont repris dans la page. Ils sont enregistrés avec OK ou Appliquer.",
-    ),
-    QT_TRANSLATE_NOOP("Menuiserie", "Reprendre la sélection"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Annuler"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Groupe"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Réglage"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Actuel"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Importé"),
-    QT_TRANSLATE_NOOP("Menuiserie", "Reprendre ce réglage"),
-)
+# Les textes de la page générique et de l'échange sont marqués par ``kit.config`` (``TEXTS``).
 
 
 def material_choices() -> list[tuple[Value, str]]:

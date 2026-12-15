@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     BUSY,
     MoveFacts,
 )
-from freecad.menuiserie.core.structure_menu import Action, menu_entries
+from freecad.menuiserie.core.structure.menu import Action, menu_entries
 from tests.unit.aides import ROOT
 from tests.unit.aides_debit_document import Doc, World, simulated_world
 from tests.unit.test_structure_actions import make_facts
@@ -183,7 +183,9 @@ def test_chaque_ecriture_passe_par_l_api_dans_une_transaction() -> None:
     source = (GUI / "structure_actions.py").read_text(encoding="utf-8")
     for call in ("api.remove_from_furniture", "api.add_to_furniture", "api.make_furniture"):
         assert call in source
-    assert "open_transaction" in calls_in(GUI / "structure_actions.py")
+    # la transaction est ouverte par refusable_transaction (J9), jamais écrite à la main ici
+    assert "refusable_transaction" in source
+    assert "openTransaction" not in calls_in(GUI / "structure_actions.py")
     # jamais « retirer puis recréer » les propriétés de membre (FreeCAD 1.1 ne les rétablit pas
     # au Ctrl+Z) : changement d'ensemble et sortie gardent les propriétés
     assert "move=True" in source

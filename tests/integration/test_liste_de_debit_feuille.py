@@ -9,6 +9,7 @@ export atomique, annulation, réouverture sans proxy sur la feuille. La mise à 
 from __future__ import annotations
 
 import csv
+import importlib
 import io
 import os
 import re
@@ -36,7 +37,7 @@ from tests.integration.debit import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
 NUMERIC = "BCDEFGHLMN"  # colonnes de nombres

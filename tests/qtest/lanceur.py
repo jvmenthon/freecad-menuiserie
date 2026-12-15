@@ -9,6 +9,7 @@ Par rapport au mode test de FreeCAD (``freecad -t <module>``, pratique à la mai
 - le rapport ``unittest`` est écrit dans le fichier ``RAPPORT_QTEST`` au fil de l'eau : la sortie
   standard de FreeCAD est une console tamponnée, perdue si le processus plante ;
 - une erreur d'import du scénario donne un rapport et le code 1, pas une boîte de dialogue ;
+- un test sauté fait échouer le scénario ;
 - le processus quitte par ``os._exit`` : l'arrêt normal de FreeCAD détruit les enveloppes PySide
   des widgets après leurs objets C++ et plante parfois (SIGSEGV dans
   ``Shiboken::BindingManager``), ce qui ferait échouer un scénario réussi.
@@ -17,6 +18,15 @@ Par rapport au mode test de FreeCAD (``freecad -t <module>``, pratique à la mai
 import os
 import traceback
 import unittest
+
+
+def nettoyer() -> None:
+    """Supprime les dossiers temporaires des vérifications d'interface utilisées par le scénario."""
+    try:
+        from tests.gui.temporaire import nettoyer as supprimer
+    except ImportError:  # le scénario n'a pas pu non plus l'importer : rien à supprimer
+        return
+    supprimer()
 
 
 def main() -> int:
@@ -30,8 +40,13 @@ def main() -> int:
         except Exception:
             rapport.write(traceback.format_exc())
             return 1
-        return 0 if resultat.wasSuccessful() and resultat.testsRun else 1
+        # Un test sauté n'est jamais un succès : les étapes d'un scénario ne sont sautées qu'après
+        # un échec, et un ``skipTest`` posé à tort ferait passer un scénario sans l'exécuter.
+        reussi = resultat.wasSuccessful() and resultat.testsRun and not resultat.skipped
+        return 0 if reussi else 1
 
 
 # Pas de garde ``__name__`` : FreeCAD exécute ce fichier, il n'est jamais importé.
-os._exit(main())
+code = main()
+nettoyer()  # dossiers temporaires des vérifications : os._exit ne passe pas par atexit
+os._exit(code)

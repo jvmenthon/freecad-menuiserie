@@ -157,6 +157,29 @@ ou ne sont pas montrés, au choix du lot 1.
 - L'arbre natif reste complet : le débutant peut le voir à côté ; on peut proposer d'ouvrir le
   panneau en onglet de la vue combinée.
 
+## Panneau lié à l'atelier actif (audit du 2026-12-06, J1 et S10 ; décision de jv : masquer)
+
+Le dock n'est pas permanent : il suit l'atelier actif, conformément à l'ADR 0007 § 3 (« pas d'observateur
+global permanent (`App`/`Gui`) hors de la durée d'une opération de l'atelier, et toujours retiré
+ensuite »). L'exception « observateurs posés tant que le panneau
+est visible » reste vraie, mais le panneau n'est plus visible hors de l'atelier.
+
+- **`Deactivated`** (hook `_hooks`, `structure_panel.suspend`) : le dock est **masqué** sans appeler
+  `remember_closed` (ce n'est pas l'utilisateur qui le ferme) et ses observateurs App, Gui et
+  `Gui.Selection` sont retirés explicitement (`StructureSync.detach`, dans un `finally` : le retrait
+  est tenté même si le masquage échoue ; `visibilityChanged` les retirerait déjà, mais le retrait
+  ne dépend pas d'un signal). Le dock est noté « suspendu » (propriété Qt `menuiserieSuspended`)
+  s'il n'était pas fermé par l'utilisateur.
+- **`Activated`** (`structure_panel.resume`, `core/structure_autostart.should_resume`) : un dock
+  suspendu est rouvert sans prendre le premier plan (observateurs reposés par `show_panel`), sauf si
+  l'utilisateur l'a fermé depuis (réglage `StructureClosedByUser`). Un dock fermé par l'utilisateur
+  (croix, qui mémorise le choix) reste fermé après un aller-retour d'atelier. À la première
+  activation, `open_by_default` crée le dock comme avant.
+- Chaque crochet est tenté même si un autre échoue (`_attempt_all`).
+- Tests : `tests/unit/test_structure_atelier_actif.py`, vérification `verifier_structure_atelier_actif`
+  (`tests/gui`) et scénario QTest `scenario_dock_structure_atelier` (Part activé : dock masqué,
+  observateurs retirés ; retour : dock rouvert ; dock fermé par l'utilisateur : reste fermé).
+
 ## Sélection et tâche en cours
 
 Demande de jv : cliquer une ligne rend l'objet transparent « comme en cas de modification, mais

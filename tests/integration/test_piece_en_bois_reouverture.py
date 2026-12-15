@@ -9,6 +9,7 @@ interpréteur où l'atelier n'est pas importable (la forme enregistrée s'affich
 
 from __future__ import annotations
 
+import importlib
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -31,8 +32,8 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-shaped_part = pytest.importorskip("freecad.menuiserie.features.shaped_part")
+api = importlib.import_module("freecad.menuiserie.api")
+shaped_part = importlib.import_module("freecad.menuiserie.features.shaped_part")
 
 Reopen = Callable[[Any], Any]
 HOSTILE = "\n‮" + "x" * 40

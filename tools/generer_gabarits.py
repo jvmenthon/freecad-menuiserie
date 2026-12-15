@@ -5,11 +5,13 @@ Un gabarit par format (A4 à A0) et par sens, dessiné par
 :func:`freecad.menuiserie.core.drawing.template_svg` : cadre et cartouche en français. Rien n'est
 installé dans FreeCAD : TechDraw lit ces fichiers depuis le dossier de l'atelier.
 
-Usage : ``python tools/generer_gabarits.py [dossier_de_sortie]``
+Usage : ``python tools/generer_gabarits.py [dossier_de_sortie]`` (``--help`` affiche l'aide ; une
+option inconnue est refusée).
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -26,8 +28,17 @@ from freecad.menuiserie.core.drawing import (  # noqa: E402
 TEMPLATES_DIR = ROOT / "freecad" / "menuiserie" / "resources" / "templates"
 
 
-def main(argv: list[str]) -> int:
-    folder = Path(argv[1]) if len(argv) > 1 else TEMPLATES_DIR
+def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée : dossier de sortie facultatif, options inconnues refusées."""
+    parser = argparse.ArgumentParser(description="Génère les gabarits de page de l'atelier.")
+    parser.add_argument(
+        "dossier",
+        nargs="?",
+        type=Path,
+        default=TEMPLATES_DIR,
+        help="dossier de sortie (par défaut : resources/templates de l'atelier)",
+    )
+    folder: Path = parser.parse_args(argv).dossier
     folder.mkdir(parents=True, exist_ok=True)
     for fmt in PAGE_FORMATS:
         for orientation in Orientation:
@@ -38,4 +49,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    raise SystemExit(main())

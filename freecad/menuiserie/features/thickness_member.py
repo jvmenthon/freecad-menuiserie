@@ -39,7 +39,7 @@ class FurnitureFreedom:
                     aside = KeptBindings(member)
                     self._aside.append(aside)
                     aside.remove()
-        except Exception:  # pylint: disable=broad-exception-caught  # rendu puis relevé
+        except BaseException:  # pylint: disable=broad-exception-caught  # rendu puis relevé
             self._give_back()
             raise
 
@@ -72,7 +72,7 @@ class FurnitureFreedom:
         try:
             for furniture in self._lowest():
                 messages += notice_messages(relink_framed(furniture))
-        except Exception:  # pylint: disable=broad-exception-caught  # rendu puis relevé
+        except BaseException:  # pylint: disable=broad-exception-caught  # rendu puis relevé
             self._give_back()
             raise  # ValueError traduite par relink_framed
         self._aside = []

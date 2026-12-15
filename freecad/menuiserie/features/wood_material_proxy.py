@@ -20,7 +20,9 @@ from freecad.menuiserie.features.freecad_types import (
     SyncingProxy,
     restoring_or_undoing,
 )
-from freecad.menuiserie.features.part_labels import sync_dependent_labels
+from freecad.menuiserie.features.furniture import MEMBER_OPTIONS
+from freecad.menuiserie.features.hooks import PARTS
+from freecad.menuiserie.features.part_labels import make_label_unique, sync_dependent_labels
 from freecad.menuiserie.features.part_names import (
     default_label,
     label_of_mark,
@@ -38,7 +40,7 @@ from freecad.menuiserie.features.wood_material import (
     show_grain_direction,
     shows_grain,
 )
-from freecad.menuiserie.features.wood_part_restore import (
+from freecad.menuiserie.features.wood_material_restore import (
     EMPTY_LIBRARY_MIGRATION,
     migration_material,
 )
@@ -50,6 +52,9 @@ class MaterialProxy(SyncingProxy):
     """Base des proxys de pièces : matériau, fil, repère et libellé de la pièce (sans état)."""
 
     VERSION: ClassVar[int]
+    # Propriétés dont le changement par l'utilisateur est transmis aux crochets ``PARTS.changed``
+    # (membre d'ensemble) ; une sous-classe en ajoute (épaisseur de la pièce de bois).
+    MEMBER_TRIGGERS: ClassVar[frozenset[str]] = frozenset(MEMBER_OPTIONS)
 
     def library(self) -> MaterialLibrary:
         """Bibliothèque de matériaux de la session (fournie par la sous-classe)."""
@@ -85,6 +90,21 @@ class MaterialProxy(SyncingProxy):
             self.sync_label(obj)
         elif prop == "Label":
             self._adopt_typed_mark(obj)
+        elif prop in self.MEMBER_TRIGGERS:
+            PARTS.changed.run(obj, prop)  # membre d'un ensemble (J4) : ses liaisons suivent
+
+    def finish_restore(self, obj: DocumentObject) -> None:
+        """Fin de ``onDocumentRestored`` (hors resynchronisation) : propriétés de membre d'un
+        ensemble contrôlées (crochets ``PARTS.restored`` ; sans effet pour une pièce seule), puis
+        libellé rendu unique après une copie, une duplication ou une fusion (J6, L5 bis)."""
+        PARTS.restored.run(obj)
+        make_label_unique(obj)
+
+    def unsetupObject(self, obj: DocumentObject) -> None:
+        """Pièce supprimée (même transaction) : crochets ``PARTS.removed`` (dernière copie d'une
+        répétition supprimée, ses propres copies dissociées, voisines d'ensemble reliées sans
+        elle)."""
+        PARTS.removed.run(obj)
 
     def _follow_material_choice(self, obj: DocumentObject) -> None:
         """Recopie le matériau choisi dans la liste ; sans effet pour une pièce d'un document

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +12,9 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-library = pytest.importorskip("freecad.menuiserie.features.library")
-settings = pytest.importorskip("freecad.menuiserie.features.settings")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+library = importlib.import_module("freecad.menuiserie.features.library")
+settings = importlib.import_module("freecad.menuiserie.features.settings")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 MAPLE = {
     "id": "erable",

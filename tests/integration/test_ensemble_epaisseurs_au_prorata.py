@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 
 def empilees(document: Any) -> tuple[Any, Any, Any]:
@@ -79,9 +80,9 @@ def test_planche_verrouillee_toujours_refusee(document: Any) -> None:
 
 def tirer_le_dessus(furniture: Any, delta: float) -> Any:
     """Poignée du dessus de l'ensemble tirée de ``delta`` mm (pas de la souris)."""
-    drag = pytest.importorskip("freecad.menuiserie.features.furniture_drag")
-    core_furniture = pytest.importorskip("freecad.menuiserie.core.furniture")
-    core_magnet = pytest.importorskip("freecad.menuiserie.core.magnet")
+    drag = importlib.import_module("freecad.menuiserie.features.furniture_drag")
+    core_furniture = importlib.import_module("freecad.menuiserie.core.furniture")
+    core_magnet = importlib.import_module("freecad.menuiserie.core.magnet")
     memento = drag.begin_furniture_drag(furniture)
     for step in (4.0, delta / 2, delta):  # plusieurs pas : écritures absolues
         box = core_furniture.resized_box(memento.box, core_magnet.Handle(2, True), step)

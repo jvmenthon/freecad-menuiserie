@@ -66,12 +66,12 @@ def test_cases_du_gabarit_de_freecad_1_1() -> None:
     keys = ["Genehmiger", "Sachnummer", "author_name", "document_type", "drawing_title"]
     keys += ["fc-date", "fc-sc", "owner_1", "page_number", "projekt"]
     values = TitleFields(
-        title="Bureau", material="Chêne", kind="Plan de l'ouvrage", scale="1 : 10", client="X"
+        title="Bureau", material="Chêne", kind="Plan de l'ensemble", scale="1 : 10", client="X"
     )
     texts = title_block_texts(keys, values)
     assert texts["drawing_title"] == "Bureau"
     assert texts["owner_1"] == "X"
-    assert texts["document_type"] == "Plan de l'ouvrage - Chêne"
+    assert texts["document_type"] == "Plan de l'ensemble - Chêne"
     assert texts["fc-sc"] == "1 : 10"
     assert texts["Sachnummer"] == ""
 

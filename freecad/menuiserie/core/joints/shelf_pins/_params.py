@@ -35,8 +35,6 @@ AUTO_MARGIN_MM: Final = 64.0  # distance du premier et du dernier trou aux bouts
 AUTO_DIAMETER_MM: Final = 5.0
 AUTO_DEPTH_MM: Final = 12.0
 FACES: Final = ("auto", "plus", "minus")  # face percée : intérieure, +Z ou -Z du côté
-EPSILON: Final = 1e-9
-TOLERANCE_MM: Final = 1e-6
 
 BAD_VALUE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le pas et la saillie des taquets doivent être strictement positifs."

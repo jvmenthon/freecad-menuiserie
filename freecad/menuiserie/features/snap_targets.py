@@ -34,7 +34,8 @@ from freecad.menuiserie.core.snap import (
     tangent_frame,
 )
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.picked import PickedElement, container_of, furniture_candidate
+from freecad.menuiserie.features.picked import PickedElement, container_of
+from freecad.menuiserie.features.picked_furniture import furniture_candidate
 from freecad.menuiserie.features.placement import SnapSession, to_placement
 from freecad.menuiserie.features.snap_geometry import (
     EPSILON,

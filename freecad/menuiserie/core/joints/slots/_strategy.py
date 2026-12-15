@@ -22,7 +22,7 @@ from freecad.menuiserie.core.joints._base import (
 from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._profile import ContactFrame, contact_frame
 from freecad.menuiserie.core.joints._slot_shapes import half_stadium, rounded_rectangle
-from freecad.menuiserie.core.joints._spacing import positions, spaced_count, spacing_of
+from freecad.menuiserie.core.joints._spacing import count_for, positions, spacing_of
 from freecad.menuiserie.core.joints.slots._params import (
     AUTO_EDGE_MM,
     AUTO_SIZE,
@@ -222,9 +222,7 @@ def _auto_count(width: float, edge: float, along: float, max_spacing: float = 0.
     """Une mortaise sur un contact étroit, sinon assez pour qu'elles soient espacées de
     ``max_spacing`` au plus entre centres (0 : ``AUTO_SPACING_MM``), le premier et le dernier à
     ``edge`` des bords ; jamais de mortaises jointives (le nombre diminue)."""
-    return spaced_count(
-        width - 2 * edge, max_spacing or AUTO_SPACING_MM, along + CONTACT_TOLERANCE_MM
-    )
+    return count_for(width, edge, along, max_spacing, AUTO_SPACING_MM)
 
 
 def _check_section(frame: ContactFrame, values: SlotValues) -> None:

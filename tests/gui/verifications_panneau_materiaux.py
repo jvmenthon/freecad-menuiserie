@@ -6,9 +6,7 @@ pilotées par une expression (critère C6). Réunis dans :data:`VERIFICATIONS_LI
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import FreeCAD as App
@@ -24,6 +22,7 @@ from tests.gui.aides_panneau import (
     libelle_affiche_par_type,
     transaction_ouverte,
 )
+from tests.gui.temporaire import dossier_temporaire
 from tests.gui.verifications_panneau import (
     COMMAND,
     CREATE,
@@ -109,7 +108,7 @@ def verifier_bibliotheque_vide() -> list[str]:
     def verification(doc: Any) -> list[str]:
         obj = make_wood_part(doc=doc)
         doc.recompute()
-        with bibliotheque(Path(tempfile.mkdtemp()) / "absente.json"):
+        with bibliotheque(dossier_temporaire() / "absente.json"):
             problemes = [
                 *ecarts("commande active", Gui.Command.get(COMMAND).isActive(), False),
                 *ecarts("message traduit", message_de_la_commande(), [BIBLIOTHEQUE_VIDE]),
@@ -170,7 +169,7 @@ def verifier_reouverture_apres_le_panneau() -> list[str]:
     modifier_tout(formulaire())
     valider()
     nom, attendu = obj.Name, valeurs(obj)
-    chemin = Path(tempfile.mkdtemp()) / f"{doc.Name}.FCStd"
+    chemin = dossier_temporaire() / f"{doc.Name}.FCStd"
     doc.saveAs(str(chemin))
     App.closeDocument(doc.Name)
     doc = App.openDocument(str(chemin))

@@ -21,6 +21,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import mm_text
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.slide_room import CABINET, DRAWER
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["ask", "choose", "chooser", "message_for"]
 
@@ -28,11 +29,11 @@ _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Menuiserie : jeu manquant pour 
 _TEXT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Les côtés du caisson et du tiroir se touchent : il manque {missing} mm de jeu pour loger la "
-    "coulisse.\n\nRéduire le tiroir éloigne son côté de {missing} mm ; élargir le meuble éloigne "
+    "coulisse.\n\nRéduire le tiroir éloigne son côté de {missing} mm ; élargir l'ensemble éloigne "
     "le côté du caisson de {missing} mm.",
 )
 _DRAWER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Réduire le tiroir")
-_CABINET: Final = QT_TRANSLATE_NOOP("Menuiserie", "Élargir le meuble")
+_CABINET: Final = QT_TRANSLATE_NOOP("Menuiserie", "Élargir l'ensemble")
 _KEEP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Laisser tel quel")
 
 
@@ -44,10 +45,9 @@ def message_for(missing: float) -> str:
 def ask(missing: float) -> str | None:
     """Ouvre la fenêtre modale ; ``"drawer"``, ``"cabinet"``, ou ``None`` pour « Laisser tel
     quel », Échap ou la fermeture de la fenêtre."""
-    box = QtGui.QMessageBox(Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Warning)
-    box.setWindowTitle(translated(_TITLE))
-    box.setText(message_for(missing))
+    box = plain_box(
+        Gui.getMainWindow(), translated(_TITLE), message_for(missing), QtGui.QMessageBox.Warning
+    )
     drawer = box.addButton(translated(_DRAWER), QtGui.QMessageBox.AcceptRole)
     cabinet = box.addButton(translated(_CABINET), QtGui.QMessageBox.AcceptRole)
     keep = box.addButton(translated(_KEEP), QtGui.QMessageBox.RejectRole)

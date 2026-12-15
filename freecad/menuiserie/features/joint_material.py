@@ -31,7 +31,7 @@ from freecad.menuiserie.features.shaped_part import base_shape_of, is_shaped_par
 from freecad.menuiserie.features.snap_geometry import ERRORS
 from freecad.menuiserie.features.solids import grown_shape, solid_shape
 
-__all__ = ["MAX_PROBES", "check_joint_material", "worst_missing_ratio"]
+__all__ = ["MAX_PROBES", "check_joint_material", "reset_material_warnings", "worst_missing_ratio"]
 
 MAX_PROBES: Final = 32  # volumes comparés par pièce : borne du temps de calcul
 CONTACT_MARGIN_MM: Final = 1.0
@@ -42,6 +42,17 @@ _MISSING: Final = QT_TRANSLATE_NOOP(
     "bois « {part} » (face courbe ou vide de la forme). L'usinage est placé sur sa boîte "
     "d'encombrement : vérifiez le résultat.",
 )
+
+
+# Dernier pourcentage annoncé par (document, assemblage, pièce) : le même avertissement n'est pas
+# répété à chaque recalcul (mineur p7). Cache explicite, vidé par :func:`reset_material_warnings`
+# (fermeture du dernier document, tests) ; un document rouvert avertit de nouveau une fois.
+_ANNOUNCED: dict[tuple[str, str, str], int] = {}
+
+
+def reset_material_warnings() -> None:
+    """Oublie les avertissements déjà donnés (ils seront redonnés une fois)."""
+    _ANNOUNCED.clear()
 
 
 def worst_missing_ratio(
@@ -75,7 +86,8 @@ def worst_missing_ratio(
 
 def check_joint_material(joint: DocumentObject, plan: JointPlan) -> None:
     """Avertit, dans la vue rapport, pour chaque pièce en bois de ``joint`` à qui il manque de
-    la matière sous son usinage (E3) ; ne refuse jamais l'assemblage."""
+    la matière sous son usinage (E3) ; ne refuse jamais l'assemblage. Un même manque (même
+    pourcentage) n'est annoncé qu'une fois, pas à chaque recalcul."""
     sides = (
         (joint.HostPart, plan.host_cuts, plan.host_additions),
         (joint.GuestPart, plan.guest_cuts, plan.guest_additions),
@@ -84,10 +96,15 @@ def check_joint_material(joint: DocumentObject, plan: JointPlan) -> None:
         if not is_shaped_part(part):
             continue
         ratio = worst_missing_ratio(part, cuts, additions)
-        if ratio > 0.0:
+        key = (str(joint.Document.Name), str(joint.Name), str(part.Name))
+        percent = round(ratio * 100)
+        if ratio <= 0.0:
+            _ANNOUNCED.pop(key, None)  # rétabli : un nouveau manque sera annoncé
+        elif _ANNOUNCED.get(key) != percent:
+            _ANNOUNCED[key] = percent
             params = {
                 "joint": quoted_value(joint.Label),
                 "part": quoted_value(part.Label),
-                "percent": str(round(ratio * 100)),
+                "percent": str(percent),
             }
             report_warning(translated(_MISSING, params))

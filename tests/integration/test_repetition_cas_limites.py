@@ -4,6 +4,7 @@ annulation après suppression, 100 copies assemblées, ensemble dans un ensemble
 
 from __future__ import annotations
 
+import importlib
 import time
 from collections.abc import Callable
 from typing import Any
@@ -17,8 +18,8 @@ from tests.integration.cadre import placement, stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 
 def bar(doc: Any, mark: str = "B", where: Any = None) -> Any:

@@ -8,6 +8,7 @@ en erreur ou d'une version plus récente.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -33,9 +34,9 @@ from tests.integration.types_assemblages import DOWELS, SCENARIOS, build, wood
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-joints_base = pytest.importorskip("freecad.menuiserie.features.joints.base")
-schema = pytest.importorskip("freecad.menuiserie.features.wood_part_schema")
+api = importlib.import_module("freecad.menuiserie.api")
+joints_base = importlib.import_module("freecad.menuiserie.features.joints.base")
+schema = importlib.import_module("freecad.menuiserie.features.wood_part_schema")
 
 OAK_ROUGH_THICKNESSES = (27.0, 34.0, 41.0, 54.0, 65.0, 80.0, 100.0)
 MIN_PLANING_MM = 3.0  # marge de rabotage minimale (ADR 0015)

@@ -6,13 +6,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
-from PySide import QtCore, QtGui
+from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.edge_frames import edge_index, edge_label
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["confirm_replacement", "piece_edges"]
 
@@ -32,10 +33,11 @@ def piece_edges(part: DocumentObject, codes: Sequence[str]) -> str:
 
 def confirm_replacement(parent: QtGui.QWidget, conflicts: str) -> bool:
     """Vrai si l'utilisateur accepte de remplacer le profil des arêtes ``conflicts``."""
-    box = QtGui.QMessageBox(parent)
-    box.setIcon(QtGui.QMessageBox.Icon.Question)
-    box.setWindowTitle(translated(_REPLACE_TITLE))
-    box.setTextFormat(QtCore.Qt.TextFormat.PlainText)  # libellés venus du document
-    box.setText(translated(_REPLACE_TEXT, {"edges": conflicts}))
+    box = plain_box(
+        parent,
+        translated(_REPLACE_TITLE),
+        translated(_REPLACE_TEXT, {"edges": conflicts}),
+        QtGui.QMessageBox.Icon.Question,
+    )
     box.setStandardButtons(QtGui.QMessageBox.Yes | QtGui.QMessageBox.No)
     return bool(box.exec() == QtGui.QMessageBox.Yes)

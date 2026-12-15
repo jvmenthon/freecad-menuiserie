@@ -8,6 +8,7 @@ source supprimée.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -19,9 +20,9 @@ from tests.integration.test_repetition_ensembles import Meuble, board, copies
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-joints_of = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+joints_of = importlib.import_module("freecad.menuiserie.features.repeat_joints")
 
 
 def joints(doc: Any) -> list[Any]:

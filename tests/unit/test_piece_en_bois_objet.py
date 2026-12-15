@@ -735,3 +735,56 @@ def test_api_reset_refuse_un_objet_qui_n_est_pas_une_piece_en_bois(modules: Any)
 def test_viewprovider_absent_sans_interface(modules: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(modules.api_wood.App, "GuiUp", False, raising=False)
     modules.api_wood._show_shaped([FakePart()])  # sans interface (freecadcmd) : aucun ViewProvider
+
+
+# --- Création : la source n'est lue qu'une fois (audit du 2026-12-06, p5) -------------------
+
+
+def test_create_shaped_part_lit_la_source_une_seule_fois(
+    modules: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create = modules.create
+    reads: list[object] = []
+
+    def read(source: object, _thickness: float) -> str:
+        reads.append(source)
+        return "lecture"
+
+    monkeypatch.setattr(create, "read_source", read)
+    monkeypatch.setattr(create, "picked_solid", lambda *_args: None)
+    monkeypatch.setattr(create, "_material_of", lambda _id: "matériau")
+    monkeypatch.setattr(create, "_refuse_converted", lambda _reading: None)
+    monkeypatch.setattr(create, "_created", lambda reading, *_rest: [("pièce", reading)])
+    assert create.create_shaped_part("source") == ("pièce", "lecture")
+    assert reads == ["source"]
+
+
+STAGES = ("read_source", "picked_solid", "_material_of", "_refuse_converted", "_created")
+
+
+@pytest.mark.parametrize("refusing", STAGES[:-1])
+def test_create_shaped_part_ordre_des_refus(
+    modules: Any, monkeypatch: pytest.MonkeyPatch, refusing: str
+) -> None:
+    """Multi-solide, puis matériau inconnu, puis source déjà convertie : le premier refus arrête
+    les suivants (audit de la PR #303, testeur mineur 6)."""
+    create = modules.create
+    calls: list[str] = []
+
+    def stage(name: str, result: object = None) -> Any:
+        def run(*_args: object) -> object:
+            calls.append(name)
+            if name == refusing:
+                raise ValueError(name)
+            return result
+
+        return run
+
+    monkeypatch.setattr(create, "read_source", stage("read_source", "lecture"))
+    monkeypatch.setattr(create, "picked_solid", stage("picked_solid"))
+    monkeypatch.setattr(create, "_material_of", stage("_material_of", "matériau"))
+    monkeypatch.setattr(create, "_refuse_converted", stage("_refuse_converted"))
+    monkeypatch.setattr(create, "_created", stage("_created", ["pièce"]))
+    with pytest.raises(ValueError, match=refusing):
+        create.create_shaped_part("source")
+    assert calls == list(STAGES[: STAGES.index(refusing) + 1])

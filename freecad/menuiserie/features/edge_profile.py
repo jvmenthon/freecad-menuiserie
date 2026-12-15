@@ -89,6 +89,10 @@ _NO_EDGE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Choisissez au moins une arêt
 _BAD_EDGES: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Les arêtes d'un profil doivent être différentes (douze au plus)."
 )
+_FAMILY_REPLACED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Profil « {label} » : famille inconnue {family} relue du fichier, remplacée par un chanfrein.",
+)
 _BAD_FAMILY: Final = QT_TRANSLATE_NOOP("Menuiserie", "Famille de profil inconnue : {family}.")
 _OTHER_PART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Les arêtes du profil désignent une autre pièce que la sienne."
@@ -183,11 +187,7 @@ class EdgeProfile(StatelessProxy):
     def onDocumentRestored(self, obj: DocumentObject) -> None:
         """Version et types des propriétés contrôlés, migration, modes d'édition (ADR 0003)."""
         schema.restore_schema(obj, PROPERTIES, self.VERSION, NOUN, CHOICES)
-        for name, choices in CHOICES.items():
-            if name in obj.PropertiesList and obj.getEnumerationsOfProperty(name) != choices:
-                current = getattr(obj, name)
-                setattr(obj, name, choices)
-                setattr(obj, name, current if current in choices else choices[0])
+        restore_choices(obj)
 
     def execute(self, obj: DocumentObject) -> None:
         """Forme vide ; contrôle seulement que les coupes sont possibles (``ValueError``
@@ -209,6 +209,20 @@ class EdgeProfile(StatelessProxy):
                 )
             )
         obj.Shape = Part.Shape()
+
+
+def restore_choices(obj: DocumentObject) -> None:
+    """Listes de choix remises à celles du code (``Family``). Une valeur lue du fichier qui n'y
+    figure plus (famille inconnue) devient la première (chanfrein) **avec un avertissement** dans
+    la vue rapport (mineur c3), jamais en silence."""
+    for name, choices in CHOICES.items():
+        if name in obj.PropertiesList and obj.getEnumerationsOfProperty(name) != choices:
+            current = getattr(obj, name)
+            setattr(obj, name, choices)
+            if current not in choices:
+                params = {"label": quoted_value(obj.Label), "family": quoted_value(current)}
+                report_warning(translated(_FAMILY_REPLACED, params))
+            setattr(obj, name, current if current in choices else choices[0])
 
 
 def is_edge_profile(obj: object) -> bool:

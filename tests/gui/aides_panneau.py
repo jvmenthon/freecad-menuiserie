@@ -2,17 +2,13 @@
 """Aides des vérifications du panneau de la pièce de bois (cas limites, lot J1c, testeur).
 
 Ouverture du panneau au double-clic, saisie au clavier, observation des écritures, bibliothèque
-de matériaux temporaire. Un défaut constaté est une vérification décorée par
-:func:`defaut_connu`, équivalent de ``pytest.mark.xfail(strict=True)`` pour ce script lancé par
-FreeCAD : ses écarts sont rapportés comme défauts connus sans faire échouer le script ; s'il n'en
-a plus, le script échoue pour que le marqueur soit retiré.
+de matériaux temporaire. Aucun défaut connu n'est toléré : une vérification qui échoue fait
+échouer le script.
 """
 
 from __future__ import annotations
 
-import functools
 import json
-import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,14 +18,13 @@ import FreeCAD as App
 from PySide import QtGui
 
 from freecad.menuiserie.features import library, settings
+from tests.gui.temporaire import dossier_temporaire
 from tests.gui.verifications_panneau import (
     ecarts,
     formulaire,
 )
 
 Verification = Callable[[], list[str]]
-# Défauts connus constatés pendant l'exécution, ajoutés au rapport après la ligne « OK ».
-DEFAUTS_CONSTATES: list[str] = []
 NOUVELLE = "Nouvelle pièce de bois"
 VOLUME_INITIAL = 800 * 200 * 22
 ERABLE = {
@@ -40,29 +35,6 @@ ERABLE = {
     "thicknesses": [22],
     "color": "#E8D2A8",
 }
-
-
-def defaut_connu(numero: str, raison: str) -> Callable[[Verification], Verification]:
-    """Marque une vérification qui échoue à cause d'un défaut du code de production.
-
-    Comme ``xfail(strict=True)`` : écarts ou exception → défaut connu, rapporté sans échec ;
-    aucun écart → échec « XPASS » (défaut corrigé : retirer le marqueur)."""
-
-    def decorer(verification: Verification) -> Verification:
-        @functools.wraps(verification)
-        def attendue_en_echec() -> list[str]:
-            try:
-                problemes = verification()
-            except Exception as erreur:  # comme xfail : une exception est un échec
-                problemes = [f"{type(erreur).__name__} : {erreur}"]
-            if not problemes:
-                return [f"XPASS strict, {numero} corrigé ? retirer defaut_connu : {raison}"]
-            DEFAUTS_CONSTATES.append(f"XFAIL {numero} : {raison} [constaté : {problemes[0]}]")
-            return []
-
-        return attendue_en_echec
-
-    return decorer
 
 
 # --- Aides --------------------------------------------------------------------------------
@@ -117,7 +89,7 @@ def bibliotheque(fichier_integre: Path | None, *materiaux: dict[str, object]) ->
     parametres = App.ParamGet(settings.PARAM_PATH)
     precedent = parametres.GetString(settings.USER_LIBRARY_PARAM, "")
     integree = library.builtin_library_path
-    utilisateur = Path(tempfile.mkdtemp()) / "materiaux.json"
+    utilisateur = dossier_temporaire() / "materiaux.json"
     contenu = {"format": 1, "materials": list(materiaux)}
     utilisateur.write_text(json.dumps(contenu, ensure_ascii=False), encoding="utf-8")
     parametres.SetString(settings.USER_LIBRARY_PARAM, str(utilisateur))

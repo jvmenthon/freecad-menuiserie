@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -14,8 +15,8 @@ from tests.etat_objets import objet_casse
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 
 def stand_on(guest: Any, x: float, z: float) -> None:

@@ -31,15 +31,19 @@ from freecad.menuiserie.features import csv_format
 from freecad.menuiserie.features.cutlist_export import (
     CSV_SUFFIX,
     PDF_SUFFIX,
+    completed_target,
     proposed_path,
-    with_suffix,
 )
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.interface_settings import export_folder
-from freecad.menuiserie.features.settings import PARAM_PATH
-from freecad.menuiserie.gui import cutlist_preview, task_control
+from freecad.menuiserie.features.interface_settings import (
+    export_folder,
+    remember_csv_format,
+    stored_csv_format,
+)
+from freecad.menuiserie.gui import cutlist_preview, existing_file, task_control
 from freecad.menuiserie.gui.commands.base import TransactionCommand, report_refusal
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 # Noms des commandes, aussi noms de leurs icônes (``<nom>.svg``) et contextes de traduction.
 CUT_LIST: Final = "Menuiserie_CutList"
@@ -50,7 +54,6 @@ NUMBER_MARKS: Final = "Menuiserie_NumberMarks"
 COMMANDS: Final = (CUT_LIST, CUT_LIST_PREVIEW, CUT_LIST_EXPORT, CUT_LIST_PDF, NUMBER_MARKS)
 CONFIRMATION_DISPLAY_MS: Final = 10_000  # durée d'affichage de la confirmation d'export
 TOUCHED: Final = "Touched"
-CSV_FORMAT_KEY: Final = "CutListCsvFormat"  # dernier format de CSV choisi (préférences)
 
 _DIALOG_TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Exporter la liste de débit")
 _DIALOG_FILTER: Final = QT_TRANSLATE_NOOP("Menuiserie", "Fichiers CSV (*.csv)")
@@ -93,10 +96,12 @@ def selected_objects() -> list[DocumentObject] | None:
 def ask_missing_marks(count: int, parent: QtGui.QWidget | None = None) -> str:
     """Boîte d'avertissement « Repères manquants » : ``NUMBER`` (numéroter automatiquement),
     ``CONTINUE`` (continuer sans repère) ou ``CANCEL`` (annuler, aussi à la fermeture)."""
-    box = QtGui.QMessageBox(parent or Gui.getMainWindow())
-    box.setIcon(QtGui.QMessageBox.Warning)
-    box.setWindowTitle(translated(_MISSING_MARKS_TITLE))
-    box.setText(translated(_MISSING_MARKS, {"count": str(count)}))
+    box = plain_box(
+        parent or Gui.getMainWindow(),
+        translated(_MISSING_MARKS_TITLE),
+        translated(_MISSING_MARKS, {"count": str(count)}),
+        QtGui.QMessageBox.Warning,
+    )
     number = box.addButton(translated(_NUMBER_BUTTON), QtGui.QMessageBox.AcceptRole)
     keep = box.addButton(translated(_CONTINUE_BUTTON), QtGui.QMessageBox.ActionRole)
     cancel = box.addButton(translated(_CANCEL_BUTTON), QtGui.QMessageBox.RejectRole)
@@ -396,8 +401,7 @@ def ask_csv_path(
     temps que le fichier. Le format présélectionné est le dernier choisi, sinon le français quand
     FreeCAD est en français. Le choix est retenu dans les préférences de l'atelier. ``None`` si
     l'utilisateur annule."""
-    params = App.ParamGet(PARAM_PATH)
-    first = csv_format.initial_format(str(params.GetString(CSV_FORMAT_KEY, "")), _language())
+    first = csv_format.initial_format(stored_csv_format(), _language())
     order = [first, *(name for name in csv_format.FILTERS if name != first)]
     texts = {name: translated(csv_format.FILTERS[name]) for name in order}
     proposed = proposed_path(doc.Label, doc.FileName, suffix=CSV_SUFFIX, folder=export_folder())
@@ -413,8 +417,9 @@ def ask_csv_path(
         return None
     selected = answer[1] if isinstance(answer, tuple) else texts[first]
     name = next((key for key, text in texts.items() if text == selected), first)
-    params.SetString(CSV_FORMAT_KEY, name)
-    return Path(with_suffix(chosen, CSV_SUFFIX)), csv_format.dialect_of(name)
+    remember_csv_format(name)
+    target = completed_target(chosen, CSV_SUFFIX, existing_file.ask)
+    return (target, csv_format.dialect_of(name)) if target is not None else None
 
 
 def ask_path(
@@ -430,7 +435,7 @@ def ask_path(
         parent or Gui.getMainWindow(), translated(_DIALOG_TITLE), str(proposed), name_filter
     )
     chosen = answer[0] if isinstance(answer, tuple) else answer
-    return Path(with_suffix(chosen, suffix)) if chosen else None
+    return completed_target(chosen, suffix, existing_file.ask) if chosen else None
 
 
 def register() -> None:

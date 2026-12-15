@@ -15,11 +15,11 @@ from typing import Final
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import DRAGGABLE_KINDS, plain_tooltip
-from freecad.menuiserie.core.structure_alerts import hidden_alerts
-from freecad.menuiserie.core.structure_icons import icon_name
-from freecad.menuiserie.core.structure_sync import expanded_after_refresh, node_id
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
+from freecad.menuiserie.core.structure.actions import DRAGGABLE_KINDS, plain_tooltip
+from freecad.menuiserie.core.structure.alerts import hidden_alerts
+from freecad.menuiserie.core.structure.icons import icon_name
+from freecad.menuiserie.core.structure.sync import expanded_after_refresh, node_id
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.structure_icons import alert_icon, load_icons
 

@@ -8,9 +8,9 @@ import re
 
 import pytest
 
-from freecad.menuiserie.core.structure_autostart import should_open_by_default
-from freecad.menuiserie.core.structure_icons import ICON_BY_KIND, icon_name
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.autostart import should_open_by_default
+from freecad.menuiserie.core.structure.icons import ICON_BY_KIND, icon_name
+from freecad.menuiserie.core.structure.tree import NodeKind
 from tests.unit.aides import ROOT
 
 ICONS = ROOT / "freecad" / "menuiserie" / "resources" / "icons"
@@ -64,7 +64,9 @@ def test_un_seul_chemin_d_ouverture_et_reglage_hors_du_document() -> None:
     command = (GUI / "commands" / "structure.py").read_text(encoding="utf-8")
     assert "show_panel()" in command
     assert panel.count("def show_panel") == 1 and "show_panel(activate=False)" in panel
-    prefs = (GUI / "structure_preferences.py").read_text(encoding="utf-8")
+    prefs = (ROOT / "freecad" / "menuiserie" / "features" / "interface_settings.py").read_text(
+        encoding="utf-8"
+    )
     assert "App.ParamGet" in prefs and "ActiveDocument" not in prefs
     init = (ROOT / "freecad" / "menuiserie" / "init_gui.py").read_text(encoding="utf-8")
     assert "open_by_default_later" in init

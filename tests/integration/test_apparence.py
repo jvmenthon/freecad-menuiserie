@@ -6,6 +6,7 @@ Chaque test installe sa bibliothèque temporaire ; aucune texture intégrée n'e
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 from typing import Any
@@ -17,11 +18,11 @@ pytestmark = pytest.mark.integration
 Library = Any  # fixture bibliotheque_temporaire (conftest.BibliothequeTemporaire)
 
 App = pytest.importorskip("FreeCAD")
-appearance = pytest.importorskip("freecad.menuiserie.features.appearance")
-core_appearance = pytest.importorskip("freecad.menuiserie.core.appearance")
-materials = pytest.importorskip("freecad.menuiserie.core.materials")
-part_model = pytest.importorskip("freecad.menuiserie.core.part_model")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+appearance = importlib.import_module("freecad.menuiserie.features.appearance")
+core_appearance = importlib.import_module("freecad.menuiserie.core.appearance")
+materials = importlib.import_module("freecad.menuiserie.core.materials")
+part_model = importlib.import_module("freecad.menuiserie.core.part_model")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 LIMIT = 16 * 1024 * 1024
 IMAGE = "textures/erable.png"

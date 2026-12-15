@@ -30,6 +30,7 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.repeat import copies_of, is_copy, is_repeat
+from freecad.menuiserie.features.transactions import in_transaction
 
 __all__ = [
     "REMOVE_TRANSACTION",
@@ -144,18 +145,11 @@ def remove_pending() -> None:
             by_doc.setdefault(document, []).append(found)
     for repeats in by_doc.values():
         doc = repeats[0].Document
-        own = not doc.HasPendingTransaction  # transaction d'une macro : elle reste à son auteur
-        if own:
-            doc.openTransaction(translated(REMOVE_TRANSACTION))
-        try:
+        # transaction d'une macro : elle reste à son auteur ; sinon rien de la suppression ne
+        # reste sur une erreur, qui va dans la vue rapport
+        with in_transaction(doc, translated(REMOVE_TRANSACTION)):
             for repeat in repeats:
                 _remove(repeat)
-        except Exception:
-            if own:  # rien de la suppression ne reste ; l'erreur va dans la vue rapport
-                doc.abortTransaction()
-            raise
-        if own:
-            doc.commitTransaction()
 
 
 def _remove(repeat: DocumentObject) -> None:

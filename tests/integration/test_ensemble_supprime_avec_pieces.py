@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,11 +18,11 @@ from tests.integration.test_repetition_ensembles import Meuble, caisson, copies,
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-furniture_module = pytest.importorskip("freecad.menuiserie.features.furniture")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+furniture_module = importlib.import_module("freecad.menuiserie.features.furniture")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 
 def workshop(doc: Any) -> list[str]:

@@ -33,11 +33,13 @@ from freecad.menuiserie.features.edge_settings import record_profile_used
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.gui import task_control
+from freecad.menuiserie.gui.display_io import later
 from freecad.menuiserie.gui.edge_highlight import EdgeHighlight, Entry
 from freecad.menuiserie.gui.pick_edge import EdgePicker, Pick
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     DeletionWatcher,
+    PiecesDeletionWatcher,
     TransactionTaskPanel,
     UpdateGuard,
     connect,
@@ -60,7 +62,8 @@ _CONFLICT_NOTE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Déjà profilées ailleurs (remplacées à la validation) : {edges}."
 )
 _IGNORED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Cliquez sur une pièce de bois, une de ses faces, arêtes ou sommets."
+    "Menuiserie",
+    "Cliquez sur une pièce de bois ou une pièce en bois, une de ses faces, arêtes ou sommets.",
 )
 _NO_EDGE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Choisissez au moins une arête de « {piece} » ou supprimez ce profil."
@@ -87,8 +90,9 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             else App.ActiveDocument
         )
         # Profil modifié supprimé pendant la tâche (console, Édition > Supprimer) : fermeture.
+        # En création, une pièce de la liste supprimée est retirée de l'aperçu (c2).
         watcher = (
-            None
+            PiecesDeletionWatcher(document.Name, self._is_listed, self._piece_deleted)
             if profile is None
             else DeletionWatcher(profile, partial(task_control.close_dialog, document))
         )
@@ -246,6 +250,23 @@ class EdgeFinishTaskPanel(TransactionTaskPanel):
             if other != mine
             for code in designated_edges(other)
         }
+
+    def _is_listed(self, name: str) -> bool:
+        """Vrai si ``name`` est une pièce de la liste du panneau (vide avant sa construction)."""
+        pieces = getattr(self, "pieces", None)
+        return pieces is not None and any(part.Name == name for part in pieces.parts())
+
+    def _piece_deleted(self) -> None:
+        """Une pièce de la liste est supprimée : aperçu refait une fois la suppression terminée
+        (la pièce est retirée de la liste), panneau fermé s'il ne reste aucune pièce."""
+        later(self._after_piece_deleted)
+
+    def _after_piece_deleted(self) -> None:
+        if self.closed:
+            return
+        self.rebuild()
+        if not self.pieces.parts():
+            task_control.close_dialog(self.doc)
 
     def rebuild(self, *_changed: object) -> None:
         """Profils créés, modifiés ou retirés d'après les champs et les cartes ; un refus

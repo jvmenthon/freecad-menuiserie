@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -22,12 +23,12 @@ from tests.integration.cadre import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
-joints = pytest.importorskip("freecad.menuiserie.features.joints.factories")
-machined_part = pytest.importorskip("freecad.menuiserie.features.machined_part")
-mortise_tenon = pytest.importorskip("freecad.menuiserie.features.joints.mortise_tenon")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
+joints = importlib.import_module("freecad.menuiserie.features.joints.factories")
+machined_part = importlib.import_module("freecad.menuiserie.features.machined_part")
+mortise_tenon = importlib.import_module("freecad.menuiserie.features.joints.mortise_tenon")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 LENGTH = "App::PropertyLength"
 DISTANCE = "App::PropertyDistance"

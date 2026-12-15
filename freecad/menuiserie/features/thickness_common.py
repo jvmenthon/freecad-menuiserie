@@ -28,6 +28,7 @@ from freecad.menuiserie.features.furniture import furniture_of, writing
 from freecad.menuiserie.features.furniture_entry import write_placement
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
+from freecad.menuiserie.features.repeat_kind import is_copy
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
 __all__ = [
@@ -133,13 +134,6 @@ def length_text(value: float) -> str:
     return text
 
 
-def _is_copy(part: DocumentObject) -> bool:
-    # import différé : repeat → furniture_edits → thickness_follow → ce module
-    from freecad.menuiserie.features.repeat import is_copy
-
-    return is_copy(part)
-
-
 def blocker(
     part: DocumentObject, props: Sequence[str], free: Collection[DocumentObject] = ()
 ) -> str | None:
@@ -149,7 +143,7 @@ def blocker(
     seules, sauf ceux à cotes fixes) ; aucun par défaut."""
     label = {"label": quoted(part)}
     sizes = [prop for prop in props if prop != PLACEMENT]
-    if _is_copy(part):
+    if is_copy(part):
         return translated(_COPY, label)
     furniture = furniture_of(part)
     if furniture is not None and furniture not in free:

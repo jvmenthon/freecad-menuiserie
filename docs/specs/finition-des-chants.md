@@ -92,7 +92,7 @@ seule pièce.
 
 ### CH-c — Interface (`gui/`)
 
-- C1 Commande « Finition des chants » (icône `Menuiserie_FinitionChants.svg`, générée par
+- C1 Commande « Finition des chants » (icône `Menuiserie_EdgeFinish.svg`, générée par
   `tools/generer_icones.py`), active quand une pièce de l'atelier (brute ou usinée) est
   sélectionnée.
 - C2 Panneau de tâche (simplifié le 2026-11-05 à la demande de jv) : famille (liste, « Quart de
@@ -215,7 +215,7 @@ Familles (paramètres A, B en mm ; la section est contenue dans le carré A × B
 | Quart de rond | carré moins quart de disque (rayon A) | rayon | 0 = A (ellipse si B ≠ A) |
 | Arête cassée | quart de rond, préréglé | 1 mm | — |
 | Gorge | quart de disque concave | rayon | B = A |
-| Demi-rond | deux quarts de rond sur les deux arêtes d'un chant | rayon max = épaisseur / 2 | — |
+| Demi-rond | un quart de rond de rayon A **par arête** (section de « Quart de rond » avec B = A) ; le chant entier est arrondi en choisissant ses deux arêtes (l'atelier n'ajoute pas l'arête opposée) | rayon max = épaisseur / 2 | — |
 | Bec-de-corbin | quart de rond puis épaulement droit | rayon | largeur de l'épaulement |
 | Doucine | deux arcs tangents en S (cavet puis quart de rond) | largeur | hauteur |
 

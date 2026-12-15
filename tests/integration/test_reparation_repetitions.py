@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,10 +18,10 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-model = pytest.importorskip("freecad.menuiserie.features.joint_repair_model")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+model = importlib.import_module("freecad.menuiserie.features.joint_repair_model")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 STANDING = App.Rotation(App.Vector(0, 1, 0), -90)  # longueur selon +Z, épaisseur selon -X
 HEIGHT = 400.0
@@ -175,8 +176,8 @@ def test_suivre_le_redimensionnement_est_un_conflit_avec_la_solution_decocher(
 def test_axe_suivi_jamais_ecrit_avant_decocher() -> None:
     """Axe bloqué par « Suivre le redimensionnement » : ni déplacement ni allongement de la pièce
     sur cet axe (« Laisser défait »), ses autres axes restent écrits."""
-    conflicts = pytest.importorskip("freecad.menuiserie.features.joint_repair_conflicts")
-    kit = pytest.importorskip("freecad.menuiserie.kit.resolve")
+    conflicts = importlib.import_module("freecad.menuiserie.features.joint_repair_conflicts")
+    kit = importlib.import_module("freecad.menuiserie.kit.resolve")
     family = SimpleNamespace(silent=set(), followed={"S@X": "Repetition"})
     group = SimpleNamespace(parts=(), family=family, free=frozenset())
     steps = (kit.Move("S", (8.0, 0.0, 3.0)), kit.Resize("S", 0, -8.0), kit.Resize("S", 2, 4.0))

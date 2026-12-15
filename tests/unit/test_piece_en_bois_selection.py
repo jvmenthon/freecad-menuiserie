@@ -19,10 +19,20 @@ def modules(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.SimpleNamespace]:
     """Modules de la sélection, de l'ensemble et des deux pièces sur un FreeCAD simulé."""
     with simulated_freecad(monkeypatch):
         importlib.import_module("freecad.menuiserie.api")
-        from freecad.menuiserie.features import furniture, picked, shaped_part, wood_part
+        from freecad.menuiserie.features import (
+            furniture,
+            picked,
+            picked_furniture,
+            shaped_part,
+            wood_part,
+        )
 
         yield types.SimpleNamespace(
-            furniture=furniture, picked=picked, shaped=shaped_part, wood=wood_part
+            furniture=furniture,
+            picked=picked,
+            picked_furniture=picked_furniture,
+            shaped=shaped_part,
+            wood=wood_part,
         )
 
 
@@ -58,10 +68,10 @@ def test_ensemble_d_une_face_choisie_sur_un_membre(modules: Any, kind: str) -> N
     cls = modules.wood.WoodPart if kind == "wood" else modules.shaped.ShapedPart
     member = FakeObject(proxy_of(cls), ensemble)
     element = modules.picked.PickedElement(FakeRoot(member), "Face3")
-    assert modules.picked.furniture_candidate(element) is ensemble
+    assert modules.picked_furniture.furniture_candidate(element) is ensemble
 
 
 def test_pas_d_ensemble_pour_une_piece_en_bois_libre(modules: Any) -> None:
     member = FakeObject(proxy_of(modules.shaped.ShapedPart))
     element = modules.picked.PickedElement(FakeRoot(member), "Face3")
-    assert modules.picked.furniture_candidate(element) is None
+    assert modules.picked_furniture.furniture_candidate(element) is None

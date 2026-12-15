@@ -8,16 +8,17 @@ tourillons JG-V et JD-V ; ensemble de 1200 mm de large.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 App = pytest.importorskip("FreeCAD")
-choice = pytest.importorskip("freecad.menuiserie.features.thickness_choice")
-base = pytest.importorskip("freecad.menuiserie.features.joints.base")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-common = pytest.importorskip("freecad.menuiserie.features.thickness_common")
-furniture = pytest.importorskip("freecad.menuiserie.features.furniture")
+choice = importlib.import_module("freecad.menuiserie.features.thickness_choice")
+base = importlib.import_module("freecad.menuiserie.features.joints.base")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+common = importlib.import_module("freecad.menuiserie.features.thickness_common")
+furniture = importlib.import_module("freecad.menuiserie.features.furniture")
 
 pytestmark = pytest.mark.integration
 
@@ -282,7 +283,7 @@ def test_exception_pendant_finish_ne_perd_pas_les_liaisons(
 ) -> None:
     """``bind_furniture`` échoue : les membres ne doivent pas rester sans aucune liaison ; la
     fin des saisies se rejoue (ou les liaisons de départ sont rendues)."""
-    member = pytest.importorskip("freecad.menuiserie.features.furniture_reframe")
+    member = importlib.import_module("freecad.menuiserie.features.furniture_reframe")
     edit = choice.ThicknessEdit(bureau.parts["JG"])
     edit.probe(30)
     edit.apply(30, Choice.OTHER_SIDE)
@@ -329,7 +330,7 @@ def test_ensemble_pilote_par_une_formule_n_est_pas_recale(bureau: Any, document:
 
 def test_voisin_a_cotes_fixes_est_deplace_mais_pas_prolonge(bureau: Any, document: Any) -> None:
     voile = bureau.parts["V"]
-    api = pytest.importorskip("freecad.menuiserie.api")
+    api = importlib.import_module("freecad.menuiserie.api")
     api.set_member_options(voile, locked=True)
     edit = choice.ThicknessEdit(bureau.parts["JG"])
     edit.probe(30)
@@ -345,7 +346,7 @@ def test_voisin_a_cotes_fixes_est_deplace_mais_pas_prolonge(bureau: Any, documen
 def test_prolonger_refuse_si_le_voisin_a_des_cotes_fixes(document: Any) -> None:
     from tests.integration.test_epaisseur_cote import corner
 
-    api = pytest.importorskip("freecad.menuiserie.api")
+    api = importlib.import_module("freecad.menuiserie.api")
     host, guest, _joint = corner(document)
     api.make_furniture([host, guest], label="F")
     api.set_member_options(host, locked=True)
@@ -385,7 +386,7 @@ def test_sous_ensemble_est_relie_et_sa_boite_recalee(document: Any) -> None:
     from tests.integration.bureau import build_parts
     from tests.integration.test_ensemble_membres import caisson
 
-    api = pytest.importorskip("freecad.menuiserie.api")
+    api = importlib.import_module("freecad.menuiserie.api")
     desk = build_parts(document)
     sub, parts = caisson(document)
     api.make_dowels(parts["CG"], parts["CB"])

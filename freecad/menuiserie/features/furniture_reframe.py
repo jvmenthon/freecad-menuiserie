@@ -36,12 +36,13 @@ from freecad.menuiserie.features.furniture_envelope import (
     restore_frame,
 )
 from freecad.menuiserie.features.furniture_relink import bind_furniture
-from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.i18n import report_error, translated
 from freecad.menuiserie.features.raw_placement import place
 from freecad.menuiserie.features.thickness_common import is_alive
 
 __all__ = ["KeptBindings", "reframe_all", "relink_framed"]
 
+_NOT_RESTORED: Final = QT_TRANSLATE_NOOP("Menuiserie", "Retour arrière de {name} : {error}")
 _NOT_RELINKED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "L'ensemble n'a pas pu être relié : ses boîtes, ses pièces et leurs liaisons sont rendues. "
@@ -119,7 +120,7 @@ class _Snapshot:
             try:
                 step()
             except Exception as error:  # pylint: disable=broad-exception-caught  # dit, suite
-                App.Console.PrintError(f"Menuiserie : retour arrière de {obj.Name} : {error}\n")
+                report_error(translated(_NOT_RESTORED, {"name": obj.Name, "error": str(error)}))
 
 
 def _put_back(obj: DocumentObject, placement: App.Placement) -> None:

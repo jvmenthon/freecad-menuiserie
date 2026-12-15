@@ -63,9 +63,12 @@ Vérifié par l'architecte (dans la spécification) et par le reviewer (dans la 
 | Familles interchangeables (assemblages, profils de chant, finitions) | **Strategy** + registre : une classe par variante derrière une interface commune, pas de chaînes de `if type == …` | `core/` |
 | Squelette commun de plusieurs objets | **Template Method** (classe de base qui fixe l'ordre, sous-classes qui fournissent les étapes) — seulement si au moins deux variantes existent | `features/` |
 | Réaction aux événements du document | **Observer** (`DocumentObserver`, `onChanged`) plutôt que des appels croisés | `gui/` |
+| Découpler un proxy de base des règles de haut niveau (ensemble, répétition) | **Observer** : registre de crochets `features/hooks.py` (`PARTS`, `FURNITURE`…) ; les modules `*_hooks` s'y inscrivent, racine de composition `features/__init__.py` (ADR 0081) | `features/` |
 | Données métier | objets **valeur** immuables (`dataclass(frozen=True)`), validés à la construction | `core/` |
 
-Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables ;
+Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables
+(exception documentée : les registres de crochets de `features/hooks.py`, écrits une fois à l'import
+et réinitialisables par `reset_registries` / `isolated_registries`, ADR 0081) ;
 composition plutôt qu'héritage ; dépendances dirigées `gui → features → core`, jamais l'inverse ;
 pas de pattern « pour le principe » : un pattern se justifie par au moins deux usages ou un
 point d'extension prévu par la feuille de route.
@@ -85,7 +88,11 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    refusé (`JointPlan`), avant toute opération booléenne d'OCC.
 3. **Saisie appliquée en fin de frappe** : un champ dont la modification recalcule le document
    est en `setKeyboardTracking(False)` (Entrée, changement de champ ou flèches) ; le direct
-   à chaque touche est réservé aux aperçus bon marché.
+   à chaque touche est réservé aux aperçus bon marché. **Exception documentée** : les cotes
+   (longueur, largeur, épaisseur) et les surcotes du panneau de la pièce en bois
+   (`task_panels/wood_part.py`, `timber_rows.py`) recalculent l'aperçu à chaque frappe, y
+   compris les plans d'usinage des assemblages (règle de jv du 2026-10-22, spécification
+   `piece-en-bois.md` D2, ADR 0060) ; toute autre exception passe par un ADR.
 4. **Erreur expliquée, pas d'exception qui remonte** : un refus devient un message traduit
    (état de l'objet, panneau, rapport), jamais une trace dans une boucle d'événements Qt.
 5. **Test** : chaque garde-fou a son test unitaire (valeur 0, valeur juste sous le minimum,
@@ -109,7 +116,10 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
 5. **Qt** : toujours `from PySide import QtCore, QtGui` (couche de compatibilité FreeCAD),
    jamais `PySide2` ni `PySide6`. Seule exception (ADR 0059) : `tests/qtest/qttest.py`, unique
    point d'entrée de `QtTest`, que la couche `PySide` n'expose pas ; jamais dans `freecad/`.
-6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP`.
+6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP` ; le
+   vocabulaire est fixé dans [docs/glossaire.md](docs/glossaire.md). Une boîte de message se
+   construit par `kit.config.message_box.plain_box` (texte brut), jamais par `QMessageBox(` ni par
+   une fonction statique de `QMessageBox` : un test l'impose (ADR 0080).
 7. **Unités** : mm en interne, propriétés `App::PropertyLength` pour les cotes.
 
 ## Compatibilité avec les autres ateliers

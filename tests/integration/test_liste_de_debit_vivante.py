@@ -8,6 +8,7 @@ aucun cycle ; document ouvert sans l'atelier ; suppression de l'objet ou de la f
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import subprocess
@@ -27,8 +28,8 @@ from tests.integration.debit import SHEET_NAME, column, link, part, row_of, shee
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-cutlist_object = pytest.importorskip("freecad.menuiserie.features.cutlist_object")
+api = importlib.import_module("freecad.menuiserie.api")
+cutlist_object = importlib.import_module("freecad.menuiserie.features.cutlist_object")
 
 Reopen = Callable[[Any], Any]
 

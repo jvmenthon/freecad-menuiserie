@@ -198,7 +198,7 @@ class ThicknessEdit:
             return []
         try:
             return self._apply(new, choice)
-        except Exception:  # choix impossible ou erreur : jamais de document à moitié écrit
+        except BaseException:  # choix impossible ou erreur : jamais de document à moitié écrit
             self.restore()
             raise
 
@@ -262,7 +262,7 @@ class ThicknessEdit:
         try:
             joints = joints_of(self.part)
             broken = self._new_breaks() if joints and new != self.old else []
-        except Exception:  # jamais de saisie à moitié essayée laissée écrite
+        except BaseException:  # jamais de saisie à moitié essayée laissée écrite
             self.restore()
             raise
         if new == self.old or not joints:

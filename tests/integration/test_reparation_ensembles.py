@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,10 +17,10 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-model = pytest.importorskip("freecad.menuiserie.features.joint_repair_model")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+model = importlib.import_module("freecad.menuiserie.features.joint_repair_model")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
 
 
 def invalid(doc: Any) -> list[str]:
@@ -101,7 +102,7 @@ def test_ensemble_impossible_a_relier_abandonne_la_transaction(
     document.UndoMode = 1
     desk = build_desk(document)
     stretch_right(desk)
-    reframe = pytest.importorskip("freecad.menuiserie.features.furniture_reframe")
+    reframe = importlib.import_module("freecad.menuiserie.features.furniture_reframe")
 
     def refuse(_furniture: Any) -> Any:
         raise ValueError("cycle simulé")
@@ -122,8 +123,8 @@ def test_ensemble_impossible_a_relier_abandonne_la_transaction(
 
 
 def test_blocker_accepte_plusieurs_ensembles_libres(document: Any) -> None:
-    common = pytest.importorskip("freecad.menuiserie.features.thickness_common")
-    member = pytest.importorskip("freecad.menuiserie.features.thickness_member")
+    common = importlib.import_module("freecad.menuiserie.features.thickness_common")
+    member = importlib.import_module("freecad.menuiserie.features.thickness_member")
     desk = build_desk(document)
     side, panel = desk.caisson.parts["G"], desk.panel
     for piece in (side, panel):
@@ -139,7 +140,7 @@ def test_blocker_accepte_plusieurs_ensembles_libres(document: Any) -> None:
 
 
 def test_furniture_freedom_met_de_cote_les_liaisons_de_plusieurs_ensembles(document: Any) -> None:
-    member = pytest.importorskip("freecad.menuiserie.features.thickness_member")
+    member = importlib.import_module("freecad.menuiserie.features.thickness_member")
     desk = build_desk(document)
     members = [*desk.caisson.parts.values(), desk.panel]
     recorded = {p.Name: dict(bindings.workshop_expressions(p)) for p in members}
@@ -157,8 +158,8 @@ def test_furniture_freedom_met_de_cote_les_liaisons_de_plusieurs_ensembles(docum
 
 def test_distance_gardee_entre_membres_est_un_lien_avec_l_ecart_mesure(document: Any) -> None:
     """Un bloc sans assemblage, relié à la joue droite par une Distance gardée, la suit."""
-    distance = pytest.importorskip("freecad.menuiserie.features.distance")
-    core = pytest.importorskip("freecad.menuiserie.core.furniture")
+    distance = importlib.import_module("freecad.menuiserie.features.distance")
+    core = importlib.import_module("freecad.menuiserie.core.furniture")
     desk = build_desk(document)
     block = api.make_wood_part(40.0, 40.0, 20.0, "chene", mark="Q", doc=document)
     block.Placement = App.Placement(App.Vector(100, 40, 140), App.Rotation())

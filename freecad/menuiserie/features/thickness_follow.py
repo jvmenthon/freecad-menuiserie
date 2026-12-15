@@ -25,7 +25,7 @@ from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.core.thickness_follow import follow_shift, touches_raised_face
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import placed_blank
 from freecad.menuiserie.features.joints.frames import direction_in_frame_of
 from freecad.menuiserie.features.solids import rigid_transform
@@ -187,9 +187,3 @@ def follow_thickness(
         return []
     plan.apply(new - old)
     return plan.messages(part)
-
-
-def report_following(part: DocumentObject, old: float, new: float) -> None:
-    """:func:`follow_thickness`, messages dans la vue rapport."""
-    for message in follow_thickness(part, old, new):
-        report_warning(message)

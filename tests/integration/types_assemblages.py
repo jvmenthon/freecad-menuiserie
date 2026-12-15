@@ -9,6 +9,7 @@ d'intégration (importé seulement avec FreeCAD).
 
 from __future__ import annotations
 
+import importlib
 import math
 from dataclasses import dataclass
 from typing import Any
@@ -19,7 +20,7 @@ from freecad.menuiserie.core.joints.slots import half_stadium, rounded_rectangle
 from tests.integration.cadre import placement
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Size = tuple[float, float, float]
 Where = tuple[float, float, float]  # x, y, rotation autour de Z (degrés)

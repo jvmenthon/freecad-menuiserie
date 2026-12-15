@@ -21,11 +21,15 @@ __all__ = [
 
 
 def make_overall_drawing(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> DocumentObject:
-    """Crée ou refait le **plan de l'ouvrage** de ``objects`` (ensembles, pièces, Std Part) et
+    """Crée ou refait le **plan de l'ensemble** de ``objects`` (ensembles, pièces, Std Part) et
     renvoie sa page, une ``TechDraw::DrawPage`` ordinaire : face, coupe verticale (A-A) et
-    coupe horizontale (B-B) au milieu de l'ouvrage, perspective, à la même échelle normalisée,
+    coupe horizontale (B-B) au milieu de l'ensemble, perspective, à la même échelle normalisée,
     cotes hors tout (largeur, profondeur, hauteur) qui suivent le modèle, gabarit de l'atelier
     (cartouche en français) et cartouche rempli (ouvrage, matériau,
     échelle, date, auteur ; client et numéro de devis facultatifs).
@@ -35,13 +39,18 @@ def make_overall_drawing(
     (A3 paysage par défaut) ou de la page déjà faite. Relancer la fonction sur les mêmes objets
     refait l'échelle, la mise en page et le cartouche ; une page modifiée à la main (vue ajoutée
     ou retirée) est laissée telle quelle et une nouvelle page est créée. Une seule transaction
-    « Plan de l'ouvrage ». ``ValueError`` traduite si TechDraw n'est pas disponible, s'il n'y a
+    « Plan de l'ensemble » (``transaction=False`` : celle de l'appelant, qui la valide).
+    ``ValueError`` traduite si TechDraw n'est pas disponible, s'il n'y a
     rien à dessiner ou pour un format inconnu."""
-    return drawing.make_overall_drawing(doc, objects, options)
+    return drawing.make_overall_drawing(doc, objects, options, transaction=transaction)
 
 
 def make_part_drawings(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> list[DocumentObject]:
     """Crée ou refait un **plan de pièce** par pièce de bois distincte de ``objects`` (pièces,
     pièces usinées, ensembles ; tout le document si la liste est vide) et renvoie les pages.
@@ -51,17 +60,23 @@ def make_part_drawings(
     avec leur position depuis le coin bas gauche de la face. Des pièces de même matériau, mêmes
     cotes et mêmes usinages partagent une page ; leur nombre est au cartouche. ``options`` fixe le
     format, le sens, le client et le numéro de devis (le titre est le nom de la pièce). Une page
-    modifiée à la main est laissée telle quelle. Une seule transaction « Plan de pièce ».
-    ``ValueError`` traduite si TechDraw n'est pas disponible ou s'il n'y a aucune pièce."""
-    return drawing_parts.make_part_drawings(doc, objects, options)
+    modifiée à la main est laissée telle quelle. Une seule transaction « Plan de pièce »
+    (``transaction=False`` : celle de l'appelant, qui la
+    valide). ``ValueError`` traduite si TechDraw n'est pas disponible ou s'il n'y a aucune pièce."""
+    return drawing_parts.make_part_drawings(doc, objects, options, transaction=transaction)
 
 
 def make_exploded_drawing(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> DocumentObject:
     """Crée ou refait la **vue éclatée** de ``objects`` (ensembles, pièces) et renvoie sa page :
-    une perspective où chaque pièce s'écarte du centre de l'ouvrage, à la plus grande échelle
+    une perspective où chaque pièce s'écarte du centre de l'ensemble, à la plus grande échelle
     normalisée qui tient au-dessus du cartouche. La forme éclatée est un ``Part::Feature``
     masqué, photographie du modèle refaite à chaque relance. Une seule transaction « Vue
-    éclatée ». ``ValueError`` traduite si TechDraw manque ou s'il n'y a rien à dessiner."""
-    return drawing_exploded.make_exploded_drawing(doc, objects, options)
+    éclatée » (``transaction=False`` : celle de l'appelant, qui la
+    valide). ``ValueError`` traduite si TechDraw manque ou s'il n'y a rien à dessiner."""
+    return drawing_exploded.make_exploded_drawing(doc, objects, options, transaction=transaction)

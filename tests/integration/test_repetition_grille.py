@@ -9,6 +9,7 @@ d'avant la grille. Assemblages et ensembles : ``test_repetition_grille_assemblag
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -20,8 +21,8 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 
 def four_by_three(**values: Any) -> Any:

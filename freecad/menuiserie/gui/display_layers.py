@@ -83,10 +83,6 @@ class DisplayLayers:
         """Propriétaires dont la demande attend la fin de la transaction ouverte."""
         return list(self._deferred)
 
-    def look_of(self, obj: PartObject) -> Look | None:
-        """Aspect affiché pour ``obj`` (``None`` : celui d'origine)."""
-        return self._stack.effective(io.key(obj))
-
     def show(
         self,
         owner: Hashable,

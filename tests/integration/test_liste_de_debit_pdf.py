@@ -8,6 +8,7 @@ fichier est écrit. Le PDF produit par la commande est vérifié par ``tests/gui
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from tests.integration.debit import part, sheets
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 
 def test_export_pdf_refuse_sans_modifier_le_document(document: Any, tmp_path: Path) -> None:

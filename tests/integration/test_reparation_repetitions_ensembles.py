@@ -5,6 +5,7 @@ que sa copie lit restent bloqués (ADR 0065 points 3 et 6), « Dissocier la rép
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,12 +17,12 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-model = pytest.importorskip("freecad.menuiserie.features.joint_repair_model")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-is_furniture = pytest.importorskip("freecad.menuiserie.features.furniture").is_furniture
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+model = importlib.import_module("freecad.menuiserie.features.joint_repair_model")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+is_furniture = importlib.import_module("freecad.menuiserie.features.furniture").is_furniture
 
 
 def invalid(doc: Any) -> list[str]:

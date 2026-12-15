@@ -13,6 +13,17 @@
   Importer, leurs dialogues remplaçables et la fenêtre d'aperçu (Qt, par la couche ``PySide`` de
   FreeCAD ; seuls modules, avec la page, qui importent Qt).
 
+- :mod:`.message_box` : fabrique unique des boîtes de message en texte brut (Qt) ;
+- :mod:`.texts` : marquage des textes du paquet pour ``lupdate`` ; ``TEXTS`` les liste tous
+  (page, aperçu, échange), l'atelier hôte ne les recopie pas.
+
 Aucun de ces modules n'importe FreeCAD ni le reste de l'atelier Menuiserie : l'atelier qui les
 utilise fournit son catalogue, le chemin de ses paramètres et ses traductions.
 """
+
+from .import_model import IMPORT_TEXTS
+from .page_model import PAGE_TEXTS
+
+__all__ = ["TEXTS"]
+
+TEXTS = (*PAGE_TEXTS, *IMPORT_TEXTS)  # tous les textes à traduire du paquet (contexte de texts.py)

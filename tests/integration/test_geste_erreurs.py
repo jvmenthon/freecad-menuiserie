@@ -4,6 +4,7 @@ Part d'un sous-ensemble (revue de sécurité de la PR #264, ADR 0060 point 6, AD
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -11,13 +12,13 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-member = pytest.importorskip("freecad.menuiserie.features.thickness_member")
-furniture_container = pytest.importorskip("freecad.menuiserie.features.furniture_container")
-furniture_envelope = pytest.importorskip("freecad.menuiserie.features.furniture_envelope")
-furniture_bindings = pytest.importorskip("freecad.menuiserie.features.furniture_bindings")
-Vec3 = pytest.importorskip("freecad.menuiserie.core.geometry").Vec3
+api = importlib.import_module("freecad.menuiserie.api")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+member = importlib.import_module("freecad.menuiserie.features.thickness_member")
+furniture_container = importlib.import_module("freecad.menuiserie.features.furniture_container")
+furniture_envelope = importlib.import_module("freecad.menuiserie.features.furniture_envelope")
+furniture_bindings = importlib.import_module("freecad.menuiserie.features.furniture_bindings")
+Vec3 = importlib.import_module("freecad.menuiserie.core.geometry").Vec3
 
 
 def _cote_tire(document: Any) -> tuple[Any, Any, Any, dict[str, dict[str, str]]]:

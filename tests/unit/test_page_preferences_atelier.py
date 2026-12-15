@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 
+from freecad.menuiserie.kit.config import TEXTS
 from freecad.menuiserie.kit.config.import_model import IMPORT_TEXTS
 from freecad.menuiserie.kit.config.page_model import PAGE_TEXTS
 from tests.unit.aides import ROOT, imported_modules
@@ -15,23 +16,40 @@ PAGE = PACKAGE / "gui" / "preferences_page.py"
 INIT_GUI = PACKAGE / "init_gui.py"
 
 
-def _declared_texts(name: str = "PAGE_TEXTS") -> list[str]:
-    """Textes du tuple ``name`` de ``gui/preferences_page.py`` (appels à
-    ``QT_TRANSLATE_NOOP``), dans l'ordre."""
-    tree = ast.parse(PAGE.read_text(encoding="utf-8"))
+KIT = PACKAGE / "kit" / "config"
+
+
+def _marked_texts(module: str, name: str) -> list[str]:
+    """Textes marqués ``QT_TRANSLATE_NOOP`` des constantes de ``name`` (tuple de noms) dans
+    ``kit/config/<module>.py``, dans l'ordre du tuple."""
+    tree = ast.parse((KIT / f"{module}.py").read_text(encoding="utf-8"))
+    marked: dict[str, str] = {}
+    listed: list[str] = []
     for node in tree.body:
-        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == name:
-            assert isinstance(node.value, ast.Tuple)
-            return [ast.literal_eval(call.args[1]) for call in node.value.elts]  # type: ignore[attr-defined]
-    raise AssertionError(f"{name} absent")
+        if not (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)):
+            continue
+        value = node.value
+        if node.target.id == name:
+            assert isinstance(value, ast.Tuple)
+            listed = [elt.id for elt in value.elts if isinstance(elt, ast.Name)]
+        elif isinstance(value, ast.Call) and getattr(value.func, "id", "") == "QT_TRANSLATE_NOOP":
+            marked[node.target.id] = ast.literal_eval(value.args[1])
+    return [marked[constant] for constant in listed]
 
 
-def test_textes_de_la_page_generique_declares_pour_la_traduction() -> None:
-    assert _declared_texts() == list(PAGE_TEXTS)
+def test_textes_de_la_page_generique_marques_par_le_kit() -> None:
+    """Le kit marque lui-même ses textes : l'atelier n'a rien à recopier (m10)."""
+    assert _marked_texts("page_model", "PAGE_TEXTS") == list(PAGE_TEXTS)
+    assert "PAGE_TEXTS" not in PAGE.read_text(encoding="utf-8")
 
 
-def test_textes_de_l_apercu_et_de_l_echange_declares_pour_la_traduction() -> None:
-    assert _declared_texts("IMPORT_TEXTS") == list(IMPORT_TEXTS)
+def test_textes_de_l_apercu_et_de_l_echange_marques_par_le_kit() -> None:
+    assert _marked_texts("import_model", "IMPORT_TEXTS") == list(IMPORT_TEXTS)
+    assert "IMPORT_TEXTS" not in PAGE.read_text(encoding="utf-8")
+
+
+def test_kit_expose_tous_ses_textes() -> None:
+    assert (*PAGE_TEXTS, *IMPORT_TEXTS) == TEXTS
 
 
 def test_page_inscrite_dans_l_interface_sans_import_lourd() -> None:

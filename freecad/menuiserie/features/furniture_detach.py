@@ -23,6 +23,7 @@ from freecad.menuiserie.features.furniture_checks import (
 )
 from freecad.menuiserie.features.furniture_entry import dissolve, leave
 from freecad.menuiserie.features.furniture_relink import relink_remaining
+from freecad.menuiserie.features.hooks import FURNITURE
 from freecad.menuiserie.features.i18n import translated
 
 __all__ = [
@@ -90,10 +91,6 @@ def release_furniture(furniture: DocumentObject) -> list[str]:
 def release_repeat_links(furniture: DocumentObject) -> None:
     """Copies de répétition de ``furniture`` dissociées, et ses membres copiés libérés si c'est
     une copie supprimée à la main ; rien n'est supprimé (sûr pendant la suppression d'un
-    groupe avec son contenu)."""
-    from freecad.menuiserie.features.repeat import is_copy
-    from freecad.menuiserie.features.repeat_links import detach_copies, unlink_inner_copies
-
-    detach_copies(furniture)
-    if is_copy(furniture):  # copie supprimée à la main : ses membres copiés deviennent libres
-        unlink_inner_copies(furniture)
+    groupe avec son contenu). Règle de ``repeat_links.release_copies``, inscrite dans le crochet
+    ``FURNITURE.released`` (ADR 0081) : ce module ne connaît pas la répétition."""
+    FURNITURE.released.run(furniture)

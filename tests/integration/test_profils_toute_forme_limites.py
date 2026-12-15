@@ -9,6 +9,7 @@ alignées, cotes et noms invalides.
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Iterable
 from itertools import pairwise
@@ -23,9 +24,9 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
 pytest.importorskip("Sketcher")
-edge_frames = pytest.importorskip("freecad.menuiserie.features.edge_frames")
-edge_profile = pytest.importorskip("freecad.menuiserie.features.edge_profile")
-api = pytest.importorskip("freecad.menuiserie.api")
+edge_frames = importlib.import_module("freecad.menuiserie.features.edge_frames")
+edge_profile = importlib.import_module("freecad.menuiserie.features.edge_profile")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Point = tuple[float, float]
 Segment3 = tuple[tuple[float, float, float], tuple[float, float, float]]

@@ -2,6 +2,10 @@
 """Contrôles d'un prisme (polygone plan extrudé) sur des coordonnées brutes (J4f).
 
 Module privé : seul :class:`~.geometry.Prism` l'utilise. Longueurs en mm.
+
+Il calcule sur des tuples et non sur :class:`~.geometry.Vec3` (donc sans ``vectors``) : ``geometry``
+importe ce module, ``Vec3`` s'y trouve, et ``vectors`` importe ``geometry`` (un import de ``Vec3``
+ici ferait un cycle). Les trois produits ci-dessous sont les seuls doublons assumés de ``vectors``.
 """
 
 from __future__ import annotations

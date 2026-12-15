@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Vue éclatée de l'ouvrage (issue #153, demande de jv du 2026-11-13) : une page TechDraw.
+"""Vue éclatée de l'ensemble (issue #153, demande de jv du 2026-11-13) : une page TechDraw.
 
-Chaque pièce dessinée s'écarte du centre de l'ouvrage (``exploded_offset``) ; les formes écartées
+Chaque pièce dessinée s'écarte du centre de l'ensemble (``exploded_offset``) ; les formes écartées
 sont réunies dans un seul objet ``Part::Feature`` masqué, que la page projette en perspective.
 Cet objet est une photographie : il ne suit pas le modèle, relancer la commande le refait (comme
 la page, laissée telle quelle si le menuisier l'a modifiée à la main).
@@ -24,7 +24,6 @@ from freecad.menuiserie.features.drawing import (
     clear_page,
     create_page,
     drawing_sources,
-    drawing_transaction,
     global_box,
     global_shape,
     is_untouched,
@@ -40,6 +39,7 @@ from freecad.menuiserie.features.drawing_title import fill_title_block
 from freecad.menuiserie.features.drawing_views import add_exploded_view
 from freecad.menuiserie.features.freecad_types import HIDDEN, Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.features.transactions import in_transaction, own_for
 
 __all__ = ["EXPLODED_KIND", "make_exploded_drawing"]
 
@@ -58,7 +58,7 @@ _PARTS_TOOLTIP: Final = QT_TRANSLATE_NOOP(
 
 
 def _exploded_shape(sources: Sequence[DocumentObject]) -> Any:
-    """Formes globales des ``sources`` écartées du centre de l'ouvrage, en un composé. Un lien
+    """Formes globales des ``sources`` écartées du centre de l'ensemble, en un composé. Un lien
     (copie d'un meuble, Std Part) ou un Std Part donne une forme par pièce : chacun de ses
     solides s'écarte à part."""
     center = global_box(sources).Center
@@ -122,11 +122,17 @@ def _shape_object(doc: Document, page: DocumentObject | None) -> DocumentObject:
 
 
 def make_exploded_drawing(
-    doc: Document, objects: Sequence[DocumentObject], options: DrawingOptions | None = None
+    doc: Document,
+    objects: Sequence[DocumentObject],
+    options: DrawingOptions | None = None,
+    *,
+    transaction: bool = True,
 ) -> DocumentObject:
     """Crée ou refait la vue éclatée de ``objects`` (ensembles, pièces) et renvoie sa page.
-    Une seule transaction « Vue éclatée ». ``ValueError`` traduite, avant toute modification,
-    si TechDraw manque, s'il n'y a rien à dessiner ou pour un format de page inconnu."""
+    Une seule transaction « Vue éclatée » (``transaction=False`` : celle de
+    l'appelant, qui la valide). ``ValueError`` traduite, avant toute
+    modification, si TechDraw manque, s'il n'y a rien à dessiner ou pour un format de page
+    inconnu."""
     require_techdraw()
     chosen = options or DrawingOptions()
     sources = drawing_sources(doc, objects)
@@ -135,7 +141,7 @@ def make_exploded_drawing(
     with translated_errors():
         sheet = page_size(chosen.resolved_format(), chosen.resolved_orientation())
         scale, spot, fits = single_view_layout(box.XLength, box.YLength, box.ZLength, sheet)
-    with drawing_transaction(doc, translated(TITLE)):
+    with in_transaction(doc, translated(TITLE), own=own_for(transaction)):
         page = _find(doc, sources)
         holder = _shape_object(doc, page)
         holder.Shape = exploded

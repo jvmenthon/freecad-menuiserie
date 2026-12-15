@@ -4,6 +4,7 @@ critères E3 et E4, scénarios de E6, ADR 0022)."""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -16,7 +17,7 @@ from tests.integration.bureau import build_desk, build_parts
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Point = tuple[float, float, float]
 Pick = Callable[[Any, str, Point], Any]

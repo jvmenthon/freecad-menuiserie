@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Actions du panneau « Structure » : menu contextuel et glisser-déposer (ADR 0046, lot 3).
 
-Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure_actions.py`` et
-``core/structure_menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
+Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure/actions.py`` et
+``core/structure/menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
 et on les exécute par l'api de l'atelier, chaque action dans **une** transaction annulable d'un
 seul Ctrl+Z. Rien ne se fait si la décision est un refus. Le panneau se redessine ensuite.
 
@@ -30,7 +30,7 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     Decision,
     MoveFacts,
     creates_sub_furniture,
@@ -39,8 +39,8 @@ from freecad.menuiserie.core.structure_actions import (
     plain_tooltip,
     split_delete,
 )
-from freecad.menuiserie.core.structure_decision import Note
-from freecad.menuiserie.core.structure_menu import Action, MenuEntry, menu_entries, verbatim_text
+from freecad.menuiserie.core.structure.decision import Note
+from freecad.menuiserie.core.structure.menu import Action, MenuEntry, menu_entries, verbatim_text
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_members import member_object
@@ -49,12 +49,11 @@ from freecad.menuiserie.features.repeat import repeats_of
 from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
 from freecad.menuiserie.gui import dissociate_confirm, task_control
-from freecad.menuiserie.gui.commands.base import report_refusal
+from freecad.menuiserie.gui.commands.base import refusable_transaction, report_refusal
 from freecad.menuiserie.gui.commands.furniture import refresh_tree, show_notices
 from freecad.menuiserie.gui.structure_dnd import DropTree
 from freecad.menuiserie.gui.structure_sync import NO_DOCUMENT, later, report_errors
 from freecad.menuiserie.gui.structure_tree_widget import KEY_ROLE, item_for, selected_keys
-from freecad.menuiserie.gui.task_panels.base import aborted_on_error, close_transaction
 
 __all__ = ["StructureActions", "current_facts", "decision_text"]
 
@@ -92,15 +91,11 @@ def run_in_transaction(
     """Exécute ``action`` dans une transaction ``name`` (une entrée d'annulation). Un refus de
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
-    transaction = task_control.open_transaction(doc, translated(name))
-    try:
-        with aborted_on_error(transaction, doc):
-            messages = action()
-    except (TypeError, ValueError) as error:
-        report_refusal(str(error))
-        return None
-    close_transaction(transaction, abort=False, doc=doc)
-    show_notices(messages)
+    messages: Sequence[str] | None = None
+    with refusable_transaction(doc, name):  # refus : abandon, signalé, bloc interrompu
+        messages = action()
+    if messages is not None:
+        show_notices(messages)
     return messages
 
 

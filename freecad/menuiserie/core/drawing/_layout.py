@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Mise en page du plan de l'ouvrage : échelle normalisée et place des vues sur la feuille.
+"""Mise en page du plan de l'ensemble : échelle normalisée et place des vues sur la feuille.
 
 Disposition européenne (premier dièdre) : dessus sous la face, vue de gauche à droite de la face,
 perspective à droite. Le groupe de vues est centré dans la place libre au-dessus du cartouche, qui
@@ -42,7 +42,7 @@ _ISO_RISE: Final = 1.0 / math.sqrt(6.0)
 _ISO_UP: Final = math.sqrt(2.0 / 3.0)
 
 _BAD_SIZE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Plan impossible : l'ouvrage à dessiner n'a pas de volume."
+    "Menuiserie", "Plan impossible : l'ensemble à dessiner n'a pas de volume."
 )
 _BAD_FORMAT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Format de page inconnu : {format}.")
 
@@ -72,7 +72,7 @@ class Spot:
 
 @dataclass(frozen=True)
 class OverallLayout:
-    """Échelle commune et place des quatre vues du plan de l'ouvrage. ``top`` (sous la face) et
+    """Échelle commune et place des quatre vues du plan de l'ensemble. ``top`` (sous la face) et
     ``side`` (à droite) reçoivent la coupe horizontale et la coupe verticale, de même encombrement
     que les vues de dessus et de gauche. ``fits`` est faux quand même la plus petite échelle
     déborde de la feuille. La perspective, qui n'est pas cotée, peut être dessinée deux fois
@@ -162,7 +162,7 @@ def overall_layout(
     iso: bool = True,
     band: float = 0.0,
 ) -> OverallLayout:
-    """Mise en page du plan d'un ouvrage de ``dimensions`` (largeur, profondeur, hauteur : X, Y,
+    """Mise en page du plan d'un ensemble de ``dimensions`` (largeur, profondeur, hauteur : X, Y,
     Z) sur ``page`` : la plus grande échelle normalisée où les quatre vues et leurs cotes tiennent.
     ``reserve`` (plan de pièce, voir :func:`notes_band`) : les vues restent toutes au-dessus du
     cartouche et de ``reserve`` millimètres de plus, pour laisser libre la place du tableau des
@@ -273,11 +273,11 @@ def notes_layout(page: PageSize, lines: Sequence[str], size: float) -> tuple[lis
     return wrapped, Spot(left + block / 2, spot.y)
 
 
-EXPLODE_FACTOR: Final = 0.6  # écartement d'une pièce : part de sa distance au centre de l'ouvrage
+EXPLODE_FACTOR: Final = 0.6  # écartement d'une pièce : part de sa distance au centre de l'ensemble
 
 
 def exploded_offset(center: Sequence[float], part_center: Sequence[float]) -> tuple[float, ...]:
-    """Déplacement d'une pièce dans la vue éclatée : elle s'éloigne du centre de l'ouvrage de
+    """Déplacement d'une pièce dans la vue éclatée : elle s'éloigne du centre de l'ensemble de
     ``EXPLODE_FACTOR`` fois sa distance à ce centre, sur chaque axe."""
     return tuple(EXPLODE_FACTOR * (p - c) for p, c in zip(part_center, center, strict=True))
 

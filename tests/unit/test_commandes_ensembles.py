@@ -11,7 +11,7 @@ import pytest
 
 from freecad.menuiserie import ICONS_DIR
 from tests.commandes_ensembles import COMMANDES_ENSEMBLE
-from tests.unit.aides import ROOT, imported_modules
+from tests.unit.aides import ROOT
 from tests.unit.test_commandes_assemblages import (
     class_attributes,
     commands_of,
@@ -64,7 +64,9 @@ def test_view_provider_au_chemin_fige_et_pose_par_l_api() -> None:
     """P2 : chemin enregistré dans les documents (ADR 0003), posé par ``make_furniture``."""
     assert "ViewProviderFurniture" in class_attributes(GUI / "view_providers" / "furniture.py")
     api = ROOT / "freecad" / "menuiserie" / "_api" / "furniture.py"
-    assert "freecad.menuiserie.gui.view_providers.furniture" in imported_modules(api)
+    assert 'attach(furniture, "furniture", "ViewProviderFurniture")' in api.read_text(
+        encoding="utf-8"
+    )
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)

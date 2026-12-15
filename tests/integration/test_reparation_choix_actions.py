@@ -6,6 +6,7 @@ défait parmi les conflits. Caisson de référence de ``aides_reparation`` (tabl
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -16,9 +17,9 @@ from tests.integration.test_reference_encombrement import redraw
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repair = pytest.importorskip("freecad.menuiserie.features.joint_repair")
-skip = pytest.importorskip("freecad.menuiserie.features.joint_repair_skip")
+api = importlib.import_module("freecad.menuiserie.api")
+repair = importlib.import_module("freecad.menuiserie.features.joint_repair")
+skip = importlib.import_module("freecad.menuiserie.features.joint_repair_skip")
 
 
 def stretched(document: Any) -> Any:

@@ -4,7 +4,10 @@ libellé unique d'une pièce copiée (J6, ADR 0011)."""
 
 from __future__ import annotations
 
+from typing import Final
+
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.hooks import Hook
 from freecad.menuiserie.features.joint_names import sync_joint_labels
 from freecad.menuiserie.features.part_names import (
     imported_label_off_mark,
@@ -12,14 +15,17 @@ from freecad.menuiserie.features.part_names import (
     unique_label_after_copy,
 )
 
-__all__ = ["make_label_unique", "sync_dependent_labels"]
+__all__ = ["LABEL_DEPENDENTS", "make_label_unique", "sync_dependent_labels"]
+
+
+LABEL_DEPENDENTS: Final[Hook[[DocumentObject]]] = Hook()
+"""Crochet : libellés des objets qui dépendent de celui d'une brute, hors assemblages (la pièce
+usinée, inscrite par ``machined_hooks``)."""
 
 
 def sync_dependent_labels(blank: DocumentObject) -> None:
     """Libellés de la pièce usinée et des assemblages de la brute ``blank`` d'après le sien."""
-    from freecad.menuiserie.features.machined_part import sync_machined_label
-
-    sync_machined_label(blank)
+    LABEL_DEPENDENTS.run(blank)
     sync_joint_labels(blank)
 
 

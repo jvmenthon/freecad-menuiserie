@@ -8,6 +8,7 @@ d'une pièce assemblée, pièce en bois tournée dans un ensemble.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -30,7 +31,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 SIZE = (200.0, 100.0, 50.0)
 TURN_30 = App.Rotation(App.Vector(0, 0, 1), 30)

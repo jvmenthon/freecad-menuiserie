@@ -17,9 +17,9 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api, icon_path
-from freecad.menuiserie.core.structure_icons import ICON_BY_KIND
-from freecad.menuiserie.core.structure_menu import Action
-from freecad.menuiserie.core.structure_tree import NodeKind
+from freecad.menuiserie.core.structure.icons import ICON_BY_KIND
+from freecad.menuiserie.core.structure.menu import Action
+from freecad.menuiserie.core.structure.tree import NodeKind
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.repeat import copies_of
 from freecad.menuiserie.gui import dissociate_confirm

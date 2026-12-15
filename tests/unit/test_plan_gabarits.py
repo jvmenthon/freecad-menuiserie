@@ -68,7 +68,7 @@ def test_toutes_les_cases_sont_remplies() -> None:
     fields = TitleFields(
         title="Bureau",
         material="Chêne",
-        kind="Plan de l'ouvrage",
+        kind="Plan de l'ensemble",
         scale="1 : 10",
         date="2026-11-13",
         author="jv",

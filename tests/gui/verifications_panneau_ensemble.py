@@ -9,10 +9,8 @@ passent par le dialogue actif de FreeCAD.
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Any
 
 import FreeCAD as App
@@ -20,6 +18,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
+from tests.gui.temporaire import dossier_temporaire
 from tests.gui.verifications_ensemble import (
     FORM,
     VP_ENSEMBLE,
@@ -312,7 +311,7 @@ def verifier_scenario_du_bureau() -> list[str]:
         doc.redo()
         doc.recompute()
         problemes += ecarts("rétabli", bureau.sizes("JG")[1], 760.0)
-        chemin = Path(tempfile.mkdtemp()) / "bureau.FCStd"
+        chemin = dossier_temporaire() / "bureau.FCStd"
         doc.saveAs(str(chemin))
         App.closeDocument(doc.Name)
         rouvert = App.openDocument(str(chemin))
