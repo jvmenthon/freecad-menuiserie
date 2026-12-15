@@ -130,6 +130,13 @@ de répétitions m5) sont corrigés.
 | h3 | mineur | `core/joints/hinges.py` | Le côté qui reçoit la platine est celui de la face tournée vers le centre de la porte ; une porte exactement centrée sur l'épaisseur du côté prend la face « + ». Seuils de nombre automatique en constantes (`AUTO_COUNT_STEPS`), non exposés dans le panneau. | Choix explicite de la face de platine ; seuils dans les préférences de l'atelier. |
 | h4 | mineur | `tests/integration/test_charnieres.py` | Test d'intégration écrit sans FreeCAD local : à confirmer par la CI (volumes de la porte et du côté, état de l'objet après réglage). | Relire le résultat de la CI. |
 | h5 | mineur | `core/joints/hinges.py` (`face_links`) | Fusion de main (ADR 0074, « Réparer les assemblages ») : la charnière ne déclare aucun lien de faces, la porte n'est donc pas tenue au côté quand on répare. | Lien « face de platine du côté ~ face arrière de la porte » avec son écart, comme la coulisse. |
+| h6 | mineur | `data/quincaillerie.json` (charnières génériques) | Les trois variantes (recouvrement total, mi, insérée) ont les mêmes cotes : seul l'identifiant change. | Cotes distinctes (`edge_distance`) ou mention dans l'ADR 0055 (lié à h2). |
+| h7 | mineur | `core/joints/hinges.py` (nombre automatique) | Porte de moins de 200 mm : le nombre automatique est refusé (`OUT_OF_DOOR`) sans explication claire. | Message dédié « porte trop petite pour deux charnières ». |
+| h8 | mineur | `features/joints/hardware_reference.py` | `HardwareReference` reste posée si l'on change ensuite `CupDiameter` ou `CupDepth` : la liste d'achat peut citer une référence qui ne correspond plus. | Effacer la référence quand une cote de la référence est modifiée. |
+| h9 | mineur | `features/cutlist_parts.py` (`_with_reference`) | Référence absente du catalogue copiée telle quelle, sans borne de longueur (échappée en CSV/HTML, pas d'injection). | Tronquer à `MAX_TEXT_LENGTH`, retirer les caractères de contrôle. |
+| h10 | mineur | `_api/joints.py` (`_TAG`) | Clé réservée `_hardware_reference` transportée dans `params` (posable par un appelant Python) ; constante définie après la fonction qui l'utilise. | Argument nommé séparé ou rejet de la clé ; remonter la constante. |
+| h11 | mineur | ADR 0055 § 4 | Dit « déjà livrée » pour la référence et les colonnes de la liste d'achat, livrées par cette PR. | Reformuler. |
+| h12 | mineur | `tests/integration/test_charnieres.py` | Pas de test d'enregistrement/réouverture, annuler/rétablir, recalcul par propriété, assemblage défait, alerte Structure. | Ajouter ces scénarios d'intégration. |
 
 ## Pièce créée contre une face (PR #252), 2026-11-16
 
