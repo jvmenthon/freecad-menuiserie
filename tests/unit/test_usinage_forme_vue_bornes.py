@@ -153,7 +153,12 @@ def test_dessin_borne_les_etiquettes_a_la_vue_donnee() -> None:
     edit.label_size = lambda _key, _text: LABEL
     vues: list[int] = []
     vue = (0.0, 0.0, 500.0, 300.0)
-    edit.view_bounds = lambda: (vues.append(1), vue)[1]
+
+    def bounds() -> tuple[float, float, float, float]:
+        vues.append(1)
+        return vue
+
+    edit.view_bounds = bounds
     layout = edit.layout(Dessus())
     assert layout is not None and vues == [1]
     for _key, dim in layout.dims:
@@ -192,4 +197,4 @@ def test_bornes_non_finies_ou_inversees_sans_erreur() -> None:
         (10.0, 10.0, -10.0, -10.0),
         (-math.inf, -math.inf, math.inf, math.inf),
     ):
-        assert "a" in spread_labels([ligne], [((0.0, 0.0), 12.0)], vue)  # type: ignore[arg-type]
+        assert "a" in spread_labels([ligne], [((0.0, 0.0), 12.0)], vue)
