@@ -17,6 +17,7 @@ from freecad.menuiserie.core.materials import Texture
 from freecad.menuiserie.features.appearance import appearance_of
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.library import get_library
+from freecad.menuiserie.gui.plain_edges import PlainEdges
 from freecad.menuiserie.gui.textures import TextureNode, TextureSwitch, texture_cache
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "MATERIAL_COLOR",
     "PartAppearance",
     "Rgb",
+    "appearance_of_view",
     "from_bytes",
     "material_color_of",
     "show_diffuse",
@@ -47,6 +49,7 @@ class PartAppearance:
     def __init__(self, vobj: ViewObject) -> None:
         self._texture = TextureSwitch()
         self._texture.insert_before(vobj.RootNode, vobj.SwitchNode)
+        self._edges = PlainEdges(vobj.RootNode)
 
     def show(self, vobj: ViewObject, part: DocumentObject, color: Rgb) -> None:
         """Affiche sur ``vobj`` la texture du matériau de ``part`` (pièce de bois brute) si elle
@@ -58,9 +61,26 @@ class PartAppearance:
             self._texture.show(*shown)
         self.show_color(vobj, color)
 
+    def veil(self, color: tuple[float, float, float], opacity: float) -> None:
+        """Voile de sélection sur la texture, arêtes gardées dans leur couleur (ADR 0086)."""
+        self._texture.veil(color, opacity)
+        self._edges.show()
+
+    def unveil(self) -> None:
+        """Retire le voile de sélection et le second tracé des arêtes."""
+        self._texture.unveil()
+        self._edges.hide()
+
     def show_color(self, vobj: ViewObject, color: Rgb) -> None:
         """Couleur diffuse : blanc de base sous une texture affichée, sinon ``color``."""
         show_diffuse(vobj, TEXTURE_BASE_COLOR if self._texture.active else color)
+
+
+def appearance_of_view(vobj: ViewObject) -> PartAppearance | None:
+    """Apparence d'une pièce texturable de l'atelier affichée par ``vobj`` (son ViewProvider
+    l'expose par ``appearance``), ``None`` pour tout autre objet."""
+    appearance = getattr(getattr(vobj, "Proxy", None), "appearance", None)
+    return appearance if isinstance(appearance, PartAppearance) else None
 
 
 def material_color_of(part: DocumentObject) -> Rgb:

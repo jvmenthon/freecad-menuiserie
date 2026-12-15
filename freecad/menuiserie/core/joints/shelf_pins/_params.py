@@ -35,8 +35,6 @@ AUTO_MARGIN_MM: Final = 64.0  # distance du premier et du dernier trou aux bouts
 AUTO_DIAMETER_MM: Final = 5.0
 AUTO_DEPTH_MM: Final = 12.0
 FACES: Final = ("auto", "plus", "minus")  # face percée : intérieure, +Z ou -Z du côté
-EPSILON: Final = 1e-9
-TOLERANCE_MM: Final = 1e-6
 
 BAD_VALUE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Le pas et la saillie des taquets doivent être strictement positifs."
@@ -50,6 +48,10 @@ TOO_SHORT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Le côté est trop petit pour {rows} rangs de trous au pas de {pitch} mm, à {margin} mm des "
     "bouts et {edge} mm des bords.",
+)
+TOO_SHORT_FOR_ONE_ROW: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Le côté est trop petit pour un rang de trous, à {margin} mm des bouts et {edge} mm des bords.",
 )
 PITCH_TOO_SMALL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",

@@ -8,6 +8,7 @@ serait marqué ``xfail(strict=True)`` et numéroté (D1, D2…) ; aucun à ce jo
 
 from __future__ import annotations
 
+import importlib
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -34,8 +35,8 @@ Library = Any  # fixture bibliotheque_temporaire (conftest.BibliothequeTemporair
 Reopen = Callable[[Any], Any]
 
 App = pytest.importorskip("FreeCAD")
-appearance = pytest.importorskip("freecad.menuiserie.features.appearance")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+appearance = importlib.import_module("freecad.menuiserie.features.appearance")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 
 def mapping(size: tuple[float, float], grain: str) -> Any:

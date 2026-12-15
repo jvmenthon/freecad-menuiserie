@@ -32,7 +32,9 @@ from freecad.menuiserie.core.joints._base import (
     validate_params,
 )
 from freecad.menuiserie.core.joints._footprint import fit_centers
+from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.joints.dowels import positions
+from freecad.menuiserie.core.tolerances import TILT_TOLERANCE
 
 __all__ = ["FOOT_MATERIALS", "FootParams", "FootStrategy", "FootValues"]
 
@@ -41,7 +43,6 @@ FOOT_MATERIALS: Final = ("plastic", "wood")  # matière du pied : plastique (dé
 AUTO_SPAN_MM: Final = 800.0  # écart maximal entre deux pieds, en nombre automatique
 AUTO_EDGE_MM: Final = 50.0  # distance des pieds au bord du panneau, par défaut
 _DOWN: Final = Vec3(0.0, 0.0, -1.0)
-_TILT_TOLERANCE: Final = 1e-3
 
 NOT_HORIZONTAL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -111,6 +112,13 @@ class FootStrategy:
         _underside(host)
         return _checked(host, params)
 
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: FootParams
+    ) -> tuple[LocalLink, ...]:
+        """Aucun lien : les pieds sont rapportés sous une seule pièce."""
+        del host, guest, params
+        return ()
+
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: FootParams) -> JointPlan:
         """Pieds en bois : logement de tige percé et tige rapportée. Pieds en plastique (vissés,
         vis non modélisées) : embase seule sous le panneau, qui n'est pas percé."""
@@ -133,7 +141,7 @@ def _underside(host: PlacedBlock) -> Axis:
     """Face du panneau qui regarde vers le bas du document (axe local Z, sinon refus)."""
     down = host.placement.inverse().rotate(_DOWN)
     major = max(range(3), key=lambda i: abs(down.component(i)))
-    if major != 2 or abs(abs(down.component(2)) - 1.0) > _TILT_TOLERANCE:
+    if major != 2 or abs(abs(down.component(2)) - 1.0) > TILT_TOLERANCE:
         raise JointError(NOT_HORIZONTAL, {})
     return Axis.of(2, down.component(2))
 

@@ -34,6 +34,7 @@ __all__ = [
     "report",
     "show",
     "target_diffuse",
+    "view_object_of",
 ]
 
 ViewObject = Any
@@ -75,6 +76,17 @@ class AppObservers:
         App.removeDocumentObserver(watcher)
 
 
+def view_object_of(obj: PartObject | None) -> ViewObject | None:
+    """``ViewObject`` de ``obj``, ou ``None`` : pas d'interface, ou document déjà fermé (FreeCAD
+    lève alors ``NameError`` « Unknown document », par exemple quand on ferme un document
+    pendant qu'un panneau de création est ouvert). ``NameError`` n'est attrapée qu'ici. Sert aux
+    calques d'affichage, seuls appelés pendant la fermeture d'un document."""
+    try:
+        return getattr(obj, "ViewObject", None)
+    except NameError:
+        return None
+
+
 def object_alive(obj: PartObject) -> bool:
     """Vrai si ``obj`` existe encore dans un document ouvert (faux pour un objet supprimé ou
     dont le document est fermé)."""
@@ -92,9 +104,13 @@ def in_controlled_transaction() -> bool:
     l'affichage temporaire avant de la solder."""
     import FreeCAD as App
 
+    from freecad.menuiserie.gui import task_control
     from freecad.menuiserie.gui.task_panels import active
 
-    return App.getActiveTransaction() is not None and active.current() is not None
+    return (
+        App.getActiveTransaction() is not None
+        and active.current(task_control.panel_key()) is not None
+    )
 
 
 def in_foreign_transaction() -> bool:

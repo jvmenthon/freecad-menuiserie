@@ -28,6 +28,7 @@ from freecad.menuiserie.features.furniture_container import carried_furniture
 from freecad.menuiserie.features.furniture_members import member_object
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands import hints
 from freecad.menuiserie.gui.commands.base import (
     REFUSAL_DISPLAY_MS,
@@ -85,7 +86,7 @@ class FurnitureCommand(TransactionCommand):
         examinée, aucune action n'est préparée."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and self._accepted_selection() is not None
         )
 

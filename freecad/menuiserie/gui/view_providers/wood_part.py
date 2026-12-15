@@ -17,15 +17,19 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Final
 
-import FreeCADGui as Gui
-
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.features.freecad_types import HIDDEN, DocumentObject, StatelessProxy
+from freecad.menuiserie.features.freecad_types import (
+    HIDDEN,
+    Document,
+    DocumentObject,
+    StatelessProxy,
+)
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.part_appearance import (
     FALLBACK_DIFFUSE,
     MATERIAL_COLOR,
@@ -67,15 +71,25 @@ class PanelEditing(StatelessProxy):
         return start_editing(repeat, vobj.Object)
 
     def setupContextMenu(self, vobj: ViewObject, menu: Any) -> None:
-        """Menu contextuel d'une copie liée : « Modifier la répétition » en plus."""
-        if _repeat_of_copy(vobj.Object) is not None:
+        """Menu contextuel d'une copie liée : « Modifier la répétition » en plus. Il ouvre le
+        panneau directement, comme :meth:`setEdit` : la commande de l'atelier n'est enregistrée
+        qu'à l'activation de l'atelier, or ce menu existe dès l'ouverture du document (J7)."""
+        copy = vobj.Object
+        repeat = _repeat_of_copy(copy)
+        if repeat is not None:
             action = menu.addAction(translated(_EDIT_REPEAT))
-            action.triggered.connect(lambda *_: Gui.runCommand("Menuiserie_RepeatEdit"))
+            action.triggered.connect(lambda *_: self._edit_repeat(repeat, copy))
+
+    @staticmethod
+    def _edit_repeat(repeat: DocumentObject, copy: DocumentObject) -> None:
+        """Panneau « Modifier la répétition » de ``copy``, sans passer par une commande."""
+        from freecad.menuiserie.gui.task_panels.repeat import start_editing
+
+        start_editing(repeat, copy)
 
     def unsetEdit(self, vobj: ViewObject, mode: int) -> bool | None:
         """Fin du mode 0 : le panneau est fermé."""
-        del vobj
-        return end_panel_edit(mode)
+        return end_panel_edit(mode, _document_of(vobj))
 
     def doubleClicked(self, vobj: ViewObject) -> bool:
         """Double-clic : mode d'édition 0 ; refusé si un panneau de tâche est déjà ouvert."""
@@ -107,6 +121,11 @@ class MaterialViewProvider(PanelEditing):
         de texture, inactifs, avant le sélecteur de modes d'affichage."""
         self.vobj = vobj
         self._appearance = PartAppearance(vobj)
+
+    @property
+    def appearance(self) -> PartAppearance | None:
+        """Nœuds de texture de la pièce (``None`` avant ``attach``)."""
+        return getattr(self, "_appearance", None)
 
     def getIcon(self) -> str:
         """Icône de l'arbre de la sous-classe."""
@@ -167,14 +186,24 @@ def _repeat_of_copy(obj: DocumentObject) -> DocumentObject | None:
     return blank.Repeat if is_copy(blank) else None
 
 
-def end_panel_edit(mode: int) -> bool | None:
+def _document_of(vobj: ViewObject) -> Document | None:
+    """Document de l'objet de ``vobj`` (``None`` s'il est déjà détruit)."""
+    try:
+        return vobj.Object.Document
+    except (AttributeError, ReferenceError, RuntimeError):
+        return None
+
+
+def end_panel_edit(mode: int, doc: Document | None) -> bool | None:
     """Fin du mode d'édition 0 (``unsetEdit``) : le panneau de la pièce est fermé ; les autres
     modes restent à FreeCAD (``None``)."""
     if mode != 0:
         return None
+    if doc is None:
+        return True  # objet détruit : le panneau est parti avec son document (ADR 0082)
     from freecad.menuiserie.gui.task_panels.base import finish_editing
 
-    finish_editing()
+    finish_editing(doc)
     return True
 
 
@@ -182,7 +211,7 @@ def edit_by_double_click(vobj: ViewObject) -> bool:
     """Double-clic : mode d'édition 0 de ``vobj``. Refusé si un panneau de tâche est ouvert :
     ``setEdit`` quitterait d'abord l'édition en cours, fermant son panneau sans « OK » ni
     « Annuler »."""
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open(_document_of(vobj)):
         return False
     return bool(vobj.Document.setEdit(vobj.Object, 0))
 

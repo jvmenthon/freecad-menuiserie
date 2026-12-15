@@ -17,7 +17,7 @@ from typing import Final
 
 import FreeCAD as App
 
-from freecad.menuiserie.core.geometry import Box, Vec3
+from freecad.menuiserie.core.geometry import Box, Matrix3, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import Guide, Handle, ResizeResult
 from freecad.menuiserie.core.snap import Frame
@@ -25,9 +25,9 @@ from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_container import guide_container
 from freecad.menuiserie.features.furniture_drag_state import FurnitureMemento
-from freecad.menuiserie.features.magnet_guides import collect_guides
+from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.magnet_guides import collect_guides, neighbor_rotations
 from freecad.menuiserie.features.part_drag import (
-    SIZE_PROPS,
     DragMemento,
     begin_drag,
     drag_limits,
@@ -35,9 +35,11 @@ from freecad.menuiserie.features.part_drag import (
     move_part,
     resize_part,
     restore,
+    stepped_size,
 )
 from freecad.menuiserie.features.part_rotate import end_rotation, rotate_by
-from freecad.menuiserie.gui.drag.geometry import Layout, build_layout
+from freecad.menuiserie.features.thickness_common import SIZE_PROPS
+from freecad.menuiserie.gui.drag.drawing import Layout, build_layout
 from freecad.menuiserie.gui.drag.parts import box_of, frame_of, rings_of
 
 __all__ = [
@@ -47,11 +49,32 @@ __all__ = [
     "PartTarget",
     "Step",
     "Target",
+    "axis_names",
 ]
 
 MOVE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Déplacer la pièce")
 ROTATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Tourner la pièce")
+MAX_NAME_CHARS: Final = 8  # nom court d'une cote sur son étiquette
+PART_AXIS_NAMES: Final = (  # étiquettes de cote d'une pièce (ADR 0068) : X, Y, Z
+    QT_TRANSLATE_NOOP("Menuiserie", "Long."),
+    QT_TRANSLATE_NOOP("Menuiserie", "Larg."),
+    QT_TRANSLATE_NOOP("Menuiserie", "Ép."),
+)
 Memento = DragMemento | FurnitureMemento
+
+
+def _short(name: str) -> str:
+    """Nom court traduit, le français si la traduction est vide ou trop longue pour une
+    étiquette."""
+    text = translated(name)
+    return text if 0 < len(text) <= MAX_NAME_CHARS else name[:MAX_NAME_CHARS]
+
+
+def axis_names(names: tuple[str, str, str]) -> tuple[str, str, str]:
+    """Noms courts traduits des trois cotes, écrits sur leurs étiquettes (au plus
+    :data:`MAX_NAME_CHARS` caractères)."""
+    first, second, third = (_short(name) for name in names)
+    return first, second, third
 
 
 @dataclass(frozen=True)
@@ -61,6 +84,7 @@ class Step:
 
     size: float
     message: str = ""
+    note: str = ""  # ligne de plus, couleur normale : pièces qui suivent (ADR 0060)
 
 
 class Target(ABC):
@@ -114,13 +138,20 @@ class Target(ABC):
     def guides(self) -> tuple[Guide, ...]:
         """Guides d'aimantation des objets voisins, dans le repère de la boîte."""
 
+    def neighbor_rotations(self) -> tuple[Matrix3, ...]:
+        """Rotations globales des objets voisins, pour aimanter l'angle d'une rotation."""
+        return ()
+
     @abstractmethod
     def move(self, memento: Memento, delta: Vec3) -> None:
         """Déplace de ``delta`` mm (repère de la boîte au début) depuis la position du début."""
 
     @abstractmethod
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
-        """Écrit la cote ``result`` (face de ``handle``) depuis les cotes du début."""
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
+        """Écrit la cote ``result`` (face de ``handle``) depuis les cotes du début ; ``free``
+        (Maj enfoncée) : l'épaisseur d'un panneau n'est pas mise à ses épaisseurs listées."""
 
     @abstractmethod
     def rotate(self, memento: Memento, axis: int, angle: float) -> bool:
@@ -165,9 +196,12 @@ class PartTarget(Target):
     def layout(self, size_mm: float, panel_shown: bool) -> Layout:
         limits = drag_limits(self.obj)
         resizable = limits.resizable_axes if panel_shown else frozenset()
+        locked = limits.locked_sizes if panel_shown else ()
         box = self.box()
-        layout = build_layout(self.frame(), box, size_mm, limits.fixed_axes, resizable)
-        return replace(layout, rings=rings_of(self.obj, box))
+        layout = build_layout(self.frame(), box, size_mm, limits.fixed_axes, resizable, locked)
+        return replace(
+            layout, rings=rings_of(self.obj, box), axis_names=axis_names(PART_AXIS_NAMES)
+        )
 
     def begin(self) -> Memento:
         return begin_drag(self.obj)
@@ -175,12 +209,24 @@ class PartTarget(Target):
     def guides(self) -> tuple[Guide, ...]:
         return collect_guides(self.obj, guide_container(self.obj))
 
+    def neighbor_rotations(self) -> tuple[Matrix3, ...]:
+        return neighbor_rotations(self.obj, guide_container(self.obj))
+
     def move(self, memento: Memento, delta: Vec3) -> None:
         move_part(_part(memento), delta)
 
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
-        resize_part(_part(memento), SIZE_PROPS[handle.axis], result.size, result.origin_shift)
-        return Step(result.size)
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
+        part = _part(memento)
+        prop = SIZE_PROPS[handle.axis]
+        lowered = not handle.at_end
+        stop = resize_part(part, prop, result.size, result.origin_shift, lowered=lowered, free=free)
+        if stop:  # butée : l'épaisseur reste celle du début (ADR 0060)
+            return Step(part.thickness, stop)
+        # panneau : épaisseur listée la plus proche (jv, 2026-11-26), sauf Maj (2026-11-29)
+        written = result.size if free else stepped_size(part, prop, result.size)
+        return Step(written, note=part.follows.note())
 
     def rotate(self, memento: Memento, axis: int, angle: float) -> bool:
         return rotate_by(_part(memento), axis, angle)

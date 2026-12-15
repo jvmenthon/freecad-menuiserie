@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 import pytest
 
 from freecad.menuiserie import ICONS_DIR
-from freecad.menuiserie.core.structure_tree import (
+from freecad.menuiserie.core.structure.tree import (
     JOINTS_TITLE,
     NodeKind,
     StructureNode,
@@ -28,9 +28,9 @@ PACKAGE = ROOT / "freecad" / "menuiserie"
 COMMAND = PACKAGE / "gui" / "commands" / "structure.py"
 NAME = "Menuiserie_Structure"
 READ_ONLY_MODULES = (
-    PACKAGE / "core" / "structure_tree.py",
+    PACKAGE / "core" / "structure" / "tree.py",
     PACKAGE / "features" / "structure_source.py",
-    PACKAGE / "core" / "structure_sync.py",
+    PACKAGE / "core" / "structure" / "sync.py",
     PACKAGE / "gui" / "structure_panel.py",
     PACKAGE / "gui" / "structure_sync.py",
     PACKAGE / "gui" / "structure_tree_widget.py",

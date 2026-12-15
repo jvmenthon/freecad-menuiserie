@@ -5,16 +5,21 @@ Chaque icône est dessinée par une fonction de ce module avec le moteur voisin
 ``tools/icones_svg.py`` (volumes projetés en isométrie, style commun) ; :data:`ICONES` relie
 chaque fichier à sa fonction.
 
-Usage : ``python tools/generer_icones.py [dossier_de_sortie]``
+Usage : ``python tools/generer_icones.py [dossier_de_sortie]`` (``--help`` affiche l'aide ; une
+option inconnue est refusée).
 """
 
 from __future__ import annotations
 
+import argparse
 import math
-import sys
 from pathlib import Path
 
 from icones_ensembles import (
+    aligner_centre,
+    aligner_debut,
+    aligner_faces,
+    aligner_fin,
     autre_objet,
     distance,
     distance_gardee,
@@ -22,6 +27,9 @@ from icones_ensembles import (
     ensemble_ajouter,
     ensemble_relier,
     ensemble_retirer,
+    parallele_x,
+    parallele_y,
+    parallele_z,
     piece_en_bois,
     piece_en_bois_objet,
     rotation_x,
@@ -29,7 +37,13 @@ from icones_ensembles import (
     rotation_z,
     structure,
 )
-from icones_repetition import dissocier_la_copie, modifier_la_repetition, repeter, repetition
+from icones_reparation import reparer_les_assemblages
+from icones_repetition import (
+    dissocier_la_repetition,
+    modifier_la_repetition,
+    repeter,
+    repetition,
+)
 from icones_svg import Icone, angles, document, etiquette, feuille
 
 ICONS_DIR = Path(__file__).resolve().parents[1] / "freecad" / "menuiserie" / "resources" / "icons"
@@ -118,6 +132,70 @@ def export_liste_de_debit() -> str:
 def export_liste_de_debit_pdf() -> str:
     pdf = etiquette("PDF", "#cc0000", "#7a0000")
     return document(["  <!-- Export de la liste de débit (PDF) -->", feuille(6), pdf])
+
+
+def _plan(lignes: list[str]) -> list[str]:
+    """Feuille de plan : face et dessus d'un meuble, cote hors tout au-dessus."""
+    trait = 'stroke="#2e3436" stroke-width="2" stroke-linejoin="round"'
+    meuble = 'fill="#f1c98f" stroke="#4e2f12" stroke-width="1.5"'
+    cote = 'fill="none" stroke="#204a87" stroke-width="1.5" stroke-linecap="round"'
+    cartouche = 'stroke="#2e3436" stroke-width="1"'
+    return [
+        *lignes,
+        f'  <rect x="4" y="6" width="56" height="52" rx="2" fill="#ffffff" {trait}/>',
+        f'  <rect x="12" y="20" width="26" height="18" {meuble}/>',
+        f'  <rect x="12" y="44" width="26" height="8" {meuble}/>',
+        f'  <rect x="44" y="20" width="10" height="18" {meuble}/>',
+        f'  <path d="M12,13 H38 M12,10 V16 M38,10 V16" {cote}/>',
+        f'  <rect x="40" y="46" width="16" height="8" fill="#d3d7cf" {cartouche}/>',
+    ]
+
+
+def plan_de_l_ouvrage() -> str:
+    return document(_plan(["  <!-- Plan de l'ensemble : face, dessus, côté et cote hors tout -->"]))
+
+
+def plans_de_piece() -> str:
+    trait = 'stroke="#2e3436" stroke-width="2" stroke-linejoin="round"'
+    piece = 'fill="#f1c98f" stroke="#4e2f12" stroke-width="1.5"'
+    usinage = 'fill="#ffffff" stroke="#4e2f12" stroke-width="1.2"'
+    cote = 'fill="none" stroke="#204a87" stroke-width="1.5" stroke-linecap="round"'
+    cartouche = 'stroke="#2e3436" stroke-width="1"'
+    return document(
+        [
+            "  <!-- Plans de pièce : une planche, sa mortaise et ses perçages cotés -->",
+            f'  <rect x="10" y="2" width="50" height="46" rx="2" fill="#eeeeec" {trait}/>',
+            f'  <rect x="4" y="10" width="56" height="52" rx="2" fill="#ffffff" {trait}/>',
+            f'  <rect x="10" y="24" width="44" height="14" {piece}/>',
+            f'  <rect x="16" y="28" width="10" height="6" {usinage}/>',
+            f'  <circle cx="38" cy="31" r="2.5" {usinage}/>',
+            f'  <circle cx="46" cy="31" r="2.5" {usinage}/>',
+            f'  <path d="M10,18 H54 M10,15 V21 M54,15 V21" {cote}/>',
+            f'  <rect x="38" y="48" width="18" height="10" fill="#d3d7cf" {cartouche}/>',
+        ]
+    )
+
+
+def vue_eclatee() -> str:
+    trait = 'stroke="#2e3436" stroke-width="2" stroke-linejoin="round"'
+    piece = 'fill="#f1c98f" stroke="#4e2f12" stroke-width="1.5"'
+    fleche = 'fill="none" stroke="#204a87" stroke-width="1.5" stroke-linecap="round"'
+    return document(
+        [
+            "  <!-- Vue éclatée : un caisson dont les pièces s'écartent du centre -->",
+            f'  <rect x="4" y="6" width="56" height="52" rx="2" fill="#ffffff" {trait}/>',
+            f'  <rect x="18" y="10" width="28" height="6" {piece}/>',
+            f'  <rect x="9" y="22" width="6" height="22" {piece}/>',
+            f'  <rect x="49" y="22" width="6" height="22" {piece}/>',
+            f'  <rect x="18" y="48" width="28" height="6" {piece}/>',
+            f'  <path d="M32,30 V20 M32,36 V44 M28,33 H19 M36,33 H45" {fleche}/>',
+        ]
+    )
+
+
+def export_du_plan_pdf() -> str:
+    pdf = etiquette("PDF", "#cc0000", "#7a0000")
+    return document([*_plan(["  <!-- Export du plan (PDF) -->"]), pdf])
 
 
 def numeroter_les_reperes() -> str:
@@ -311,8 +389,36 @@ def caisson() -> str:
     return ic.svg()
 
 
+def fermer_le_caisson() -> str:
+    ic = Icone("Fermer le caisson : dessous plein, côtés et dessus en transparence, flèche")
+    vert, orange = "#4e9a06", "#f57900"
+    ic.boite((4, 0, 4), (42, 3, 52), "contreplaque", 0.35)  # dos, en transparence
+    ic.boite((0, 0, 4), (4, 40, 52), "contreplaque", 0.35)  # côté gauche
+    ic.boite((0, 0, 56), (50, 40, 4), "contreplaque", 0.35)  # dessus
+    ic.boite((0, 0, 0), (50, 40, 4), "contreplaque")  # dessous : la pièce choisie
+    ic.bande([(0, 40, 0), (50, 40, 0), (50, 40, 4), (0, 40, 4)], orange)  # son chant arrière
+    ic.boite((46, 0, 4), (4, 40, 52), "contreplaque", 0.35)  # côté droit
+    ic.trait([(25, 22, 8), (25, 22, 40)], vert, 3.2)  # flèche : le caisson monte
+    ic.bande([(20, 22, 38), (30, 22, 38), (25, 22, 46)], vert)
+    return ic.svg()
+
+
+def finition_des_chants() -> str:
+    ic = Icone("Finition des chants : planche dont les chants (faces étroites) sont surlignés")
+    ic.boite((0, 0, 0), (90, 32, 12), "chene")
+    for y, phase in ((7, 0.0), (15, 0.35), (24, 0.7)):
+        ic.veinage((4, 86), (y, 12), "chene", phase=phase)
+    orange = "#f57900"
+    ic.bande([(0, 32, 0), (90, 32, 0), (90, 32, 12), (0, 32, 12)], orange)  # chant avant
+    ic.bande([(90, 0, 0), (90, 32, 0), (90, 32, 12), (90, 0, 12)], orange)  # bois de bout
+    ic.trait([(0, 32, 0), (90, 32, 0), (90, 0, 0)], "#4e2f12", 1.6)
+    ic.trait([(0, 32, 12), (90, 32, 12), (90, 0, 12)], "#4e2f12", 1.6)
+    return ic.svg()
+
+
 ICONES = {
     "menuiserie.svg": atelier,
+    "preferences-menuiserie.svg": atelier,  # page Menuiserie des préférences (ADR 0069)
     "Menuiserie_WoodPart.svg": piece_de_bois,
     "Menuiserie_Panel.svg": panneau,
     "Menuiserie_Species.svg": essences,
@@ -321,6 +427,11 @@ ICONES = {
     "Menuiserie_CutListExport.svg": export_liste_de_debit,
     "Menuiserie_CutListPdf.svg": export_liste_de_debit_pdf,
     "Menuiserie_NumberMarks.svg": numeroter_les_reperes,
+    # Plans cotés (issue #153)
+    "Menuiserie_Drawing.svg": plan_de_l_ouvrage,
+    "Menuiserie_DrawingPdf.svg": export_du_plan_pdf,
+    "Menuiserie_PartDrawings.svg": plans_de_piece,
+    "Menuiserie_ExplodedDrawing.svg": vue_eclatee,
     "Menuiserie_MortiseTenon.svg": tenon_mortaise,
     "Menuiserie_TongueGroove.svg": rainure_languette,
     "Menuiserie_Rabbet.svg": feuillure,
@@ -335,6 +446,9 @@ ICONES = {
     "Menuiserie_DrawerSlide.svg": coulisse,
     "Menuiserie_Hinge.svg": charniere,
     "Menuiserie_Carcass.svg": caisson,
+    "Menuiserie_CloseCarcass.svg": fermer_le_caisson,
+    # Finition des chants (issue #5)
+    "Menuiserie_EdgeFinish.svg": finition_des_chants,
     # Ensembles (J4c)
     "Menuiserie_Furniture.svg": ensemble,
     "Menuiserie_FurnitureAdd.svg": ensemble_ajouter,
@@ -347,6 +461,13 @@ ICONES = {
     # Distance entre deux pièces (DI-b)
     "Menuiserie_SetDistance.svg": distance,
     "Menuiserie_Distance.svg": distance_gardee,
+    "Menuiserie_AlignFaces.svg": aligner_faces,
+    "Menuiserie_ParallelX.svg": parallele_x,
+    "Menuiserie_ParallelY.svg": parallele_y,
+    "Menuiserie_ParallelZ.svg": parallele_z,
+    "Menuiserie_AlignStart.svg": aligner_debut,
+    "Menuiserie_AlignCenter.svg": aligner_centre,
+    "Menuiserie_AlignEnd.svg": aligner_fin,
     # Rotations du panneau de la pièce de bois (J6c)
     "Menuiserie_RotateX.svg": rotation_x,
     "Menuiserie_RotateY.svg": rotation_y,
@@ -357,8 +478,10 @@ ICONES = {
     # Répétition (R-c)
     "Menuiserie_Repeat.svg": repeter,
     "Menuiserie_RepeatEdit.svg": modifier_la_repetition,
-    "Menuiserie_RepeatDissociate.svg": dissocier_la_copie,
+    "Menuiserie_RepeatDissociate.svg": dissocier_la_repetition,
     "Menuiserie_RepeatObject.svg": repetition,
+    # Réparer les assemblages (ADR 0074, RA-e)
+    "Menuiserie_RepairJoints.svg": reparer_les_assemblages,
 }
 
 
@@ -373,6 +496,20 @@ def generer(dossier: Path = ICONS_DIR) -> list[Path]:
     return ecrits
 
 
-if __name__ == "__main__":
-    for chemin in generer(Path(sys.argv[1]) if len(sys.argv) > 1 else ICONS_DIR):
+def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée : dossier de sortie facultatif, options inconnues refusées."""
+    parser = argparse.ArgumentParser(description="Génère les icônes SVG de l'atelier.")
+    parser.add_argument(
+        "dossier",
+        nargs="?",
+        type=Path,
+        default=ICONS_DIR,
+        help="dossier de sortie (par défaut : resources/icons de l'atelier)",
+    )
+    for chemin in generer(parser.parse_args(argv).dossier):
         print(chemin)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -106,13 +106,6 @@ def cells_of(dims: Cell) -> tuple[Cell, ...]:
     )
 
 
-def rank_of(cell: Cell, dims: Cell) -> int:
-    """Rang linéaire (à partir de 1) de la cellule ``cell`` dans une grille de ``dims`` ; ``0`` si
-    elle n'est pas dans la grille (ou est l'original)."""
-    found = cells_of(dims)
-    return found.index(cell) + 1 if cell in found else 0
-
-
 def _extent(extents: Extents, axis: RepeatAxis) -> float:
     return extents[axis] if isinstance(extents, Mapping) else extents
 

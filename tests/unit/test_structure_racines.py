@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from freecad.menuiserie.core.structure_roots import with_cycle_entries
+from freecad.menuiserie.core.structure.roots import with_cycle_entries
 
 
 def subs_of(graph: dict[str, list[str]]) -> Callable[[str], list[str]]:

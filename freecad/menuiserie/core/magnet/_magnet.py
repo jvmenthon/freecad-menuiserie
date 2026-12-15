@@ -11,6 +11,7 @@ from freecad.menuiserie.core.magnet._model import (
     MIN_SIZE_MM,
     DragResult,
     Guide,
+    GuideKind,
     Handle,
     MagnetHit,
     MagnetKind,
@@ -20,6 +21,7 @@ from freecad.menuiserie.core.magnet._model import (
 
 HANDLE_RADIUS_PX = 8.0
 _TIE = 9  # décimales au-delà desquelles deux distances sont à égalité
+_STEP_DIGITS = 6  # décimales gardées d'une cote mise au pas
 Face = tuple[bool, float]  # (face de fin ?, position de la face sur l'axe)
 Point2 = tuple[float, float]
 
@@ -41,13 +43,28 @@ def _kind(guide: Guide, at_end: bool) -> MagnetKind:
     return MagnetKind.FLUSH if guide.sign == face_sign else MagnetKind.CONTACT
 
 
+def _usable(box: Box, guide: Guide, axis: int, tolerance: float, far: bool) -> bool:
+    """Guide qui aimante ``axis`` : à portée de la boîte, ou (``far``) plan hors de portée, pour
+    mettre une face au ras d'une voisine éloignée (ADR 0058)."""
+    if axis not in guide.magnetic_axes():
+        return False
+    reach = _in_reach(box, guide, axis, tolerance)
+    return (not reach and guide.kind is GuideKind.PLANE) if far else reach
+
+
 def _candidates(
-    box: Box, guides: Sequence[Guide], axis: int, faces: Sequence[Face], tolerance: float
+    box: Box,
+    guides: Sequence[Guide],
+    axis: int,
+    faces: Sequence[Face],
+    tolerance: float,
+    far: bool = False,
 ) -> list[tuple[tuple[float, float, int], MagnetHit, float]]:
-    """Aimantations possibles sur ``axis`` : (clé de tri, résultat, correction à ajouter)."""
+    """Aimantations possibles sur ``axis`` : (clé de tri, résultat, correction à ajouter) ; avec
+    ``far``, seulement les plans hors de portée."""
     found = []
     for index, guide in enumerate(guides):
-        if axis not in guide.magnetic_axes() or not _in_reach(box, guide, axis, tolerance):
+        if not _usable(box, guide, axis, tolerance, far):
             continue
         position = guide.position(axis)
         for at_end, face in faces:
@@ -61,11 +78,19 @@ def _candidates(
 
 
 def _snap_axis(
-    box: Box, guides: Sequence[Guide], axis: int, faces: Sequence[Face], tolerance: float
+    box: Box,
+    guides: Sequence[Guide],
+    axis: int,
+    faces: Sequence[Face],
+    tolerance: float,
+    far: bool = False,
 ) -> tuple[MagnetHit, float] | None:
     """Meilleure aimantation sur ``axis`` : la face la plus proche d'un guide ; à égalité, le guide
-    le plus proche du centre de la boîte (que le curseur tient), puis le premier."""
+    le plus proche du centre de la boîte (que le curseur tient), puis le premier. Avec ``far``,
+    faute de guide à portée, un plan hors de portée aimante aussi (coplanarité, ADR 0058)."""
     found = _candidates(box, guides, axis, faces, tolerance)
+    if not found and far:
+        found = _candidates(box, guides, axis, faces, tolerance, far=True)
     if not found:
         return None
     _, hit, gap = min(found, key=lambda item: item[0])
@@ -83,13 +108,20 @@ def _shifted(box: Box, delta: Vec3) -> Box:
 
 
 def magnet(
-    box: Box, guides: Sequence[Guide], delta: Vec3, tolerance: float, axes: Sequence[int]
+    box: Box,
+    guides: Sequence[Guide],
+    delta: Vec3,
+    tolerance: float,
+    axes: Sequence[int],
+    far: bool = False,
 ) -> DragResult:
     """Déplacement ``delta`` de ``box`` corrigé pour coller une face à un guide (A3 à A5).
 
     Chaque axe de ``axes`` est traité seul : la face de début ou de fin de la boîte déplacée la
     plus proche d'un guide à moins de ``tolerance`` s'y colle. Un guide hors de portée de la boîte
-    sur les autres axes est ignoré ; sans guide à portée, ``delta`` est inchangé.
+    sur les autres axes est ignoré ; sans guide à portée, ``delta`` est inchangé. Avec ``far``,
+    faute de guide à portée, la face se met au ras d'un plan hors de portée (une face d'un autre
+    meuble, ADR 0058) ; les guides à portée gardent la priorité.
     """
     _check_tolerance(tolerance)
     if not set(axes) <= {0, 1, 2}:
@@ -99,7 +131,7 @@ def magnet(
     hits = []
     for axis in dict.fromkeys(axes):
         faces = ((False, moved.lo(axis)), (True, moved.hi(axis)))
-        best = _snap_axis(moved, guides, axis, faces, tolerance)
+        best = _snap_axis(moved, guides, axis, faces, tolerance, far)
         if best is not None:
             values[axis] += best[1]
             hits.append(best[0])
@@ -118,8 +150,8 @@ def resize(
 
     Seule cette face bouge, aimantée aux guides ; la cote reste au moins ``minimum``. Les trois
     axes sont permis, y compris l'épaisseur (axe Z) : savoir si la pièce a une poignée dessus est
-    l'affaire de l'appelant (massif seulement). ``origin_shift`` vaut la translation de l'origine
-    (non nulle seulement pour la poignée de début).
+    l'affaire de l'appelant (crans d'un panneau compris). ``origin_shift`` vaut la translation de
+    l'origine (non nulle seulement pour la poignée de début).
     """
     _check_tolerance(tolerance)
     if not math.isfinite(delta) or not math.isfinite(minimum) or minimum <= 0:
@@ -140,6 +172,24 @@ def resize(
     shift = [0.0, 0.0, 0.0]
     shift[axis] = new_low - low
     return ResizeResult(new_high - new_low, Vec3.of(shift), hit)
+
+
+def stepped(
+    box: Box, handle: Handle, result: ResizeResult, step: float, minimum: float = MIN_SIZE_MM
+) -> ResizeResult:
+    """``result`` avec la cote arrondie au multiple de ``step`` mm le plus proche, au moins
+    ``minimum`` (jv, 2026-11-29) ; inchangé si la face est aimantée (``hit``) ou si ``step`` n'est
+    pas un nombre positif. L'autre face ne bouge pas : la poignée de début décale l'origine."""
+    if result.hit is not None or not math.isfinite(step) or step <= 0:
+        return result
+    size = round(result.size / step) * step
+    if size < minimum:
+        size = math.ceil(minimum / step) * step
+    size = round(size, _STEP_DIGITS)  # 0,1 x 3 vaut 0,30000000000000004
+    shift = [0.0, 0.0, 0.0]
+    if not handle.at_end:
+        shift[handle.axis] = box.hi(handle.axis) - size - box.lo(handle.axis)
+    return ResizeResult(size, Vec3.of(shift), None)
 
 
 def _segment_distance(point: Point2, start: Point2, end: Point2) -> float | None:
@@ -163,7 +213,8 @@ def handle_at(
     handles_px: Sequence[PixelTarget], cursor_px: Point2, radius: float = HANDLE_RADIUS_PX
 ) -> str | None:
     """Clé de la flèche (segment projeté) ou de la poignée la plus proche du curseur, à moins de
-    ``radius`` pixels, sinon ``None`` (A7). À égalité, la poignée l'emporte, puis la première.
+    ``radius`` pixels (ou de la tolérance propre à la cible, ``PixelTarget.radius``), sinon
+    ``None`` (A7). À égalité, la poignée l'emporte, puis la première.
 
     Une flèche vue de bout (segment réduit à un point) n'est pas saisissable. Un curseur ou un
     rayon non fini est refusé (``ValueError``).
@@ -173,7 +224,8 @@ def handle_at(
     best: tuple[tuple[float, bool, int], str] | None = None
     for index, target in enumerate(handles_px):
         distance = _pixel_distance(target, cursor_px)
-        if distance is None or distance > radius:
+        reach = radius if target.radius is None else target.radius
+        if distance is None or distance > reach:
             continue
         key = (round(distance, _TIE), target.end is not None, index)
         if best is None or key < best[0]:

@@ -23,6 +23,7 @@ from freecad.menuiserie.core.geometry import (
     RigidTransform,
     Vec3,
     moved,
+    moved_axis,
     moved_box,
     relative_axes,
     relative_transform,
@@ -38,6 +39,7 @@ from freecad.menuiserie.core.joints._base import (
     offset_param,
     validate_params,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
 
 __all__ = ["SLIDE_LENGTHS", "SlideParams", "SlideStrategy", "SlideValues"]
 
@@ -148,6 +150,20 @@ class SlideStrategy:
     def resolve(self, host: PlacedBlock, guest: PlacedBlock, params: SlideParams) -> SlideValues:
         """Valeurs effectives : longueur, jeu et position des trous."""
         return _values(_frame(host, guest), params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: SlideParams
+    ) -> tuple[LocalLink, ...]:
+        """Face du côté de caisson ~ face du côté de tiroir, le jeu entre eux étant gardé : le
+        tiroir est déplacé pour garder le jeu du côté modifié."""
+        del params
+        try:
+            frame = _frame(host, guest)
+        except JointError:
+            return ()
+        facing = Axis.of(frame.normal, frame.sign)
+        gap = frame.sign * (frame.guest_plane - frame.host_plane)
+        return (LocalLink(facing, moved_axis(frame.to_guest, facing.opposite()), gap),)
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: SlideParams) -> JointPlan:
         """Avant-trous des deux côtés et coulisse rapportée dans le jeu."""

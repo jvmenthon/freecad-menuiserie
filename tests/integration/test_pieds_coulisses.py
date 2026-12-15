@@ -3,19 +3,21 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import FRAME, wood
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-plan_for = pytest.importorskip("freecad.menuiserie.features.joints.base").plan_for
+api = importlib.import_module("freecad.menuiserie.api")
+plan_for = importlib.import_module("freecad.menuiserie.features.joints.base").plan_for
 
 PANEL = 600 * 500 * 19
 SIDE = 500 * 300 * 19
@@ -32,6 +34,7 @@ def test_pieds_sous_un_panneau(document: Any) -> None:
     document.recompute()
     joint = api.make_foot(panel, foot_material="wood")
     assert joint.HostPart == joint.GuestPart == panel
+    assert joint.Label == f"Pieds : {panel.Label}"  # une seule pièce : nommée une seule fois
     assert volume(panel) == pytest.approx(PANEL - 4 * math.pi * 5**2 * 12)
     assert joint.Shape.Volume > 0  # embases et tiges rapportées
     assert joint.Columns == 0 and joint.Rows == 0  # automatique
@@ -62,8 +65,8 @@ def test_pieds_refuses_sur_panneau_pose_en_biais(document: Any) -> None:
     panel = wood(document, "F", (600, 500, 19), (0, 0, 0), FRAME)
     document.recompute()
     joint = api.make_foot(panel)
-    assert not joint.isValid()
-    assert "couché" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "couché" in raison_casse(joint)
 
 
 def test_pieds_reference_du_catalogue(document: Any) -> None:
@@ -185,15 +188,15 @@ def test_pas_saisi_trop_petit_refuse_sans_figer(document: Any) -> None:
     joint = api.make_shelf_pins(upright_side(document))
     joint.Pitch = 1  # valeur transitoire en tapant « 16 »
     document.recompute()
-    assert not joint.isValid() and "trop petit" in joint.getStatusString()
+    assert objet_invalide(joint) and "trop petit" in raison_casse(joint)
 
 
 def test_percage_lr32_refuse_sur_panneau_couche(document: Any) -> None:
     panel = wood(document, "F", (600, 500, 19), (0, 0, 0))
     document.recompute()
     joint = api.make_shelf_pins(panel)
-    assert not joint.isValid()
-    assert "debout" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "debout" in raison_casse(joint)
 
 
 def test_percage_lr32_reference_du_catalogue(document: Any) -> None:
@@ -226,8 +229,8 @@ def test_coulisse_trop_longue_en_erreur(document: Any) -> None:
     joint = api.make_drawer_slide(host, guest)
     joint.Length = 600
     document.recompute()
-    assert not joint.isValid()
-    assert "trop longue" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "trop longue" in raison_casse(joint)
 
 
 def test_coulisse_reference_du_catalogue(document: Any) -> None:

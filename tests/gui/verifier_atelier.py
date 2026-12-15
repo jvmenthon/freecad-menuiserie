@@ -17,7 +17,6 @@ import json
 import math
 import os
 import struct
-import tempfile
 import traceback
 import zipfile
 import zlib
@@ -29,17 +28,31 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from tests.gui.aides_panneau import DEFAUTS_CONSTATES
+from tests.gui.noeuds_texture import commutateur
+from tests.gui.temporaire import dossier_temporaire, nettoyer
+from tests.gui.verifications_alignement import VERIFICATIONS_ALIGNEMENT
 from tests.gui.verifications_apercu import VERIFICATIONS_APERCU
 from tests.gui.verifications_aronde_relachement import VERIFICATIONS_ARONDE_RELACHEMENT
+from tests.gui.verifications_assemblage_conteneurs import VERIFICATIONS_ASSEMBLAGE_CONTENEURS
+from tests.gui.verifications_assemblage_defait import VERIFICATIONS_ASSEMBLAGE_DEFAIT
 from tests.gui.verifications_assemblages import VERIFICATIONS_ASSEMBLAGES
 from tests.gui.verifications_caisson import VERIFICATIONS_CAISSON
+from tests.gui.verifications_chants import VERIFICATIONS_CHANTS
+from tests.gui.verifications_chants_natifs import VERIFICATIONS_CHANTS_NATIFS
+from tests.gui.verifications_chants_pieces import VERIFICATIONS_CHANTS_PIECES
+from tests.gui.verifications_coplanarite import VERIFICATIONS_COPLANARITE
 from tests.gui.verifications_debit import VERIFICATIONS_DEBIT
+from tests.gui.verifications_dissocier_confirmation import VERIFICATIONS_DISSOCIER_CONFIRMATION
 from tests.gui.verifications_distance import VERIFICATIONS_DISTANCE
 from tests.gui.verifications_distance_gardee import VERIFICATIONS_DISTANCE_GARDEE
 from tests.gui.verifications_double_clic import VERIFICATIONS_DOUBLE_CLIC
+from tests.gui.verifications_edition_source import VERIFICATIONS_EDITION_SOURCE
 from tests.gui.verifications_ensemble import VERIFICATIONS_ENSEMBLE
 from tests.gui.verifications_ensemble_revue import VERIFICATIONS_ENSEMBLE_REVUE
+from tests.gui.verifications_epaisseur_cote import VERIFICATIONS_EPAISSEUR_COTE
+from tests.gui.verifications_epaisseur_cote_limites import VERIFICATIONS_EPAISSEUR_COTE_LIMITES
+from tests.gui.verifications_epaisseur_ensemble import VERIFICATIONS_EPAISSEUR_ENSEMBLE
+from tests.gui.verifications_epaisseur_frappe import VERIFICATIONS_EPAISSEUR_FRAPPE
 from tests.gui.verifications_fil import VERIFICATIONS_FIL
 from tests.gui.verifications_onglet import VERIFICATIONS_ONGLET
 from tests.gui.verifications_panneau import VERIFICATIONS_PANNEAU
@@ -59,14 +72,17 @@ from tests.gui.verifications_piece_en_bois import VERIFICATIONS_PIECE_EN_BOIS
 from tests.gui.verifications_piece_en_bois_ensemble import VERIFICATIONS_PIECE_EN_BOIS_ENSEMBLE
 from tests.gui.verifications_piece_en_bois_limites import VERIFICATIONS_PIECE_EN_BOIS_LIMITES
 from tests.gui.verifications_pieces_proches import VERIFICATIONS_PIECES_PROCHES
+from tests.gui.verifications_plan import VERIFICATIONS_PLAN
 from tests.gui.verifications_queue_aronde import VERIFICATIONS_QUEUE_ARONDE
+from tests.gui.verifications_reparation import VERIFICATIONS_REPARATION
+from tests.gui.verifications_reparation_choix import VERIFICATIONS_REPARATION_CHOIX
+from tests.gui.verifications_reparation_observateur import VERIFICATIONS_REPARATION_OBSERVATEUR
 from tests.gui.verifications_repetition import VERIFICATIONS_REPETITION
 from tests.gui.verifications_repetition_butee import VERIFICATIONS_REPETITION_BUTEE
 from tests.gui.verifications_repetition_depart import VERIFICATIONS_REPETITION_DEPART
 from tests.gui.verifications_repetition_grille import VERIFICATIONS_REPETITION_GRILLE
 from tests.gui.verifications_robustesse import VERIFICATIONS_ROBUSTESSE
 from tests.gui.verifications_selection import VERIFICATIONS_SELECTION
-from tests.gui.verifications_selection_ensemble import VERIFICATIONS_SELECTION_ENSEMBLE
 from tests.gui.verifications_souris import VERIFICATIONS_SOURIS
 from tests.gui.verifications_souris_copie import VERIFICATIONS_SOURIS_COPIE
 from tests.gui.verifications_souris_document import VERIFICATIONS_SOURIS_DOCUMENT
@@ -74,12 +90,15 @@ from tests.gui.verifications_souris_ensemble import VERIFICATIONS_SOURIS_ENSEMBL
 from tests.gui.verifications_souris_piece_en_bois import VERIFICATIONS_SOURIS_PIECE_EN_BOIS
 from tests.gui.verifications_souris_rotation import VERIFICATIONS_SOURIS_ROTATION
 from tests.gui.verifications_structure import VERIFICATIONS_STRUCTURE
+from tests.gui.verifications_structure_alertes import VERIFICATIONS_STRUCTURE_ALERTES
+from tests.gui.verifications_structure_arbre_natif import VERIFICATIONS_STRUCTURE_ARBRE_NATIF
 from tests.gui.verifications_structure_deux_calques import VERIFICATIONS_STRUCTURE_DEUX_CALQUES
 from tests.gui.verifications_structure_lot3 import VERIFICATIONS_STRUCTURE_LOT3
 from tests.gui.verifications_structure_lot4 import VERIFICATIONS_STRUCTURE_LOT4
 from tests.gui.verifications_structure_repetition import VERIFICATIONS_STRUCTURE_REPETITION
 from tests.gui.verifications_structure_selection import VERIFICATIONS_STRUCTURE_SELECTION
 from tests.gui.verifications_structure_souris import VERIFICATIONS_STRUCTURE_SOURIS
+from tests.gui.verifications_structure_suppression import VERIFICATIONS_STRUCTURE_SUPPRESSION
 from tests.gui.verifications_structure_tache import VERIFICATIONS_STRUCTURE_TACHE
 from tests.gui.verifications_transparence_assemblage import VERIFICATIONS_TRANSPARENCE_ASSEMBLAGE
 from tests.gui.verifications_usinage_deplacement import VERIFICATIONS_USINAGE_DEPLACEMENT
@@ -141,7 +160,7 @@ def classe_du_proxy(vobj: Any) -> str:
 
 def rouvrir(doc: Any) -> Any:
     """Enregistre ``doc`` dans un dossier temporaire, le ferme et le rouvre."""
-    path = Path(tempfile.mkdtemp()) / f"{doc.Name}.FCStd"
+    path = dossier_temporaire() / f"{doc.Name}.FCStd"
     doc.saveAs(str(path))
     App.closeDocument(doc.Name)
     return App.openDocument(str(path))
@@ -273,15 +292,12 @@ def bibliotheque(*materiaux: dict[str, object], nom_du_dossier: str = "") -> Ite
     """Bibliothèque utilisateur temporaire (``UserLibraryPath``), dans le sous-dossier
     ``nom_du_dossier`` d'un dossier temporaire s'il est donné ; renvoie son fichier, dont le
     dossier accueille les images. Paramètre et bibliothèque sont restaurés à la fin."""
-    from freecad.menuiserie.features.library import (
-        PARAM_PATH,
-        USER_LIBRARY_PARAM,
-        reload_library,
-    )
+    from freecad.menuiserie.features.library import reload_library
+    from freecad.menuiserie.features.settings import PARAM_PATH, USER_LIBRARY_PARAM
 
     parametres = App.ParamGet(PARAM_PATH)
     precedent = parametres.GetString(USER_LIBRARY_PARAM, "")
-    fichier = Path(tempfile.mkdtemp()) / nom_du_dossier / "materiaux.json"
+    fichier = dossier_temporaire() / nom_du_dossier / "materiaux.json"
     fichier.parent.mkdir(exist_ok=True)
     contenu = {"format": 1, "materials": list(materiaux)}
     fichier.write_text(json.dumps(contenu, ensure_ascii=False), encoding="utf-8")
@@ -383,16 +399,6 @@ def ecrire_image(
         raise OSError(f"image non écrite : {chemin}")
 
 
-def commutateur(vobj: Any) -> Any:
-    """Le ``SoSwitch`` « MenuiserieTexture » de ``vobj.RootNode``, ou ``None``."""
-    racine = vobj.RootNode
-    for index in range(racine.getNumChildren()):
-        enfant = racine.getChild(index)
-        if enfant.getName().getString() == "MenuiserieTexture":
-            return enfant
-    return None
-
-
 def proches(obtenu: tuple[float, ...], attendu: tuple[float, ...]) -> bool:
     paires = zip(obtenu, attendu, strict=True)
     return all(math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-12) for a, b in paires)
@@ -425,10 +431,37 @@ def entete_image(texture: Any) -> tuple[object, ...]:
     return int(largeur), int(hauteur), int(composantes), tuple(valeur.to_bytes(3, "big"))
 
 
+def plan_de(switch: Any) -> Any:
+    """Le ``SoTextureCoordinatePlane`` du switch de texture."""
+    from freecad.menuiserie.gui.textures import PLANE_INDEX
+
+    return switch.getChild(0).getChild(PLANE_INDEX)
+
+
 def noeud_texture(vobj: Any) -> Any:
     """Le ``SoTexture2`` branché sous le switch de ``vobj`` (``None`` s'il n'y en a pas)."""
+    from pivy import coin
+
+    from freecad.menuiserie.gui.textures import TEXTURE_INDEX
+
     groupe = commutateur(vobj).getChild(0)
-    return groupe.getChild(1) if groupe.getNumChildren() > 1 else None
+    if groupe.getNumChildren() <= TEXTURE_INDEX:
+        return None
+    noeud = groupe.getChild(TEXTURE_INDEX)
+    return noeud if noeud.isOfType(coin.SoTexture2.getClassTypeId()) else None
+
+
+def unites_de_texture(switch: Any) -> tuple[int, int, bool]:
+    """Unité choisie avant la texture, unité rétablie à la fin du groupe, et projection posée
+    aussi sur l'unité 0 (ADR 0086 : 1, 0, vrai)."""
+    from freecad.menuiserie.gui.textures import PLANE_INDEX, UNIT_INDEX
+
+    groupe = switch.getChild(0)
+    dernier = groupe.getChild(groupe.getNumChildren() - 1)
+    deux_fois = (
+        groupe.getChild(PLANE_INDEX).getNodeId() == groupe.getChild(UNIT_INDEX + 1).getNodeId()
+    )
+    return groupe.getChild(UNIT_INDEX).unit.getValue(), dernier.unit.getValue(), deux_fois
 
 
 def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
@@ -447,7 +480,8 @@ def texture_affichee(etape: str, vobj: Any, grain: str) -> list[str]:
             True,
         ),
         *ecarts(f"{etape}, switch actif", switch.whichChild.getValue(), 0),
-        *projection(etape, switch.getChild(0).getChild(0), grain),
+        *ecarts(f"{etape}, unités de texture", unites_de_texture(switch), (1, 0, True)),
+        *projection(etape, plan_de(switch), grain),
         *ecarts(f"{etape}, modèle", texture.model.getValue(), coin.SoTexture2.MODULATE),
         *ecarts(f"{etape}, répétition S", texture.wrapS.getValue(), coin.SoTexture2.REPEAT),
         *ecarts(f"{etape}, répétition T", texture.wrapT.getValue(), coin.SoTexture2.REPEAT),
@@ -603,7 +637,7 @@ def materiau_de_taille(
 
 
 def directions(vobj: Any) -> tuple[tuple[float, ...], tuple[float, ...]]:
-    plan = commutateur(vobj).getChild(0).getChild(0)
+    plan = plan_de(commutateur(vobj))
     return plan.directionS.getValue().getValue(), plan.directionT.getValue().getValue()
 
 
@@ -988,11 +1022,8 @@ def verifier_texture_confinement() -> list[str]:
     avertissement) ; un lien interne et une bibliothèque lue par un lien vers son dossier sont
     acceptés."""
     from freecad.menuiserie.api import make_wood_part
-    from freecad.menuiserie.features.library import (
-        PARAM_PATH,
-        USER_LIBRARY_PARAM,
-        reload_library,
-    )
+    from freecad.menuiserie.features.library import reload_library
+    from freecad.menuiserie.features.settings import PARAM_PATH, USER_LIBRARY_PARAM
 
     avertissements = avertissements_de_test()
     materiaux = (
@@ -1013,7 +1044,7 @@ def verifier_texture_confinement() -> list[str]:
             make_wood_part(material_id="erable", doc=doc).ViewObject,
             IMAGE_PIXELS,
         )
-        exterieur = Path(tempfile.mkdtemp()) / "secret.png"
+        exterieur = dossier_temporaire() / "secret.png"
         ecrire_image(exterieur, (8, 4))
         (dossier / "erable.png").unlink()
         (dossier / "erable.png").symlink_to(exterieur)
@@ -1270,8 +1301,14 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_PANNEAU_ASSEMBLAGE_FERMETURE,
     *VERIFICATIONS_TRANSPARENCE_ASSEMBLAGE,
     *VERIFICATIONS_USINAGE_DEPLACEMENT,
+    *VERIFICATIONS_ASSEMBLAGE_CONTENEURS,
     *VERIFICATIONS_PIECES_PROCHES,
     *VERIFICATIONS_QUEUE_ARONDE,
+    # Épaisseur qui défait un assemblage : où l'ajouter (ADR 0060)
+    *VERIFICATIONS_EPAISSEUR_COTE,
+    *VERIFICATIONS_EPAISSEUR_COTE_LIMITES,
+    *VERIFICATIONS_EPAISSEUR_FRAPPE,
+    *VERIFICATIONS_EPAISSEUR_ENSEMBLE,
     *VERIFICATIONS_ONGLET,
     *VERIFICATIONS_ENSEMBLE,
     *VERIFICATIONS_PANNEAU_ENSEMBLE,
@@ -1280,16 +1317,23 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_PANNEAU_ROTATION,
     # Gabarits (J4d)
     *VERIFICATIONS_CAISSON,
+    *VERIFICATIONS_CHANTS,
+    *VERIFICATIONS_CHANTS_PIECES,
+    *VERIFICATIONS_CHANTS_NATIFS,
     # Liste de débit (J2d)
     *VERIFICATIONS_DEBIT,
+    *VERIFICATIONS_PLAN,
     *VERIFICATIONS_DOUBLE_CLIC,
-    *VERIFICATIONS_SELECTION_ENSEMBLE,
     # Panneau « Structure » (ADR 0046, lot 2)
     *VERIFICATIONS_STRUCTURE,
     *VERIFICATIONS_STRUCTURE_LOT3,
+    *VERIFICATIONS_STRUCTURE_SUPPRESSION,
+    *VERIFICATIONS_STRUCTURE_ALERTES,
     *VERIFICATIONS_STRUCTURE_LOT4,
     *VERIFICATIONS_STRUCTURE_REPETITION,
+    *VERIFICATIONS_DISSOCIER_CONFIRMATION,
     *VERIFICATIONS_STRUCTURE_SELECTION,
+    *VERIFICATIONS_STRUCTURE_ARBRE_NATIF,
     *VERIFICATIONS_STRUCTURE_DEUX_CALQUES,
     *VERIFICATIONS_STRUCTURE_TACHE,
     *VERIFICATIONS_STRUCTURE_SOURIS,
@@ -1307,6 +1351,7 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     # Distance entre deux pièces (DI-b)
     *VERIFICATIONS_DISTANCE,
     *VERIFICATIONS_DISTANCE_GARDEE,
+    *VERIFICATIONS_ALIGNEMENT,
     # Pièce en bois à forme libre (PD-d)
     *VERIFICATIONS_PIECE_EN_BOIS,
     *VERIFICATIONS_PIECE_EN_BOIS_LIMITES,
@@ -1321,6 +1366,15 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_REPETITION_DEPART,
     # Copie par glissement (R-d)
     *VERIFICATIONS_SOURIS_COPIE,
+    # Coplanarité pendant un glissement et dans le panneau « Répéter » (ADR 0058)
+    *VERIFICATIONS_COPLANARITE,
+    # Réparer les assemblages : commande, panneau et observateur (ADR 0074, RA-e)
+    *VERIFICATIONS_REPARATION,
+    *VERIFICATIONS_ASSEMBLAGE_DEFAIT,
+    *VERIFICATIONS_REPARATION_CHOIX,
+    *VERIFICATIONS_REPARATION_OBSERVATEUR,
+    # Pièce en bois : recalcul à la fermeture de son esquisse
+    *VERIFICATIONS_EDITION_SOURCE,
 )
 
 
@@ -1347,8 +1401,8 @@ def main() -> None:
         rapport.seek(0)
         rapport.truncate()
         lignes = problemes or ["OK : atelier chargé et pièces affichées"]
-        # Défauts connus (équivalent de xfail strict) : rapportés après le résultat.
-        rapport.write("\n".join([*lignes, *DEFAUTS_CONSTATES]) + "\n")
+        rapport.write("\n".join(lignes) + "\n")
+    nettoyer()  # les dossiers temporaires : os._exit ne passe ni par atexit ni par finally
     # Quitte immédiatement, sans boîte de dialogue ni boucle d'événements.
     os._exit(1 if problemes else 0)
 

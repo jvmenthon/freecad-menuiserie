@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 from freecad.menuiserie.core.hardware import HARDWARE_JOINT_KINDS
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import (
     BISCUIT,
@@ -26,7 +28,7 @@ from tests.integration.types_assemblages import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 LENGTH = "App::PropertyLength"
 DISTANCE = "App::PropertyDistance"
@@ -48,7 +50,7 @@ PROPERTIES: dict[str, list[Row]] = {
         ("Diameter", LENGTH, "Tourillons", 0.0),
         ("DowelLength", LENGTH, "Tourillons", 0.0),
         ("HostDepth", LENGTH, "Tourillons", 0.0),
-        ("Count", "App::PropertyIntegerConstraint", "Tourillons", 0),
+        ("MaxSpacing", LENGTH, "Tourillons", 128.0),  # copié du réglage (ADR 0070)
         ("EdgeDistance", LENGTH, "Tourillons", 0.0),
         ("ThicknessOffset", DISTANCE, "Tourillons", 0.0),
         ("HoleClearance", LENGTH, "Tourillons", 1.0),
@@ -59,7 +61,7 @@ PROPERTIES: dict[str, list[Row]] = {
         ("Thickness", LENGTH, "Mortaises", 0.0),
         ("Along", LENGTH, "Mortaises", 0.0),
         ("TotalDepth", LENGTH, "Mortaises", 0.0),
-        ("Count", "App::PropertyIntegerConstraint", "Mortaises", 0),
+        ("MaxSpacing", LENGTH, "Mortaises", 150.0),  # copié du réglage (ADR 0070)
         ("EdgeDistance", LENGTH, "Mortaises", 0.0),
         ("ThicknessOffset", DISTANCE, "Mortaises", 0.0),
         ("HoleClearance", LENGTH, "Mortaises", 1.0),
@@ -144,8 +146,8 @@ def test_parametres_saisis_dans_le_document(document: Any) -> None:
 
 def test_parametre_refuse_avant_creation(document: Any) -> None:
     count = len(document.Objects)
-    with pytest.raises(ValueError, match="count = 51"):
-        build(document, DOWELS, count=51)
+    with pytest.raises(ValueError, match="max_spacing = 5"):
+        build(document, DOWELS, max_spacing=5)
     assert len(document.Objects) == count + 2  # les deux pièces brutes seules
 
 
@@ -165,8 +167,8 @@ def test_feuillure_refusee_sans_chevauchement(document: Any) -> None:
     guest = wood(document, "F", (200, 400, 6), (100, 310, 0))  # écartée de 10 mm
     document.recompute()
     joint = api.make_rabbet(host, guest)
-    assert not joint.isValid()
-    assert "ne se chevauchent pas" in joint.getStatusString()
+    assert objet_invalide(joint) or objet_casse(joint)
+    assert "ne se chevauchent pas" in raison_casse(joint)
 
 
 def test_feuillure_au_contact(document: Any) -> None:
@@ -263,7 +265,7 @@ def test_le_nombre_de_tourillons_suit(document: Any) -> None:
     host, guest = montage.volumes()
     assert host == pytest.approx(600 * 60 * 22 - 4 * DOWEL_HOLE_VOLUME)
     assert guest == pytest.approx(280 * 300 * 22 - 4 * DOWEL_HOLE_VOLUME)
-    joint.Count = 3
+    joint.MaxSpacing = 130  # le nombre est calculé : l'entraxe de 130 mm en donne 3
     document.recompute()
     assert dowel_count(joint) == 3
     montage.host.Length = 500
@@ -276,13 +278,15 @@ def test_le_nombre_de_tourillons_suit(document: Any) -> None:
 
 def test_tourillons_impossibles_en_erreur(document: Any) -> None:
     montage = build(document, DOWELS)
-    montage.joint.Count = 50
+    montage.joint.EdgeDistance = 3  # trop près du bord : plus de place pour le tourillon
     document.recompute()
-    assert not montage.joint.isValid()
-    assert "ne tiennent pas" in montage.joint.getStatusString()
-    montage.joint.Count = 0
+    assert objet_invalide(montage.joint)
+    assert "ne tiennent pas" in raison_casse(montage.joint)
+    assert montage.joint.Shape.isNull()  # aucun tourillon laissé à son ancienne place
+    montage.joint.EdgeDistance = 0
     document.recompute()
     montage.assert_expected()
+    assert len(montage.joint.Shape.Solids) == 2  # rendus une fois l'assemblage possible
 
 
 def test_reference_du_catalogue_fixe_la_taille(document: Any) -> None:
@@ -310,7 +314,7 @@ def test_planches_face_contre_face(document: Any, factory: str) -> None:
     document.recompute()
     joint = getattr(api, factory)(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     assert joint.Shape.Volume > 0
     assert api.machined_part_of(host).Shape.Volume < 600 * 100 * 22
     assert api.machined_part_of(guest).Shape.Volume < 600 * 100 * 22

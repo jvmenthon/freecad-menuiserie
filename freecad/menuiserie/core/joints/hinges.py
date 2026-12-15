@@ -37,6 +37,7 @@ from freecad.menuiserie.core.joints._base import (
     mm_text,
     validate_params,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
 
 __all__ = ["AUTO_COUNT_STEPS", "HingeParams", "HingeStrategy", "HingeValues", "auto_count"]
 
@@ -195,6 +196,14 @@ class HingeStrategy:
     def resolve(self, host: PlacedBlock, guest: PlacedBlock, params: HingeParams) -> HingeValues:
         """Nombre de charnières et positions, après contrôle des cotes."""
         return _values(_frame(host, guest), params)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: HingeParams
+    ) -> tuple[LocalLink, ...]:
+        """Aucun lien (ADR 0074) : la porte n'est pas tenue au côté par « Réparer les
+        assemblages », la charnière se replace sur la porte telle qu'elle est posée."""
+        del host, guest, params
+        return ()
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: HingeParams) -> JointPlan:
         """Avant-trous de platine dans le côté, cuvettes dans la porte (et dans les pièces

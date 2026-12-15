@@ -9,6 +9,7 @@ de bois inchangées ; recalcul quand le dessin change ; tenon dans la liste de d
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -32,7 +33,7 @@ from tests.integration.types_assemblages import SCENARIOS, Scenario
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 IDENTITY = App.Placement()
 GUEST = (200.0, 40.0, 20.0)
@@ -214,7 +215,7 @@ def test_assemblage_conserve_apres_reouverture(document: Any, rouvrir: Any) -> N
     by_label = {obj.Label: obj for obj in parts}
     assert machined_volume(by_label["G"]) == pytest.approx(volumes[0], rel=1e-6)
     assert machined_volume(by_label["T"]) == pytest.approx(volumes[1], rel=1e-6)
-    assert api.machined_part_of(by_label["G"]).Version == 1
+    assert api.machined_part_of(by_label["G"]).Version == 2
     assert stale_or_invalid(reopened) == []
 
 

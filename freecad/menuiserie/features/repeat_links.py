@@ -4,7 +4,9 @@
 Pour la copie de cellule ``(i, j, k)`` de la source ``S`` d'une répétition ``R`` (rang ``i`` sur X,
 ``j`` sur Y, ``k`` sur Z ; un seul est non nul pour une répétition sur un axe) :
 
-- ``Length``, ``Width``, ``Thickness`` = celles de ``S`` ;
+- ``Length``, ``Width``, ``Thickness`` = celles de ``S`` (sauf pour une pièce en bois, ADR 0050 :
+  ce sont des sorties de ``execute()``, sans expression ; ``SourceAxes`` et ``ProfileThickness``
+  sont liés à ``S`` à leur place, la copie recalcule ses cotes depuis le même corps) ;
 - ``Placement.Base.c`` = ``S.Placement.Base.c`` (+ ``n * (R.Reverse ? -1 : 1) * R.Step`` pour chaque
   composante ``c`` dont le rang ``n`` n'est pas nul ; ``Reverse2`` et ``Step2`` pour la deuxième
   ligne de la grille, ``Reverse3`` et ``Step3`` pour la troisième, ADR 0045) ;
@@ -29,6 +31,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from freecad.menuiserie.core.repeat import RepeatAxis
+from freecad.menuiserie.features.drawn_reference import accept_reference
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.features.furniture_bindings import members_of, rebind
@@ -51,29 +54,33 @@ from freecad.menuiserie.features.repeat import (
     sources_of,
     stored_lines,
 )
+from freecad.menuiserie.features.repeat_empty import copy_removed, drop_if_empty, is_dying
 from freecad.menuiserie.features.repeat_furniture_links import (
     COMPONENTS,
     DIMENSIONS,
     FURNITURE_PATHS,
     MATERIAL,
     ROTATION,
+    SHAPED,
     furniture_cell_expressions,
     furniture_expressions,
     inner_expressions,
     shift_terms,
-    shift_text,
 )
 from freecad.menuiserie.features.repeat_joints import unlink_part_joints
+from freecad.menuiserie.features.repeat_new import drop_copy
 from freecad.menuiserie.features.repeat_props import CELL_PROPERTY
+from freecad.menuiserie.features.shaped_part import is_shaped_part
 
 __all__ = [
     "BOUND_PATHS",
     "cell_expressions",
-    "copy_expressions",
     "detach_copies",
     "furniture_expressions",
     "link_copy",
     "link_inner",
+    "part_removed",
+    "release_copies",
     "repeat_removed",
     "source_removed",
     "unlink_copy",
@@ -87,29 +94,28 @@ BOUND_PATHS: Final = tuple(
             *(f"Placement.Base.{c}" for c in COMPONENTS.values()),
             ROTATION,
             *MATERIAL,
+            *SHAPED,
             *FURNITURE_PATHS,
         )
     )
 )
 
 
-def cell_expressions(source: str, shifts: Mapping[RepeatAxis, str]) -> dict[str, str]:
+def cell_expressions(
+    source: str, shifts: Mapping[RepeatAxis, str], *, shaped: bool = False
+) -> dict[str, str]:
     """Expressions d'une copie de pièce : propriété → texte. ``source`` : nom (``Name``) de la
     source ; ``shifts`` : décalage sur chaque axe où la copie n'est pas à l'original
-    (:func:`.repeat_furniture_links.shift_terms`)."""
-    expressions = {name: f"{source}.{name}" for name in (*DIMENSIONS, *MATERIAL)}
+    (:func:`.repeat_furniture_links.shift_terms`) ; ``shaped`` : copie de pièce en bois, sans
+    expression sur les cotes (``SourceAxes`` et ``ProfileThickness`` à la place, ADR 0050)."""
+    linked = (*SHAPED, *MATERIAL) if shaped else (*DIMENSIONS, *MATERIAL)
+    expressions = {name: f"{source}.{name}" for name in linked}
     for component in COMPONENTS.values():
         expressions[f"Placement.Base.{component}"] = f"{source}.Placement.Base.{component}"
     expressions[ROTATION] = f"{source}.{ROTATION}"
     for axis, text in shifts.items():
         expressions[f"Placement.Base.{COMPONENTS[axis]}"] += f" + {text}"
     return expressions
-
-
-def copy_expressions(source: str, repeat: str, index: int, axis: RepeatAxis) -> dict[str, str]:
-    """Expressions de la copie de rang ``index`` d'une répétition sur un seul axe : propriété →
-    texte. ``source`` et ``repeat`` sont les noms (``Name``) des objets."""
-    return cell_expressions(source, {axis: shift_text(repeat, index)})
 
 
 def link_copy(copy: DocumentObject, source: DocumentObject, repeat: DocumentObject) -> None:
@@ -120,7 +126,7 @@ def link_copy(copy: DocumentObject, source: DocumentObject, repeat: DocumentObje
         part = std_part_of(source) if std_part_of(copy) is not None else None
         made = furniture_cell_expressions(source.Name, shifts, None if part is None else part.Name)
     else:
-        made = cell_expressions(source.Name, shifts)
+        made = cell_expressions(source.Name, shifts, shaped=is_shaped_part(copy))
     for path, text in made.items():
         set_member_expression(copy, path, text)
 
@@ -130,6 +136,9 @@ def link_inner(copy: DocumentObject) -> None:
     (:func:`.repeat_furniture_links.inner_expressions`)."""
     for path, text in inner_expressions(copy, copy.RepeatSource).items():
         set_member_expression(copy, path, text)
+
+
+_SINGLE_LINKS: Final = frozenset({"App::PropertyLink", "App::PropertyLinkGlobal"})
 
 
 def _unlink_own(copy: DocumentObject) -> None:
@@ -142,7 +151,11 @@ def _unlink_own(copy: DocumentObject) -> None:
             set_member_expression(copy, path, None)
     for name in (*COPY_PROPERTY_NAMES, CELL_PROPERTY):
         if name in copy.PropertiesList:
+            if copy.getTypeIdOfProperty(name) in _SINGLE_LINKS:
+                setattr(copy, name, None)  # sinon FreeCAD garde le lien retour (faux cycle)
             copy.removeProperty(name)
+    if is_shaped_part(copy):
+        accept_reference(copy)  # devenue libre, sa référence est son état courant (ADR 0074)
 
 
 def _inner_copies(copy: DocumentObject, seen: set[str] | None = None) -> list[DocumentObject]:
@@ -188,6 +201,20 @@ def unlink_copy(copy: DocumentObject, *, relink: bool = True) -> None:
         relink_free(copy, parent)
 
 
+def unlink_repeat(repeat: DocumentObject) -> None:
+    """Dissocie toutes les copies de ``repeat`` (« Dissocier la répétition », ADR 0067), sans
+    supprimer la répétition. Toutes sont détachées d'abord, puis leurs ensembles reliés : relier
+    au fil de l'eau citerait une copie libre depuis une copie encore liée (faux cycle). Une copie
+    d'ensemble emporte les copies de ses membres. ``ValueError`` traduite si les liaisons forment
+    un cycle avec une formule de l'utilisateur."""
+    freed = [copy for copy in copies_of(repeat) if not is_inner_copy(copy)]
+    parents = {copy.Name: furniture_of(copy) for copy in freed}  # lus tant qu'elles sont liées
+    for copy in freed:
+        unlink_copy(copy, relink=False)
+    for copy in freed:
+        relink_free(copy, parents[copy.Name])
+
+
 def relink_free(copy: DocumentObject, parent: DocumentObject | None) -> None:
     """Relie ``parent`` (ensemble de la copie dissociée) et, si ``copy`` est un ensemble, ses
     membres à tous les niveaux : la copie retrouve des liaisons normales."""
@@ -216,31 +243,52 @@ def repeat_removed(repeat: DocumentObject) -> None:
     """Répétition supprimée (``unsetupObject``) : ses copies sont supprimées avec elle (demande de
     jv, 2026-11-10), avec leurs assemblages et leur Std Part ; une copie d'ensemble emporte les
     copies de ses membres. Une copie dissociée n'en est plus une : elle reste."""
-    from freecad.menuiserie.features.repeat_new import drop_copy  # repeat_new importe ce module
-
     if _during_deletion(repeat):
         return
-    for copy in [c for c in copies_of(repeat) if not is_inner_copy(c)]:
+    for copy in [c for c in copies_of(repeat) if not is_inner_copy(c) and not is_dying(c)]:
         drop_copy(copy)  # une copie d'ensemble emporte les copies de ses membres
 
 
 def detach_copies(source: DocumentObject) -> None:
     """Dissocie les copies de ``source`` (aucune expression ne doit citer un objet qui disparaît :
-    la source, ou le Std Part d'un ensemble source supprimé à la main). Rien pendant une
-    annulation, un rétablissement ou une restauration."""
+    la source, ou le Std Part d'un ensemble source supprimé à la main) ; une répétition qui n'a
+    plus de copie est supprimée. Rien pendant une annulation, un rétablissement ou une
+    restauration."""
     if _during_deletion(source):
         return
+    emptied: dict[str, DocumentObject] = {}
     for parent in list(source.InList):
         if is_copy(parent) and parent.RepeatSource == source:
+            emptied[parent.Repeat.Name] = parent.Repeat
             _unlink_quietly(parent)
+    for repeat in emptied.values():
+        drop_if_empty(repeat)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)
+
+
+def release_copies(furniture: DocumentObject) -> None:
+    """Copies de répétition de ``furniture`` dissociées, et ses membres copiés libérés si c'est
+    une copie supprimée à la main ; rien n'est supprimé (crochet ``FURNITURE.released``)."""
+    detach_copies(furniture)
+    if is_copy(furniture):  # copie supprimée à la main : ses membres copiés deviennent libres
+        unlink_inner_copies(furniture)
+
+
+def part_removed(obj: DocumentObject) -> None:
+    """Pièce, pièce en bois ou ensemble supprimé (``unsetupObject``) : si c'était la dernière
+    copie d'une répétition, la répétition part aussi (ADR 0078) ; ses propres copies sont
+    dissociées (:func:`source_removed`)."""
+    copy_removed(obj)
+    source_removed(obj)
 
 
 def source_removed(source: DocumentObject) -> None:
     """Pièce ou ensemble source supprimé (``unsetupObject``) : ses copies restantes sont
-    dissociées, puis il sort de ``Source`` de ses répétitions."""
+    dissociées, puis il sort de ``Source`` de ses répétitions ; une répétition sans plus aucune
+    copie est supprimée."""
     if _during_deletion(source):
         return
     detach_copies(source)
     for parent in list(source.InList):
         if is_repeat(parent) and source in sources_of(parent):
             parent.Source = [obj for obj in sources_of(parent) if obj != source]
+            drop_if_empty(parent)  # plus aucune copie : la répétition disparaît (jv, 2026-12-04)

@@ -5,6 +5,7 @@ d'aronde et l'onglet)."""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
 # Modification annulable de chaque type qui a des propriétés propres (pas l'onglet) : propriété,
@@ -36,8 +37,8 @@ Reopen = Callable[[Any], Any]
 CHANGES = {
     "make_tongue_groove": ("TongueThickness", 8),
     "make_rabbet": ("Through", False),
-    "make_dowels": ("Count", 3),
-    "make_loose_tenons": ("Count", 1),
+    "make_dowels": ("MaxSpacing", 90.0),
+    "make_loose_tenons": ("MaxSpacing", 90.0),
     "make_biscuits": ("ThicknessOffset", 1.0),
     "make_half_lap": ("Depth", 8),
     "make_dovetail": ("TailCount", 2),

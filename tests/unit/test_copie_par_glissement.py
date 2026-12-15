@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Copie par glissement, partie pure (lot R-d, ``gui/drag/copy_rules.py`` et fantôme de
-``gui/drag/geometry.py``) : axe global de la flèche, paramètres de la répétition d'une copie,
+``gui/drag/drawing.py``) : axe global de la flèche, paramètres de la répétition d'une copie,
 dessin du fantôme, garde-fous de structure."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from freecad.menuiserie.core.i18n import TemplatedError
 from freecad.menuiserie.core.repeat import RepeatAxis, SpacingMode
 from freecad.menuiserie.core.snap import Frame
 from freecad.menuiserie.gui.drag.copy_rules import MIN_MOVE, copy_params, global_axis
-from freecad.menuiserie.gui.drag.geometry import GHOST_COLOR, Cues, build_drawing, build_layout
+from freecad.menuiserie.gui.drag.drawing import GHOST_COLOR, Cues, build_drawing, build_layout
 from tests.unit.aides import ROOT, imported_modules
 
 PACKAGE = ROOT / "freecad" / "menuiserie"
@@ -134,3 +134,21 @@ def test_sans_copie_aucun_fantome() -> None:
 def test_regles_de_la_copie_sans_freecad_ni_qt() -> None:
     modules = imported_modules(PACKAGE / "gui" / "drag" / "copy_rules.py")
     assert {"FreeCAD", "FreeCADGui", "PySide", "pivy", "Part"}.isdisjoint(modules)
+
+
+# --- Bornes du pas (audit de la PR #303, reviewer R1, testeur M3) -----------------------
+
+
+def test_seuil_du_simple_clic_en_valeurs_litterales() -> None:
+    assert copy_params(RepeatAxis.X, 1.0, 0.0999) is None
+    accepted = copy_params(RepeatAxis.X, 1.0, 0.1)
+    assert accepted is not None and accepted.step == 0.1
+
+
+def test_glissement_de_plus_de_20_m_leve_une_erreur_expliquee() -> None:
+    from freecad.menuiserie.core.repeat import RepeatError
+
+    assert copy_params(RepeatAxis.X, 1.0, 20_000.0) is not None
+    for delta in (20_000.001, 1e9, -1e9):
+        with pytest.raises(RepeatError, match="0,1 à 20000 mm"):
+            copy_params(RepeatAxis.X, 1.0, delta)

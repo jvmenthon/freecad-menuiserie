@@ -4,6 +4,7 @@ bord saisie (``set_edge_distance``) et membres vus par le panneau (``member_view
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -14,9 +15,9 @@ from tests.integration.cadre import stale_or_invalid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-furniture_view = pytest.importorskip("freecad.menuiserie.features.furniture_view")
-core = pytest.importorskip("freecad.menuiserie.core.furniture")
+api = importlib.import_module("freecad.menuiserie.api")
+furniture_view = importlib.import_module("freecad.menuiserie.features.furniture_view")
+core = importlib.import_module("freecad.menuiserie.core.furniture")
 
 
 def loose_desk(doc: Any) -> Bureau:

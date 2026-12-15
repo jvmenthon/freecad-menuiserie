@@ -8,6 +8,7 @@ rejouent la suite d'appels du panneau : ``read_targets``, ``new_session``, ``sna
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -20,11 +21,12 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
-picked = pytest.importorskip("freecad.menuiserie.features.picked")
-placement_module = pytest.importorskip("freecad.menuiserie.features.placement")
-geometry = pytest.importorskip("freecad.menuiserie.features.snap_geometry")
-targets = pytest.importorskip("freecad.menuiserie.features.snap_targets")
+api = importlib.import_module("freecad.menuiserie.api")
+picked = importlib.import_module("freecad.menuiserie.features.picked")
+picked_furniture = importlib.import_module("freecad.menuiserie.features.picked_furniture")
+placement_module = importlib.import_module("freecad.menuiserie.features.placement")
+geometry = importlib.import_module("freecad.menuiserie.features.snap_geometry")
+targets = importlib.import_module("freecad.menuiserie.features.snap_targets")
 
 PickedElement = picked.PickedElement
 ABOVE = Vec3(0, 0, 1)
@@ -80,7 +82,7 @@ def snapped(doc: Any, *elements: Any, view: Vec3 = ABOVE) -> tuple[Any, Any, Any
 
 
 def geometry_dimensions(doc: Any) -> Any:
-    wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+    wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
     return wood_part.DEFAULT_DIMENSIONS
 
 
@@ -218,6 +220,33 @@ def test_objet_entier_et_objet_sans_forme_sont_ignores(document: Any, block: Any
     assert obj.Placement.Base.isEqual(App.Vector(0, 0, 0), 1e-9)
 
 
+def test_objet_entier_clique_donne_la_face_sous_le_clic(document: Any, block: Any) -> None:
+    """Objet entier avec point cliqué (vue 3D) : la face la plus proche du point est retenue."""
+    top = picked.PickedElement(block, "", Vec3(300, 200, 52))
+    reading = targets.read_targets([top], ABOVE)
+    assert reading.ignored == ()
+    assert reading.elements[0].is_subelement()
+    assert abs(reading.targets[0].frame.z.z - 1.0) < 1e-9  # face de dessus
+    far = picked.PickedElement(block, "", Vec3(300, 200, 500))  # loin de toute face
+    assert targets.read_targets([far], ABOVE).targets == ()
+
+
+def test_piece_choisie_en_entier_pose_la_nouvelle_a_cote(document: Any, block: Any) -> None:
+    """Objet entier sans point cliqué (arbre) : la pièce se pose contre le côté +X de la pièce."""
+    beside = importlib.import_module("freecad.menuiserie.features.beside")
+    reading = beside.beside_reading([pick(block, "")])
+    assert reading is not None
+    session = targets.new_session(reading, geometry_dimensions(document))
+    obj = new_part(document, session)
+    box = obj.Shape.copy()
+    box.Placement = obj.getGlobalPlacement()
+    edge = block.Shape.copy()
+    edge.Placement = block.getGlobalPlacement()
+    assert abs(box.BoundBox.XMin - edge.BoundBox.XMax) < 1e-6
+    assert abs(box.BoundBox.YMin - edge.BoundBox.YMin) < 1e-6
+    assert beside.beside_reading([pick(block, "", Vec3(1, 2, 3))]) is None
+
+
 # --- T2 : côté extérieur ------------------------------------------------------------------------
 
 
@@ -343,7 +372,7 @@ def test_face_inclinee_les_boutons_restent_coherents(document: Any) -> None:
 
 def test_ensemble_candidat_et_tablette_qui_suit(bureau: Bureau) -> None:
     left, right = inner_faces(bureau)
-    assert picked.furniture_candidate(left) == bureau.furniture
+    assert picked_furniture.furniture_candidate(left) == bureau.furniture
     obj, session, _reading = snapped(bureau.doc, left, right)
     assert session.furniture == bureau.furniture
     api.add_to_furniture(session.furniture, [obj])
@@ -354,7 +383,7 @@ def test_ensemble_candidat_et_tablette_qui_suit(bureau: Bureau) -> None:
 
 def test_pas_d_ensemble_pour_une_piece_libre(document: Any, block: Any) -> None:
     element = pick(block, find_face(block, (0, 0, 1), 52))
-    assert picked.furniture_candidate(element) is None
+    assert picked_furniture.furniture_candidate(element) is None
 
 
 def test_vecteur_de_norme_nulle_leve_value_error() -> None:

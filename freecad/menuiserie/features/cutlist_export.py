@@ -34,14 +34,18 @@ from freecad.menuiserie.features.i18n import translate_text, translated
 
 __all__ = [
     "CSV_SUFFIX",
+    "NUMBERED",
+    "OVERWRITE",
     "PDF_SUFFIX",
+    "completed_target",
     "export_csv",
+    "free_target",
+    "numbered_path",
     "pdf_html",
     "proposed_file_name",
     "proposed_path",
     "replace_atomically",
     "validated_path",
-    "with_csv_suffix",
     "with_suffix",
 ]
 
@@ -52,6 +56,13 @@ _UMASK_LINE: Final = re.compile(r"^Umask:\s*([0-7]+)\s*$", re.MULTILINE)
 
 _FILE_NAME: Final = QT_TRANSLATE_NOOP("Menuiserie", "{document} - liste de débit")
 _FORBIDDEN_IN_NAME: Final = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+OVERWRITE: Final = "overwrite"  # choix devant un fichier déjà là : l'écraser
+NUMBERED: Final = "numbered"  # … ou écrire « <nom> N » à côté
+_NUMBERED: Final = re.compile(r"^(?P<base>.*\S) (?P<number>\d{1,3})$")
+_MAX_NUMBER: Final = 999
+_NO_FREE_NAME: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Export refusé : aucun nom libre à côté de « {path} »."
+)
 _NOT_CSV: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Export refusé : « {path} » n'a pas l'extension .csv."
 )
@@ -168,12 +179,17 @@ def proposed_file_name(label: str, suffix: str = CSV_SUFFIX) -> str:
 
 
 def proposed_path(
-    label: str, file_name: str, home: Path | None = None, suffix: str = CSV_SUFFIX
+    label: str,
+    file_name: str,
+    home: Path | None = None,
+    suffix: str = CSV_SUFFIX,
+    folder: Path | None = None,
 ) -> Path:
-    """Chemin proposé pour l'export : à côté du fichier du document (``file_name``, vide s'il
-    n'est pas enregistré), sinon dans le dossier personnel (``home``, par défaut celui de
-    l'utilisateur)."""
-    folder = Path(file_name).parent if file_name else (home or Path.home())
+    """Chemin proposé pour l'export : dans ``folder`` (dossier d'export réglé dans l'atelier) s'il
+    est donné, sinon à côté du fichier du document (``file_name``, vide s'il n'est pas enregistré),
+    sinon dans le dossier personnel (``home``, par défaut celui de l'utilisateur)."""
+    if folder is None:
+        folder = Path(file_name).parent if file_name else (home or Path.home())
     return folder / proposed_file_name(label, suffix)
 
 
@@ -183,9 +199,44 @@ def with_suffix(path: str, suffix: str) -> str:
     return path if Path(path).suffix else path + suffix
 
 
-def with_csv_suffix(path: str) -> str:
-    """``path`` complété de « .csv » s'il n'a aucune extension (voir :func:`with_suffix`)."""
-    return with_suffix(path, CSV_SUFFIX)
+def numbered_path(path: Path) -> Path:
+    """Premier chemin libre « <nom> 2<ext> », « <nom> 3<ext> »… à côté de ``path``. « plans 2 »
+    donne « plans 3 » si « plans » existe aussi (numéro déjà posé ici) ; « Plan 2026 » donne
+    « Plan 2026 2 ». ``ValueError`` traduite sans nom libre jusqu'à 999."""
+    base, start = path.stem, 2
+    match = _NUMBERED.match(path.stem)
+    if match and path.with_name(match["base"] + path.suffix).exists():
+        base, start = match["base"], int(match["number"]) + 1
+    for number in range(start, _MAX_NUMBER + 1):
+        candidate = path.with_name(f"{base} {number}{path.suffix}")
+        if not candidate.exists():
+            return candidate
+    raise _refusal(_NO_FREE_NAME, path)
+
+
+def free_target(path: Path, choose: Callable[[Path, Path], str | None]) -> Path | None:
+    """``path`` s'il est libre ; sinon selon ``choose(path, autre)`` : ``OVERWRITE`` garde
+    ``path``, ``NUMBERED`` donne le premier « <nom> N » libre, autre chose (annuler) ``None``."""
+    if not path.exists():
+        return path
+    other = numbered_path(path)
+    choice = choose(path, other)
+    if choice == OVERWRITE:
+        return path
+    return other if choice == NUMBERED else None
+
+
+def completed_target(
+    chosen: str, suffix: str, choose: Callable[[Path, Path], str | None]
+) -> Path | None:
+    """Chemin saisi dans une boîte d'enregistrement, complété de ``suffix`` s'il n'avait aucune
+    extension. La boîte de Qt ne confirme l'écrasement que du nom saisi tel quel : si l'extension
+    a été ajoutée ici et que le fichier existe, la décision passe par :func:`free_target`
+    (``choose`` : écraser, « <nom> 2 », annuler). ``None`` si l'utilisateur annule."""
+    path = Path(with_suffix(chosen, suffix))
+    if path == Path(chosen):
+        return path  # nom saisi tel quel : Qt a déjà demandé confirmation
+    return free_target(path, choose)
 
 
 def pdf_html(

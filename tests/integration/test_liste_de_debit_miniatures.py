@@ -7,6 +7,7 @@ Sans interface : tout est calculé par ``features/`` et ``core/`` (Qt n'intervie
 
 from __future__ import annotations
 
+import importlib
 import re
 import time
 from typing import Any
@@ -20,9 +21,9 @@ from tests.integration.types_assemblages import DOVETAIL, build
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-core = pytest.importorskip("freecad.menuiserie.core.cutlist")
-thumbnail = pytest.importorskip("freecad.menuiserie.features.cutlist_thumbnail")
+api = importlib.import_module("freecad.menuiserie.api")
+core = importlib.import_module("freecad.menuiserie.core.cutlist")
+thumbnail = importlib.import_module("freecad.menuiserie.features.cutlist_thumbnail")
 
 OAK = (184, 135, 90)  # couleur du chêne dans la bibliothèque intégrée
 BUDGET_S = 2.0

@@ -11,12 +11,14 @@ import FreeCADGui as Gui
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.api import make_wood_part
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.features.beside import beside_reading
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.perpendicular import perpendicular_start
 from freecad.menuiserie.features.placement import add_to_container
 from freecad.menuiserie.features.snap_targets import new_session, read_targets
 from freecad.menuiserie.features.wood_part import dimensions_of
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import frame_view
 from freecad.menuiserie.gui.selection import picked_elements, view_direction
 from freecad.menuiserie.gui.task_panels.base import aborted_on_error
@@ -36,7 +38,8 @@ class CreateWoodPartCommand:
     """Crée une pièce de bois aux valeurs par défaut, puis ouvre le panneau pour la régler. Les
     faces, arêtes et sommets sélectionnés avant le lancement sont lus d'abord : la pièce est
     posée contre eux, dans le Std Part du premier (J6d). Contre une seule face de pièce de bois, la
-    pièce est perpendiculaire à la face, de mêmes largeur et épaisseur (#136)."""
+    pièce est perpendiculaire à la face, de mêmes largeur et épaisseur (#136) ; contre une pièce
+    choisie en entier, elle est posée à côté d'elle."""
 
     def GetResources(self) -> dict[str, str]:
         """Icône, libellé et infobulle (traduits par FreeCAD, contexte = nom de la commande)."""
@@ -54,7 +57,7 @@ class CreateWoodPartCommand:
         """Active s'il y a un document, au moins un matériau et aucun panneau de tâche."""
         return (
             App.ActiveDocument is not None
-            and not Gui.Control.activeDialog()
+            and not task_control.dialog_open()
             and bool(len(get_library()))
         )
 
@@ -66,15 +69,19 @@ class CreateWoodPartCommand:
             report_warning(translated(EMPTY_LIBRARY))
             return
         doc = App.ActiveDocument
-        reading = read_targets(picked_elements(), view_direction())
+        elements = picked_elements()
+        reading = read_targets(elements, view_direction())
+        if not reading.targets:  # pièce choisie en entier (arbre) : à côté d'elle, pas à l'origine
+            reading = beside_reading(elements) or reading
         with frame_view():
             doc.openTransaction(translated(CREATE_TRANSACTION))
-            with aborted_on_error(App.getActiveTransaction()):
+            with aborted_on_error(task_control.booked_transaction(doc), doc):
                 start = perpendicular_start(reading)  # #136 : contre une face de pièce de bois
                 if start is None:
                     obj = make_wood_part(doc=doc)
                 else:
                     obj = make_wood_part(width=start.width, thickness=start.thickness, doc=doc)
+                    reading = start.reading  # face limitée à la tranche cliquée
                 orientation = start.orientation if start else None
                 session = new_session(reading, dimensions_of(obj), orientation)
                 add_to_container(obj, session.container)

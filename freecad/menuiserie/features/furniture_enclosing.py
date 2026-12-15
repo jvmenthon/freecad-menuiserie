@@ -29,21 +29,12 @@ def corners_of(obj: DocumentObject) -> list[Vec3]:
         high = low + Vec3(obj.Width.Value, obj.Depth.Value, obj.Height.Value)
         part = std_part_of(obj)
         transform = RigidTransform.identity() if part is None else rigid_transform(part.Placement)
-        return [
-            transform.apply(Vec3(x, y, z))
-            for x in (low.x, high.x)
-            for y in (low.y, high.y)
-            for z in (low.z, high.z)
-        ]
+        return [transform.apply(corner) for corner in Box(low, high).corners()]
     with translated_errors():
         size = dimensions_of(obj)
     transform = rigid_transform(obj.Placement)
-    return [
-        transform.apply(Vec3(x, y, z))
-        for x in (0.0, size.length)
-        for y in (0.0, size.width)
-        for z in (0.0, size.thickness)
-    ]
+    box = Box.from_ranges([(0.0, size.length), (0.0, size.width), (0.0, size.thickness)])
+    return [transform.apply(corner) for corner in box.corners()]
 
 
 def corner_box(points: Sequence[Vec3]) -> Box | None:

@@ -93,6 +93,10 @@ def _no_trouble() -> tuple[bool, bool]:
     return False, False
 
 
+def _never(_stop: Stop) -> bool:
+    return False
+
+
 class StopControls:
     """Butées du panneau « Répéter » : une par axe (``stops``), les boutons des lignes
     (``rows``), le choix dans la vue 3D. ``changed`` est appelé quand une butée change."""
@@ -114,6 +118,12 @@ class StopControls:
         self._closed = False
         self._deduct: Widget = None
         self._trouble: Callable[[], tuple[bool, bool]] = _no_trouble
+        self._ignored: Callable[[Stop], bool] = _never
+
+    def ignore_with(self, ignored: Callable[[Stop], bool]) -> None:
+        """Clics sans effet pendant un choix (``ignored(stop)`` vrai : une copie de l'aperçu,
+        qui ne peut pas être une butée) : le choix reste en cours."""
+        self._ignored = ignored
 
     def settle_with(self, deduct: Widget, trouble: Callable[[], tuple[bool, bool]]) -> None:
         """Case « Déduire l'épaisseur » essayée dans l'autre état après un choix de butée
@@ -135,10 +145,11 @@ class StopControls:
             self._rows[axis].show_stop(None, picking=True)
             self._picker.start()
 
-    def pick_auto(self) -> None:
-        """Choix à l'ouverture du panneau de création, sans axe ni butée : le premier clic dans
-        la vue 3D donne la butée et l'axe (celui où elle est le plus loin des pièces)."""
-        self.pick(RepeatAxis.X)
+    def pick_auto(self, axis: RepeatAxis = RepeatAxis.X) -> None:
+        """Choix à l'ouverture du panneau de création, sans butée (``axis`` : celui de la copie
+        proposée) : le premier clic dans la vue 3D donne la butée et l'axe (celui où elle est le
+        plus loin des pièces)."""
+        self.pick(axis)
         self._auto = True
 
     def cancel(self) -> None:
@@ -158,6 +169,10 @@ class StopControls:
         axis, self._picking = self._picking, None
         auto, self._auto = self._auto, False
         if axis is None or self._closed:
+            return
+        if self._ignored(stop):  # copie de l'aperçu cliquée : le choix reste en cours
+            self._picking, self._auto = axis, auto
+            self._picker.start()
             return
         start = self._start_of(stop)
         if start is not None:  # face de la pièce répétée : départ, la butée reste à choisir

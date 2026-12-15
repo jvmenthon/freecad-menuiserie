@@ -19,9 +19,11 @@ bandit -c pyproject.toml -r freecad
 ```
 
 Les tests d'intégration (`tests/integration`) nécessitent FreeCAD ; ils sont ignorés
-automatiquement s'il n'est pas importable et tournent dans la CI sur FreeCAD 1.1.
+automatiquement s'il n'est pas importable et tournent dans la CI sur FreeCAD 26.3.
 La CI vérifie aussi que l'atelier se charge et s'active dans l'interface de FreeCAD
-(`tests/gui/verifier_atelier.py`, mode d'affichage `offscreen`).
+(`tests/gui/verifier_atelier.py`, mode d'affichage `offscreen`) et joue des scénarios
+d'utilisateur au clavier et à la souris avec QTest (`tests/qtest`, voir
+[docs/tests-gui-qtest.md](docs/tests-gui-qtest.md)).
 
 ## Organisation du code
 
@@ -61,9 +63,12 @@ Vérifié par l'architecte (dans la spécification) et par le reviewer (dans la 
 | Familles interchangeables (assemblages, profils de chant, finitions) | **Strategy** + registre : une classe par variante derrière une interface commune, pas de chaînes de `if type == …` | `core/` |
 | Squelette commun de plusieurs objets | **Template Method** (classe de base qui fixe l'ordre, sous-classes qui fournissent les étapes) — seulement si au moins deux variantes existent | `features/` |
 | Réaction aux événements du document | **Observer** (`DocumentObserver`, `onChanged`) plutôt que des appels croisés | `gui/` |
+| Découpler un proxy de base des règles de haut niveau (ensemble, répétition) | **Observer** : registre de crochets `features/hooks.py` (`PARTS`, `FURNITURE`…) ; les modules `*_hooks` s'y inscrivent, racine de composition `features/__init__.py` (ADR 0081) | `features/` |
 | Données métier | objets **valeur** immuables (`dataclass(frozen=True)`), validés à la construction | `core/` |
 
-Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables ;
+Règles générales : pas de singleton ni d'état global hors caches explicites et réinitialisables
+(exception documentée : les registres de crochets de `features/hooks.py`, écrits une fois à l'import
+et réinitialisables par `reset_registries` / `isolated_registries`, ADR 0081) ;
 composition plutôt qu'héritage ; dépendances dirigées `gui → features → core`, jamais l'inverse ;
 pas de pattern « pour le principe » : un pattern se justifie par au moins deux usages ou un
 point d'extension prévu par la feuille de route.
@@ -83,7 +88,11 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    refusé (`JointPlan`), avant toute opération booléenne d'OCC.
 3. **Saisie appliquée en fin de frappe** : un champ dont la modification recalcule le document
    est en `setKeyboardTracking(False)` (Entrée, changement de champ ou flèches) ; le direct
-   à chaque touche est réservé aux aperçus bon marché.
+   à chaque touche est réservé aux aperçus bon marché. **Exception documentée** : les cotes
+   (longueur, largeur, épaisseur) et les surcotes du panneau de la pièce en bois
+   (`task_panels/wood_part.py`, `timber_rows.py`) recalculent l'aperçu à chaque frappe, y
+   compris les plans d'usinage des assemblages (règle de jv du 2026-10-22, spécification
+   `piece-en-bois.md` D2, ADR 0060) ; toute autre exception passe par un ADR.
 4. **Erreur expliquée, pas d'exception qui remonte** : un refus devient un message traduit
    (état de l'objet, panneau, rapport), jamais une trace dans une boucle d'événements Qt.
 5. **Test** : chaque garde-fou a son test unitaire (valeur 0, valeur juste sous le minimum,
@@ -95,15 +104,22 @@ ou transitoire (« 3 » en tapant « 32 »). Elle ne doit jamais figer ni faire 
    Un test vérifie automatiquement les imports de `core/` et `features/`.
 2. **FeaturePython** : propriétés groupées avec infobulles, `execute()` déterministe qui ne
    fait que reconstruire `obj.Shape`, sérialisation du proxy par `dumps`/`loads`, propriété
-   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020) : `execute()` peut
-   écrire les cotes de sortie de son propre objet (`Length`, `Width`, `Thickness` de la pièce
-   en bois à forme libre), déclarées `Output` et en lecture seule, seulement si leur valeur a
-   changé et jamais dans un autre objet.
+   `Version` et migration dans `onDocumentRestored`. Exception (ADR 0020, étendue par les ADR 0074
+   et 0077) : `execute()` peut écrire les valeurs de sortie de son propre objet (`Length`, `Width`,
+   `Thickness` et `DrawnBounds`, l'encombrement du dessin, de la pièce en bois à forme libre ;
+   `Undone`, la raison d'un assemblage défait),
+   déclarées `Output` et en lecture seule, seulement si leur valeur a changé et jamais dans un
+   autre objet. Les références `SourceBounds` et `SourceBoundsAxes` ne sont jamais écrites
+   pendant un recalcul.
 3. **Annuler / rétablir** : chaque commande encadrée par `openTransaction` / `commitTransaction`.
 4. **Chargement léger** : imports différés dans `Initialize()`.
 5. **Qt** : toujours `from PySide import QtCore, QtGui` (couche de compatibilité FreeCAD),
-   jamais `PySide2` ni `PySide6`.
-6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP`.
+   jamais `PySide2` ni `PySide6`. Seule exception (ADR 0059) : `tests/qtest/qttest.py`, unique
+   point d'entrée de `QtTest`, que la couche `PySide` n'expose pas ; jamais dans `freecad/`.
+6. **Traductions** : toute chaîne visible passe par `translate()` ou `QT_TRANSLATE_NOOP` ; le
+   vocabulaire est fixé dans [docs/glossaire.md](docs/glossaire.md). Une boîte de message se
+   construit par `kit.config.message_box.plain_box` (texte brut), jamais par `QMessageBox(` ni par
+   une fonction statique de `QMessageBox` : un test l'impose (ADR 0080).
 7. **Unités** : mm en interne, propriétés `App::PropertyLength` pour les cotes.
 
 ## Compatibilité avec les autres ateliers
@@ -152,5 +168,13 @@ Le développement est organisé en cinq rôles (architecte, dev, testeur, sécur
 définis dans [.claude/agents](.claude/agents). Enchaînement d'un lot :
 
 ```
-Architecte (issue + spec, ADR)  →  Dev (branche + PR)  →  Testeur ∥ Sécurité  →  Reviewer  →  merge humain
+Architecte (issue + spec, ADR)  →  Dev (branche + PR)  →  Testeur ∥ Sécurité  →  Reviewer  →  corrections + CI verte  →  merge humain
 ```
+
+La revue des PR est faite par les agents Claude : testeur et sécurité en parallèle, puis
+reviewer (la revue GitHub Copilot, utilisée du 2026-11-23 au 2026-12-03, est retirée). Les
+critères communs sont dans [docs/revue/criteres-de-revue.md](docs/revue/criteres-de-revue.md)
+et [docs/revue/revue-python-freecad.md](docs/revue/revue-python-freecad.md). Chaque point est
+classé bloquant, majeur ou mineur et corrigé ; quand il ne reste que des mineurs, ils peuvent
+être reportés dans [docs/corrections-mineures.md](docs/corrections-mineures.md). Une PR n'est prête qu'une fois
+la revue corrigée et la CI verte.

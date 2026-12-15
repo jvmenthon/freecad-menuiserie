@@ -31,6 +31,7 @@ from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.hardware import get_catalog
 from freecad.menuiserie.features.i18n import templated_message
 from freecad.menuiserie.features.joints.base import is_joint, plan_for, resolved_for
+from freecad.menuiserie.features.joints.feasible import joint_problem
 from freecad.menuiserie.features.joints.hardware_reference import HARDWARE_REFERENCE_PROPERTY
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.machined_part import machined_part_of
@@ -185,9 +186,12 @@ def entry_of(blank: DocumentObject, quantity: int, notices: list[Notice]) -> Cut
 
 def local_shape(machined: DocumentObject) -> Any | None:
     """Forme de la pièce usinée dans le repère de sa brute, ``None`` si elle est absente,
-    invalide ou à recalculer (un assemblage en échec laisse la pièce « Touched » avec la forme de
-    la brute). La forme porte son ``Placement`` (celui de la brute) : on le défait."""
+    invalide, à recalculer ou si un de ses assemblages est défait (ADR 0077 : la pièce garde
+    alors sa forme d'avant). La forme porte son ``Placement`` (celui de la brute) : on le
+    défait."""
     if "Invalid" in machined.State or "Touched" in machined.State:
+        return None
+    if any(joint_problem(joint) for joint in getattr(machined, "Joints", ()) or ()):
         return None
     shape = machined.Shape
     if shape.isNull() or not shape.Solids or not shape.isValid():

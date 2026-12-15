@@ -2,7 +2,7 @@
 """Ensemble comme cible d'un glissement (EN-c, ADR 0038, critères C1 à C3).
 
 :class:`FurnitureTarget` habille l'ensemble sélectionné seul (ou dont le panneau est ouvert) de sa
-boîte en transparence, de six doubles flèches de face (taille), de trois flèches de déplacement
+boîte en transparence, de six étiquettes de face (taille, ADR 0068), de trois flèches de déplacement
 et de trois anneaux de rotation. Les écritures viennent de ``features/furniture_drag`` : la
 taille par ``resize_furniture_to`` (brutes seules, cote refusée = arrêt à la dernière valeur
 permise), le déplacement et la rotation par le ``Placement`` du Std Part propre à l'ensemble.
@@ -15,12 +15,12 @@ flèches et anneaux : le geste met ses liaisons de côté et le parent les repos
 from __future__ import annotations
 
 from itertools import product
-from typing import Final
+from typing import Any, Final
 
 import FreeCAD as App
 
 from freecad.menuiserie.core.furniture import MIN_FURNITURE_MM, furniture_layout, resized_by
-from freecad.menuiserie.core.geometry import Box, Vec3
+from freecad.menuiserie.core.geometry import Box, Matrix3, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import Guide, Handle, ResizeResult
 from freecad.menuiserie.core.rotation import Ring
@@ -41,11 +41,11 @@ from freecad.menuiserie.features.furniture_drag import (
     restore,
     rotate_furniture_by,
 )
-from freecad.menuiserie.features.magnet_guides import collect_guides
+from freecad.menuiserie.features.magnet_guides import collect_guides, neighbor_rotations
 from freecad.menuiserie.features.solids import rigid_transform
-from freecad.menuiserie.gui.drag.geometry import HANDLE_RATIO, Layout
+from freecad.menuiserie.gui.drag.drawing import HANDLE_RATIO, Layout
 from freecad.menuiserie.gui.drag.rings import build_rings
-from freecad.menuiserie.gui.drag.target import Memento, Step, Target
+from freecad.menuiserie.gui.drag.target import Memento, Step, Target, axis_names
 
 __all__ = [
     "MOVE_TRANSACTION",
@@ -62,6 +62,11 @@ _NAMES: Final = {
     "resize": RESIZE_TRANSACTION,
     "rotate": ROTATE_TRANSACTION,
 }
+FURNITURE_AXIS_NAMES: Final = (  # étiquettes de cote d'un ensemble (ADR 0068) : X, Y, Z
+    QT_TRANSLATE_NOOP("Menuiserie", "Larg."),
+    QT_TRANSLATE_NOOP("Menuiserie", "Prof."),
+    QT_TRANSLATE_NOOP("Menuiserie", "Haut."),
+)
 _NO_VOLUME: Final = "FurnitureTarget : ensemble sans volume, rien à dessiner"
 
 
@@ -124,8 +129,8 @@ class FurnitureTarget(Target):
             tuple((handle.handle, handle.point) for handle in found.handles),
             HANDLE_RATIO * size_mm,
             self._rings(box) if free else (),
-            double_handles=True,
             shows_box=True,
+            axis_names=axis_names(FURNITURE_AXIS_NAMES),
         )
 
     def begin(self) -> Memento:
@@ -134,27 +139,47 @@ class FurnitureTarget(Target):
     def guides(self) -> tuple[Guide, ...]:
         """Objets voisins : tout ce qui n'est pas dans le Std Part de l'ensemble (ses pièces ne le
         guident pas)."""
+        return collect_guides(
+            self.obj,
+            guide_container(self.obj),
+            origin=furniture_placement(self.obj),
+            skip=self._neighbor_skip(),
+            reference=self._reference(),
+        )
+
+    def neighbor_rotations(self) -> tuple[Matrix3, ...]:
+        """Mêmes voisins que :meth:`guides`."""
+        return neighbor_rotations(
+            self.obj,
+            guide_container(self.obj),
+            skip=self._neighbor_skip(),
+            reference=self._reference(),
+        )
+
+    def _neighbor_skip(self) -> set[str]:
+        """L'ensemble et son Std Part : ses propres pièces ne le guident pas."""
+        skip = {self.obj.Name}
+        part = self.obj.getParentGeoFeatureGroup()
+        if part is not None:
+            skip.add(part.Name)
+        return skip
+
+    def _reference(self) -> Any:
+        """Boîte globale (``App.BoundBox``) de l'ensemble : les voisins les plus proches d'abord."""
         box, to_global = self.box(), self.frame().to_transform()
         reference = App.BoundBox()
         for bits in product((0, 1), repeat=3):
             point = to_global.apply(Vec3.of([(box.lo(i), box.hi(i))[bits[i]] for i in range(3)]))
             reference.add(App.Vector(point.x, point.y, point.z))
-        skip = {self.obj.Name}
-        part = self.obj.getParentGeoFeatureGroup()
-        if part is not None:
-            skip.add(part.Name)
-        return collect_guides(
-            self.obj,
-            guide_container(self.obj),
-            origin=furniture_placement(self.obj),
-            skip=skip,
-            reference=reference,
-        )
+        return reference
 
     def move(self, memento: Memento, delta: Vec3) -> None:
         move_furniture_by(_furniture(memento), delta)
 
-    def resize(self, memento: Memento, handle: Handle, result: ResizeResult) -> Step:
+    def resize(
+        self, memento: Memento, handle: Handle, result: ResizeResult, *, free: bool = False
+    ) -> Step:
+        del free  # un ensemble n'a pas d'épaisseurs listées
         found = _furniture(memento)
         step = resize_furniture_to(found, resized_by(found.box, handle, result))
         return Step(step.box.size(handle.axis), step.message)

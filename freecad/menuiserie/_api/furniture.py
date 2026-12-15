@@ -7,29 +7,37 @@ Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 import FreeCAD as App
 
+from freecad.menuiserie._api._views import attach
+from freecad.menuiserie.core.align import AlignMode
 from freecad.menuiserie.core.furniture import Notice
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_rename import cleaned_name, decide_rename
+from freecad.menuiserie.core.structure.rename import cleaned_name, decide_rename
 from freecad.menuiserie.core.templates.carcass import CarcassParams
+from freecad.menuiserie.core.templates.closing_params import ClosingParams
+from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import (
+    closing,
     distance_move,
+    furniture_delete,
     furniture_drag,
     furniture_edges,
     furniture_locks,
     furniture_material,
     furniture_members,
     furniture_resize,
+    part_align,
     templates,
 )
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of as _member_furniture
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_bindings import notice_messages, report
+from freecad.menuiserie.features.furniture_reframe import reframe_all
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.picked import PickedElement
 from freecad.menuiserie.features.repeat import is_repeat
@@ -63,10 +71,7 @@ def make_furniture(
     transaction n'est ouverte : c'est à l'appelant de le faire pour pouvoir annuler.
     """
     furniture, notices = furniture_members.build_furniture(objects, label)
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-
-        ViewProviderFurniture(furniture.ViewObject)
+    attach(furniture, "furniture", "ViewProviderFurniture")
     return furniture, _reported(notices, furniture.Document)
 
 
@@ -74,30 +79,78 @@ def add_to_furniture(
     furniture: DocumentObject, objects: Sequence[DocumentObject], *, move: bool = False
 ) -> _Notices:
     """Fait entrer ``objects`` dans ``furniture`` (options par défaut, liaisons d'après la
-    géométrie actuelle) sans toucher aux membres présents, puis recalcule. Mêmes refus et même
-    absence de transaction que :func:`make_furniture`. Avec ``move``, des objets déjà membres
-    d'un autre ensemble en sortent pour entrer ici (leurs propriétés de membre sont gardées, ce
-    qui s'annule d'un Ctrl+Z)."""
+    géométrie actuelle) sans toucher aux membres présents, puis recalcule. Mêmes refus, avant
+    toute modification, et même absence de transaction que :func:`make_furniture`. Avec
+    ``move``, des objets déjà membres d'un autre ensemble en sortent pour entrer ici (leurs
+    propriétés de membre sont gardées, ce qui s'annule d'un Ctrl+Z). Ensuite, les boîtes des
+    ensembles rejoints et quittés sont recalées exactement sur leurs membres, sans marge, puis
+    celles de leurs parents (ADR 0065 point 5, ``furniture_reframe.reframe_all``)."""
+    before = _left(objects) if move else []
     notices = furniture_members.add_members(furniture, objects, move=move)
-    return _reported(notices, furniture.Document)
+    framed, failures = reframe_all([furniture, *before, *_left(objects)])
+    return (*_reported([*notices, *framed], furniture.Document), *_failed(failures))
+
+
+def _left(objects: Sequence[DocumentObject]) -> list[DocumentObject | None]:
+    """Ensembles dont ``objects`` sont membres (``None`` pour un objet qui n'en est pas un ou
+    qui n'est pas accepté : le refus revient à l'appelant, dans son ordre)."""
+    found: list[DocumentObject | None] = []
+    for obj in objects:
+        try:
+            found.append(_member_furniture(furniture_members.member_object(obj)))
+        except (TypeError, ValueError):
+            found.append(None)
+    return found
+
+
+def _failed(failures: Sequence[str]) -> _Notices:
+    """Refus de recalage, écrits dans la vue rapport."""
+    messages = tuple(failures)
+    report(messages)
+    return messages
 
 
 def remove_from_furniture(
     objects: Sequence[DocumentObject], *, keep_properties: bool = False
 ) -> _Notices:
     """Retire ``objects`` de leur ensemble : seules les liaisons de l'atelier et les propriétés
-    de membre sont supprimées, la géométrie ne change pas. ``ValueError`` traduite, avant toute
-    modification, pour un objet qui n'est membre d'aucun ensemble. Renvoie les avertissements
-    traduits, aussi écrits dans la vue rapport (ADR 0017) : une pièce assemblée à une pièce qui
-    reste dans l'ensemble reste dans son Std Part (elle n'est plus membre). Avec
-    ``keep_properties``, les propriétés de membre restent sur la pièce (état d'orphelin) : seuls
-    le lien et les liaisons sont retirés, ce qui s'annule d'un Ctrl+Z (FreeCAD 1.1 ne rétablit pas
-    une propriété dynamique retirée puis recréée dans la même transaction)."""
-    messages = tuple(furniture_members.remove_members(objects, keep_properties=keep_properties))
+    de membre sont supprimées, la géométrie ne change pas ; la boîte de l'ensemble quitté se
+    recale sur les membres qui restent (ADR 0065 point 5, ``furniture_reframe.reframe_all``).
+    ``ValueError`` traduite, avant toute modification, pour un objet qui n'est membre d'aucun
+    ensemble.
+    Renvoie les avertissements traduits, aussi écrits dans la vue rapport (ADR 0017) : une pièce
+    assemblée à une pièce qui reste dans l'ensemble reste dans son Std Part (elle n'est plus
+    membre). Avec ``keep_properties``, les propriétés de membre restent sur la pièce (état
+    d'orphelin) : seuls le lien et les liaisons sont retirés, ce qui s'annule d'un Ctrl+Z
+    (FreeCAD 1.1 ne rétablit pas une propriété dynamique retirée puis recréée dans la même
+    transaction)."""
+    left = _left(objects)
+    messages = list(furniture_members.remove_members(objects, keep_properties=keep_properties))
+    framed, failures = reframe_all(left)
+    messages += [*notice_messages(framed), *failures]
     report(messages)
     if objects:
         objects[0].Document.recompute()
-    return messages
+    return tuple(messages)
+
+
+def delete_furniture(furnitures: Sequence[DocumentObject]) -> _Notices:
+    """Supprime les ensembles ``furnitures`` avec tout leur contenu (ADR 0075, détail et cas
+    limites : :mod:`.furniture_delete`), puis recale l'ensemble parent qui reste (ADR 0065) et
+    recalcule le document. Les objets qui ne sont pas des ensembles sont ignorés. Aucune
+    transaction n'est ouverte : c'est à l'appelant (une seule, un seul Ctrl+Z). Renvoie les
+    avertissements traduits, aussi écrits dans la vue rapport."""
+    chosen = [obj for obj in furnitures if is_furniture(obj)]
+    if not chosen:
+        return ()
+    doc = chosen[0].Document
+    parents = [_member_furniture(obj) for obj in chosen]
+    messages = furniture_delete.delete_with_contents(chosen)
+    framed, failures = reframe_all(parents)  # parent supprimé lui aussi : passé (is_alive)
+    messages += [*notice_messages(framed), *failures]
+    report(messages)
+    doc.recompute()
+    return tuple(messages)
 
 
 def rename(obj: DocumentObject, name: str) -> str:
@@ -174,8 +227,9 @@ def resize_furniture(
     d'avance (``ValueError`` traduite, rien n'est modifié) si une pièce deviendrait trop petite
     ou trop grande ou si un assemblage perdrait sa position. Une rangée bloquée par des pièces
     verrouillées lève :class:`LockedPiecesError` (``members`` : ces pièces ;
-    :func:`unlock_and_resize` les déverrouille). Renvoie les avertissements traduits (aussi
-    dans la vue rapport, ADR 0017)."""
+    :func:`unlock_and_resize` les déverrouille). Des pièces à plat qui remplissent seules une
+    cote changent d'épaisseur au prorata (ADR 0062). Aucune transaction n'est ouverte : à
+    l'appelant. Renvoie les avertissements traduits (aussi dans la vue rapport, ADR 0017)."""
     sizes = {"Width": width, "Depth": depth, "Height": height}
     notices = furniture_resize.resize(furniture, sizes)
     return _reported(notices, furniture.Document)
@@ -249,10 +303,7 @@ def furniture_of(obj: DocumentObject) -> DocumentObject | None:
 
 def _show_distance(distance: DocumentObject) -> None:
     """ViewProvider de la Distance créée, quand l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.distance import ViewProviderDistance
-
-        ViewProviderDistance(distance.ViewObject)
+    attach(distance, "distance", "ViewProviderDistance")
 
 
 def set_distance(
@@ -320,19 +371,92 @@ def make_carcass(
     with translated_errors():
         chosen = params if params is not None else CarcassParams(**values)
     document = doc if doc is not None else App.ActiveDocument or App.newDocument()
-    built = templates.build_carcass(document, chosen, furniture)
-    if App.GuiUp:  # ViewProviders des pièces, des pièces usinées, des assemblages, de l'ensemble
-        from freecad.menuiserie.gui.view_providers.furniture import ViewProviderFurniture
-        from freecad.menuiserie.gui.view_providers.joint import ViewProviderJoint
-        from freecad.menuiserie.gui.view_providers.machined_part import ViewProviderMachinedPart
-        from freecad.menuiserie.gui.view_providers.wood_part import ViewProviderWoodPart
+    return _finished(templates.build_carcass(document, chosen, furniture), document)
 
-        for group, provider in (
-            (built.parts, ViewProviderWoodPart),
-            (built.machined, ViewProviderMachinedPart),
-            (built.joints, ViewProviderJoint),
-            ((built.furniture,), ViewProviderFurniture),
-        ):
-            for obj in group:
-                provider(obj.ViewObject)
+
+def _finished(built: templates.Built, document: Document) -> tuple[DocumentObject, _Notices]:
+    """ViewProviders des objets créés par un gabarit (pièces, pièces usinées, assemblages,
+    ensemble) en interface, document recalculé, avertissements traduits."""
+    for group, module, provider in (
+        (built.parts, "wood_part", "ViewProviderWoodPart"),
+        (built.machined, "machined_part", "ViewProviderMachinedPart"),
+        (built.profiles, "edge_profile", "ViewProviderEdgeProfile"),
+        (built.joints, "joint", "ViewProviderJoint"),
+        ((built.furniture,), "furniture", "ViewProviderFurniture"),
+    ):
+        for obj in group:
+            attach(obj, module, provider)
     return built.furniture, _reported(built.notices, document)
+
+
+_CLOSING_ARGUMENTS = QT_TRANSLATE_NOOP(
+    "Menuiserie", "make_closed_carcass : params ou champs en mots-clés, pas les deux"
+)
+
+
+def make_closed_carcass(
+    anchor: DocumentObject,
+    params: ClosingParams | None = None,
+    **values: Any,
+) -> tuple[DocumentObject, _Notices]:
+    """Ferme un caisson autour de ``anchor`` (« Fermer le caisson », ADR 0064) et recalcule le
+    document une fois : côtés, dessus (ou dessous), fond, avant et assemblages au choix, réunis
+    avec l'ancre dans un ensemble « Caisson » (``Template`` = ``ClosedCarcass``). L'ancre (pièce
+    de bois rectangulaire ou sa pièce usinée) n'est ni recréée, ni déplacée, ni redimensionnée ;
+    si elle est membre d'un ensemble, elle en sort et le nouvel ensemble devient un
+    sous-ensemble de celui-ci.
+
+    Paramètres : ``params`` (:class:`ClosingParams`) ou ses champs en mots-clés (``height=720``,
+    ``role=ClosingRole.TOP``, ``elements=…``, ``joinery=ClosingJoinery.MITER``…, mm) ; par défaut
+    le dessous monte à 720 mm, épaisseurs et matériau de l'ancre, tourillons, fond en feuillure.
+    Renvoie l'ensemble et les avertissements traduits. Refus avant toute création (``TypeError``
+    ou ``ValueError`` traduites). Aucune transaction n'est ouverte : c'est à l'appelant de le
+    faire pour pouvoir annuler.
+    """
+    if params is not None and values:
+        raise TypeError(translated(_CLOSING_ARGUMENTS))
+    chosen = params if params is not None else closing.closing_params(anchor, **values)
+    return _finished(closing.build_closing(anchor.Document, anchor, chosen), anchor.Document)
+
+
+_UNKNOWN_MODE: Final = QT_TRANSLATE_NOOP("Menuiserie", "mode d'alignement inconnu : « {mode} ».")
+
+
+def align_faces(
+    first: PickedElement,
+    second: PickedElement,
+    *,
+    mode: str = "auto",
+    offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    axis: str | None = None,
+    layout: Mapping[str, str] | None = None,
+) -> _Notices:
+    """Aligne deux faces planes de deux objets : la pièce de l'atelier qui porte ``second`` (sinon
+    celle de ``first`` ; pour déplacer l'autre, inverser les deux arguments) pivote d'abord pour
+    que les faces soient parallèles, puis glisse jusqu'au même plan (ADR 0054). Dans l'interface, la
+    commande « Aligner deux faces » ouvre un panneau (aperçu, Inverser, Annuler) qui appelle la
+    même logique.
+
+    ``mode`` : ``"auto"`` (la plus petite rotation), ``"flush"`` (au ras : les deux faces regardent
+    du même côté), ``"facing"`` (face contre face) ou ``"perpendicular"`` (faces d'équerre).
+    ``offset`` (mm) : décalage de plus dans le repère de la face de référence (deux axes dans son
+    plan, le 3e le long de sa normale). ``axis`` (``"X"``, ``"Y"`` ou ``"Z"`` du conteneur) :
+    alignement sur cet axe seul, sans rotation (faces déjà parallèles, seul le 3e décalage compte).
+    ``layout`` (axes X, Y, Z du conteneur) : ``{"parallel": "X"}`` fait tourner la pièce dans le
+    plan pour que son grand côté soit parallèle à X (pas sur un axe) ; ``{"X": "start", "Y":
+    "center"}`` place la face déplacée au début de l'autre face sur X et au centre sur Y (``"end"``
+    : à la fin) ; centrée sur les deux axes du plan, les centres se confondent. Un axe qui suit la
+    normale des faces est refusé. Un objet d'un autre atelier ne bouge jamais ; membre d'ensemble :
+    l'ensemble est relié ensuite. Refus avant toute modification (``ValueError`` traduite) : pas
+    deux faces planes, même objet, aucune pièce de l'atelier, position pilotée par une formule, mode
+    ou axe inconnu, décalage non fini, et sur un axe : faces non parallèles, axe dans leur plan ou
+    presque (pente < 0,05), mode d'équerre. Renvoie les avertissements traduits (aussi dans la vue
+    rapport). Aucune transaction n'est ouverte."""
+    try:
+        chosen = AlignMode(mode)
+    except ValueError:
+        raise ValueError(translated(_UNKNOWN_MODE, {"mode": quoted_value(mode)})) from None
+    aligner = part_align.FaceAlign(first, second)
+    _alignment, messages = aligner.apply(chosen, Vec3(*offset), axis=axis, layout=layout)
+    report(messages)
+    return tuple(messages)

@@ -8,6 +8,7 @@ source doit changer la clé.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,11 +18,11 @@ from tests.integration.aides_grille import Line, X, Y, grid
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-machined_cache = pytest.importorskip("freecad.menuiserie.features.machined_cache")
-plan_cache = pytest.importorskip("freecad.menuiserie.features.joints.plan_cache")
-machined_part = pytest.importorskip("freecad.menuiserie.features.machined_part")
-solids = pytest.importorskip("freecad.menuiserie.features.solids")
+api = importlib.import_module("freecad.menuiserie.api")
+machined_cache = importlib.import_module("freecad.menuiserie.features.machined_cache")
+plan_cache = importlib.import_module("freecad.menuiserie.features.joints.plan_cache")
+machined_part = importlib.import_module("freecad.menuiserie.features.machined_part")
+solids = importlib.import_module("freecad.menuiserie.features.solids")
 
 
 def signature(doc: Any) -> dict[str, tuple[float, tuple[float, ...], int, int]]:
@@ -59,8 +60,10 @@ def test_copies_identiques_au_calcul_sans_cache(
     assert len(cached) > machined_cache.machined_cache_size() > 0  # des copies ont été reprises
     assert plan_cache.plan_cache_size() > 0
 
-    def direct(base: Any, _key: Any, additions: Any, cuts: Any, trims: Any = ()) -> Any:
-        return solids.machined_shape(base, additions, cuts, trims)
+    def direct(
+        base: Any, _key: Any, additions: Any, cuts: Any, trims: Any = (), profiles: Any = ()
+    ) -> Any:
+        return solids.machined_shape(base, additions, cuts, trims, profiles)
 
     monkeypatch.setattr(machined_part, "cached_machined_shape", direct)
     other = App.newDocument("SansCache")

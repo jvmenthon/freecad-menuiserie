@@ -25,29 +25,44 @@ from freecad.menuiserie.core.geometry import (
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints._base import (
-    MAX_COUNT,
     JointKind,
     JointPlan,
-    count_param,
     length_param,
     mm_text,
     offset_param,
+    spacing_param,
     validate_params,
 )
 from freecad.menuiserie.core.joints._dowels_oblique import oblique_dowel_plan, oblique_reach
+from freecad.menuiserie.core.joints._links import ContactLinks
+from freecad.menuiserie.core.joints._notes import NoteLine, dowels_note
 from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, profile_frame
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
+from freecad.menuiserie.core.joints._spacing import (
+    MAX_DOWEL_COUNT,
+    count_for,
+    positions,
+    spacing_of,
+)
+from freecad.menuiserie.core.tolerances import FLOAT_MARGIN
 
-__all__ = ["MAX_DOWEL_COUNT", "DowelParams", "DowelStrategy", "DowelValues"]
+__all__ = [
+    "MAX_DOWEL_COUNT",
+    "MIN_DOWELLED_THICKNESS_MM",
+    "DowelParams",
+    "DowelStrategy",
+    "DowelValues",
+    "positions",
+    "spacing_of",
+]
 
 # Tourillons du commerce : diamètre → longueur (mm).
 STANDARD_DOWELS: Final[Mapping[float, float]] = MappingProxyType(
     {6.0: 30.0, 8.0: 35.0, 10.0: 40.0, 12.0: 50.0}
 )
-MAX_DOWEL_COUNT: Final = MAX_COUNT  # nombre saisi de 0 (automatique) à 50
-MAX_SPACING_MM: Final = 128.0  # entraxe maximal des tourillons automatiques
+MAX_SPACING_MM: Final = 128.0  # entraxe maximal historique (``max_spacing`` = 0)
+MIN_DOWELLED_THICKNESS_MM: Final = 12.0  # tourillons de 6 mm au moins, 3 mm de fond de perçage
 MIN_BOTTOM_MM: Final = 3.0  # matière laissée au fond de chaque perçage
-_MARGIN: Final = 1e-9
 
 TOO_THIN: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -78,12 +93,13 @@ DOES_NOT_FIT: Final = QT_TRANSLATE_NOOP(
 
 @dataclass(frozen=True)
 class DowelParams:
-    """Paramètres des tourillons (mm) ; 0 = automatique."""
+    """Paramètres des tourillons (mm) ; 0 = automatique. Le nombre est toujours calculé : le plus
+    petit pour que l'entraxe ne dépasse pas ``max_spacing`` (0 : ``MAX_SPACING_MM``)."""
 
     diameter: float = length_param(0.0)
     dowel_length: float = length_param(0.0)
     host_depth: float = length_param(0.0)
-    count: int = count_param(0)
+    max_spacing: float = spacing_param(0.0)
     edge_distance: float = length_param(0.0)
     thickness_offset: float = offset_param(0.0)
     hole_clearance: float = length_param(1.0)
@@ -99,20 +115,26 @@ class DowelValues:
     diameter: float
     dowel_length: float
     host_depth: float
-    count: int
+    count: int  # nombre calculé
     edge_distance: float
     thickness_offset: float
     hole_clearance: float
     positions: tuple[float, ...]  # le long du contact, depuis son bord
+    spacing: float = 0.0  # écart entre deux centres (0 pour un seul tourillon)
 
     @property
     def guest_depth(self) -> float:
         """Longueur du tourillon dans l'invitée."""
         return self.dowel_length - self.host_depth
 
+    def note_lines(self, label: str, is_host: bool) -> list[NoteLine]:
+        """Note du plan : nombre, diamètre et longueur (la même pour l'hôte et l'invitée)."""
+        del is_host
+        return dowels_note(label, self.count, self.diameter, self.dowel_length)
 
-class DowelStrategy:
-    """Tourillons Ø ≤ ½ épaisseur, à 2 Ø du bord, entraxe de 128 mm au plus."""
+
+class DowelStrategy(ContactLinks):
+    """Tourillons Ø ≤ ½ épaisseur, à 2 Ø du bord, entraxe maximal réglable (128 mm par défaut)."""
 
     kind: ClassVar[JointKind] = JointKind.DOWELS
 
@@ -155,7 +177,7 @@ def auto_diameter(thickness: float, offset: float = 0.0) -> float:
     fitting = [
         d
         for d in STANDARD_DOWELS
-        if d <= thickness / 2 + _MARGIN and _fits_thickness(d, thickness, offset)
+        if d <= thickness / 2 + FLOAT_MARGIN and _fits_thickness(d, thickness, offset)
     ]
     if not fitting:
         text = {
@@ -169,30 +191,15 @@ def auto_diameter(thickness: float, offset: float = 0.0) -> float:
 
 def auto_length(diameter: float) -> float:
     """Longueur du tourillon du commerce de diamètre le plus proche par défaut."""
-    smaller = [d for d in STANDARD_DOWELS if d <= diameter + _MARGIN]
+    smaller = [d for d in STANDARD_DOWELS if d <= diameter + FLOAT_MARGIN]
     return STANDARD_DOWELS[max(smaller) if smaller else min(STANDARD_DOWELS)]
 
 
-def auto_count(width: float, edge: float, diameter: float) -> int:
-    """Au moins 2 tourillons, entraxe de 128 mm au plus, ``MAX_DOWEL_COUNT`` au plus (l'entraxe
-    dépasse alors 128 mm sur un très long contact) ; jamais un entraxe refusé (au plus le
-    diamètre, tolérance comprise) : 1 au milieu si la place manque."""
-    span = width - 2 * edge
-    if span <= diameter + CONTACT_TOLERANCE_MM:
-        return 1
-    count = min(MAX_DOWEL_COUNT, max(2, math.ceil(span / MAX_SPACING_MM - _MARGIN) + 1))
-    while count > 1 and span / (count - 1) <= diameter + CONTACT_TOLERANCE_MM:
-        count -= 1
-    return count
-
-
-def positions(width: float, edge: float, count: int) -> tuple[float, ...]:
-    """Positions régulières de ``count`` tourillons de ``edge`` à ``width - edge`` (milieu
-    pour un seul)."""
-    if count == 1:
-        return (width / 2,)
-    step = (width - 2 * edge) / (count - 1)
-    return tuple(edge + index * step for index in range(count))
+def auto_count(width: float, edge: float, diameter: float, max_spacing: float = 0.0) -> int:
+    """Au moins 2 tourillons, entraxe de ``max_spacing`` au plus (0 : ``MAX_SPACING_MM``),
+    ``MAX_DOWEL_COUNT`` au plus ; jamais un entraxe refusé (au plus le diamètre, tolérance
+    comprise) : 1 au milieu si la place manque."""
+    return count_for(width, edge, diameter, max_spacing, MAX_SPACING_MM)
 
 
 def adapted_length(diameter: float, shortest_depth: float, clearance: float) -> float:
@@ -217,7 +224,8 @@ def _values(frame: Frame, guest: PlacedBlock, params: DowelParams) -> DowelValue
         shortest = min(frame.contact.host_depth, guest.local_box().size(frame.normal))
         length = adapted_length(diameter, shortest, params.hole_clearance)
     edge = params.edge_distance or 2 * diameter
-    count = params.count or auto_count(width, edge, diameter)
+    count = auto_count(width, edge, diameter, params.max_spacing)
+    places = positions(width, edge, count)
     return DowelValues(
         diameter=diameter,
         dowel_length=length,
@@ -226,7 +234,8 @@ def _values(frame: Frame, guest: PlacedBlock, params: DowelParams) -> DowelValue
         edge_distance=edge,
         thickness_offset=params.thickness_offset,
         hole_clearance=params.hole_clearance,
-        positions=positions(width, edge, count),
+        positions=places,
+        spacing=spacing_of(places),
     )
 
 
@@ -261,7 +270,7 @@ def _check_depths(frame: Frame, guest: PlacedBlock, values: DowelValues) -> None
         reach = hole
         if in_host and isinstance(frame, ObliqueFrame):
             reach = oblique_reach(frame, hole, values.diameter / 2)
-        if extent - reach < MIN_BOTTOM_MM - _MARGIN:
+        if extent - reach < MIN_BOTTOM_MM - FLOAT_MARGIN:
             text = {
                 "depth": mm_text(hole),
                 "extent": mm_text(extent),

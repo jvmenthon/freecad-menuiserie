@@ -4,16 +4,18 @@ l'assemblage (ADR 0039)."""
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 GAP = 8.0
 THICKNESS = 22.0
@@ -34,6 +36,31 @@ def test_pieces_proches_proposent_deplacer_et_agrandir(document: Any) -> None:
     assert closing is not None
     assert closing.distance == pytest.approx(GAP)
     assert closing.options == {"move": upper.Label, "grow": upper.Label}
+
+
+def test_libelle_cite_echappe_dans_les_options(document: Any) -> None:
+    """S2 : le libellé d'une pièce venu du document est cité par ``quoted_value`` (contrôles et
+    marque de sens du texte échappés), jamais brut."""
+    lower, upper = stack(document)
+    upper.Label = "Plaque\u202e<b>x</b>\n"
+    closing = api.closing_options(lower, upper)
+    assert closing is not None
+    assert closing.options["move"] == "Plaque\\u202e<b>x</b>\\n"
+
+
+def test_panneaux_superposes_sans_agrandir_l_epaisseur(document: Any) -> None:
+    """Panneaux (MDF) : l'épaisseur tirée va par crans standard (jv, 2026-11-26), elle ne
+    comblerait pas l'écart exactement ; seul « déplacer » est proposé."""
+    lower = api.make_wood_part(400, 60, 19, "mdf", mark="A", doc=document)
+    upper = api.make_wood_part(400, 60, 19, "mdf", mark="B", doc=document)
+    upper.Placement = App.Placement(App.Vector(0, 0, 19 + GAP), App.Rotation())
+    document.recompute()
+    closing = api.closing_options(lower, upper)
+    assert closing is not None
+    assert closing.options == {"move": upper.Label}
+    with pytest.raises(ValueError):
+        api.close_gap(lower, upper, "grow")
+    assert upper.Thickness.Value == 19.0
 
 
 @pytest.mark.parametrize("gap", [0.0, 50.0])
@@ -118,7 +145,7 @@ def frame_with_joint(doc: Any) -> tuple[Any, Any, Any, Any]:
 
 
 def test_deplacer_qui_defait_un_assemblage_peut_etre_annule(document: Any) -> None:
-    drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
+    drag = importlib.import_module("freecad.menuiserie.features.part_drag")
     near, _far, rail, joint = frame_with_joint(document)
     asked: list[Any] = []
 
@@ -146,7 +173,7 @@ def test_agrandir_garde_l_assemblage_de_l_autre_bout(document: Any) -> None:
     api.close_gap(near, rail, "grow", lambda labels: pytest.fail("rien n'est défait"))
     assert rail.Length.Value == pytest.approx(280.0 + GAP)
     assert document.getObject(joint.Name) is not None
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_option_deplacer_signale_les_assemblages_portes(document: Any) -> None:
@@ -154,3 +181,21 @@ def test_option_deplacer_signale_les_assemblages_portes(document: Any) -> None:
     closing = api.closing_options(near, rail)
     assert closing is not None
     assert closing.move_has_joints is True
+
+
+def test_agrandir_par_la_face_basse_la_piece_posee_dessus_ne_bouge_pas(document: Any) -> None:
+    """Revue Copilot de la PR #264 : l'épaisseur grandit par la face basse (``lowered``) ; la
+    pièce assemblée sur la face haute, immobile, reste en place."""
+    lower, upper = stack(document)
+    post = api.make_wood_part(200, 60, 22, "chene", mark="C", doc=document)
+    top = 2 * THICKNESS + GAP
+    post.Placement = App.Placement(App.Vector(200, 0, top), App.Rotation(App.Vector(0, 1, 0), -90))
+    document.recompute()
+    api.make_mortise_tenon(upper, post)
+    document.recompute()
+    assert not stale_or_invalid(document)
+    api.close_gap(lower, upper, "grow")
+    document.recompute()
+    assert upper.Thickness.Value == pytest.approx(THICKNESS + GAP)
+    assert post.Placement.Base.z == pytest.approx(top)
+    assert not stale_or_invalid(document)

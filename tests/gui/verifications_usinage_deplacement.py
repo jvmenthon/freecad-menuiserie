@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from freecad.menuiserie.gui import joint_choice
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import cadre, usinee_de
 from tests.gui.verifications_panneau import ecarts
 from tests.gui.verifications_panneau_assemblage import tenon_valide
@@ -71,7 +72,7 @@ def _glissement(nom: str, cas: str) -> list[str]:
         )
         problemes += ecarts(
             "ni modifié ni invalide",
-            [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State],
+            [o.Name for o in doc.Objects if "Touched" in o.State or objet_casse(o)],
             [],
         )
         return problemes

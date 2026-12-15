@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -25,6 +26,7 @@ from PySide import QtCore, QtGui
 from freecad.menuiserie import api
 from freecad.menuiserie.gui.commands import cutlist as commandes_debit
 from tests.commandes_debit import COMMANDES_DEBIT
+from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import selectionner
 from tests.gui.verifications_ensemble import boite_de_refus, pieces_du_bureau, regrouper
 from tests.gui.verifications_panneau import (
@@ -299,7 +301,7 @@ def _liste_vivante(bureau: Bureau) -> list[str]:
         *problemes,
         *ecarts("plateau suit la largeur", plateau[2], "1400"),
         *ecarts("rien à recalculer", a_recalculer(doc), []),
-        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if "Invalid" in o.State], []),
+        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if objet_casse(o)], []),
     ]
 
 
@@ -337,7 +339,7 @@ def _suppression_sans_avertissement(bureau: Bureau) -> list[str]:
         *ecarts("pièce supprimée", doc.getObject("Extra") is None, True),
         *ecarts("liste sans la pièce", "Extra" in reperes(feuilles(doc)[0]), False),
         *ecarts("liste conservée", doc.getObject("CutList") is not None, True),
-        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if "Invalid" in o.State], []),
+        *ecarts("aucun objet en erreur", [o.Name for o in doc.Objects if objet_casse(o)], []),
         *ecarts("rien à recalculer", a_recalculer(doc), []),
     ]
 
@@ -433,6 +435,51 @@ def verifier_export_sans_extension() -> list[str]:
             return problemes + ecarts(
                 "extension ajoutée", (Path(dossier) / "sans.csv").is_file(), True
             )
+
+
+def verifier_export_extension_sur_fichier_existant() -> list[str]:
+    """S1 : « sans » saisi alors que « sans.csv » existe, la boîte de Qt ne voit aucun conflit ;
+    l'atelier pose la question « Le fichier existe déjà » (écraser, « sans 2 », annuler)."""
+    from freecad.menuiserie.features.cutlist_export import NUMBERED, OVERWRITE
+    from freecad.menuiserie.gui import existing_file
+
+    problemes: list[str] = []
+    with pieces_du_bureau("VerifDebitExtensionExistante"), tempfile.TemporaryDirectory() as dossier:
+        dedans = Path(dossier)
+        (dedans / "sans.csv").write_text("ancien", encoding="utf-8")
+        questions: list[str] = []
+        for reponse, attendu_ancien, attendu_nouveau in (
+            (None, "ancien", False),
+            (NUMBERED, "ancien", True),
+            (OVERWRITE, None, False),
+        ):
+
+            def repondre(chemin: Path, _autre: Path, choix: Any = reponse) -> Any:
+                questions.append(chemin.name)
+                return choix
+
+            with (
+                patch.object(existing_file, "ask", repondre),
+                boite_d_enregistrement(str(dedans / "sans")),
+            ):
+                Gui.Command.get(EXPORT).run()
+            lu = (dedans / "sans.csv").read_text(encoding="utf-8-sig")
+            problemes += [
+                *ecarts(
+                    f"{reponse} : ancien fichier",
+                    lu if lu == "ancien" else None,
+                    attendu_ancien,
+                ),
+                *ecarts(
+                    f"{reponse} : « sans 2.csv » écrit",
+                    (dedans / "sans 2.csv").is_file(),
+                    attendu_nouveau,
+                ),
+            ]
+            (dedans / "sans 2.csv").unlink(missing_ok=True)
+            (dedans / "sans.csv").write_text("ancien", encoding="utf-8")
+        problemes += ecarts("trois questions", questions, ["sans.csv"] * 3)
+    return problemes
 
 
 def refus_visible() -> bool:
@@ -854,6 +901,7 @@ VERIFICATIONS_DEBIT: tuple[Callable[[], list[str]], ...] = (
     verifier_export_formats,
     verifier_reperes_manquants_avant_la_liste,
     verifier_export_sans_extension,
+    verifier_export_extension_sur_fichier_existant,
     verifier_export_annule_ou_refuse,
     verifier_export_recalcule_le_document,
     verifier_export_pdf,

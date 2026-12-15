@@ -8,10 +8,12 @@ d'une pièce assemblée, pièce en bois tournée dans un ensemble.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.pieces_galbees import (
     curved_rail,
@@ -29,7 +31,7 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 Part = pytest.importorskip("Part")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 SIZE = (200.0, 100.0, 50.0)
 TURN_30 = App.Rotation(App.Vector(0, 0, 1), 30)
@@ -157,7 +159,7 @@ def test_source_supprimee_d_une_piece_assemblee_puis_annulation(document: Any) -
     document.removeObject(source_name)
     document.commitTransaction()
     document.recompute()  # aucune exception Python : la pièce et son assemblage sont en erreur
-    assert "Invalid" in host.State
+    assert objet_casse(host)
     document.undo()
     document.recompute()
     assert stale_or_invalid(document) == []

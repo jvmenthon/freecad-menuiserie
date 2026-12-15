@@ -235,12 +235,15 @@ def _poignees_du_panneau(doc: Any) -> list[str]:
     choisir(form.materialCombo, "mdf")
     session.sync()
     problemes += [
-        *ecarts("panneau MDF : quatre poignées", len(session.layout.handles), 4),
+        # épaisseur d'un panneau par crans standard (jv, 2026-11-26, ADR 0021)
+        *ecarts("panneau MDF : six poignées", len(session.layout.handles), 6),
         *ecarts(
-            "panneau MDF : aucune poignée d'épaisseur",
-            [h for h, _ in session.layout.handles if h.axis == 2],
-            [],
+            "panneau MDF : poignées d'épaisseur",
+            sorted((h.axis, h.at_end) for h, _ in session.layout.handles if h.axis == 2),
+            [(2, False), (2, True)],
         ),
+        *_poignees_grisees(session, piece),
+        *_clic_sur_etiquette(session, form, piece),
     ]
     choisir(form.materialCombo, "hetre")
     session.sync()
@@ -255,9 +258,105 @@ def _poignees_du_panneau(doc: Any) -> list[str]:
     return problemes
 
 
+def images_incrustees() -> int:
+    """Nombre d'images (``SoImage`` : étiquettes et ronds des poignées) dans l'incrustation du
+    glissement."""
+    from pivy import coin
+
+    recherche = coin.SoSearchAction()
+    recherche.setType(coin.SoImage.getClassTypeId())
+    recherche.setInterest(coin.SoSearchAction.ALL)
+    recherche.apply(Gui.activeView().getSceneGraph())
+    return int(recherche.getPaths().getLength())
+
+
+def _images_posees() -> bool:
+    """Vrai si chaque ``SoImage`` de la vue a reçu son image (``setValue`` de pivy accepte les
+    octets peints par Qt) : champ modifié, image non vide."""
+    from pivy import coin
+
+    recherche = coin.SoSearchAction()
+    recherche.setType(coin.SoImage.getClassTypeId())
+    recherche.setInterest(coin.SoSearchAction.ALL)
+    recherche.apply(Gui.activeView().getSceneGraph())
+    chemins = recherche.getPaths()
+    noeuds = [chemins.get(i).getTail() for i in range(chemins.getLength())]
+    return bool(noeuds) and all(not noeud.image.isDefault() for noeud in noeuds)
+
+
+def _poignees_grisees(session: Any, piece: Any) -> list[str]:
+    """ADR 0068 : épaisseur pilotée par une formule, les deux poignées d'épaisseur sont grisées
+    (celle d'un panneau de MDF ne l'est plus : elle va par crans, ADR 0073) ; survolées, elles
+    donnent leur raison ; cliquées, rien ne bouge et le clic est consommé."""
+    piece.setExpression("Thickness", f"{piece.Thickness.Value} mm")
+    session.sync()
+    try:
+        return _poignees_grisees_par_formule(session, piece)
+    finally:
+        piece.setExpression("Thickness", None)
+        session.sync()
+
+
+def _poignees_grisees_par_formule(session: Any, piece: Any) -> list[str]:
+    grisees = [(h.axis, h.at_end) for h, _, _ in session.layout.locked]
+    problemes = [
+        *ecarts("formule : poignées d'épaisseur grisées", sorted(grisees), [(2, False), (2, True)]),
+        *ecarts("une étiquette par cote et six ronds (maquette K)", images_incrustees(), 9),
+        *ecarts("image des étiquettes posée", _images_posees(), True),
+    ]
+    point = next(p for h, p, _ in session.layout.locked if h.at_end)
+    pixel_grise = pixel(session, *_xyz(point))
+    session.move(pixel_grise)
+    infobulle = session.tooltip() or ""
+    raison = "pilotée par une formule" in infobulle
+    problemes += ecarts("infobulle de la poignée grisée", raison, True)
+    epaisseur = piece.Thickness.Value
+    problemes += ecarts("clic sur la poignée grisée consommé", session.press(pixel_grise), True)
+    problemes += ecarts("rien n'est tiré", session.dragging, False)
+    session.release(pixel_grise)
+    problemes += ecarts("épaisseur intacte", piece.Thickness.Value, epaisseur)
+    session.move((0, 0))
+    problemes += ecarts("infobulle retirée hors de la poignée", session.tooltip(), None)
+    return problemes
+
+
+def _clic_sur_etiquette(session: Any, form: Any, piece: Any) -> list[str]:
+    """ADR 0068 : un clic sur l'étiquette de la longueur met le curseur dans son champ, valeur
+    sélectionnée, sans rien tirer ; bouton enfoncé puis déplacé, la poignée est tirée."""
+    from freecad.menuiserie.gui.drag.drawing import pixel_targets
+
+    cibles = pixel_targets(session.layout, session.port.project)
+    cible = next(t for t in cibles if t.key.startswith("handle0") and t.radius is not None)
+    debut, fin = cible.start, cible.end or cible.start
+    centre = (round((debut[0] + fin[0]) / 2), round(debut[1]))
+    longueur = piece.Length.Value
+    problemes = ecarts(
+        "étiquette de la longueur sous la souris", session.target_at(centre), cible.key
+    )
+    session.press(centre)
+    etat = type(session.state).__name__
+    problemes += ecarts("bouton enfoncé sur l'étiquette : rien n'est tiré", etat, "BadgePressed")
+    session.release(centre)
+    QtGui.QApplication.processEvents()
+    texte = form.lengthEdit.findChild(QtGui.QLineEdit)
+    choisi = bool(texte is not None and texte.selectedText())
+    problemes += [
+        *ecarts("clic sur l'étiquette : longueur sélectionnée dans son champ", choisi, True),
+        *ecarts("clic sur l'étiquette : longueur intacte", piece.Length.Value, longueur),
+    ]
+    session.press(centre)
+    session.move((centre[0] + 30, centre[1] + 30))
+    etat = type(session.state).__name__
+    problemes += ecarts("glissé depuis l'étiquette : poignée tirée", etat, "Resizing")
+    session.escape()
+    session.release(centre)
+    problemes += ecarts("Échap : longueur intacte", piece.Length.Value, longueur)
+    return problemes
+
+
 def verifier_souris_poignees_du_panneau() -> list[str]:
-    """C1 : panneau de la pièce ouvert, flèches et poignées (six pour le massif, quatre pour un
-    panneau de MDF) ; fermé, poignées enlevées."""
+    """C1 : panneau de la pièce ouvert, flèches et six poignées (massif, et panneau de MDF dont
+    l'épaisseur va par crans depuis le 2026-11-26) ; fermé, poignées enlevées."""
     return avec_document("VerifSourisPoignees", _poignees_du_panneau)
 
 
@@ -538,6 +637,34 @@ def verifier_souris_echap() -> list[str]:
     ]
 
 
+def _echap_piece_supprimee(doc: Any) -> list[str]:
+    session = preparer(doc)
+    piece = piece_validee(doc)
+    doc.clearUndos()
+    selection_dessinee(piece)
+    QtGui.QApplication.processEvents()
+    problemes = [*ecarts("flèche Y saisie", saisir(session, sur_la_fleche(session, 1, 40.0)), True)]
+    voulu = tirer(session, 100.0)
+    doc.removeObject(piece.Name)  # pièce supprimée en plein glissement (Suppr n'est pas consommée)
+    try:
+        session.abort()  # appelée par le gestionnaire d'erreur : ne doit rien lever
+    except Exception as erreur:  # pylint: disable=broad-exception-caught
+        problemes.append(f"abort a levé {erreur!r}")
+    problemes += ecarts("glissement fini", session.dragging, False)
+    # Le bouton encore enfoncé est relâché ensuite : ce relâchement est consommé, et la session
+    # redevient libre pour le survol des vérifications suivantes.
+    problemes += ecarts("relâchement consommé", session.release(voulu), True)
+    problemes += ecarts("survol rendu", session.swallow_release, False)
+    problemes += ecarts("transaction du geste fermée", bool(doc.HasPendingTransaction), False)
+    problemes += ecarts("historique : rien de validé", TRANSACTION in doc.UndoNames, False)
+    return problemes
+
+
+def verifier_souris_echap_piece_supprimee() -> list[str]:
+    """J2 : pièce supprimée en plein glissement puis abandon : plus de transaction ouverte."""
+    return avec_document("VerifSourisEchapSuppr", _echap_piece_supprimee)
+
+
 VERIFICATIONS_SOURIS: tuple[Callable[[], list[str]], ...] = (
     verifier_souris_fleches_et_filtre,
     verifier_souris_poignees_du_panneau,
@@ -547,4 +674,5 @@ VERIFICATIONS_SOURIS: tuple[Callable[[], list[str]], ...] = (
     verifier_souris_poignees,
     verifier_souris_aimant,
     verifier_souris_echap,
+    verifier_souris_echap_piece_supprimee,
 )

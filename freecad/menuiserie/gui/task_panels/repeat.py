@@ -9,33 +9,36 @@ n'est qu'un avertissement. Champs : norme « Entrées utilisateur » (``CONTRIBU
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from operator import attrgetter
 from typing import Final
 
-import FreeCAD as App
-import FreeCADGui as Gui
 from PySide import QtGui
 
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import (
     NO_AXIS,
-    AxisRepeat,
     RepeatAxis,
     RepeatError,
     RepeatParams,
     SpacingMode,
+    axis_index,
+    opening_line,
+    parallel_axis,
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
-from freecad.menuiserie.features.repeat import sources_of, stored_lines
+from freecad.menuiserie.features.interface_settings import copy_distance
+from freecad.menuiserie.features.repeat import repeat_of, sources_of, stored_lines
 from freecad.menuiserie.features.repeat_copies import resolve_for, source_extent, source_extents
-from freecad.menuiserie.features.repeat_joints import not_copied_warning
-from freecad.menuiserie.features.repeat_stop import Stops, bounded_params, stored_stops
+from freecad.menuiserie.features.repeat_coplanar import axis_indices
+from freecad.menuiserie.features.repeat_joints import hand_joints_warning, not_copied_warning
+from freecad.menuiserie.features.repeat_stop import Stop, Stops, bounded_params, stored_stops
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import (
     DeletionWatcher,
@@ -47,6 +50,8 @@ from freecad.menuiserie.gui.task_panels.base import (
     set_ok_enabled,
 )
 from freecad.menuiserie.gui.task_panels.furniture_widgets import message_label, show_message
+from freecad.menuiserie.gui.task_panels.repeat_coplanar import CoplanarCues
+from freecad.menuiserie.gui.task_panels.repeat_field_snap import FieldSnap, with_field
 from freecad.menuiserie.gui.task_panels.repeat_messages import overlap_text, summary_text
 from freecad.menuiserie.gui.task_panels.repeat_preview import copy_parts, shown_parts
 from freecad.menuiserie.gui.task_panels.repeat_rows import (
@@ -80,7 +85,6 @@ FORM_NAME: Final = "RepeatTaskPanel"
 ICON: Final = "Menuiserie_Repeat.svg"
 CREATE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter")
 EDIT_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Modifier la répétition")
-DEFAULT_COUNT: Final = 1  # copies proposées à l'ouverture (2 éléments sur X)
 _TITLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Répéter « {label} »")
 _PIECES: Final = QT_TRANSLATE_NOOP("Menuiserie", "{count} pièces")
 _WARNING_STYLE: Final = "color: #b35c00;"
@@ -99,13 +103,19 @@ class RepeatTaskPanel(TransactionTaskPanel):
         sources: Sequence[DocumentObject],
         repeat: DocumentObject | None = None,
     ) -> None:
-        watcher = None if repeat is None else DeletionWatcher(repeat, Gui.Control.closeDialog)
+        watcher = (
+            None
+            if repeat is None
+            else DeletionWatcher(repeat, partial(task_control.close_dialog, doc))
+        )
         super().__init__(doc, creating=repeat is None, watcher=watcher)
         self._guard = UpdateGuard()
         self._repeat_name: str | None = None if repeat is None else repeat.Name
         self._sources = list(sources)
         self._refused = self._overlapping = False  # saisie refusée, copies qui se chevauchent
         self._steps_edited: set[RepeatAxis] = set()  # pas saisis : ils ne suivent plus la cote
+        self._coplanar = CoplanarCues()  # faces des copies au ras d'une voisine (ADR 0058)
+        self._opening_axis = RepeatAxis.X  # axe de la copie proposée à la création
         self.form = QtGui.QWidget()
         self.form.setObjectName(FORM_NAME)
         self.form.setWindowIcon(QtGui.QIcon(icon_path(ICON)))
@@ -116,10 +126,22 @@ class RepeatTaskPanel(TransactionTaskPanel):
         self._captions: dict[str, Widget] = {}
         self._build()
         self._stops.settle_with(self._deduct, partial(attrgetter("_refused", "_overlapping"), self))
+        self._stops.ignore_with(self._own_copy)
+        self._snap = FieldSnap(
+            field for row in self._rows.values() for field in (row.step, row.span)
+        )  # aimant des flèches du pas et de la longueur (ADR 0058)
         self._fill(repeat)
-        self._connect()  # création : aucune copie avant la première saisie (demande de jv)
-        if repeat is None:
-            self._stops.pick_auto()  # le premier clic dans la vue 3D est la butée
+        for row in self._rows.values():
+            for field in (row.step, row.span):
+                self._snap.note(field, float(field.property("rawValue")))
+        self._connect()
+        if repeat is not None:  # modification : faces déjà au ras montrées dès l'ouverture
+            axes = axis_indices(line.axis for line in stored_lines(repeat))
+            self._coplanar.show(repeat, self._sources_now(), axes)
+        else:  # création : copie parallèle proposée tant qu'aucune butée n'est choisie
+            self._update()
+            if not self.closed:
+                self._stops.pick_auto(self._opening_axis)  # le premier clic donne la butée
 
     # --- Construction ---------------------------------------------------------------------
 
@@ -183,15 +205,16 @@ class RepeatTaskPanel(TransactionTaskPanel):
             self._show_rows()
 
     def _defaults(self) -> None:
-        """« Nombre sur une longueur », X actif avec ``DEFAULT_COUNT`` copies, Y et Z inactifs ;
-        pas = cote des pièces."""
+        """« Nombre sur une longueur » et une copie parallèle à l'original, à la distance réglée
+        (800 mm par défaut), sur l'axe de l'épaisseur des pièces (jv, 2026-12-04) ; les autres
+        axes inactifs, au pas de la cote des pièces."""
         self._spacing.setCurrentIndex(self._spacing.findData(SpacingMode.COUNT_ON_SPAN.value))
+        sizes = {axis: self._default_step(axis) for axis in _AXES}  # cotes des pièces par axe
         for axis, row in self._rows.items():
-            row.load(None, self._default_step(axis))
-        step = self._default_step(RepeatAxis.X)
-        cells = DEFAULT_COUNT + 1
-        line = AxisRepeat(RepeatAxis.X, cells, step, round(step * cells, 6))
-        self._rows[RepeatAxis.X].load(line, step)
+            row.load(None, sizes[axis])
+        axis = self._opening_axis = parallel_axis(sizes)
+        line = opening_line(axis, sizes[axis], copy_distance())
+        self._rows[axis].load(line, sizes[axis])
 
     def _load(self, repeat: DocumentObject) -> None:
         self._spacing.setCurrentIndex(self._spacing.findData(str(repeat.Spacing)))
@@ -210,8 +233,8 @@ class RepeatTaskPanel(TransactionTaskPanel):
         for axis, row in self._rows.items():
             connect(row.active, "toggled(bool)", partial(self._axis_toggled, axis))
             connect(row.count, "valueChanged(int)", self._update)
-            connect(row.step, "valueChanged(double)", partial(self._step_changed, axis))
-            connect(row.span, "valueChanged(double)", self._update)
+            connect(row.step, "valueChanged(double)", partial(self._field_changed, axis, "step"))
+            connect(row.span, "valueChanged(double)", partial(self._field_changed, axis, "span"))
             connect(row.reverse, "toggled(bool)", self._update)
             connect(row.stop, "clicked()", partial(self._stops.pick, axis))
             connect(row.stop_clear, "clicked()", partial(self._stops.clear, axis))
@@ -229,6 +252,11 @@ class RepeatTaskPanel(TransactionTaskPanel):
         """Répétition du panneau (créée par l'aperçu, ou modifiée), ``None`` avant la première."""
         name = self._repeat_name
         return self.doc.getObject(name) if name is not None else None
+
+    def _own_copy(self, stop: Stop) -> bool:
+        """Vrai si la butée cliquée est une copie de la répétition du panneau (aperçu)."""
+        repeat = self._repeat()
+        return repeat is not None and repeat_of(stop.obj) == repeat
 
     def _spacing_mode(self) -> SpacingMode:
         return SpacingMode(str(self._spacing.itemData(self._spacing.currentIndex())))
@@ -271,6 +299,44 @@ class RepeatTaskPanel(TransactionTaskPanel):
             box.setVisible(spacing is not SpacingMode.COUNT_AND_STEP)
         self._deduct.setEnabled(not self._gap.isChecked())  # sans effet avec l'intervalle
 
+    def _field_changed(self, axis: RepeatAxis, kind: str, *_value: object) -> None:
+        """Pas ou longueur (``kind``) de ``axis`` changé : par les flèches, la valeur est aimantée
+        à moins de 1 mm d'une valeur qui met une copie au ras d'une voisine ; saisie au clavier,
+        elle est gardée telle quelle (jv, 2026-11-16)."""
+        field = getattr(self._rows[axis], kind)
+        value = float(field.property("rawValue"))
+        if self._guard.active:
+            self._snap.note(field, value)
+            return
+        target = self._snap.target(field, value, partial(self._field_snapped, axis, kind))
+        if target != value:
+            blocked = field.blockSignals(True)  # sans quoi la valeur brute serait oubliée
+            field.setProperty("rawValue", target)
+            field.blockSignals(blocked)
+        if kind == "step":
+            self._step_changed(axis)
+        else:
+            self._update()
+
+    def _field_snapped(self, axis: RepeatAxis, kind: str, raw: float) -> float | None:
+        """Valeur aimantée de ``raw`` ; l'aimant n'est construit que pour un pas (pas pour une
+        saisie), et ses erreurs restent dans :meth:`FieldSnap.target`. En création, aucun aimant
+        avant la première copie."""
+        return self._field_magnet(axis, kind)(raw)
+
+    def _field_magnet(self, axis: RepeatAxis, kind: str) -> Callable[[float], float | None]:
+        """Aimant du champ ``kind`` (``step`` ou ``span``) de ``axis`` (:meth:`_field_changed`)."""
+        index = axis_index(axis)
+        sources = self._sources_now()
+
+        def offsets(value: float) -> list[float]:
+            changed = with_field(self.params(), axis, kind, value)
+            stops = self._stops.active(changed)
+            grid = resolve_for(sources, bounded_params(sources, changed, stops, self._repeat()))
+            return [grid.offset(cell).component(index) for cell in grid.cells()]
+
+        return self._coplanar.snap(self._repeat(), sources, index, offsets)
+
     def _step_changed(self, axis: RepeatAxis, *_value: object) -> None:
         if not self._guard.active:
             self._steps_edited.add(axis)
@@ -301,19 +367,27 @@ class RepeatTaskPanel(TransactionTaskPanel):
             params = bounded_params(sources, params, stops, self._repeat())
             grid = resolve_for(sources, params)
             self._apply(sources, params, stops)
+            if self.closed:  # FreeCAD a fermé le panneau pendant l'aperçu : plus aucun widget
+                return
+            self._coplanar.show(self._repeat(), sources, axis_indices(a.axis for a in grid.axes))
             with self._guard:
                 show_resolved(self._rows, self._stops.stops, params, grid)
             summary = summary_text(grid)
             warning = overlap_text(grid, source_extents(sources, [a.axis for a in grid.axes]))
             self._overlapping = bool(warning)
             warning = "\n".join(
-                filter(None, (warning, collision_text(params, stops), self._not_copied()))
+                filter(None, (warning, collision_text(params, stops), self._joint_warnings()))
             )
         except (TypeError, ValueError, KeyError) as refusal:
             error = str(refusal.args[0] if isinstance(refusal, KeyError) else refusal)
         except Exception as failure:  # OCC, objet en erreur : aperçu abandonné, rien ne reste
+            self._coplanar.clear()
+            if self.closed:  # transaction déjà soldée par la fermeture : ne pas en rouvrir une
+                return
             self._restart()
             error = translated(UNEXPECTED, {"reason": str(failure) or type(failure).__name__})
+        if self.closed:  # fermé pendant la mise à jour : plus rien à afficher
+            return
         self._refused = bool(error)
         self.sync_styles()
         show_message(self._summary, summary)
@@ -330,13 +404,19 @@ class RepeatTaskPanel(TransactionTaskPanel):
         return shown_parts(self._sources_now())
 
     def _release_display(self) -> None:
-        """Fermeture : l'observateur de sélection n'est jamais laissé en place."""
+        """Fermeture : l'observateur de sélection et les faces coplanaires ne sont jamais laissés
+        en place."""
         self._stops.close()
+        self._coplanar.close()
+        self._snap.close()
 
-    def _not_copied(self) -> str:
-        """Avertissement des assemblages impossibles, donc non recopiés (vide sinon)."""
+    def _joint_warnings(self) -> str:
+        """Avertissements des assemblages : non recopiés (impossibles), et posés à la main sur une
+        copie devenus impossibles (vide sinon)."""
         repeat = self._repeat()
-        return "" if repeat is None else not_copied_warning(repeat)
+        if repeat is None:
+            return ""
+        return "\n".join(filter(None, (not_copied_warning(repeat), hand_joints_warning(repeat))))
 
     def _apply(self, sources: Sequence[DocumentObject], params: RepeatParams, stops: Stops) -> None:
         """Copies de l'aperçu : répétition créée à la première saisie acceptée, ajustée ensuite
@@ -352,11 +432,12 @@ class RepeatTaskPanel(TransactionTaskPanel):
 
     def _restart(self) -> None:
         """Transaction abandonnée (aperçu et répétition créée disparaissent, la répétition
-        modifiée retrouve son réglage) puis rouverte, vide."""
-        close_transaction(self._transaction, abort=True)
+        modifiée retrouve son réglage) puis rouverte, vide ; rien une fois le panneau fermé."""
+        if self.closed:
+            return
+        close_transaction(self._transaction, abort=True, doc=self.doc)
         title = CREATE_TRANSACTION if self.creating else EDIT_TRANSACTION
-        self.doc.openTransaction(translated(title))
-        self._transaction = App.getActiveTransaction()
+        self._transaction = task_control.open_transaction(self.doc, translated(title))
         if self.creating:
             self._repeat_name = None
         self.reapply_styles()

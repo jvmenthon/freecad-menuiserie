@@ -7,20 +7,22 @@ pièce de la portée, chemins d'export refusés, liens dégénérés.
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.aides import touched_names
 from tests.integration.debit import column, link, part, quantities, row_of, sheets, text
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-cutlist_object = pytest.importorskip("freecad.menuiserie.features.cutlist_object")
+api = importlib.import_module("freecad.menuiserie.api")
+cutlist_object = importlib.import_module("freecad.menuiserie.features.cutlist_object")
 
 
 def blank(doc: Any, length: float, y: float = 0.0) -> Any:
@@ -44,7 +46,7 @@ def test_document_vide_liste_vide_sans_erreur(document: Any, tmp_path: Path) -> 
     api.export_cut_list_csv(document, path)
     assert path.read_bytes().startswith(b"\xef\xbb\xbf")
     document.recompute()  # la liste vivante d'un document vide recalcule sans erreur
-    assert not [o.Name for o in document.Objects if "Invalid" in o.State]
+    assert not [o.Name for o in document.Objects if objet_casse(o)]
 
 
 def test_document_vide_numerotation_ne_fait_rien(document: Any) -> None:
@@ -119,7 +121,7 @@ def test_supprimer_une_piece_de_la_portee_choisie(document: Any) -> None:
     assert "M2" not in column(sheet, "A")
     assert "M1" in column(sheet, "A")
     assert touched_names(document) == []
-    assert not [o.Name for o in document.Objects if "Invalid" in o.State]
+    assert not [o.Name for o in document.Objects if objet_casse(o)]
 
 
 def test_supprimer_toutes_les_pieces_laisse_une_feuille_vide(document: Any) -> None:

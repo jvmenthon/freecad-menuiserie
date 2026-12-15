@@ -40,11 +40,11 @@ from freecad.menuiserie.core.joints._profile import (
     build_profile,
     check_walls,
 )
+from freecad.menuiserie.core.tolerances import FLOAT_MARGIN
 from freecad.menuiserie.core.vectors import cross, dot, unit
 
 __all__ = ["build_any", "build_oblique_profile"]
 
-_MARGIN: Final = 1e-9
 _SLACK_MM: Final = 2.0  # marge des barres, hors matière
 _BEVEL_MIN_DEG: Final = 1e-4  # sous cet écart, le bout est coupé d'équerre
 
@@ -110,7 +110,11 @@ def _check_footprint(frame: ObliqueFrame, section: _Section, values: ProfileValu
     for corner in section.corners():
         base = corner + section.d.scaled(dot(corner - plane.point, outward) / frame.cosine)
         for axis in (frame.width_axis, THICKNESS_AXIS):
-            if not box.lo(axis) - _MARGIN <= base.component(axis) <= box.hi(axis) + _MARGIN:
+            if (
+                not box.lo(axis) - FLOAT_MARGIN
+                <= base.component(axis)
+                <= box.hi(axis) + FLOAT_MARGIN
+            ):
                 params = {
                     "width": mm_text(values.width),
                     "thickness": mm_text(values.thickness),
@@ -260,18 +264,18 @@ def build_oblique_profile(
     if min(values.width, values.thickness, values.length) <= 0:
         raise JointError(TOO_SMALL, {})
     section = _section(frame, values)
-    through = values.housing_depth >= frame.full_depth - _MARGIN
-    flush = values.length >= frame.full_depth - _MARGIN  # tenon traversant (B4)
+    through = values.housing_depth >= frame.full_depth - FLOAT_MARGIN
+    flush = values.length >= frame.full_depth - FLOAT_MARGIN  # tenon traversant (B4)
     housing = _mortise(frame, section, values, rules, through)
     tenon = _tenon(frame, section, values.length, flush)
     if housing is None or tenon is None:
         raise JointError(TOO_SMALL, {})
-    if values.housing_depth > frame.full_depth + _MARGIN:
+    if values.housing_depth > frame.full_depth + FLOAT_MARGIN:
         depth = {"depth": mm_text(values.housing_depth), "host_depth": mm_text(frame.full_depth)}
         raise JointError(TOO_DEEP, depth)
     deepest = _depth(frame, housing)
     if not through and deepest >= frame.host_depth - CONTACT_TOLERANCE_MM:
-        if deepest > frame.host_depth + _MARGIN:
+        if deepest > frame.host_depth + FLOAT_MARGIN:
             depth = {"depth": mm_text(deepest), "host_depth": mm_text(frame.host_depth)}
             raise JointError(TOO_DEEP, depth)
         through = True  # affleure la face opposée : débouchant (pas de peau nulle)

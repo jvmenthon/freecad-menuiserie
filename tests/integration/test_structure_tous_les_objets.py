@@ -9,6 +9,7 @@ faux tenons dans « Assemblages (N) », et rien n'est perdu ni répété.
 
 from __future__ import annotations
 
+import importlib
 from collections import Counter
 from typing import Any
 
@@ -22,12 +23,12 @@ from tests.integration.types_assemblages import LOOSE_TENON, blanks
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-shaped_sources = pytest.importorskip("freecad.menuiserie.features.shaped_sources")
-structure_source = pytest.importorskip("freecad.menuiserie.features.structure_source")
-tree_module = pytest.importorskip("freecad.menuiserie.core.structure_tree")
-hardware_module = pytest.importorskip("freecad.menuiserie.core.structure_hardware")
-joint_module = pytest.importorskip("freecad.menuiserie.features.joints.base")
+api = importlib.import_module("freecad.menuiserie.api")
+shaped_sources = importlib.import_module("freecad.menuiserie.features.shaped_sources")
+structure_source = importlib.import_module("freecad.menuiserie.features.structure_source")
+tree_module = importlib.import_module("freecad.menuiserie.core.structure.tree")
+hardware_module = importlib.import_module("freecad.menuiserie.core.structure.hardware")
+joint_module = importlib.import_module("freecad.menuiserie.features.joints.base")
 
 NodeKind = tree_module.NodeKind
 
@@ -162,3 +163,16 @@ def test_repetitions_de_pieces_et_d_ensembles_dans_l_arbre_une_seule_fois(docume
     assert [key for key, count in shown.items() if count > 1] == []
     assert not any(obj.Name in shown for obj in document.Objects if obj.TypeId == "App::Part")
     assert all(root.kind is not NodeKind.LEFTOVERS for root in roots_of(document))
+
+
+def test_brute_supprimee_la_piece_usinee_reste_dans_l_arbre(document: Any) -> None:
+    """Brute d'une pièce assemblée supprimée (« Oui » à la boîte de dépendances de FreeCAD) : la
+    pièce usinée orpheline garde une ligne, sous son propre libellé, sans exception."""
+    host, guest = blanks(document, LOOSE_TENON)
+    api.make_loose_tenons(host, guest)
+    document.recompute()
+    machined = api.machined_part_of(host)
+    document.removeObject(host.Name)
+    document.recompute()
+    assert structure_source.renamed_object(machined) == machined
+    assert machined.Name in row_keys(roots_of(document))

@@ -164,8 +164,9 @@ def emplacements_attendus(commande: str) -> list[tuple[str, str]]:
                 assert isinstance(entry, ast.Tuple)
                 title, names = entry.elts
                 if commande in ast.literal_eval(names):
-                    theme = ast.literal_eval(title.args[1])  # type: ignore[attr-defined]
-                    return [("QMenu", "&Menuiserie"), ("QToolBar", f"Menuiserie : {theme}")]
+                    # Titre source complet (« Menuiserie : Pièces »), passé tel quel à FreeCAD (J6).
+                    bar = ast.literal_eval(title.args[1])  # type: ignore[attr-defined]
+                    return [("QMenu", "&Menuiserie"), ("QToolBar", bar)]
     raise AssertionError(f"{commande} absente des thèmes de init_gui.py")
 
 
@@ -350,8 +351,8 @@ def verifier_filtre_des_materiaux() -> list[str]:
 
 
 def menu_des_epaisseurs(form: Widget) -> list[Any]:
-    """Épaisseurs du menu : ni séparateur, ni sous-menu des formats, ni « Ajouter… » (qui ouvre
-    une boîte de dialogue)."""
+    """Épaisseurs du menu : ni séparateur, ni sous-menu, ni « Ajouter… » (qui ouvre une boîte de
+    dialogue)."""
     return [
         action
         for action in form.standardThicknessButton.menu().actions()
@@ -370,9 +371,16 @@ def verifier_epaisseurs_standard() -> list[str]:
         form = formulaire()
         choisir(form.materialCombo, "mdf")
         actions = menu_des_epaisseurs(form)
-        problemes = ecarts(
-            "épaisseurs proposées", len(actions), len(get_library().get("mdf").thicknesses)
-        )
+        problemes = [
+            *ecarts(
+                "épaisseurs proposées", len(actions), len(get_library().get("mdf").thicknesses)
+            ),
+            *ecarts(
+                "aucun format de panneau (jv, 2026-11-26)",
+                [a.text() for a in form.standardThicknessButton.menu().actions() if a.menu()],
+                [],
+            ),
+        ]
         actions[-1].trigger()
         problemes += [
             *ecarts(

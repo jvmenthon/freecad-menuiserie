@@ -23,11 +23,11 @@ def _bureau(ic: Icone) -> None:
     ic.veinage((2, 62), (22, 43), "chene", amplitude=0.7, phase=0.5)
 
 
-def pastille(couleur: str, bord: str, motif: str) -> str:
-    """Pastille ronde en bas à droite, motif blanc (chemin SVG) par-dessus."""
+def pastille(couleur: str, bord: str, motif: str, epaisseur: float = 4) -> str:
+    """Pastille ronde en bas à droite, motif blanc (chemin SVG, trait ``epaisseur``) par-dessus."""
     return (
         f'  <circle cx="49" cy="49" r="13" fill="{couleur}" stroke="{bord}" stroke-width="2"/>\n'
-        f'  <path d="{motif}" fill="none" stroke="#ffffff" stroke-width="4" '
+        f'  <path d="{motif}" fill="none" stroke="#ffffff" stroke-width="{epaisseur:g}" '
         'stroke-linecap="round" stroke-linejoin="round"/>'
     )
 
@@ -83,6 +83,126 @@ def distance() -> str:
         'stroke-linecap="round" stroke-linejoin="round"/>'
     )
     return ic.svg(cadre=(3, 50, 3, 61), devant=cote)
+
+
+def aligner_faces() -> str:
+    """Aligner deux faces : une planche penchée revient dans le plan de la planche plate
+    (faces orange, plan commun en pointillé, flèche de rotation) ; dessin à plat, proposition B."""
+    bois = 'fill="#e5b26e" stroke="#99622b" stroke-width="2" stroke-linejoin="round"'
+    face = 'stroke="#f57900" stroke-width="3.5" stroke-linecap="round"'
+    bleu = 'stroke="#204a87"'
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
+        "  <!-- Aligner deux faces : une planche penchée revient dans le plan de l'autre -->\n"
+        f'  <polygon points="4,48 60,48 60,58 4,58" {bois}/>\n'
+        f'  <polygon points="6,40 48,18 53,27 11,49" {bois}/>\n'
+        f'  <line x1="6" y1="40" x2="48" y2="18" {face}/>\n'
+        f'  <line x1="2" y1="48" x2="62" y2="48" {bleu} stroke-width="1.8" '
+        'stroke-dasharray="3 2.5"/>\n'
+        f'  <line x1="4" y1="48" x2="60" y2="48" {face}/>\n'
+        '  <path d="M52,10 A18,18 0 0 1 60,26 M56.5,26 L60,27 L61.5,22.5" fill="none" '
+        f'{bleu} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>\n'
+        "</svg>\n"
+    )
+
+
+# Grille « Parallèle et aligner sur » du panneau « Aligner deux faces » : couleur de chaque axe,
+# celle des rotations.
+COULEURS_AXES = {"X": "#cc0000", "Y": "#4e9a06", "Z": "#3465a4"}
+
+
+# Lettre de l'axe tracée au trait (pas de texte : les icônes ne dépendent d'aucune police).
+LETTRES = {
+    "X": "M49,47 L60,60 M60,47 L49,60",
+    "Y": "M49,47 L54.5,53.5 L60,47 M54.5,53.5 V60",
+    "Z": "M49,47 H60 L49,60 H60",
+}
+_BOIS = 'fill="#e5b26e" stroke="#99622b" stroke-width="2" stroke-linejoin="round"'
+_PIECE = 'fill="#fcd9a8" stroke="#f57900" stroke-width="2.5" stroke-linejoin="round"'
+_ENTETE = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
+)
+
+
+def _lettre(axe: str, decalage: tuple[float, float]) -> str:
+    """Lettre de l'axe dans sa couleur, détourée de blanc, déplacée de ``decalage``."""
+    dx, dy = decalage
+    trace = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    return (
+        f'  <g transform="translate({dx:g} {dy:g})">\n'
+        f'    <path d="{LETTRES[axe]}" {trace} stroke="#ffffff" stroke-width="5.5"/>\n'
+        f'    <path d="{LETTRES[axe]}" {trace} stroke="{COULEURS_AXES[axe]}" stroke-width="3"/>\n'
+        "  </g>\n"
+    )
+
+
+def _parallele(axe: str) -> str:
+    """Rendre parallèle à l'axe (logo F choisi par jv le 2026-11-17) : la pièce penchée (en
+    pointillé) se couche parallèle à la planche du dessous, flèche arrondie dans la couleur de
+    l'axe, lettre de l'axe en haut à gauche."""
+    couleur = COULEURS_AXES[axe]
+    fleche = f'stroke="{couleur}" stroke-width="3" stroke-linecap="round"'
+    return (
+        _ENTETE + f"  <!-- Rendre parallèle à l'axe {axe} : la pièce se couche sur l'autre -->\n"
+        f'  <rect x="4" y="44" width="56" height="12" {_BOIS}/>\n'
+        '  <rect x="10" y="24" width="40" height="10" fill="none" stroke="#f57900" '
+        'stroke-width="1.8" stroke-dasharray="3 2" transform="rotate(-40 30 29)"/>\n'
+        f'  <rect x="10" y="26" width="40" height="10" {_PIECE}/>\n'
+        f'  <path d="M44,6 A26,26 0 0 1 58,22" fill="none" {fleche}/>\n'
+        f'  <path d="M52,21 L60,25 L61,16 Z" fill="{couleur}"/>\n'
+        + _lettre(axe, (-45.0, -43.0))
+        + "</svg>\n"
+    )
+
+
+def parallele_x() -> str:
+    """Rendre parallèle à l'axe X (panneau « Aligner deux faces »)."""
+    return _parallele("X")
+
+
+def parallele_y() -> str:
+    """Rendre parallèle à l'axe Y (panneau « Aligner deux faces »)."""
+    return _parallele("Y")
+
+
+def parallele_z() -> str:
+    """Rendre parallèle à l'axe Z (panneau « Aligner deux faces »)."""
+    return _parallele("Z")
+
+
+# Abscisse du bord gauche de la pièce et de la ligne repère, pour début, centre et fin.
+_ANCRAGES = {"debut": (8.0, 8.0), "centre": (21.0, 32.0), "fin": (34.0, 56.0)}
+
+
+def _aligner(ancrage: str) -> str:
+    """Planche de référence et pièce (orange) plus courte au début, au centre ou à la fin, sur
+    une ligne repère en pointillé (sans couleur d'axe : la ligne de la grille la donne)."""
+    piece, ligne = _ANCRAGES[ancrage]
+    return (
+        _ENTETE + f"  <!-- Aligner : {ancrage} de la face de référence -->\n"
+        f'  <rect x="8" y="34" width="48" height="12" {_BOIS}/>\n'
+        f'  <rect x="{piece:g}" y="16" width="22" height="12" {_PIECE}/>\n'
+        f'  <line x1="{ligne:g}" y1="6" x2="{ligne:g}" y2="56" stroke="#555753" '
+        'stroke-width="2.2" stroke-dasharray="4 3"/>\n'
+        "</svg>\n"
+    )
+
+
+def aligner_debut() -> str:
+    """Aligner au début de la face de référence (panneau « Aligner deux faces »)."""
+    return _aligner("debut")
+
+
+def aligner_centre() -> str:
+    """Aligner au centre de la face de référence (panneau « Aligner deux faces »)."""
+    return _aligner("centre")
+
+
+def aligner_fin() -> str:
+    """Aligner à la fin de la face de référence (panneau « Aligner deux faces »)."""
+    return _aligner("fin")
 
 
 def distance_gardee() -> str:

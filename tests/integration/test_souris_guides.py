@@ -3,24 +3,26 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
 from tests.elements_choisis import element_name
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
+from tests.etat_objets import objet_casse
+from tests.integration.bureau import LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-magnet = pytest.importorskip("freecad.menuiserie.core.magnet")
-guides_module = pytest.importorskip("freecad.menuiserie.features.magnet_guides")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-machined_module = pytest.importorskip("freecad.menuiserie.features.machined_part")
-wood_part_module = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+magnet = importlib.import_module("freecad.menuiserie.core.magnet")
+guides_module = importlib.import_module("freecad.menuiserie.features.magnet_guides")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+machined_module = importlib.import_module("freecad.menuiserie.features.machined_part")
+wood_part_module = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Vec3 = geometry.Vec3
 GuideKind = magnet.GuideKind
@@ -164,12 +166,15 @@ def test_voile_glisse_de_100_mm(bureau: Bureau) -> None:
         "<<Bureau>>.Origin.y + <<Bureau>>.Depth - 41 mm"
     )
     assert bureau.bounds("V")[1] == (541, 559)
-    expected = {**EXPRESSIONS["V"], "Placement.Base.y": bureau.expressions("V")["Placement.Base.y"]}
+    expected = {
+        **bureau.expected["V"],
+        "Placement.Base.y": bureau.expressions("V")["Placement.Base.y"],
+    }
     assert bureau.expressions("V") == expected
     assert bureau.furniture.Width.Value == 1200
     assert bureau.sizes("V")[0] == 1156
     assert {mark: bureau.expressions(mark) for mark in ("P", "JG", "JD")} == {
-        mark: EXPRESSIONS[mark] for mark in ("P", "JG", "JD")
+        mark: bureau.expected[mark] for mark in ("P", "JG", "JD")
     }
     assert stale_or_invalid(bureau.doc) == []
 
@@ -181,7 +186,7 @@ def test_echap_retablit_les_liaisons(bureau: Bureau) -> None:
     drag.move_part(memento, Vec3(0, 0, -100))
     drag.restore(memento)
     bureau.doc.recompute()
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
     assert dict(voile.FurnitureBindings) == recorded
     assert bureau.bounds("V")[1] == (441, 459)
 
@@ -196,6 +201,9 @@ def test_formule_de_l_utilisateur_fixe_l_axe(document: Any) -> None:
     limits = drag.drag_limits(blank)
     assert limits.fixed_axes == frozenset({0})
     assert limits.resizable_axes == frozenset({2})  # X fixé, largeur pilotée : reste l'épaisseur
+    # ADR 0068 : les deux autres poignées sont grisées, chacune avec sa raison.
+    titles = {axis: blocker.title for axis, blocker in limits.locked_sizes}
+    assert titles == {0: "Position pilotée par une formule", 1: "Largeur pilotée par une formule"}
     memento = drag.begin_drag(blank)
     with pytest.raises(ValueError, match="piloté par une formule"):
         drag.move_part(memento, Vec3(5, 0, 0))
@@ -219,32 +227,109 @@ def test_piece_verrouillee_sans_poignees(bureau: Bureau) -> None:
     api.set_member_options(voile, locked=True)
     limits = drag.drag_limits(voile)
     assert (limits.fixed_axes, limits.resizable_axes) == (frozenset(), frozenset())
+    assert [(axis, blocker.title) for axis, blocker in limits.locked_sizes] == [
+        (0, "Cotes fixes"),
+        (1, "Cotes fixes"),
+        (2, "Cotes fixes"),
+    ]
+    assert "Cotes fixes" in limits.locked_sizes[0][1].hint  # la piste : décocher la case
     memento = drag.begin_drag(voile)
     with pytest.raises(ValueError, match="ne peut pas être tirée"):
         drag.resize_part(memento, "Length", 1000, Vec3(0, 0, 0))
     drag.move_part(memento, Vec3(0, 0, -100))  # le glissement reste permis
     assert drag.end_drag(memento) == []
     assert bureau.bounds("V")[1] == (541, 559)
-    # Pièce en bois (#87, ShapedPart) : poignées refusées aussi, dans ``can_resize``.
+    # Pièce en bois (#87, ShapedPart) : poignées grisées aussi (test_piece_en_bois_ensemble).
 
 
 # --- B5 bis : épaisseur du massif (Q4 amendée le 2026-10-26) ---------------------------------
 
 
 def test_epaisseur_tirable_pour_le_massif_seulement(document: Any) -> None:
-    """Massif : l'axe 2 est redimensionnable ; contreplaqué, MDF, mélaminé : l'épaisseur de la
-    bibliothèque reste fixe, longueur et largeur se tirent toujours."""
+    """Massif et panneaux : l'axe 2 est redimensionnable (panneaux par crans depuis le
+    2026-11-26) ; un panneau qui passe en massif ou l'inverse garde sa poignée."""
     massif = api.make_wood_part(400, 100, 22, "chene", doc=document)
     assert drag.drag_limits(massif).resizable_axes == frozenset({0, 1, 2})
     for material, thickness in (("cp-bouleau", 18), ("mdf", 19), ("melamine-blanc", 19)):
         panneau = api.make_wood_part(400, 100, thickness, material, doc=document)
-        assert drag.drag_limits(panneau).resizable_axes == frozenset({0, 1}), material
-        memento = drag.begin_drag(panneau)
-        with pytest.raises(ValueError, match="ne peut pas être tirée"):
-            drag.resize_part(memento, "Thickness", thickness + 5, Vec3(0, 0, 0))
-        assert panneau.Thickness.Value == thickness
+        limits = drag.drag_limits(panneau)
+        assert limits.resizable_axes == frozenset({0, 1, 2}), material
+        assert limits.locked_sizes == (), material  # épaisseur par crans : rien de grisé
     wood_part_module.set_material(massif, "mdf")  # la famille suit le matériau
-    assert drag.drag_limits(massif).resizable_axes == frozenset({0, 1})
+    assert drag.drag_limits(massif).resizable_axes == frozenset({0, 1, 2})
+
+
+# --- Épaisseur d'un panneau par crans (jv, 2026-11-26) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typed", "written"),
+    [(19.0, 18.0), (19.6, 21.0), (13.4, 12.0), (1.0, 4.0), (60.0, 24.0), (16.5, 15.0)],
+)
+def test_epaisseur_d_un_panneau_au_cran_standard(
+    document: Any, typed: float, written: float
+) -> None:
+    """Contreplaqué bouleau (4, 6,5, 9, 12, 15, 18, 21, 24) : l'épaisseur tirée saute au cran le
+    plus proche (à égale distance, celui du dessous), jamais sous 4 ni au-dessus de 24 mm."""
+    panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
+    memento = drag.begin_drag(panneau)
+    assert drag.stepped_size(memento, "Thickness", typed) == written
+    assert drag.resize_part(memento, "Thickness", typed, Vec3(0, 0, 0)) == ""
+    assert panneau.Thickness.Value == written
+    assert panneau.Placement.Base.z == 0  # poignée du haut : la face du bas reste
+    assert drag.end_drag(memento) == []
+    assert panneau.Thickness.Value == written
+
+
+def test_epaisseur_d_un_panneau_poignee_du_bas(document: Any) -> None:
+    """Poignée du bas : la face du haut reste en place, l'origine recule du cran gagné (et non
+    de la distance tirée) ; Échap rend l'épaisseur du début."""
+    panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
+    memento = drag.begin_drag(panneau)
+    drag.resize_part(memento, "Thickness", 19.4, Vec3(0, 0, -1.4), lowered=True)
+    assert panneau.Thickness.Value == 18.0  # cran le plus proche : rien ne change
+    assert panneau.Placement.Base.z == pytest.approx(0.0)
+    drag.resize_part(memento, "Thickness", 20.0, Vec3(0, 0, -2.0), lowered=True)
+    assert panneau.Thickness.Value == 21.0
+    assert panneau.Placement.Base.z == pytest.approx(-3.0)
+    drag.restore(memento)
+    assert (panneau.Thickness.Value, panneau.Placement.Base.z) == (18.0, 0.0)
+
+
+def test_epaisseur_d_un_panneau_hors_liste_avec_maj(document: Any) -> None:
+    """Maj enfoncée (``free``) : l'épaisseur d'un panneau n'est plus limitée aux épaisseurs
+    listées (jv, 2026-11-29) ; relâchée, elle y revient."""
+    panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
+    memento = drag.begin_drag(panneau)
+    drag.resize_part(memento, "Thickness", 20.0, Vec3(0, 0, 0), free=True)
+    assert panneau.Thickness.Value == 20.0
+    drag.resize_part(memento, "Thickness", 50.0, Vec3(0, 0, -32.0), lowered=True, free=True)
+    assert (panneau.Thickness.Value, panneau.Placement.Base.z) == (50.0, -32.0)
+    drag.resize_part(memento, "Thickness", 20.0, Vec3(0, 0, 0))
+    assert panneau.Thickness.Value == 21.0
+    drag.restore(memento)
+
+
+def test_epaisseur_d_un_panneau_avec_les_epaisseurs_personnelles(
+    document: Any, bibliotheque_temporaire: Any
+) -> None:
+    """Les épaisseurs personnelles du matériau (ADR 0028, par matériau depuis le 2026-11-29)
+    sont des crans de plus, au-delà de celles du matériau compris ; celles d'un autre matériau
+    ne comptent pas ; le massif reste libre."""
+    user_dimensions = importlib.import_module("freecad.menuiserie.features.user_dimensions")
+    user_dimensions.add_thickness("cp-bouleau", 30.0)
+    user_dimensions.add_thickness("mdf", 40.0)
+    panneau = api.make_wood_part(400, 100, 18, "cp-bouleau", doc=document)
+    assert drag.panel_steps(panneau)[-2:] == (24.0, 30.0)
+    memento = drag.begin_drag(panneau)
+    drag.resize_part(memento, "Thickness", 38.0, Vec3(0, 0, 0))
+    assert panneau.Thickness.Value == 30.0  # 40 mm est au MDF, pas au contreplaqué
+    drag.restore(memento)
+    massif = api.make_wood_part(400, 100, 22, "chene", doc=document)
+    assert drag.panel_steps(massif) == ()
+    memento = drag.begin_drag(massif)
+    drag.resize_part(memento, "Thickness", 23.3, Vec3(0, 0, 0))
+    assert massif.Thickness.Value == pytest.approx(23.3)
 
 
 def test_epaisseur_sans_poignee_si_formule_ou_verrou(document: Any) -> None:
@@ -253,6 +338,8 @@ def test_epaisseur_sans_poignee_si_formule_ou_verrou(document: Any) -> None:
     driven = api.make_wood_part(400, 100, 22, "chene", doc=document)
     driven.setExpression("Thickness", "25 mm")
     assert drag.drag_limits(driven).resizable_axes == frozenset({0, 1})
+    ((axis, blocker),) = drag.drag_limits(driven).locked_sizes
+    assert (axis, blocker.title) == (2, "Épaisseur pilotée par une formule")
     raised = api.make_wood_part(400, 100, 22, "chene", doc=document)
     raised.setExpression("Placement.Base.z", "10 mm")
     limits = drag.drag_limits(raised)
@@ -302,10 +389,10 @@ def dragged_thickness(mark: str, value: float, shift: Any) -> Any:
     return change
 
 
-@pytest.mark.parametrize("shift", [Vec3(0, 0, 0), Vec3(0, 0, -3)], ids=["fin", "debut"])
-def test_epaisseur_tiree_comme_saisie_dans_le_panneau(shift: Any) -> None:
-    """Membre d'ensemble en massif : l'épaisseur tirée est gardée et la rangée recalculée, comme
-    pour ``set_member_thickness`` (la saisie du panneau), quelle que soit la face tirée."""
+def test_epaisseur_tiree_vers_l_interieur_comme_saisie_dans_le_panneau() -> None:
+    """Membre d'ensemble en massif, face intérieure tirée : l'épaisseur tirée est gardée et la
+    rangée recalculée, comme pour ``set_member_thickness`` (la saisie du panneau)."""
+    shift = Vec3(0, 0, -3)  # la joue gauche a son axe d'épaisseur vers -X : face intérieure
     from freecad.menuiserie.features.furniture_locks import set_member_thickness
 
     _, typed = thickness_after(
@@ -319,6 +406,21 @@ def test_epaisseur_tiree_comme_saisie_dans_le_panneau(shift: Any) -> None:
     assert stale_or_invalid(dragged.doc) == []
 
 
+def test_epaisseur_tiree_vers_l_exterieur_la_face_tiree_decide() -> None:
+    """jv, 2026-11-23 : membre assemblé tiré vers l'extérieur, il grandit vers l'extérieur (sa
+    face intérieure ne bouge pas) ; la boîte de l'ensemble est recalée (ADR 0065)."""
+    from freecad.menuiserie.features.furniture_envelope import frame_of, member_envelope
+
+    dragged, _ = thickness_after(
+        "TestPieceDeBoisDehors", dragged_thickness("JG", 25.0, Vec3(0, 0, 0))
+    )
+    assert dragged.bounds("JG")[0] == pytest.approx((-3, 22))
+    assert dragged.sizes("V")[0] == 1156  # le voile ne bouge pas
+    assert frame_of(dragged.furniture) == member_envelope(dragged.furniture)
+    assert dragged.furniture.Width.Value == pytest.approx(1203)
+    assert stale_or_invalid(dragged.doc) == []
+
+
 def test_epaisseur_tiree_echap_retablit_l_ensemble(bureau: Bureau) -> None:
     joue = bureau.parts["JG"]
     memento = drag.begin_drag(joue)
@@ -326,7 +428,7 @@ def test_epaisseur_tiree_echap_retablit_l_ensemble(bureau: Bureau) -> None:
     drag.restore(memento)
     bureau.doc.recompute()
     assert joue.Thickness.Value == 22
-    assert snapshot(bureau) == EXPRESSIONS
+    assert snapshot(bureau) == bureau.expected
     assert bureau.bounds("JG")[0] == (0, 22)
     assert bureau.sizes("V")[0] == 1156
 
@@ -336,13 +438,13 @@ def test_epaisseur_tiree_refusee_par_la_rangee_bloquee(bureau: Bureau) -> None:
     api.set_member_options(bureau.parts["V"], locked=True)
     before = {mark: bureau.sizes(mark) for mark in LAYOUT}
     memento = drag.begin_drag(bureau.parts["JG"])
-    drag.resize_part(memento, "Thickness", 25, Vec3(0, 0, 0))
+    drag.resize_part(memento, "Thickness", 25, Vec3(0, 0, -3))  # face intérieure
     with pytest.raises(api.LockedPiecesError):
         drag.end_drag(memento)
     bureau.doc.recompute()
     assert bureau.parts["JG"].Thickness.Value == 22
     assert {mark: bureau.sizes(mark) for mark in LAYOUT} == before
-    assert snapshot(bureau)["JG"] == EXPRESSIONS["JG"]
+    assert snapshot(bureau)["JG"] == bureau.expected["JG"]
 
 
 # --- B6 : Distance gardée ---------------------------------------------------------------------
@@ -410,5 +512,38 @@ def test_poignee_sur_une_piece_dont_l_assemblage_ne_tient_plus(document: Any) ->
     memento = drag.begin_drag(voile)
     drag.move_part(memento, Vec3(60, 0, 0))
     drag.resize_part(memento, "Length", voile.Length.Value - 10, Vec3(0, 0, 0))
-    assert "Invalid" not in machined.State
+    assert not objet_casse(machined)
     drag.end_drag(memento)  # un recalcul du document, sans exception
+
+
+# --- ADR 0068 : raison d'une poignée grisée ---------------------------------------------------
+
+
+def test_ordre_des_raisons_d_une_poignee_grisee() -> None:
+    from freecad.menuiserie.features.drag_blockers import SizeBlock, blocked_sizes, size_blocker
+
+    tout = {"locked": True, "shaped": True, "formula": True, "position": True, "panel": True}
+    # Pièce en bois d'abord : membre d'un ensemble, elle est toujours « Cotes fixes » (on ne
+    # peut pas la décocher), la vraie raison est son dessin.
+    assert size_blocker(2, **tout) is SizeBlock.SHAPED
+    assert size_blocker(2, **{**tout, "shaped": False}) is SizeBlock.LOCKED
+    sans = {**tout, "locked": False, "shaped": False}
+    assert size_blocker(2, **sans) is SizeBlock.FORMULA
+    assert size_blocker(2, **{**sans, "formula": False}) is SizeBlock.POSITION
+    assert size_blocker(2, **{**sans, "formula": False, "position": False}) is SizeBlock.PANEL
+    seul_panneau = {k: k == "panel" for k in tout}
+    assert size_blocker(0, **seul_panneau) is None  # le panneau ne bloque que l'épaisseur
+    assert size_blocker(2, **{k: False for k in tout}) is None
+    bloquees = blocked_sizes(
+        locked=False,
+        shaped=False,
+        formulas=(False, True, False),
+        fixed=frozenset(),
+        panel=True,
+        thickness=float("nan"),
+    )
+    assert [(axe, raison.title) for axe, raison in bloquees] == [
+        (1, "Largeur pilotée par une formule"),
+        (2, "Épaisseur non modifiable"),
+    ]
+    assert bloquees[1][1].detail.endswith(" : ? mm.")  # épaisseur non finie : jamais d'erreur

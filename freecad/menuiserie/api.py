@@ -28,6 +28,12 @@ Ensemble (J4) ::
     bureau, avertissements = make_furniture([plateau, joue_g, joue_d, voile], label="Bureau")
     avertissements = resize_furniture(bureau, depth=800)
 
+Fermer le caisson autour d'une pièce existante, le dessous ou le dessus (ADR 0064) ::
+
+    from freecad.menuiserie.api import ClosingJoinery, make_closed_carcass
+
+    caisson, avertissements = make_closed_carcass(dessous, height=720, joinery=ClosingJoinery.MITER)
+
 Répétition (R-b1) ::
 
     from freecad.menuiserie.api import RepeatParams, dissociate, edit_repeat, make_repeat
@@ -58,6 +64,15 @@ faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
     )
     make_repeat([barreau], params, stops={RepeatAxis.X: Stop(montant, "Face3")})
 
+Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
+
+    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
+
+    bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
+    bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
+    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
+    repair_joints(apply=True, skipped=laissees)
+
 Liste de débit (J2) ::
 
     from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
@@ -65,9 +80,17 @@ Liste de débit (J2) ::
     feuille = make_cut_list(doc)  # feuille « Liste de débit », réécrite à chaque recalcul
     export_cut_list_csv(doc, "/chemin/debit.csv", objects=[caisson])
 
+Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes hors tout ::
+
+    from freecad.menuiserie.api import DrawingOptions, make_overall_drawing
+
+    page = make_overall_drawing(doc, [bureau])  # format de la configuration (A3 paysage)
+    make_overall_drawing(doc, [bureau], DrawingOptions(page_format="A4", client="Dupont"))
+
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
-``cutlist``), les seuls modules hors de ``gui/`` autorisés à importer ``gui/``, et seulement quand
-l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi dans ``freecadcmd``.
+``cutlist``, ``drawing``, ``repair``), les seuls modules hors de ``gui/`` autorisés à importer
+``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi
+dans ``freecadcmd``.
 """
 
 from __future__ import annotations
@@ -81,10 +104,25 @@ from freecad.menuiserie._api.cutlist import (
     make_cut_list,
     number_marks,
 )
+from freecad.menuiserie._api.drawing import (
+    DrawingOptions,
+    make_exploded_drawing,
+    make_overall_drawing,
+    make_part_drawings,
+)
+from freecad.menuiserie._api.edges import (
+    add_edge_profile,
+    edge_profiles_of,
+    remove_edge_profile,
+    set_edge_profile,
+)
 from freecad.menuiserie._api.furniture import (
     add_to_furniture,
+    align_faces,
+    delete_furniture,
     furniture_of,
     make_carcass,
+    make_closed_carcass,
     make_furniture,
     move_furniture,
     rebind_furniture,
@@ -118,6 +156,7 @@ from freecad.menuiserie._api.joints import (
     make_tongue_groove,
     slide_shortfall,
 )
+from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
     make_shaped_part,
@@ -126,6 +165,7 @@ from freecad.menuiserie._api.wood import (
     reset_shaped_axes,
 )
 from freecad.menuiserie.core.cutlist import FRENCH_CSV, INTERNATIONAL_CSV
+from freecad.menuiserie.core.drawing import Orientation
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
@@ -134,7 +174,18 @@ from freecad.menuiserie.core.repeat import (
     SpacingMode,
 )
 from freecad.menuiserie.core.templates.carcass import CarcassJoinery, CarcassParams
+from freecad.menuiserie.core.templates.closing_params import (
+    BackJoinery,
+    ClosingJoinery,
+    ClosingParams,
+    ClosingRole,
+)
+from freecad.menuiserie.core.templates.closing_params import Element as ClosingElement
+from freecad.menuiserie.features.closing import closing_params
 from freecad.menuiserie.features.furniture_bindings import LockedPiecesError
+from freecad.menuiserie.features.joint_repair_model import RepairOutcome, SolutionKind
+from freecad.menuiserie.features.joint_repair_skip import action_key
+from freecad.menuiserie.features.joints.feasible import joint_problem
 from freecad.menuiserie.features.machined_part import (
     blank_of,
     is_machined_part,
@@ -144,28 +195,45 @@ from freecad.menuiserie.features.machined_part import (
 from freecad.menuiserie.features.picked import PickedElement
 from freecad.menuiserie.features.repeat_stop import Stop
 from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
+from freecad.menuiserie.kit.resolve import LoopPolicy
 
 __all__ = [
     "FRENCH_CSV",
     "INTERNATIONAL_CSV",
     "AxisRepeat",
+    "BackJoinery",
     "CarcassJoinery",
     "CarcassParams",
+    "ClosingElement",
+    "ClosingJoinery",
+    "ClosingParams",
+    "ClosingRole",
+    "DrawingOptions",
     "LockedPiecesError",
+    "LoopPolicy",
+    "Orientation",
     "PickedElement",
+    "RepairOutcome",
     "RepeatAxis",
     "RepeatMode",
     "RepeatParams",
+    "SolutionKind",
     "SpacingMode",
     "Stop",
+    "action_key",
+    "add_edge_profile",
     "add_to_furniture",
+    "align_faces",
     "blank_of",
     "close_gap",
     "closing_options",
+    "closing_params",
     "count_unmarked_parts",
     "cut_list_html",
     "cut_list_of",
+    "delete_furniture",
     "dissociate",
+    "edge_profiles_of",
     "edit_repeat",
     "export_cut_list_csv",
     "export_cut_list_pdf",
@@ -173,13 +241,16 @@ __all__ = [
     "is_machined_part",
     "is_shaped_part",
     "is_timber",
+    "joint_problem",
     "machined_part_of",
     "make_biscuits",
     "make_carcass",
+    "make_closed_carcass",
     "make_cut_list",
     "make_dovetail",
     "make_dowels",
     "make_drawer_slide",
+    "make_exploded_drawing",
     "make_foot",
     "make_furniture",
     "make_half_lap",
@@ -187,6 +258,8 @@ __all__ = [
     "make_loose_tenons",
     "make_miter",
     "make_mortise_tenon",
+    "make_overall_drawing",
+    "make_part_drawings",
     "make_rabbet",
     "make_repeat",
     "make_room_for_slide",
@@ -198,15 +271,18 @@ __all__ = [
     "move_furniture",
     "number_marks",
     "rebind_furniture",
+    "remove_edge_profile",
     "remove_from_furniture",
     "remove_machined_part",
     "rename",
+    "repair_joints",
     "repeat_of",
     "reset_shaped_axes",
     "resize_furniture",
     "rotate_furniture",
     "set_distance",
     "set_edge_distance",
+    "set_edge_profile",
     "set_furniture_material",
     "set_member_options",
     "slide_shortfall",

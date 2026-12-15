@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any, ClassVar, Final
 
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.source_edit import defer, source_edited
 from freecad.menuiserie.gui.view_providers.wood_part import MaterialViewProvider
 
 ViewObject = Any
@@ -37,6 +38,16 @@ class ViewProviderShapedPart(MaterialViewProvider):
         double-clic (PartDesign, Sketcher)."""
         source = getattr(getattr(getattr(self, "vobj", None), "Object", None), "Source", None)
         return [source] if source is not None else []
+
+    def defers_recompute(self) -> bool:
+        """Contrat ``SourceEditGate`` : vrai si l'objet en édition dans ce document est la source
+        de la pièce, son corps ou un objet dont elle dépend (esquisse ouverte dans Sketcher) ; la
+        pièce est alors inscrite pour être recalculée à la fin de l'édition (``defer``)."""
+        part = getattr(getattr(self, "vobj", None), "Object", None)
+        if part is None or not source_edited(part):
+            return False
+        defer(part)
+        return True
 
     def open_panel(self, vobj: ViewObject) -> bool | None:
         """Mode 0 (double-clic dans l'arbre ou la vue 3D) : panneau de tâche de la pièce."""

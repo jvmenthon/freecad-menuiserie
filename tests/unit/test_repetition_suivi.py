@@ -9,7 +9,14 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.repeat import RepeatAxis, RepeatParams, Resolved, SpacingMode
+from freecad.menuiserie.core.repeat import (
+    RepeatAxis,
+    RepeatParams,
+    Resolved,
+    ResolvedAxis,
+    ResolvedGrid,
+    SpacingMode,
+)
 from tests.unit.aides_freecad import simulated_freecad
 
 
@@ -42,7 +49,8 @@ def furniture(**sizes: float) -> Any:
 
 def test_la_repetition_passe_en_nombre_sur_une_longueur(follow: ModuleType) -> None:
     params = RepeatParams(count=2, step=150.0, axis=RepeatAxis.Z, follow_resize=True)
-    written = follow.follow_params(params, Resolved(2, 150.0), 18.0)
+    grid = ResolvedGrid((ResolvedAxis(RepeatAxis.Z, 3, 150.0, False),))
+    written = follow.follow_grid_params(params, grid, {RepeatAxis.Z: 18.0})
     assert written.spacing is SpacingMode.COUNT_ON_SPAN
     assert (written.count, written.step, written.span) == (2, 150.0, 318.0)
     assert written.follow_resize is True and written.axis is RepeatAxis.Z
@@ -63,13 +71,15 @@ def test_longueur_et_pas_en_expressions(
     resolved = Resolved(2, 150.0)
     span = 18.0 + 2 * 150.0
     repeat = Recorder()
-    follow.bind_follow(repeat, furniture(**{size: span + margins}), axis, 18.0, resolved)
+    line = ResolvedAxis(axis, resolved.count + 1, resolved.step)
+    follow.bind_follow_line(repeat, furniture(**{size: span + margins}), 0, line, 18.0)
     assert repeat.expressions == {"Span": expected, "Step": "(Span - 18 mm) / 2"}
 
 
 def test_retrait_des_expressions(follow: ModuleType) -> None:
     repeat = Recorder()
-    follow.bind_follow(repeat, furniture(Height=720.0), RepeatAxis.Z, 18.0, Resolved(2, 150.0))
+    line = ResolvedAxis(RepeatAxis.Z, 3, 150.0)
+    follow.bind_follow_line(repeat, furniture(Height=720.0), 0, line, 18.0)
     follow.unbind_follow(repeat)
     assert repeat.expressions == {"Span": None, "Step": None}
     follow.unbind_follow(repeat)  # sans expression : rien à retirer

@@ -137,7 +137,18 @@ def test_paquet_sans_freecad_ni_qt() -> None:
     """``core/rotation/`` reste du Python pur (règle FreeCAD n° 1, critère A5)."""
     forbidden = ("FreeCAD", "FreeCADGui", "Part", "PySide", "PySide2", "PySide6", "pivy")
     files = sorted(PACKAGE.glob("*.py"))
-    assert len(files) == 4
+    assert len(files) == 5
     for path in files:
         modules = imported_modules(path, ROOT)
         assert not [m for m in modules if m.split(".")[0] in forbidden], path.name
+
+
+def test_anneau_exige_une_normale_unitaire() -> None:
+    """m13 : une normale non unitaire fausserait silencieusement l'angle du seuil de 5°."""
+    from freecad.menuiserie.core.rotation import Ring
+
+    centre = Vec3(0.0, 0.0, 0.0)
+    assert Ring(centre, Vec3(0.0, 0.0, 1.0), 100.0, 2).normal == Vec3(0.0, 0.0, 1.0)
+    for normal in (Vec3(0.0, 0.0, 2.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.999)):
+        with pytest.raises(ValueError, match="unitaire"):
+            Ring(centre, normal, 100.0, 2)

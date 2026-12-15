@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -10,11 +11,13 @@ from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide, raison_casse
+
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
-part_model = pytest.importorskip("freecad.menuiserie.core.part_model")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
+part_model = importlib.import_module("freecad.menuiserie.core.part_model")
 
 Reopen = Callable[[Any], Any]
 OAK_LABEL = "Chêne"
@@ -288,9 +291,9 @@ def test_cote_nulle_met_la_piece_en_erreur(document: Any) -> None:
     other = oak_board(document)
     obj.Length = 0
     document.recompute()
-    assert not obj.isValid()
-    assert "cote invalide" in obj.getStatusString().lower()
-    assert "longueur" in obj.getStatusString()
+    assert objet_invalide(obj) or objet_casse(obj)
+    assert "cote invalide" in raison_casse(obj).lower()
+    assert "longueur" in raison_casse(obj)
     assert other.isValid()
     obj.Length = 900
     document.recompute()
@@ -303,7 +306,7 @@ def test_cote_negative_jamais_retenue(document: Any) -> None:
     obj.Width = -5
     assert obj.Width.Value >= 0
     document.recompute()
-    assert not obj.isValid()
+    assert objet_invalide(obj) or objet_casse(obj)
 
 
 # --- B7 à B9 : enregistrement, bibliothèque changée, migration ----------------------------

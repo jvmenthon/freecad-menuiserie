@@ -8,8 +8,9 @@ vue d'édition (double-clic). Observateurs posés tant que le panneau est visibl
 
 - document : les notifications sont fondues par un :class:`Coalescer` (un seul recalcul par
   rafale) ; un arbre inchangé ne reconstruit rien, un arbre modifié garde son état déplié ;
-- sélection : ligne → FreeCAD par ``itemSelectionChanged``, FreeCAD → ligne par un observateur
-  de sélection ; la garde et la comparaison des deux ensembles coupent la rétroaction.
+- sélection : ligne → FreeCAD par ``itemSelectionChanged`` (chemin depuis le conteneur
+  extérieur, pour que l'arbre natif montre la ligne), FreeCAD → ligne par un observateur de
+  sélection ; la garde et la comparaison des deux ensembles coupent la rétroaction.
 """
 
 from __future__ import annotations
@@ -23,18 +24,23 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_sync import (
+from freecad.menuiserie.core.selection_path import container_chain, selection_target
+from freecad.menuiserie.core.structure.sync import (
     Coalescer,
     ReentrancyGuard,
     is_relevant_change,
     keys_to_select_in_freecad,
     rows_for_selection,
 )
-from freecad.menuiserie.core.structure_tree import NodeKind, StructureNode
+from freecad.menuiserie.core.structure.tree import NodeKind, StructureNode
+from freecad.menuiserie.features.drawing import is_page
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.features.structure_alerts import row_alerts
 from freecad.menuiserie.features.structure_source import row_key_of, structure_of
+from freecad.menuiserie.gui import task_control
+from freecad.menuiserie.gui.drawing_pdf import show_page
 from freecad.menuiserie.gui.structure_highlight import RowHighlight
 from freecad.menuiserie.gui.structure_switch import ask_user, switch_to
 from freecad.menuiserie.gui.structure_tree_widget import (
@@ -72,7 +78,7 @@ def open_object_panel(obj: Any) -> bool:
     double_click = getattr(getattr(vobj, "Proxy", None), "doubleClicked", None)
     if callable(double_click):
         return bool(double_click(vobj))
-    if Gui.Control.activeDialog():
+    if task_control.dialog_open():
         return False
     return bool(vobj.Document.setEdit(obj, 0))
 
@@ -120,6 +126,11 @@ class _DocumentWatcher:
 
     def slotDeletedDocument(self, _doc: Any) -> None:
         self._request()
+
+    def slotRecomputedDocument(self, doc: Any) -> None:
+        """Recalcul fini : une erreur a pu apparaître ou disparaître (alertes des lignes)."""
+        if App.ActiveDocument is not None and doc.Name == App.ActiveDocument.Name:
+            self._request()
 
 
 class _ActivationWatcher:
@@ -203,7 +214,7 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         self._observers = _Observers(
             self._refresh.request, self._select.request, self._highlight.clear
         )
-        self._shown: tuple[str, tuple[StructureNode, ...]] | None = None
+        self._shown: tuple[str, tuple[StructureNode, ...], dict[str, str]] | None = None
         tree.itemSelectionChanged.connect(self._push_selection)
         tree.itemSelectionChanged.connect(self._choose_rows)
         tree.itemDoubleClicked.connect(self._open_panel)
@@ -249,11 +260,12 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         doc = App.ActiveDocument
         name = doc.Name if doc is not None else ""
         nodes = structure_of(doc) if doc is not None else ()
-        if force or self._shown != (name, nodes):
+        alerts = row_alerts(doc, _keys_of(nodes)) if doc is not None else {}
+        if force or self._shown != (name, nodes, alerts):
             message = translated(EMPTY if doc is not None else NO_DOCUMENT)
             with self._guard.applying():
-                fill_tree(self._tree, nodes, message, expansion_of(self._tree))
-            self._shown = (name, nodes)
+                fill_tree(self._tree, nodes, message, expansion_of(self._tree), alerts)
+            self._shown = (name, nodes, alerts)
         self.pull_selection()
         self._follow_highlight()
 
@@ -297,6 +309,8 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         report_errors(self._push_now)
 
     def _push_now(self) -> None:
+        """Chaque objet est sélectionné par son chemin depuis son conteneur extérieur : l'arbre
+        natif (onglet « Modèle ») sélectionne alors sa ligne et déplie ses parents."""
         if not self._tree_alive():
             return
         doc = App.ActiveDocument
@@ -308,7 +322,9 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
         with self._guard.applying():
             Gui.Selection.clearSelection()
             for key in keys:
-                Gui.Selection.addSelection(doc.Name, key)
+                obj = doc.getObject(key)
+                if obj is not None:
+                    Gui.Selection.addSelection(doc.Name, *selection_target(container_chain(obj)))
 
     def _freecad_row_keys(self) -> list[str]:
         """Clés de ligne des objets sélectionnés du document actif (la brute compte pour sa
@@ -327,15 +343,24 @@ class StructureSync(QtCore.QObject):  # type: ignore[misc]
 
     def _open_panel(self, item: QtGui.QTreeWidgetItem, _column: int) -> None:
         """Même panneau de tâche que le double-clic de l'arbre natif. Jamais pour un objet d'un
-        autre atelier : l'éditer, ce serait le modifier. Une tâche en cours est d'abord réglée
-        (``structure_switch`` : fermée si inchangée, sinon l'utilisateur choisit)."""
-        if item.data(0, KIND_ROLE) == NodeKind.OTHER.value:
-            return
+        autre atelier : l'éditer, ce serait le modifier ; seule une page de plan s'ouvre dans son
+        onglet (la lire ne la modifie pas), sans changer d'atelier. Une tâche en cours est
+        d'abord réglée (``structure_switch`` : fermée si inchangée, sinon l'utilisateur
+        choisit)."""
         key = item.data(0, KEY_ROLE)
         doc = App.ActiveDocument
         obj = doc.getObject(key) if key and doc is not None else None
+        if item.data(0, KIND_ROLE) == NodeKind.OTHER.value:
+            if is_page(obj):
+                report_errors(show_page, obj)
+            return
         if obj is not None:
             report_errors(switch_to, obj, open_object_panel, self.choose)
+
+
+def _keys_of(nodes: tuple[StructureNode, ...]) -> list[str]:
+    """Clés des lignes de ``nodes`` (objets du document), dans l'ordre de l'arbre."""
+    return [node.key for root in nodes for node in root.walk() if node.key]
 
 
 def report_errors(action: Callable[..., object], *args: object) -> None:

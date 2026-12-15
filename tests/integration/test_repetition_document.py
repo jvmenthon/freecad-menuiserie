@@ -9,19 +9,21 @@ ensembles : ``test_repetition_ensembles.py`` (R-b3).
 
 from __future__ import annotations
 
+import importlib
 import time
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement, stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
 
 Reopen = Callable[[Any], Any]
 COPY_PROPERTIES = ("Repeat", "RepeatSource", "RepeatIndex")
@@ -70,7 +72,7 @@ def test_cinq_copies_aux_bonnes_positions(document: Any) -> None:
     rep = api.make_repeat([barreau], params())
     assert repeat.is_repeat(rep) and rep.Name == "Repeat"
     assert (rep.Count, rep.Step.Value, rep.Axis, rep.Mode) == (5, 100.0, "Y", "Linear")
-    assert [c.Label for c in copies(rep)] == [f"Barreau {k}" for k in range(2, 7)]
+    assert [c.Label for c in copies(rep)] == [f"Barreau ({k})" for k in range(2, 7)]
     assert [c.RepeatIndex for c in copies(rep)] == [1, 2, 3, 4, 5]
     assert offsets_y(rep) == [120.0, 220.0, 320.0, 420.0, 520.0]
     for c in copies(rep):
@@ -138,8 +140,8 @@ def test_plusieurs_sources_chacune_ses_copies_au_meme_pas(document: Any) -> None
     b.Placement = placement(0, 500)
     document.recompute()
     rep = api.make_repeat([a, b], params(count=3))
-    assert [c.Label for c in copies(rep, a)] == ["A 2", "A 3", "A 4"]
-    assert [c.Label for c in copies(rep, b)] == ["B 2", "B 3", "B 4"]
+    assert [c.Label for c in copies(rep, a)] == ["A (2)", "A (3)", "A (4)"]
+    assert [c.Label for c in copies(rep, b)] == ["B (2)", "B (3)", "B (4)"]
     assert offsets_y(rep, a) == [100.0, 200.0, 300.0]
     assert offsets_y(rep, b) == [600.0, 700.0, 800.0]
     assert copies(rep, b)[0].Length.Value == 200.0
@@ -295,7 +297,7 @@ def test_dissocier_une_copie(undoable: Any) -> None:
     barreau = source(undoable)
     rep = api.make_repeat([barreau], params(count=3))
     second = copies(rep)[1]
-    api.dissociate(second)
+    detach_one_copy(second)
     assert not repeat.is_copy(second) and api.repeat_of(second) is None
     assert second.ExpressionEngine == []
     assert [p for p in COPY_PROPERTIES if p in second.PropertiesList] == []
@@ -310,12 +312,42 @@ def test_dissocier_une_copie(undoable: Any) -> None:
     assert stale_or_invalid(undoable) == []
 
 
+def test_dissocier_la_repetition_libere_toutes_les_copies(undoable: Any) -> None:
+    """Demande de jv (2026-11-23) : « Dissocier » s'applique à toutes les copies et supprime la
+    répétition ; la pièce d'origine ne change pas ; un seul bloc annulable."""
+    barreau = source(undoable)
+    rep = api.make_repeat([barreau], params(count=3))
+    name, freed = rep.Name, copies(rep)
+    api.dissociate(freed[1])  # depuis une copie
+    assert undoable.UndoNames[0] == "Dissocier la répétition"
+    assert undoable.getObject(name) is None
+    assert not any(repeat.is_copy(c) for c in freed)
+    assert all(c.ExpressionEngine == [] for c in freed)
+    assert [p for c in freed for p in COPY_PROPERTIES if p in c.PropertiesList] == []
+    assert [c.Placement.Base.y for c in freed] == [100.0, 200.0, 300.0]
+    assert [c.Label for c in freed] == ["Barreau (2)", "Barreau (3)", "Barreau (4)"]
+    assert barreau.Placement.Base.y == 0.0 and barreau.ExpressionEngine == []
+    barreau.Length = 450
+    undoable.recompute()
+    assert [c.Length.Value for c in freed] == [300.0, 300.0, 300.0]  # plus rien ne suit
+    assert stale_or_invalid(undoable) == []
+
+
+def test_dissocier_depuis_la_repetition(document: Any) -> None:
+    rep = api.make_repeat([source(document)], params(count=2))
+    name, freed = rep.Name, copies(rep)
+    api.dissociate(rep)
+    assert document.getObject(name) is None
+    assert not any(repeat.is_copy(c) for c in freed) and stale_or_invalid(document) == []
+
+
 def test_dissocier_annulable(undoable: Any) -> None:
     rep = api.make_repeat([source(undoable)], params(count=2))
-    second = copies(rep)[1]
+    name, (first, second) = rep.Name, copies(rep)
     api.dissociate(second)
     undoable.undo()
-    assert repeat.is_copy(second) and second.RepeatIndex == 2
+    assert undoable.getObject(name) is not None
+    assert repeat.is_copy(first) and repeat.is_copy(second) and second.RepeatIndex == 2
     assert "Placement.Base.y" in engine(second)
 
 
@@ -324,13 +356,13 @@ def test_dissocier_ne_touche_pas_une_formule_de_l_utilisateur(document: Any) -> 
     only = copies(rep)[0]
     only.addProperty("App::PropertyLength", "Jeu", "Perso")
     only.setExpression("Mark", "Jeu.Value + 0")  # formule sans lien avec la répétition
-    api.dissociate(only)
+    detach_one_copy(only)
     assert "Mark" in engine(only)
 
 
 def test_dissocier_refuse_ce_qui_n_est_pas_une_copie(document: Any) -> None:
     barreau = source(document)
-    with pytest.raises(TypeError, match="pas une copie liée"):
+    with pytest.raises(TypeError, match="ni une répétition ni une copie liée"):
         api.dissociate(barreau)
 
 
@@ -349,7 +381,7 @@ def test_ajouter_des_copies(undoable: Any) -> None:
     first = copies(rep)[0].Name
     api.edit_repeat(rep, params(count=5))
     assert rep.Count == 5
-    assert [c.Label for c in copies(rep)] == [f"Barreau {k}" for k in range(2, 7)]
+    assert [c.Label for c in copies(rep)] == [f"Barreau ({k})" for k in range(2, 7)]
     assert offsets_y(rep) == [100.0, 200.0, 300.0, 400.0, 500.0]
     assert copies(rep)[0].Name == first  # les copies existantes ne sont pas refaites
     undoable.undo()
@@ -386,7 +418,7 @@ def test_plusieurs_sources_changer_le_nombre(document: Any) -> None:
 
 def test_copie_dissociee_ne_revient_pas(document: Any) -> None:
     rep = api.make_repeat([source(document)], params(count=3))
-    api.dissociate(copies(rep)[0])  # rang 1
+    detach_one_copy(copies(rep)[0])  # rang 1
     api.edit_repeat(rep, params(count=5))
     assert [c.RepeatIndex for c in copies(rep)] == [2, 3, 4, 5]
     api.edit_repeat(rep, params(count=2))
@@ -408,7 +440,7 @@ def test_supprimer_la_repetition_supprime_les_copies(undoable: Any) -> None:
     rep = api.make_repeat([source(undoable)], params(count=3))
     names = [c.Name for c in copies(rep)]
     free = copies(rep)[0]
-    api.dissociate(free)
+    detach_one_copy(free)
     undoable.openTransaction("sup")
     undoable.removeObject(rep.Name)
     undoable.commitTransaction()
@@ -430,9 +462,9 @@ def offsets_y_of(parts: list[Any]) -> list[float]:
 def test_supprimer_la_source_dissocie_les_copies(undoable: Any) -> None:
     barreau = source(undoable)
     rep = api.make_repeat([barreau], params(count=3))
-    kept = copies(rep)
+    kept, rep_name = copies(rep), rep.Name
     undoable.removeObject(barreau.Name)
-    assert rep.Source == []
+    assert undoable.getObject(rep_name) is None  # plus aucune copie (jv, 2026-12-04)
     for c in kept:
         assert not repeat.is_copy(c) and c.ExpressionEngine == []
     undoable.recompute()
@@ -473,6 +505,121 @@ def test_supprimer_une_copie_laisse_les_autres(document: Any) -> None:
     assert stale_or_invalid(document) == []
 
 
+def test_supprimer_la_derniere_copie_supprime_la_repetition(undoable: Any) -> None:
+    """Demande de jv (2026-12-04) : une répétition qui n'a plus de copie est supprimée, dans la
+    même transaction ; une annulation rend la copie et la répétition."""
+    barreau = source(undoable)
+    rep = api.make_repeat([barreau], params(count=2))
+    first, last = (c.Name for c in copies(rep))
+    undoable.openTransaction("sup 1")
+    undoable.removeObject(first)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is rep and len(copies(rep)) == 1
+    undoable.openTransaction("sup 2")
+    undoable.removeObject(last)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is None
+    assert barreau.isValid()
+    undoable.recompute()
+    assert stale_or_invalid(undoable) == []
+    undoable.undo()
+    undoable.recompute()
+    rep = undoable.getObject("Repeat")
+    assert rep is not None and [c.Name for c in copies(rep)] == [last]
+    assert stale_or_invalid(undoable) == []
+
+
+@pytest.fixture
+def differee() -> Any:
+    """Suppression différée comme dans l'interface : l'ordonnanceur garde le travail, que le
+    test lance ensuite (``QTimer`` dans FreeCAD)."""
+    from freecad.menuiserie.core import deferred  # FreeCAD n'est chargé qu'ici
+    from freecad.menuiserie.features import repeat_empty
+
+    runs: list[Any] = []
+    deferred.defer_with(runs.append)
+    yield runs
+    deferred.defer_with(None)
+    repeat_empty.reset()
+
+
+def test_interface_supprime_la_repetition_vide_apres_la_suppression(
+    undoable: Any, differee: list[Any]
+) -> None:
+    """Dans l'interface, la répétition vidée part après la suppression de FreeCAD (sa liste
+    d'objets est lue d'avance), dans sa propre transaction ; plusieurs copies et la répétition
+    supprimées d'un coup ne laissent rien à faire."""
+    rep = api.make_repeat([source(undoable)], params(count=2))
+    names = [c.Name for c in copies(rep)]
+    undoable.openTransaction("Supprimer")
+    for name in names:
+        undoable.removeObject(name)
+    undoable.commitTransaction()
+    assert undoable.getObject("Repeat") is rep and len(differee) == 1
+    differee.pop()()
+    assert undoable.getObject("Repeat") is None
+    assert undoable.UndoNames[0] == "Supprimer la répétition vide"
+    undoable.undo()
+    undoable.undo()
+    undoable.recompute()
+    rep = undoable.getObject("Repeat")
+    assert rep is not None and [c.Name for c in copies(rep)] == names
+    undoable.openTransaction("Tout supprimer")
+    for name in [*names, rep.Name]:
+        if undoable.getObject(name) is not None:
+            undoable.removeObject(name)
+    undoable.commitTransaction()
+    for run in differee:
+        run()  # plus rien à supprimer : aucune erreur, aucune transaction
+    assert undoable.UndoNames[0] == "Tout supprimer"
+    undoable.recompute()
+    assert stale_or_invalid(undoable) == []
+
+
+def _warnings(run: Callable[[], None]) -> list[str]:
+    messages: list[str] = []
+    original = App.Console.PrintWarning
+    App.Console.PrintWarning = messages.append
+    try:
+        run()
+    finally:
+        App.Console.PrintWarning = original
+    return messages
+
+
+@pytest.mark.parametrize("reporte", [False, True])
+def test_repetition_vide_citee_est_signalee(document: Any, reporte: bool) -> None:
+    """Une formule de l'utilisateur sur la répétition vidée est signalée, jamais modifiée."""
+    from freecad.menuiserie.core import deferred
+    from freecad.menuiserie.features import repeat_empty
+
+    rep = api.make_repeat([source(document)], params(count=1))
+    sheet = document.addObject("Spreadsheet::Sheet", "Tableur")
+    sheet.set("A1", f"={rep.Name}.Count")
+    document.recompute()
+    runs: list[Any] = []
+    deferred.defer_with(runs.append if reporte else None)
+    try:
+        messages = _warnings(lambda: document.removeObject(copies(rep)[0].Name))
+        for run in runs:
+            messages += _warnings(run)
+    finally:
+        deferred.defer_with(None)
+        repeat_empty.reset()
+    assert document.getObject("Repeat") is None
+    assert [m for m in messages if "Tableur" in m and "citaient" in m]
+    assert document.getObject("Tableur") is not None
+
+
+def test_nombre_reduit_garde_la_repetition(document: Any) -> None:
+    """Les copies supprimées par la répétition elle-même (grille changée) ne la suppriment pas,
+    même si toutes les anciennes partent avant que les nouvelles soient créées."""
+    rep = api.make_repeat([source(document)], params(count=3))
+    api.edit_repeat(rep, params(count=1, axis="Z"))
+    assert document.getObject("Repeat") is rep and len(copies(rep)) == 1
+    assert stale_or_invalid(document) == []
+
+
 # --- Enregistrer et rouvrir ----------------------------------------------------------------
 
 
@@ -502,7 +649,7 @@ def test_reouverture_conserve_expressions_et_proprietes(document: Any, rouvrir: 
     assert offsets_y(rep) == [-80.0, -160.0, -240.0]
     api.edit_repeat(rep, params(count=4, reverse=True, step=80))
     assert len(copies(rep)) == 4 and stale_or_invalid(doc) == []
-    api.dissociate(copies(rep)[0])
+    detach_one_copy(copies(rep)[0])
     assert stale_or_invalid(doc) == []
 
 
@@ -516,7 +663,25 @@ def test_liste_de_debit_n_plus_un_pieces(document: Any) -> None:
     assert line.quantity == 5 and cut_list.warnings == ()
     assert set(line.marks) == {"Barreau", *(c.Mark for c in copies(rep))}
     freed = copies(rep)[0]
-    api.dissociate(freed)
+    detach_one_copy(freed)
     freed.Width = 50  # libre : elle peut différer, et la ligne se scinde
     document.recompute()
     assert sorted(line.quantity for line in api.cut_list_of(document).lines) == [1, 4]
+
+
+def test_dissocier_signale_un_objet_qui_citait_la_repetition(document: Any) -> None:
+    """Revue sécurité : une formule de l'utilisateur sur la répétition est signalée, jamais
+    modifiée ; la répétition est quand même dissociée."""
+    rep = api.make_repeat([source(document)], params(count=2))
+    sheet = document.addObject("Spreadsheet::Sheet", "Tableur")
+    sheet.set("A1", f"={rep.Name}.Count")
+    document.recompute()
+    messages: list[str] = []
+    original = App.Console.PrintWarning
+    App.Console.PrintWarning = messages.append
+    try:
+        api.dissociate(rep)
+    finally:
+        App.Console.PrintWarning = original
+    assert [m for m in messages if "Tableur" in m and "citaient" in m]
+    assert document.getObject("Tableur") is not None

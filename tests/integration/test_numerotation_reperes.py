@@ -6,6 +6,7 @@ décroissantes, une transaction, libellé qui suit le repère, liste vivante à 
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -17,7 +18,7 @@ from tests.integration.debit import column, sheets
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 TITLE = "Numéroter les repères"
 
@@ -173,3 +174,19 @@ def test_numeroter_puis_lister_donne_une_ligne_par_groupe(document: Any) -> None
     sheet = api.make_cut_list(document)
     rows = [cell for cell in column(sheet)[5:] if cell in ("M1", "M2")]
     assert rows == ["M1", "M2"]  # trois pièces identiques = une seule ligne, quantité 3
+
+
+def test_macro_en_transaction_garde_la_sienne_en_une_entree(document: Any) -> None:
+    """F1/F6 : numéroter puis lister dans la transaction d'une macro : FreeCAD ne la coupe pas,
+    une seule entrée d'annulation pour tout, et ``transaction=False`` la laisse à l'appelant."""
+    document.UndoMode = 1  # sans annulation, openTransaction n'ouvre rien
+    first = blank(document, 800)
+    document.clearUndos()
+    document.openTransaction("Macro")
+    api.make_wood_part(300.0, 100.0, 22.0, "chene", doc=document)
+    api.number_marks(document, transaction=False)
+    api.make_cut_list(document, transaction=False)
+    assert document.HasPendingTransaction  # écrite par la macro : la transaction est créée
+    document.commitTransaction()
+    assert document.UndoNames == ["Macro"]
+    assert first.Mark == "M1"

@@ -34,6 +34,7 @@ from freecad.menuiserie.features.furniture import has_member_properties
 from freecad.menuiserie.features.furniture_members import remove_members
 from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.joints.base import is_joint, plan_for
+from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error
 from freecad.menuiserie.features.machined_part import (
     machined_part_of,
     remove_machined_part,
@@ -48,6 +49,7 @@ __all__ = [
     "broken_joints",
     "delete_machined_part",
     "invalid_joints",
+    "new_joint_warnings",
     "remove_joints",
     "rotate_checked",
     "settle_joints",
@@ -77,9 +79,7 @@ class DragCancelledError(Exception):
 def invalid_joints(part: DocumentObject) -> frozenset[str]:
     """Noms des assemblages de la brute ``part`` déjà en erreur avant un changement de position :
     ils ne sont pas défaits par lui."""
-    return frozenset(
-        joint.Name for joint in part.InList if is_joint(joint) and "Invalid" in joint.State
-    )
+    return frozenset(joints_in_error(part))
 
 
 def broken_joints(
@@ -88,8 +88,9 @@ def broken_joints(
     """Assemblages liés à la brute ``part`` dont le plan d'usinage est impossible maintenant
     (``ValueError`` traduite de ``plan_for``), sans recalcul ; ceux de ``already_invalid`` (noms),
     déjà défaits avant le déplacement, ne comptent pas."""
-    broken = []
-    for joint in part.InList:
+    broken: list[DocumentObject] = []
+    # ``InList`` cite un objet une fois par lien : doublons retirés, ordre gardé.
+    for joint in {obj.Name: obj for obj in part.InList}.values():
         if not is_joint(joint) or joint.Name in already_invalid:
             continue
         try:
@@ -112,10 +113,11 @@ def remove_joints(joints: Sequence[DocumentObject]) -> None:
             found = None if part is None else machined_part_of(part)
             if found is not None and found not in machined:
                 machined.append(found)
-    for joint in joints:
-        document.removeObject(joint.Name)
+    for name in dict.fromkeys(joint.Name for joint in joints):  # une seule fois chacun
+        if document.getObject(name) is not None:
+            document.removeObject(name)
     for found in machined:
-        if not found.Joints:
+        if not found.Joints and not found.Finishes:
             remove_machined_part(found)
 
 
@@ -158,11 +160,12 @@ def delete_machined_part(
         show_blank(getattr(machined, "Base", None))
         return True
     joints = list(machined.Joints)
+    finishes = list(machined.Finishes)
     blank = getattr(machined, "Base", None)
-    if not joints:
+    if not joints and not finishes:
         show_blank(blank)
         return True
-    labels = [f"« {quoted_value(joint.Label)} »" for joint in joints]
+    labels = [f"« {quoted_value(item.Label)} »" for item in (*joints, *finishes)]
     if not choose(f"« {quoted_value(machined.Label)} »", labels):
         return False
     document, name = machined.Document, machined.Name
@@ -170,6 +173,8 @@ def delete_machined_part(
         # Les voisines ne citent plus la pièce. Le message « reste dans son Std Part » est omis :
         # la pièce, assemblée par définition, disparaît juste après avec ses assemblages.
         remove_members([blank])
+    for finish in finishes:
+        document.removeObject(finish.Name)
     remove_joints(joints)
     if document.getObject(name) is not None:  # pièce non retrouvée par ses assemblages
         remove_machined_part(machined)
@@ -229,3 +234,21 @@ def rotate_checked(
     for message in messages:
         report_warning(message)
     return True
+
+
+_NO_LONGER_TOUCHING: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "L'assemblage « {label} » ne touche plus ses pièces après le déplacement : {detail}",
+)
+
+
+def new_joint_warnings(raw: DocumentObject, already_invalid: Collection[str]) -> list[str]:
+    """Avertissement pour chaque assemblage de la brute ``raw`` devenu invalide (B7), hors ceux
+    qui l'étaient déjà : le glissement est gardé, on prévient seulement (règle Q4 de J4)."""
+    warnings = []
+    for name, joint in joints_in_error(raw).items():
+        if name not in already_invalid:
+            detail = joint_problem(joint)  # déjà borné
+            params = {"label": quoted_value(joint.Label), "detail": detail}
+            warnings.append(translated(_NO_LONGER_TOUCHING, params))
+    return warnings

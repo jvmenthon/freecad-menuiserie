@@ -22,6 +22,7 @@ from freecad.menuiserie.features.freecad_types import DocumentObject, placement_
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.snap_geometry import to_vec3
 from freecad.menuiserie.features.solids import rigid_transform
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.drag.rings import build_rings
 from freecad.menuiserie.gui.drag.view import Point
 
@@ -40,14 +41,24 @@ __all__ = [
 ]
 
 
+def _no_size_field(axis: int) -> bool:
+    """Panneau sans champ de cote : un clic sur une étiquette ne fait rien."""
+    del axis
+    return False
+
+
 @dataclass(frozen=True)
 class PanelContext:
     """Panneau de tâche de la pièce ``part`` : ``refresh`` relit ses champs, ``is_open`` dit s'il
-    est encore ouvert. Aucun widget n'est gardé ici."""
+    est encore ouvert, ``settle`` fige ses saisies en cours avant qu'un geste commence (encadré
+    d'épaisseur, ADR 0060), ``edit_size`` met le curseur dans le champ de la cote d'un axe (faux
+    s'il n'y en a pas). Aucun widget n'est gardé ici."""
 
     part: DocumentObject
     refresh: Callable[[], None]
     is_open: Callable[[], bool]
+    settle: Callable[[], None] | None = None
+    edit_size: Callable[[int], bool] = _no_size_field
 
 
 def frame_of(placement: App.Placement) -> Frame:
@@ -108,7 +119,7 @@ class Turn:
 def open_transaction(part: DocumentObject, name: str) -> bool:
     """Ouvre la transaction ``name`` si aucune n'est en cours (celle du panneau, sinon) ; vrai si
     c'est le geste qui l'a ouverte."""
-    own = App.getActiveTransaction() is None
+    own = task_control.booked_transaction(part.Document) is None
     if own:
         part.Document.openTransaction(translated(name))
     return own

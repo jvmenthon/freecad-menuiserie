@@ -16,8 +16,8 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
-from freecad.menuiserie.core.structure_decision import Decision, Move
-from freecad.menuiserie.core.structure_menu import Action
+from freecad.menuiserie.core.structure.decision import Decision, Move
+from freecad.menuiserie.core.structure.menu import Action
 from freecad.menuiserie.features.furniture import furniture_of, is_furniture
 from freecad.menuiserie.gui.structure_actions import StructureActions, move_rows
 from freecad.menuiserie.gui.structure_sync import StructureSync

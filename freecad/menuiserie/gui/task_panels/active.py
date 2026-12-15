@@ -5,6 +5,10 @@
 ici (:func:`register`) et s'en retire à sa fermeture. Cache explicite et réinitialisable
 (:func:`reset`), pas un singleton : il sert à reconnaître un panneau de l'atelier (par
 opposition à une tâche d'un autre atelier) et à lui demander si elle a des modifications.
+
+Un panneau par clé (ADR 0082) : la clé est le nom du document, chaque document ayant son
+panneau depuis FreeCAD 26.3. Le module ne connaît pas FreeCAD : la clé vient de
+``gui.task_control.panel_key``.
 """
 
 from __future__ import annotations
@@ -35,28 +39,29 @@ class ActivePanel(Protocol):
         """Abandonne la tâche (« Annuler »)."""
 
 
-_ACTIVE: list[ActivePanel] = []
+_ACTIVE: dict[str, ActivePanel] = {}
 
 
-def register(panel: ActivePanel) -> None:
-    """Le panneau ``panel`` est affiché : il devient le panneau en cours."""
-    _ACTIVE[:] = [panel]
+def register(panel: ActivePanel, key: str = "") -> None:
+    """Le panneau ``panel`` est affiché : il devient le panneau en cours de ``key``."""
+    _ACTIVE[key] = panel
 
 
 def unregister(panel: ActivePanel) -> None:
     """Le panneau ``panel`` est fermé (sans effet si un autre l'a remplacé)."""
-    if panel in _ACTIVE:
-        _ACTIVE.clear()
+    for key in [key for key, known in _ACTIVE.items() if known is panel]:
+        del _ACTIVE[key]
 
 
-def current() -> ActivePanel | None:
-    """Panneau de l'atelier ouvert, ``None`` s'il n'y en a pas."""
-    if _ACTIVE and not _ACTIVE[0].closed:
-        return _ACTIVE[0]
-    _ACTIVE.clear()
+def current(key: str = "") -> ActivePanel | None:
+    """Panneau de l'atelier ouvert pour ``key``, ``None`` s'il n'y en a pas."""
+    panel = _ACTIVE.get(key)
+    if panel is not None and not panel.closed:
+        return panel
+    _ACTIVE.pop(key, None)
     return None
 
 
 def reset() -> None:
-    """Oublie le panneau en cours (tests)."""
+    """Oublie les panneaux en cours (tests)."""
     _ACTIVE.clear()

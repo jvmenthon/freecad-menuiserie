@@ -115,6 +115,7 @@ class SheetDoc:
             obj.Document = self
         self.log: list[str] = []
         self.Transacting = False
+        self.HasPendingTransaction = False
 
     def addObject(self, type_id: str, name: str) -> Any:
         assert type_id in ("Spreadsheet::Sheet", "App::FeaturePython")

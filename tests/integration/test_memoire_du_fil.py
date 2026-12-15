@@ -8,6 +8,7 @@ propriétés tant que le matériau n'a pas de fil.
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
@@ -18,7 +19,7 @@ from tests.integration.aides import Board
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Reopen = Callable[[Any], Any]
 HIDDEN = ["Hidden"]

@@ -4,17 +4,19 @@ la pièce usinée de l'invitée est raccourcie jusqu'au contact puis reçoit ses
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import DOVETAIL_VOLUME, wood
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 TENON = 40 * 40 * 7  # tenon automatique d'une traverse 60 x 22 dans un montant de 60
 MORTISE = 40 * 42 * 7
@@ -31,7 +33,7 @@ def test_tenon_traverse_dessinee_hors_tout(document: Any) -> None:
     document.recompute()
     joint = api.make_mortise_tenon(stile, rail)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     stile_shape, rail_shape = machined(stile, rail)
     assert stile_shape.Volume == pytest.approx(600 * 60 * 22 - MORTISE)
     assert rail_shape.Volume == pytest.approx(280 * 60 * 22 + TENON)
@@ -50,7 +52,7 @@ def test_queue_d_aronde_planches_dessinees_hors_tout(document: Any) -> None:
     document.recompute()
     joint = api.make_dovetail(host, guest)
     document.recompute()
-    assert joint.isValid(), joint.getStatusString()
+    assert not objet_casse(joint), raison_casse(joint)
     host_shape, guest_shape = machined(host, guest)
     assert host_shape.Volume == pytest.approx(400 * 150 * 18 - DOVETAIL_VOLUME)
     assert guest_shape.Volume == pytest.approx(400 * 150 * 18 + DOVETAIL_VOLUME)

@@ -3,17 +3,19 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
-from tests.integration.bureau import EXPRESSIONS, LAYOUT, Bureau, build_parts
+from tests.etat_objets import raison_casse
+from tests.integration.bureau import LAYOUT, Bureau, build_parts
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
+api = importlib.import_module("freecad.menuiserie.api")
 
 MEMBER_PROPERTIES = {
     "Furniture",
@@ -53,8 +55,101 @@ def test_ajout_sans_toucher_aux_membres_presents(document: Any) -> None:
     assert api.add_to_furniture(furniture, [bureau.parts["V"]]) == ()
     assert bureau.expressions("JG") == joue
     assert bureau.parts["JG"].FixedBack is False
-    assert bureau.expressions("V") == EXPRESSIONS["V"]
+    assert bureau.expressions("V") == bureau.expected["V"]
     assert api.furniture_of(bureau.parts["V"]) == furniture
+
+
+def test_une_piece_ajoutee_hors_de_la_boite_l_agrandit(document: Any) -> None:
+    """ADR 0049 : la boîte suit l'enveloppe des membres ; ceux qui étaient là ne bougent pas."""
+    inside = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    outside = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    outside.Placement.Base = App.Vector(0.0, 500.0, 0.0)
+    document.recompute()
+    furniture, _ = api.make_furniture([inside], "Cadre")
+    assert (furniture.Width.Value, furniture.Depth.Value) == (600.0, 60.0)
+    place = inside.getGlobalPlacement()
+    api.add_to_furniture(furniture, [outside])
+    assert (furniture.Width.Value, furniture.Depth.Value) == (600.0, 560.0)
+    assert furniture.Height.Value == 22.0
+    assert inside.getGlobalPlacement().isSame(place, 1e-9)
+    assert not stale_or_invalid(document)
+    furniture.Depth = 660.0  # les deux membres restent reliés à la boîte agrandie
+    document.recompute()
+    assert not stale_or_invalid(document)
+
+
+def test_une_piece_ajoutee_recale_la_boite_sans_marge(document: Any) -> None:
+    """ADR 0065 point 5 (jv, 2026-11-17 : « elle doit toujours englober ses composants mais sans
+    marges ») : une marge donnée à la boîte disparaît à l'ajout, elle rétrécit."""
+    first = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    second = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    second.Placement.Base = App.Vector(0.0, 100.0, 0.0)
+    document.recompute()
+    furniture, _ = api.make_furniture([first], "Cadre")
+    first.Locked = True  # la pièce garde ses cotes : la profondeur ajoute une marge
+    furniture.Depth = 1000.0
+    document.recompute()
+    assert first.Width.Value == 60.0
+    api.add_to_furniture(furniture, [second])
+    assert furniture.Depth.Value == 160.0
+    assert not stale_or_invalid(document)
+
+
+def test_une_piece_retiree_fait_retrecir_la_boite(document: Any) -> None:
+    """ADR 0065 point 5 : la boîte de l'ensemble quitté se recale sur les membres qui restent ;
+    ceux-ci ne bougent pas."""
+    first = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    second = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    second.Placement.Base = App.Vector(0.0, 500.0, 0.0)
+    document.recompute()
+    furniture, _ = api.make_furniture([first, second], "Cadre")
+    assert furniture.Depth.Value == 560.0
+    place = first.getGlobalPlacement()
+    api.remove_from_furniture([second])
+    assert furniture.Depth.Value == 60.0
+    assert first.getGlobalPlacement().isSame(place, 1e-9)
+    assert not stale_or_invalid(document)
+
+
+def test_piece_changee_d_ensemble_recale_les_deux_boites(document: Any) -> None:
+    """ADR 0065 point 5 : l'ensemble quitté rétrécit, celui rejoint grandit."""
+    a = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    b = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    c = api.make_wood_part(600.0, 60.0, 22.0, "chene", doc=document)
+    b.Placement.Base = App.Vector(0.0, 500.0, 0.0)
+    c.Placement.Base = App.Vector(0.0, 0.0, 300.0)
+    document.recompute()
+    source, _ = api.make_furniture([a, b], "Source")
+    target, _ = api.make_furniture([c], "Cible")
+    api.add_to_furniture(target, [b], move=True)
+    assert source.Depth.Value == 60.0
+    assert (target.Depth.Value, target.Height.Value) == (560.0, 322.0)
+    assert not stale_or_invalid(document)
+
+
+def test_assemblage_devenu_impossible_signale_pour_le_panneau(document: Any) -> None:
+    """``undone_joints`` : un message par assemblage en erreur après un recalcul, sauf ceux qui
+    l'étaient déjà (noms passés)."""
+    from freecad.menuiserie.features.furniture_view import invalid_joints_below, undone_joints
+
+    montant = api.make_wood_part(600.0, 60.0, 22.0, "chene", mark="M", doc=document)
+    traverse = api.make_wood_part(280.0, 60.0, 22.0, "chene", mark="T", doc=document)
+    traverse.Placement = App.Placement(
+        App.Vector(60.0, 60.0, 0.0), App.Rotation(App.Vector(0, 0, 1), 90.0)
+    )
+    document.recompute()
+    joint = api.make_mortise_tenon(montant, traverse)
+    document.recompute()
+    furniture, _ = api.make_furniture([montant, traverse], "Cadre")
+    assert undone_joints(furniture) == []
+    api.remove_from_furniture([traverse])
+    traverse.Placement.Base = App.Vector(60.0, 200.0, 0.0)  # ne touche plus le montant
+    document.recompute()
+    api.add_to_furniture(furniture, [traverse])
+    assert set(invalid_joints_below(furniture)) == {joint.Name}
+    (message,) = undone_joints(furniture)
+    assert "n'est plus réalisable" in message and raison_casse(joint) in message
+    assert undone_joints(furniture, frozenset({joint.Name})) == []
 
 
 def test_retrait_des_seules_liaisons_de_l_atelier(document: Any) -> None:
@@ -199,8 +294,9 @@ def test_sous_ensemble_qui_suit_le_bureau(document: Any) -> None:
     assert engine(sub)["Depth"] == "<<Bureau>>.Depth - 40 mm"
     # Seules les pièces changent de cote (ADR 0019) : les écarts entre les joues et le caisson
     # sont rigides, le caisson absorbe toute la différence ; les épaisseurs des joues sont vivantes.
+    joue_gauche, joue_droite = bureau.parts["JG"].Name, bureau.parts["JD"].Name
     assert engine(sub)["Width"] == (
-        "<<Bureau>>.Width - WoodPart001.Thickness - WoodPart002.Thickness - 756 mm"
+        f"<<Bureau>>.Width - {joue_gauche}.Thickness - {joue_droite}.Thickness - 756 mm"
     )
     # La position du sous-ensemble est le Placement de son Std Part (E3) ; son Origin vaut 0.
     std = sub.getParentGeoFeatureGroup()
@@ -208,10 +304,12 @@ def test_sous_ensemble_qui_suit_le_bureau(document: Any) -> None:
     assert tuple(sub.Origin) == pytest.approx((0, 0, 0))
     assert tuple(std.Placement.Base) == pytest.approx((40, 0, 400))
     assert engine(std)["Placement.Base.x"] == (
-        "<<Bureau>>.Origin.x + WoodPart001.Thickness + 18 mm"
+        f"<<Bureau>>.Origin.x + {joue_gauche}.Thickness + 18 mm"
     )
     assert dict(sub.FurnitureBindings)["Placement.Base.x"] == engine(std)["Placement.Base.x"]
-    assert engine(sub)["Height"] == "<<Bureau>>.Height - WoodPart.Thickness - 420 mm"
+    assert (
+        engine(sub)["Height"] == f"<<Bureau>>.Height - {bureau.parts['P'].Name}.Thickness - 420 mm"
+    )
     # Membres du sous-ensemble : positions relatives à son Origin (0), dans son Std Part.
     assert engine(parts["CD"]) == {
         "Placement.Base.x": "<<Caisson>>.Origin.x + <<Caisson>>.Width - Thickness",
@@ -283,7 +381,7 @@ def test_suppression_de_l_ensemble_annulable(bureau: Bureau) -> None:
     doc.recompute()
     [furniture] = [obj for obj in doc.Objects if obj.Name.startswith("Furniture")]
     assert all(part.Furniture == furniture for part in bureau.parts.values())
-    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == EXPRESSIONS
+    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == bureau.expected
     assert stale_or_invalid(doc) == []
 
 
@@ -297,9 +395,9 @@ def test_orphelins_remis_dans_un_nouvel_ensemble(bureau: Bureau) -> None:
     assert notices == ()
     assert all(part.Furniture == furniture for part in bureau.parts.values())
     assert (joue.FixedBack, joue.PositionMode) == (True, "Stay")  # options par défaut
-    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == EXPRESSIONS
+    assert {mark: bureau.expressions(mark) for mark in LAYOUT} == bureau.expected
     assert {mark: dict(part.FurnitureBindings) for mark, part in bureau.parts.items()} == (
-        EXPRESSIONS
+        bureau.expected
     )
     furniture.Depth = 800
     doc.recompute()

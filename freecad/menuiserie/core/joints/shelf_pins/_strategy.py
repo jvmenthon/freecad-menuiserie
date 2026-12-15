@@ -24,6 +24,7 @@ from freecad.menuiserie.core.joints._base import (
     JointPlan,
     mm_text,
 )
+from freecad.menuiserie.core.joints._link_types import LocalLink
 from freecad.menuiserie.core.joints._shelf_layout import (
     Layout,
     choose_face,
@@ -39,16 +40,16 @@ from freecad.menuiserie.core.joints.shelf_pins._params import (
     AUTO_DIAMETER_MM,
     AUTO_EDGE_MM,
     AUTO_MARGIN_MM,
-    EPSILON,
     HOLE_TOO_DEEP,
     MIN_BOTTOM_MM,
     NO_SUCH_ROW,
     PITCH_TOO_SMALL,
-    TOLERANCE_MM,
     TOO_SHORT,
+    TOO_SHORT_FOR_ONE_ROW,
     ShelfPinsParams,
     ShelfPinsValues,
 )
+from freecad.menuiserie.core.tolerances import FLOAT_MARGIN, LENGTH_EPSILON_MM
 
 
 class ShelfPinsStrategy:
@@ -67,6 +68,13 @@ class ShelfPinsStrategy:
             return values
         other = opposite[0]
         return replace(values, opposite_pins=other.count, opposite_holes=other.hole_count)
+
+    def face_links(
+        self, host: PlacedBlock, guest: PlacedBlock, params: ShelfPinsParams
+    ) -> tuple[LocalLink, ...]:
+        """Aucun lien : les taquets ne retiennent pas les pièces l'une à l'autre."""
+        del host, guest, params
+        return ()
 
     def plan(self, host: PlacedBlock, guest: PlacedBlock, params: ShelfPinsParams) -> JointPlan:
         """Trous percés dans la face intérieure ; taquets plantés dans les rangs choisis ; de
@@ -115,8 +123,8 @@ def _opposite(
         guest_neighbors=(),
     )
     own, own_layout = _checked(guest, mirrored)
-    lowest = own.zone[0] + own.end_margin - TOLERANCE_MM  # zone libre de ``guest``, marges
-    highest = own.zone[1] - own.end_margin + TOLERANCE_MM
+    lowest = own.zone[0] + own.end_margin - LENGTH_EPSILON_MM  # zone libre de ``guest``, marges
+    highest = own.zone[1] - own.end_margin + LENGTH_EPSILON_MM
     kept = [
         (row, height - low)
         for row, height in enumerate(values.heights)
@@ -229,16 +237,13 @@ def _checked(host: PlacedBlock, params: ShelfPinsParams) -> tuple[ShelfPinsValue
     window = free_window(fixed, total, params.zone_height)
     first = window[0] + margin
     span = window[1] - margin - first
-    rows = params.rows or (int(span // params.pitch + EPSILON) + 1 if span >= 0 else 0)
+    rows = params.rows or (int(span // params.pitch + FLOAT_MARGIN) + 1 if span >= 0 else 0)
     wide = box.size(1 - vertical) - 2 * edge - diameter
     if rows < 1 or span < (rows - 1) * params.pitch - 1e-6 or wide < 0:
-        text = {
-            "rows": str(max(rows, 1)),
-            "pitch": mm_text(params.pitch),
-            "margin": mm_text(margin),
-            "edge": mm_text(edge),
-        }
-        raise JointError(TOO_SHORT, text)
+        text = {"margin": mm_text(margin), "edge": mm_text(edge)}
+        if rows <= 1:  # « un rang », sans accord au pluriel ni pas à citer
+            raise JointError(TOO_SHORT_FOR_ONE_ROW, text)
+        raise JointError(TOO_SHORT, {**text, "rows": str(rows), "pitch": mm_text(params.pitch)})
     heights = tuple(first + index * params.pitch for index in range(rows))
     if not params.with_pins:
         chosen: tuple[int, ...] = ()

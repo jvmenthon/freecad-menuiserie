@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Nom de la pièce = repère dans un vrai document FreeCAD (critères L3 à L7 de J6b, ADR 0011).
 
-Vérifie aussi, sur la version de FreeCAD qui exécute les tests (1.1 en CI), que
+Vérifie aussi, sur la version de FreeCAD qui exécute les tests (26.3 en CI), que
 ``onBeforeChangeLabel`` et ``allowDuplicateLabel`` sont appelés pour un ``FeaturePython`` et que
 le libellé saisi arrive tel que tapé (risque R1 de la spécification).
 """
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -17,9 +18,9 @@ import pytest
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-machined_part = pytest.importorskip("freecad.menuiserie.features.machined_part")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+machined_part = importlib.import_module("freecad.menuiserie.features.machined_part")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 DEFAULT = "Pièce de bois"
 

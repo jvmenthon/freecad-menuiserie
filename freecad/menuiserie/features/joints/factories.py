@@ -2,7 +2,7 @@
 """Fabriques des assemblages du document (``create_…``).
 
 Une fabrique valide tout avant de créer quoi que ce soit (deux pièces distinctes, pièces de
-bois ou pièces usinées, même document, même conteneur, paramètres), crée l'assemblage entre
+bois ou pièces usinées, même document, conteneurs apparentés, paramètres), crée l'assemblage entre
 les deux brutes, puis la pièce usinée de chaque brute si besoin (une seule par brute). Ni
 transaction ni recalcul : c'est à l'appelant de les faire.
 """
@@ -17,10 +17,12 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.joint_names import joint_label
+from freecad.menuiserie.features.joint_settings import apply_joint_settings
 from freecad.menuiserie.features.joints.base import JointFeature, write_params
 from freecad.menuiserie.features.joints.dovetail import DovetailJoint
 from freecad.menuiserie.features.joints.dowels import DowelJoint
 from freecad.menuiserie.features.joints.feet import FootJoint
+from freecad.menuiserie.features.joints.frames import refusal as containers_refusal
 from freecad.menuiserie.features.joints.half_lap import HalfLapJoint
 from freecad.menuiserie.features.joints.hinges import HingeJoint
 from freecad.menuiserie.features.joints.miter import MiterJoint
@@ -67,9 +69,6 @@ _NEEDS_ONE_PART: Final = QT_TRANSLATE_NOOP(
 _OTHER_DOCUMENT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {label} » appartient à un autre document."
 )
-_OTHER_CONTAINER: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Les deux pièces doivent être dans le même conteneur (pièce ou corps)."
-)
 
 
 def _checked_blanks(
@@ -83,8 +82,9 @@ def _checked_blanks(
     for blank in (host_blank, guest_blank):
         if blank.Document != doc:
             raise ValueError(translated(_OTHER_DOCUMENT, {"label": quoted_value(blank.Label)}))
-    if host_blank.getParentGeoFeatureGroup() != guest_blank.getParentGeoFeatureGroup():
-        raise ValueError(translated(_OTHER_CONTAINER))
+    message = containers_refusal(host_blank, guest_blank)
+    if message is not None:
+        raise ValueError(message)
     return host_blank, guest_blank
 
 
@@ -131,9 +131,10 @@ def _create(
     guest: DocumentObject,
     params: Mapping[str, object],
 ) -> DocumentObject:
-    """Paramètres validés (objet valeur ``joint_class.PARAMS``), puis assemblage créé par
-    :func:`create_joint`."""
-    return create_joint(joint_class, doc, host, guest, _validated(joint_class.PARAMS, params))
+    """Paramètres validés (objet valeur ``joint_class.PARAMS``), complétés par les réglages de
+    l'atelier (:func:`apply_joint_settings`), puis assemblage créé par :func:`create_joint`."""
+    wanted = apply_joint_settings(joint_class.KIND, params)
+    return create_joint(joint_class, doc, host, guest, _validated(joint_class.PARAMS, wanted))
 
 
 def create_mortise_tenon(
@@ -224,8 +225,10 @@ def create_shelf_pins(doc: Document, part: DocumentObject, **params: object) -> 
     """Crée un perçage LR32 dans le côté debout ``part`` (pièce de bois ou pièce usinée) : deux
     colonnes de trous au pas de 32 mm, taquets de tablette rapportés. Le montant opposé (côté
     debout en face) est percé en miroir par le même objet (``GuestPart``), sauf
-    ``both_sides=False``. Paramètres de ``ShelfPinsParams`` en mm, 0 = automatique."""
-    values = _validated(ShelfPinsJoint.PARAMS, params)
+    ``both_sides=False``. Paramètres de ``ShelfPinsParams`` en mm, 0 = automatique ; pas, diamètre
+    et profondeur absents viennent des réglages de l'atelier s'ils sont modifiés."""
+    wanted = apply_joint_settings(ShelfPinsJoint.KIND, params)
+    values = _validated(ShelfPinsJoint.PARAMS, wanted)
     blank = blank_of(part)
     opposite = opposite_upright(blank, values) if values.both_sides else None
     if opposite is None:

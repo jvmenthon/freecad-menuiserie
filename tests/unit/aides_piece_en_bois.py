@@ -119,3 +119,55 @@ def sketch(shape: FakeShape, label: str = "Sketch") -> FakeSource:
     """Esquisse simulée."""
     derived = ("Sketcher::SketchObject", "Part::Part2DObject", "Part::Feature")
     return FakeSource(shape, type_id="Sketcher::SketchObject", derived=derived, label=label)
+
+
+MODES = {0: [], 1: ["ReadOnly"], 2: ["Hidden"], 3: ["ReadOnly", "Hidden"]}
+
+
+class FakePart:
+    """Objet FreeCAD minimal : propriétés, modes d'édition, statuts, écritures journalisées."""
+
+    def __init__(self, **props: Any) -> None:
+        values = {"Label": "P1", "Mark": "", **props}
+        object.__setattr__(self, "props", values)
+        object.__setattr__(self, "State", [])
+        object.__setattr__(self, "Document", types.SimpleNamespace(Transacting=False))
+        object.__setattr__(self, "modes", {})
+        object.__setattr__(self, "status", {})
+        object.__setattr__(self, "writes", [])
+        object.__setattr__(self, "ExpressionEngine", [])
+
+    @property
+    def PropertiesList(self) -> list[str]:  # nom imposé par FreeCAD
+        return list(self.props)
+
+    def __getattr__(self, name: str) -> Any:
+        try:
+            return object.__getattribute__(self, "props")[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        self.writes.append(name)
+        self.props[name] = value
+
+    def getEditorMode(self, name: str) -> list[str]:  # nom imposé par FreeCAD
+        modes: list[str] = self.modes.get(name, [])
+        return modes
+
+    def setEditorMode(self, name: str, mode: int) -> None:  # nom imposé par FreeCAD
+        self.writes.append(f"mode:{name}")
+        self.modes[name] = MODES[mode]
+
+    def getPropertyStatus(self, name: str) -> list[str]:  # nom imposé par FreeCAD
+        status: list[str] = self.status.get(name, [])
+        return status
+
+    def setPropertyStatus(self, name: str, value: str) -> None:  # nom imposé par FreeCAD
+        self.status.setdefault(name, []).append(value)
+
+    def setExpression(self, name: str, expression: str | None) -> None:  # nom imposé par FreeCAD
+        kept = [(path, text) for path, text in self.ExpressionEngine if path != name]
+        if expression is not None:
+            kept.append((name, expression))
+        object.__setattr__(self, "ExpressionEngine", kept)

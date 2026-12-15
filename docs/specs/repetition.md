@@ -46,11 +46,23 @@ Répéter une ou plusieurs pièces (avec leurs assemblages) N fois : tasseaux, l
 - **Conteneur** : la répétition est créée dans le conteneur `App::Part` de ses sources (qui doivent
   être dans le même), comme leurs copies. L'axe X, Y ou Z est celui du **repère du conteneur**, pas
   celui du document ; la copie par glissement lit l'axe de la flèche dans ce même repère.
-- **Dissocier** : commande « Dissocier la copie » : supprime les expressions de la copie (elle
-  garde ses valeurs actuelles) et la sort de la répétition ; elle devient une pièce libre. La
-  répétition garde son décompte (les index suivants ne bougent pas).
+- **Dissocier** (ADR 0067, jv 2026-11-23) : commande « Dissocier la répétition », depuis la
+  répétition ou l'une de ses copies : toutes les copies perdent leurs expressions (elles gardent
+  leurs valeurs actuelles) et deviennent des pièces libres, puis la répétition est supprimée, en
+  une seule annulation, après confirmation (jv, 2026-11-24). Une copie seule n'est plus
+  détachée que par la suppression de sa source.
 - **Supprimer la répétition** (jv, 2026-11-10) : ses copies sont supprimées avec elle (assemblages
   et Std Part compris), dans la même annulation ; une copie dissociée reste.
+- **Répétition sans copie supprimée** (jv, 2026-12-04 ; ADR 0078, proposé) : quand la
+  dernière copie liée disparaît (supprimée à la main, ou dissociée parce que sa source est
+  supprimée), la répétition est supprimée aussi (le Std Part d'un ensemble source supprimé compte comme la source). Les copies
+  que la répétition supprime elle-même (nombre réduit, grille changée) ne comptent pas : elle
+  reste, même vide un instant. Dans l'interface, FreeCAD supprime une sélection ou le contenu
+  d'un groupe sur une liste lue d'avance : la répétition vide est donc supprimée juste après,
+  dans sa propre entrée d'annulation « Supprimer la répétition vide » (deux Ctrl+Z rendent tout) ;
+  par script, dans la même transaction. Un objet qui citait la répétition (tableur) est signalé.
+  Limite (script seulement) : `removeObject` direct d'une copie d'ensemble, sans libérer ses
+  membres comme le fait l'interface, laisse les membres copiés, qui gardent la répétition.
 - **Butée sur une pièce usinée** : la butée vise sa pièce brute (la pièce usinée dépend des
   assemblages recopiés : cycle, « The graph must be a DAG »). Un document plus ancien est corrigé
   à l'ouverture.
@@ -79,14 +91,28 @@ Copier un ensemble crée un **ensemble copie**, sous-ensemble du même parent s'
   (nombre réduit, ou dans l'interface) supprime son Std Part vide, sans en laisser d'orphelin ;
 - les assemblages entre un membre de l'ensemble et une pièce extérieure (cas B du § 3) sont
   recréés pour chaque copie, comme pour une pièce ;
-- « Dissocier » une copie d'ensemble coupe les expressions de l'ensemble et de tous ses membres ;
-  elle devient un ensemble libre ;
+- « Dissocier » coupe les expressions de chaque ensemble copie et de tous ses membres ; chacun
+  devient un ensemble libre (depuis un membre copié aussi) ;
 - sélection mixte (pièces et ensembles) : acceptée, chaque élément est répété avec le même pas ;
   une pièce membre d'un ensemble ne peut pas être répétée seule en même temps que son ensemble.
 
 Piège connu : un membre qui lit une cote par expression vers son ensemble donne une « cyclic
 reference » si l'ensemble était un conteneur ; l'Ensemble étant un objet de cotes (ADR 0008), les
 liaisons source → copie ne forment pas de cycle. Vérifié au lot R-a.
+
+### Bornes du pas et de la longueur, anciens documents
+
+Le pas et la longueur d'une ligne vont de 0,1 à 20 000 mm (audit du 2026-12-06, M1) : le noyau
+refuse le reste (`RepeatError`, message « il faut un nombre de 0,1 à 20000 mm »). Un glissement
+Ctrl au-delà de 20 000 mm est refusé de la même façon dans la vue rapport (rien n'est créé).
+
+Un document enregistré avant ces bornes peut garder un pas de 0,05 mm (par exemple 100 copies « sur
+une longueur » de 5 mm) ou une longueur de 30 000 mm. Il s'ouvre et se recalcule comme avant : aucune
+validation à la relecture. Quand l'atelier relit le réglage gardé (`stored_params` : butée,
+« décocher Suivre le redimensionnement »), une valeur **utilisée par le mode de saisie** hors
+bornes est ramenée à la borne, avec un avertissement dans la vue rapport ; le document n'est
+modifié que par l'écriture qui suit (décocher Suivre pose alors le pas à 0,1 mm). Dans le panneau
+Répéter, la saisie hors bornes reste refusée avec son message.
 
 ## 3. Ce que « copier » veut dire
 
@@ -115,6 +141,7 @@ Exemple : un barreau tenonné dans une traverse haute et une traverse basse, ré
 | B. Assemblage entre une pièce sélectionnée et une **non sélectionnée** (barreau ↔ traverse) | recréé pour chaque copie, la pièce non sélectionnée gardant son rôle (hôte ou invitée) : la traverse reçoit 5 tenons |
 | C. Assemblage entre deux pièces non sélectionnées | ignoré |
 | D. Une copie sort de l'hôte (pas trop grand), ou l'assemblage est impossible pour une autre raison | **assemblage non recopié** (décision de jv, 2026-11-10, qui remplace « créé quand même ») : sa faisabilité est vérifiée avant création avec les calculs du recalcul ; la copie reste une pièce simple et le nombre d'assemblages non recopiés est signalé (« 3 assemblages n'ont pas été recopiés : les pièces ne se touchent pas. »), dans la vue rapport et dans le panneau |
+| D bis. Assemblage posé **à la main** sur une copie (pas un enfant) | il ne suit pas la copie : si la copie bouge (nombre, pas, rang) et qu'il devient impossible, il reste en erreur (jamais supprimé : il est à l'utilisateur) et la répétition le signale, dans le panneau et la vue rapport, avec le remède : assembler la pièce d'origine, l'assemblage est recopié sur chaque copie (bug de jv, 2026-11-13) ; limite : le signalement suit les éditions de la répétition, pas un redimensionnement de l'ensemble qui déplace les copies |
 | E. Changer un paramètre de l'assemblage d'origine (diamètre de tourillon) | suit sur les copies tant qu'elles sont liées ; dissocier la copie dissocie aussi ses assemblages |
 | F. Ajouter une copie après coup | ses assemblages sont créés comme pour A et B |
 | G. Supprimer une copie | ses assemblages sont supprimés avec elle (comportement J3 existant) |
@@ -190,7 +217,8 @@ FreeCAD ; seul le trajet appelle Draft, dans `features/`.
 - **Q11 — Ensembles.** ★ Copie d'ensemble = sous-ensemble copie complet, lié aux cotes de l'ensemble
   source (§ 2 bis). Alternative : copier seulement les pièces, sans ensemble.
 - **Q7 — Maximum.** ★ 100 copies.
-- **Q8 — Nom.** ★ « Barreau 2 », « Barreau 3 »…
+- **Q8 — Nom.** ★ « Barreau 2 », « Barreau 3 »… Remplacé le 2026-11-23 (ADR 0067) : « Barreau (2) »,
+  « Barreau (3) »…
 - **Q9 — Maj.** Maj coupe déjà l'aimantation. ★ **Ctrl** pour copier (convention FreeCAD et
   la plupart des logiciels), Maj reste « sans aimantation » ; ou Maj = copier et **Alt** =
   « sans aimantation ».
@@ -299,11 +327,16 @@ peut être **calculée jusqu'à une butée** au lieu d'être saisie.
 - **Sens** (jv, 2026-11-10) : déduit de la butée, la répétition va toujours vers elle ; la case
   « Inverser » est grisée tant qu'une butée est choisie. Une butée qui chevauche l'original est
   refusée.
-- **Ouverture de « Répéter »** (jv, 2026-11-10/11) : « nombre sur une longueur », 2 éléments, aucune
-  copie et aucune butée avant le premier choix (« OK » grisé jusque-là), mais le choix de la butée
-  est déjà en cours : le premier clic dans la vue 3D donne la butée et l'axe (celui où elle est le
-  plus loin de l'original), seul actif. « Butée… » sur une ligne ou un second clic sur ce bouton
-  reprend la main.
+- **Ouverture de « Répéter »** (jv, 2026-11-10/11, revue le 2026-12-04) : « nombre sur une
+  longueur », 2 éléments. Tant qu'aucune face (butée) n'est choisie, l'aperçu montre d'emblée **une
+  copie parallèle à l'original, à 800 mm** (d'une face à la même face), le long de l'axe où les
+  pièces sont le plus minces (leur épaisseur ; à égalité X, puis Y, puis Z) ; « OK » est actif et
+  la valide telle quelle. La distance est un réglage de l'atelier (« Pièces neuves » › « Distance
+  d'une copie », `RepeatCopyDistance`) ; la longueur affichée est la distance plus l'épaisseur
+  (déduite par défaut). Le choix de la butée est déjà en cours sur cet axe : le premier clic dans
+  la vue 3D donne la butée et l'axe (celui où elle est le plus loin de l'original), seul actif, et
+  remplace la copie proposée. « Butée… » sur une ligne ou un second clic sur ce bouton reprend la
+  main.
 - **Case « Laisser un pas libre après la dernière pièce »** (jv, 2026-11-10, libellé du 2026-11-11 ;
   propriété `EndGap`) : `n` éléments partagent la longueur en `n` intervalles égaux au lieu de `n - 1` ; la dernière pièce s'arrête
   un intervalle avant la fin (ou la butée). « Déduire l'épaisseur » est alors grisée. Avec « Suivre
@@ -345,3 +378,24 @@ peut être **calculée jusqu'à une butée** au lieu d'être saisie.
 | B5 | grille à deux butées, sens inverse, butée hors du conteneur | idem |
 | B6 | enregistrer / rouvrir, annuler / rétablir, document d'avant les butées (case cochée) | idem |
 | B7 | panneau hors écran : bouton Butée, sélection simulée, case d'épaisseur, retrait, prérempli | `tests/gui/verifications_repetition_butee.py` |
+| B8 | ouverture : copie parallèle à la distance réglée (800 mm), sur l'axe de l'épaisseur, « OK » actif ; la butée la remplace | `tests/unit/test_repetition_ouverture.py`, `tests/gui/verifications_repetition.py` |
+
+## 11. Pièces en bois (ShapedPart) répétables (demande de jv, 2026-11-12 ; ADR 0050, proposé)
+
+- **Besoin** : répéter une pièce « convertie » depuis un corps FreeCAD, seule ou dans un ensemble.
+- **Copie** : une `ShapedPart` liée au même `Source`, mêmes `SourceAxes`, `ProfileThickness`,
+  `SolidIndex`, `SolidSignature`, matériau, fil, surcotes ; `Placement` par expressions.
+- **Cotes** `Length`, `Width`, `Thickness` : sorties de `execute()`, sans expression.
+- **Dissociation, suppression, assemblages, ensembles, débit** : comme une pièce de bois.
+
+| Réf. | Critère | Tests |
+|---|---|---|
+| S1 | une `ShapedPart` est une source valide, seule ou dans un ensemble ; une autre est refusée | `tests/unit/test_repetition_sources.py` |
+| S2 | la copie lie le même `Source` et reprend les réglages ; aucune expression sur les cotes | `tests/integration/test_repetition_pieces_en_bois.py` |
+| S3 | `Placement` suit la source, le pas et le sens, en grille | idem |
+| S4 | changer matériau, fil ou `ProfileThickness` de la source : la copie suit | idem |
+| S5 | dissocier : expressions et propriétés `Repeat*` retirées, valeurs gardées, assemblages dissociés | idem |
+| S6 | supprimer la répétition emporte les copies ; supprimer la source dissocie | idem |
+| S7 | ensemble contenant une pièce convertie : répété, membres copiés, cotes figées | idem |
+| S8 | liste de débit : copies regroupées avec la source (même empreinte) | idem |
+| S9 | enregistrer / rouvrir, annuler / rétablir | idem |

@@ -9,20 +9,23 @@ annulation en un bloc, réouverture, répétition d'une pièce usinée, temps de
 
 from __future__ import annotations
 
+import importlib
 import time
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
+from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement, stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat = pytest.importorskip("freecad.menuiserie.features.repeat")
-repeat_joints = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat = importlib.import_module("freecad.menuiserie.features.repeat")
+repeat_joints = importlib.import_module("freecad.menuiserie.features.repeat_joints")
 
 Reopen = Callable[[Any], Any]
 TRAVERSE = (600, 60, 22)
@@ -178,7 +181,7 @@ def test_cas_a_assemblage_entre_les_copies_homologues(document: Any) -> None:
     assert len(kids) == 2 and len(joints_of(document)) == 3
     assert [(k.HostPart, k.GuestPart) for k in kids] == list(zip(hosts, guests, strict=True))
     assert all(k.TenonThickness.Value == 8.0 for k in kids)
-    assert all(k.Shape is not None and "Invalid" not in k.State for k in kids)
+    assert all(k.Shape is not None and not objet_casse(k) for k in kids)
     assert stale_or_invalid(document) == []
 
 
@@ -202,11 +205,11 @@ def test_cas_d_copie_hors_de_l_hote_assemblage_non_recopie(scene: Scene) -> None
     doc = scene.doc
     assert len(all_children(rep)) == 2 and len(joints_of(doc)) == 4  # seule la copie 1 touche
     assert {j.GuestPart.RepeatIndex for j in all_children(rep)} == {1}
-    assert [j for j in joints_of(doc) if "Invalid" in j.State] == []
+    assert [j for j in joints_of(doc) if objet_casse(j)] == []
     assert stale_or_invalid(doc) == []
     copies(rep)[1].Length = 300
     api.edit_repeat(rep, api.RepeatParams(count=3, step=100.0, axis="X"))
-    assert len(joints_of(doc)) == 8 and [j for j in joints_of(doc) if "Invalid" in j.State] == []
+    assert len(joints_of(doc)) == 8 and [j for j in joints_of(doc) if objet_casse(j)] == []
     assert stale_or_invalid(doc) == []
 
 
@@ -268,13 +271,13 @@ def test_copy_joints_modifiable_par_edit_repeat(scene: Scene) -> None:
 # --- Dissocier, supprimer l'origine --------------------------------------------------------
 
 
-def test_dissocier_la_copie_dissocie_ses_assemblages(document: Any) -> None:
+def test_detacher_une_copie_dissocie_ses_assemblages(document: Any) -> None:
     scene = Scene(document, tenon_thickness=8)
     origin = scene.joints[0]
     rep = scene.repeat()
     target = copies(rep)[1]
     mine = repeat_joints.joints_of_part(target)
-    api.dissociate(target)
+    detach_one_copy(target)
     assert len(mine) == 2 and not repeat_joints.origin_of(mine[0])
     for joint in mine:
         assert not hasattr(joint, "RepeatJoint") and engine(joint) == {}
@@ -359,7 +362,7 @@ def test_reouverture_conserve_liens_expressions_et_lecture_seule(
     origin.TenonThickness = 10
     doc.recompute()
     assert {k.TenonThickness.Value for k in children(origin)} == {10.0}
-    api.dissociate(copies(rep)[0])
+    detach_one_copy(copies(rep)[0])
     api.edit_repeat(rep, api.RepeatParams(count=4, step=90.0, axis="X"))
     assert stale_or_invalid(doc) == []
 
@@ -387,3 +390,18 @@ def test_vingt_copies_avec_deux_assemblages_chacune(document: Any) -> None:
     edited = time.perf_counter() - started
     print(f"\n20 copies x 2 assemblages : création {created:.2f} s, recalcul {edited:.2f} s")
     assert created < 120 and edited < 60
+
+
+def test_dissocier_la_repetition_libere_tous_les_assemblages_enfants(document: Any) -> None:
+    """Demande de jv (2026-11-23) : les assemblages recopiés de toutes les copies restent, sans
+    lien avec l'assemblage d'origine, et gardent leurs valeurs."""
+    scene = Scene(document, tenon_thickness=8)
+    origin = scene.joints[0]
+    rep = scene.repeat()
+    kids = children(origin)
+    api.dissociate(rep)
+    assert kids and all(not hasattr(k, "RepeatJoint") and engine(k) == {} for k in kids)
+    origin.TenonThickness = 11
+    scene.doc.recompute()
+    assert [k.TenonThickness.Value for k in kids] == [8.0] * len(kids)
+    assert len(joints_of(scene.doc)) == 10 and stale_or_invalid(scene.doc) == []

@@ -5,7 +5,11 @@ panneau de tâche de la pièce de bois, panneau d'une pièce tournée de 15 degr
 panneau de l'ensemble (``panneau-ensemble.png``), l'ensemble sélectionné seul dans la vue 3D
 (``ensemble-selectionne.png`` : boîte en transparence, doubles flèches de face, flèches de
 déplacement et anneaux de rotation), puis la feuille « Liste de débit » du
-document (``feuille-de-debit.png``, commande « Liste de débit » lancée sans sélection).
+document (``feuille-de-debit.png``, commande « Liste de débit » lancée sans sélection), enfin le
+panneau « Fermer le caisson » ouvert sur une planche de 600 x 400 x 18 mm, aperçu visible
+(``panneau-fermer-le-caisson.png`` et ``vue-fermer-le-caisson.png``), et le panneau « Réparer les
+assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 mm
+(``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance).
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -30,8 +34,10 @@ forment l'ensemble « Meuble » (J4) : l'arbre les range sous lui, et son pannea
 cotes, ce que fait chaque pièce quand une cote change et les distances aux bords du côté gauche.
 """
 
+import faulthandler
 import json
 import os
+import sys
 import tempfile
 import traceback
 from collections.abc import Iterator
@@ -41,6 +47,8 @@ from typing import Any
 
 import FreeCAD as App
 import FreeCADGui as Gui
+
+faulthandler.enable(sys.__stderr__ or sys.stderr)  # trace Python d'un plantage de FreeCAD
 
 QUADRILLE = "chene-quadrille"
 # (longueur, largeur, épaisseur, matériau, repère, position en mm) : un petit caisson.
@@ -117,7 +125,8 @@ def dessiner_quadrillage(chemin: Path) -> None:
 @contextmanager
 def bibliotheque_de_captures() -> Iterator[None]:
     """Bibliothèque utilisateur temporaire avec le chêne quadrillé ; rétablie à la fin."""
-    from freecad.menuiserie.features.library import USER_LIBRARY_PARAM, reload_library
+    from freecad.menuiserie.features.library import reload_library
+    from freecad.menuiserie.features.settings import USER_LIBRARY_PARAM
 
     parametres = App.ParamGet(PARAMETRES)
     precedent = parametres.GetString(USER_LIBRARY_PARAM, "")
@@ -220,6 +229,111 @@ def afficher_la_vue_du_document(nom_document: str) -> None:
         if fenetre.windowTitle().startswith(nom_document):
             zone.setActiveSubWindow(fenetre)
     Gui.updateGui()
+
+
+def capturer_fermer_le_caisson(dossier: Path) -> None:
+    """Document « Fermer le caisson » : une planche de 600 x 400 x 18 mm sélectionnée, la commande
+    lancée, le panneau ouvert avec son aperçu ; fenêtre complète (``panneau-fermer-le-caisson.png``)
+    puis vue 3D seule (``vue-fermer-le-caisson.png``). Le panneau est refermé par « Annuler »."""
+    from freecad.menuiserie import api
+
+    doc = App.newDocument("FermerLeCaisson")
+    planche = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Dessous", doc=doc)
+    planche.Label = "Dessous"
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(planche)
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_CloseCarcass").run()
+    Gui.updateGui()
+    vue.fitAll()
+    volet = volet_des_taches(fenetre)
+    fenetre_complete(fenetre, vue, devant=volet).save(
+        str(dossier / "panneau-fermer-le-caisson.png")
+    )
+    vue.saveImage(str(dossier / "vue-fermer-le-caisson.png"), TAILLE[0], TAILLE[1], "White")
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
+# Caisson réparé : (repère, cotes, position) des planches ; les joues sont debout (épaisseur sur X).
+JOUE = (200.0, 120.0, 20.0)
+PORTEE = 320.0
+PLANCHES_DU_CAISSON = (
+    ("G", JOUE, (0.0, 0.0, 200.0)),
+    ("D", JOUE, (20.0 + PORTEE, 0.0, 200.0)),
+    ("S", (PORTEE, 120.0, 20.0), (20.0, 0.0, 180.0)),
+    ("F", (PORTEE, 120.0, 20.0), (20.0, 0.0, 0.0)),
+)
+
+
+def dessiner_rectangle(esquisse: Any, x1: float, y1: float) -> None:
+    """Remplace le dessin de ``esquisse`` par un rectangle fermé de (0, 0) à (``x1``, ``y1``)."""
+    import Part
+    import Sketcher
+
+    esquisse.deleteAllGeometry()
+    coins = [App.Vector(0, 0, 0), App.Vector(x1, 0, 0), App.Vector(x1, y1, 0), App.Vector(0, y1, 0)]
+    for rang, depart in enumerate(coins):
+        esquisse.addGeometry(Part.LineSegment(depart, coins[(rang + 1) % 4]), False)
+    for rang in range(4):
+        esquisse.addConstraint(Sketcher.Constraint("Coincident", rang, 2, (rang + 1) % 4, 1))
+    esquisse.Document.recompute()
+
+
+def construire_le_caisson_a_reparer(doc: Any) -> Any:
+    """Caisson de deux joues, d'un dessus, d'un fond et d'une tablette dessinée (pièce en bois),
+    chacun assemblé aux joues par un tenon-mortaise ; renvoie l'esquisse de la tablette."""
+    from freecad.menuiserie import api
+
+    debout = App.Rotation(App.Vector(0, 1, 0), 90)
+    pieces = {}
+    for repere, cotes, base in PLANCHES_DU_CAISSON:
+        planche = api.make_wood_part(*cotes, "chene", mark=repere, doc=doc)
+        planche.Label = repere
+        tournee = debout if repere in ("G", "D") else App.Rotation()
+        planche.Placement = App.Placement(App.Vector(*base), tournee)
+        pieces[repere] = planche
+    esquisse = doc.addObject("Sketcher::SketchObject", "Profil")
+    dessiner_rectangle(esquisse, PORTEE, 120.0)
+    tablette = api.make_shaped_part(esquisse, mark="T", profile_thickness=20.0)
+    tablette.Label = "T"
+    tablette.Placement = App.Placement(App.Vector(20.0, 0.0, 100.0), App.Rotation())
+    pieces["T"] = tablette
+    doc.recompute()
+    for joue in ("G", "D"):
+        for autre in ("S", "T", "F"):
+            api.make_mortise_tenon(pieces[joue], pieces[autre])
+    doc.recompute()
+    return esquisse
+
+
+def capturer_reparer_les_assemblages(dossier: Path) -> None:
+    """Document « Réparer » : la tablette dessinée allongée de 10 mm à droite, la commande « Réparer
+    les assemblages » lancée ; fenêtre complète avec le panneau et son aperçu
+    (``panneau-reparer-les-assemblages.png``). Le panneau est refermé par « Annuler »."""
+    doc = App.newDocument("Reparer")
+    esquisse = construire_le_caisson_a_reparer(doc)
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    dessiner_rectangle(esquisse, PORTEE + 10.0, 120.0)  # allongée de 10 mm à droite
+    Gui.Selection.clearSelection()
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_RepairJoints").run()
+    Gui.updateGui()
+    vue.fitAll()
+    volet = volet_des_taches(fenetre)
+    fenetre_complete(fenetre, vue, devant=volet).save(
+        str(dossier / "panneau-reparer-les-assemblages.png")
+    )
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
 
 
 def construire_gros_plan() -> None:
@@ -352,6 +466,84 @@ def capturer_la_feuille_de_debit(dossier: Path, fenetre) -> None:
     fenetre.grab().save(str(dossier / "feuille-de-debit.png"))
 
 
+MAX_PLANS = 4  # plans de pièce capturés au plus
+LARGEUR_PLAN_PX = 2000
+
+
+def rendre_la_page(page: Any, chemin: Path) -> None:
+    """Page TechDraw exportée en SVG par TechDraw puis rendue en PNG par Qt, fond blanc."""
+    import TechDrawGui
+    from PySide import QtGui, QtSvg
+
+    with tempfile.TemporaryDirectory() as dossier:
+        svg = os.path.join(dossier, "page.svg")
+        TechDrawGui.exportPageAsSvg(page, svg)
+        rendu = QtSvg.QSvgRenderer(svg)
+        taille = rendu.defaultSize()
+        echelle = LARGEUR_PLAN_PX / max(taille.width(), 1)
+        image = QtGui.QImage(
+            int(taille.width() * echelle),
+            int(taille.height() * echelle),
+            QtGui.QImage.Format_ARGB32,
+        )
+        image.fill(QtGui.QColor("white"))
+        peintre = QtGui.QPainter(image)
+        rendu.render(peintre)
+        peintre.end()
+        image.save(str(chemin))
+
+
+ATTENTE_DES_VUES_MS = 3000  # calcul des lignes cachées (HLR) des vues, en tâche de fond
+
+
+def attendre_les_vues(doc: Any) -> None:
+    """Laisse TechDraw finir ses vues (calculées dans des fils à part dans l'interface), puis
+    recalcule le document pour que les cotes lisent la géométrie finie."""
+    from PySide import QtCore
+
+    for _ in range(2):
+        boucle = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(ATTENTE_DES_VUES_MS, boucle.quit)
+        boucle.exec()
+        doc.recompute()
+        Gui.updateGui()
+
+
+def capturer_les_plans(dossier: Path) -> None:
+    """Plan de l'ensemble de tout le document de la scène et ses premiers plans de pièce
+    (``plan-ouvrage.png``, ``plan-piece-<n>.png``) : pour juger la lisibilité des pages."""
+    from freecad.menuiserie import api
+    from freecad.menuiserie.features.drawing import document_scope
+    from freecad.menuiserie.gui.drawing_hlr import HlrWait
+    from freecad.menuiserie.gui.drawing_pdf import show_page
+
+    doc = App.ActiveDocument
+    attente = api.DrawingOptions(settle=HlrWait(60.0))  # comme les commandes de l'atelier
+    pages = [
+        ("plan-ouvrage", api.make_overall_drawing(doc, document_scope(doc), attente)),
+        ("plan-eclate", api.make_exploded_drawing(doc, document_scope(doc))),
+    ]
+    pieces = api.make_part_drawings(doc, [], attente)[:MAX_PLANS]
+    pages += [(f"plan-piece-{rang}", page) for rang, page in enumerate(pieces, start=1)]
+    for nom, page in pages:
+        show_page(page)
+        attendre_les_vues(doc)
+        rendre_la_page(page, dossier / f"{nom}.png")
+    capturer_l_export_pdf(dossier, pages[0][1])
+
+
+def capturer_l_export_pdf(dossier: Path, page: Any) -> None:
+    """Panneau « Exporter en PDF » (maquette B), le plan de l'ensemble sélectionné avant le clic
+    donc précoché (``panneau-export-pdf.png``)."""
+    from freecad.menuiserie.gui.task_panels.drawing_export import ExportPdfTaskPanel
+
+    panneau = ExportPdfTaskPanel(App.ActiveDocument, [page])
+    Gui.Control.showDialog(panneau)
+    volet = volet_des_taches(Gui.getMainWindow())
+    volet.grab().save(str(dossier / "panneau-export-pdf.png"))
+    panneau.reject()
+
+
 def volet_des_taches(fenetre):
     """Volet « Tasks », une fois affiché. FreeCAD 1.1 le place dans un panneau superposé à la
     vue 3D, qui glisse depuis le bord de la fenêtre : on laisse l'animation se terminer."""
@@ -386,11 +578,21 @@ def fenetre_complete(fenetre, vue, devant=None):
 def main() -> None:
     dossier = Path(os.environ.get("CAPTURES", "captures")).resolve()
     dossier.mkdir(parents=True, exist_ok=True)
+    # Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils écrites dans
+    # ERREUR (affiché par le workflow) avant son délai de 600 s, puis sortie.
+    blocage = (dossier / "ERREUR").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
+    faulthandler.dump_traceback_later(540, exit=True, file=blocage)
     try:
         Gui.activateWorkbench("MenuiserieWorkbench")
         with bibliotheque_de_captures():
             construire()
             capturer(dossier)
+            try:  # avant « Fermer le caisson », qui ouvre son propre document
+                capturer_les_plans(dossier)
+            except Exception:  # les captures de l'interface restent utiles sans les plans
+                (dossier / "ERREUR-PLANS").write_text(traceback.format_exc(), encoding="utf-8")
+            capturer_fermer_le_caisson(dossier)
+            capturer_reparer_les_assemblages(dossier)
             construire_gros_plan()
             capturer_gros_plan(dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

@@ -27,7 +27,6 @@ from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
     RepeatParams,
-    Resolved,
     ResolvedAxis,
     ResolvedGrid,
     SpacingMode,
@@ -39,11 +38,9 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.repeat_props import LINE_COUNT, line_name
 
 __all__ = [
-    "bind_follow",
     "bind_follow_grid",
     "follow_furniture",
     "follow_grid_params",
-    "follow_params",
     "unbind_follow",
 ]
 
@@ -109,14 +106,6 @@ def follow_grid_params(
     return replace(params, spacing=SpacingMode.COUNT_ON_SPAN, grid=lines)
 
 
-def follow_params(params: RepeatParams, resolved: Resolved, extent: float) -> RepeatParams:
-    """:func:`follow_grid_params` pour une répétition sur un seul axe : nombre et pas effectifs
-    ``resolved``, cote des sources ``extent`` sur l'axe."""
-    line = params.lines[0]
-    axis = ResolvedAxis(line.axis, resolved.count + 1, resolved.step, line.reverse)
-    return follow_grid_params(params, ResolvedGrid((axis,)), {line.axis: extent})
-
-
 def _mm(value: float) -> str:
     """Longueur écrite pour une expression, ``6`` décimales au plus."""
     text = f"{abs(value):.{_DECIMALS}f}".rstrip("0").rstrip(".")
@@ -167,15 +156,3 @@ def bind_follow_grid(
     (:func:`bind_follow_line`)."""
     for line, axis in enumerate(grid.axes):
         bind_follow_line(repeat, furniture, line, axis, extents[axis.axis], gap=gap)
-
-
-def bind_follow(
-    repeat: DocumentObject,
-    furniture: DocumentObject,
-    axis: RepeatAxis,
-    extent: float,
-    resolved: Resolved,
-) -> None:
-    """:func:`bind_follow_grid` pour une répétition sur un seul axe."""
-    line = ResolvedAxis(axis, resolved.count + 1, resolved.step)
-    bind_follow_line(repeat, furniture, 0, line, extent)

@@ -16,8 +16,6 @@ from collections.abc import Callable
 from dataclasses import fields
 from typing import Any, ClassVar, Final, TypeVar
 
-import FreeCAD as App
-
 from freecad.menuiserie.core.geometry import PlacedBlock
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointError, JointKind, JointPlan, strategy_for
@@ -30,16 +28,17 @@ from freecad.menuiserie.features.freecad_types import (
     StatelessProxy,
     proxy_is,
 )
+from freecad.menuiserie.features.hooks import JOINTS
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.joint_material import check_joint_material
+from freecad.menuiserie.features.joints.footprint import footprint_of
+from freecad.menuiserie.features.joints.frames import placement_in_frame_of
 from freecad.menuiserie.features.joints.hardware_reference import hardware_reference_specs
+from freecad.menuiserie.features.joints.link_migration import migrate_links
 from freecad.menuiserie.features.joints.plan_cache import cached_plan
+from freecad.menuiserie.features.joints.undone import prepare_undone, record_undone
 from freecad.menuiserie.features.schema import PropertySpec, version_spec
-from freecad.menuiserie.features.shaped_part import (
-    base_shape_of,
-    is_shaped_part,
-    is_timber,
-)
+from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.solids import inserts_shape, rigid_transform
 from freecad.menuiserie.features.wood_part_record import dimensions_of
 
@@ -62,6 +61,7 @@ __all__ = [
 ]
 
 MODEL_VERSION: Final = 1
+SPACING_MODEL_VERSION: Final = 2  # MaxSpacing remplace Count (ADR 0070)
 NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Assemblage")
 P = TypeVar("P")
 
@@ -114,7 +114,7 @@ _CROSS_GRAIN: Final = QT_TRANSLATE_NOOP(
 COMMON_PROPERTIES: Final = (
     PropertySpec(
         "HostPart",
-        "App::PropertyLink",
+        "App::PropertyLinkGlobal",
         "Assemblage",
         QT_TRANSLATE_NOOP(
             "App::Property",
@@ -124,7 +124,7 @@ COMMON_PROPERTIES: Final = (
     ),
     PropertySpec(
         "GuestPart",
-        "App::PropertyLink",
+        "App::PropertyLinkGlobal",
         "Assemblage",
         QT_TRANSLATE_NOOP(
             "App::Property",
@@ -153,6 +153,8 @@ class JointFeature(StatelessProxy):
     OBJECT_NAME: ClassVar[str]  # nom interne des objets créés (ADR 0007 : ni « Joint » nu)
     LABEL: ClassVar[str]  # libellé par défaut, gabarit traduisible
     VERSION: ClassVar[int] = MODEL_VERSION
+    # Propriétés d'anciens fichiers que le type n'a plus : supprimées à la réouverture.
+    OBSOLETE_PROPERTIES: ClassVar[tuple[str, ...]] = ()
     PROPERTIES: ClassVar[tuple[PropertySpec, ...]] = ()
     PARAMS: ClassVar[type]  # objet valeur des paramètres de ``core`` (``MortiseTenonParams``…)
     # Valeurs effectives affichées par le panneau (J3e) hors des champs : gabarit traduisible
@@ -181,6 +183,7 @@ class JointFeature(StatelessProxy):
         schema.add_missing_properties(obj, self.specs(), choices=self.choices())
         obj.Version = self.VERSION
         schema.apply_editor_modes(obj, self.specs())
+        prepare_undone(obj)
 
     @classmethod
     def specs(cls) -> tuple[PropertySpec, ...]:
@@ -214,12 +217,27 @@ class JointFeature(StatelessProxy):
         return params_from(obj, self.PARAMS)
 
     def execute(self, obj: DocumentObject) -> None:
-        """Forme = pièces rapportées du plan (vide sinon), au ``Placement`` de l'hôte ;
-        avertit si une pièce en bois n'a pas la matière à usiner (E3) ;
-        ``ValueError`` traduite si l'assemblage est impossible ou si ses pièces ne sont plus
-        celles de ses pièces usinées (``HostPart`` ou ``GuestPart`` modifiée par un script)."""
-        plan = plan_for(obj)
-        _check_machined_parts(obj)
+        """Forme = pièces rapportées du plan, au ``Placement`` de l'hôte ; avertit si une pièce
+        en bois n'a pas la matière à usiner (E3). Assemblage impossible : défait, sans erreur
+        FreeCAD (ADR 0077) ; sa raison traduite va dans ``Undone``. ``ValueError`` traduite si
+        ses pièces ne sont plus celles de ses pièces usinées (``HostPart`` ou ``GuestPart``
+        modifiée par un script). Défait ou en erreur, ses pièces rapportées sont retirées (un
+        tourillon ne reste pas affiché à son ancienne place)."""
+        try:
+            plan = plan_for(obj)
+        except ValueError as error:
+            self._drop_inserts(obj)
+            record_undone(obj, str(error))
+            return
+        except TypeError:
+            self._drop_inserts(obj)
+            raise
+        record_undone(obj, "")
+        try:
+            _check_machined_parts(obj)
+        except ValueError:
+            self._drop_inserts(obj)
+            raise
         check_joint_material(obj, plan)
         _warn_cross_grain(obj)
         assigned: AssignedShape = self.__dict__.setdefault("_assigned", AssignedShape())
@@ -228,23 +246,36 @@ class JointFeature(StatelessProxy):
             assigned.remember(plan.inserts, obj.Shape)
         obj.Placement = obj.HostPart.Placement
 
+    def _drop_inserts(self, obj: DocumentObject) -> None:
+        """Pièces rapportées retirées (forme vide) ; la forme suivante sera réécrite."""
+        self.__dict__.pop("_assigned", None)
+        if not obj.Shape.isNull():
+            obj.Shape = inserts_shape(())
+
+    def _remove_obsolete(self, obj: DocumentObject) -> None:
+        """Propriétés retirées du modèle (ex. ``Count``, ADR 0070) : effacées seulement d'un objet
+        d'une version antérieure et si leur type est un entier, jamais celles d'un autre addon."""
+        props = obj.PropertiesList
+        for name in self.OBSOLETE_PROPERTIES if schema.is_older(obj, self.VERSION) else ():
+            if name in props and obj.getTypeIdOfProperty(name).startswith("App::PropertyInteger"):
+                obj.removeProperty(name)
+
     def onDocumentRestored(self, obj: DocumentObject) -> None:
         """Version et types des propriétés contrôlés, migration, modes d'édition (ADR 0003)."""
+        migrate_links(obj, COMMON_PROPERTIES[:2])  # ADR 0054
+        self._remove_obsolete(obj)
         schema.restore_schema(obj, self.specs(), self.VERSION, NOUN, self.choices())
+        prepare_undone(obj)  # ADR 0077 : ajoutée aux anciens assemblages
         for name, choices in self.choices().items():
             if name in obj.PropertiesList and obj.getEnumerationsOfProperty(name) != choices:
                 current = getattr(obj, name)
                 setattr(obj, name, choices)
                 setattr(obj, name, current if current in choices else choices[0])
-        from freecad.menuiserie.features.repeat_joints import restored
-
-        restored(obj)  # assemblage enfant d'une répétition : paramètres en lecture seule (R-b2)
+        JOINTS.restored.run(obj)  # enfant d'une répétition : paramètres en lecture seule (R-b2)
 
     def unsetupObject(self, obj: DocumentObject) -> None:
         """Assemblage supprimé (même transaction) : ses enfants de répétition sont dissociés."""
-        from freecad.menuiserie.features.repeat_joints import joint_removed
-
-        joint_removed(obj)
+        JOINTS.removed.run(obj)
 
 
 def _warn_cross_grain(joint: DocumentObject) -> None:
@@ -309,46 +340,14 @@ def params_from(obj: DocumentObject, params_type: Callable[..., P]) -> P:
         raise JointError(error.template, renamed) from error
 
 
-_OUTLINE_DEFLECTION_MM: Final = 0.5  # écart maximal du contour discrétisé à la courbe réelle
-_OUTLINE_FILL: Final = 0.999  # contour remplissant l'encombrement : pièce rectangulaire
-
-
-def footprint_of(obj: DocumentObject) -> tuple[tuple[tuple[float, float], ...], ...] | None:
-    """Contour réel de la pièce dans son plan XY local (boucles : extérieure puis trous), coupe à
-    mi-épaisseur de sa forme de base ; ``None`` pour une pièce rectangulaire ou si la coupe ne
-    donne rien d'exploitable (la pièce est alors vue comme son encombrement)."""
-    if not is_shaped_part(obj):
-        return None
-    try:
-        shape = base_shape_of(obj)
-        wires = shape.slice(App.Vector(0.0, 0.0, 1.0), obj.Thickness.Value / 2)
-        loops = tuple(
-            tuple(
-                (point.x, point.y)
-                for point in wire.discretize(Deflection=_OUTLINE_DEFLECTION_MM)[:-1]
-            )
-            for wire in wires
-        )
-    except (RuntimeError, ValueError, AttributeError):
-        return None
-    if not loops or any(len(loop) < 3 for loop in loops):
-        return None
-    loops = tuple(sorted(loops, key=lambda loop: -abs(_loop_area(loop))))
-    area = abs(_loop_area(loops[0])) - sum(abs(_loop_area(loop)) for loop in loops[1:])
-    if len(loops) == 1 and area >= _OUTLINE_FILL * obj.Length.Value * obj.Width.Value:
-        return None
-    return loops
-
-
-def _loop_area(loop: tuple[tuple[float, float], ...]) -> float:
-    """Aire algébrique d'une boucle (formule du lacet)."""
-    return (
-        sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(loop, loop[1:] + loop[:1], strict=True)) / 2
-    )
-
-
-def placed_blank(obj: DocumentObject | None, with_footprint: bool = False) -> PlacedBlock:
+def placed_blank(
+    obj: DocumentObject | None,
+    with_footprint: bool = False,
+    *,
+    frame_of: DocumentObject | None = None,
+) -> PlacedBlock:
     """Pièce brute vue par ``core`` (cotes et placement, et contour réel si ``with_footprint``) ;
+    placement dans le repère du conteneur de ``frame_of`` si elle est donnée (ADR 0054) ;
     ``ValueError`` traduite si elle manque ou n'est pas une pièce de bois,
     ``InvalidDimensionsError`` si une cote est invalide."""
     if obj is None:
@@ -356,14 +355,15 @@ def placed_blank(obj: DocumentObject | None, with_footprint: bool = False) -> Pl
     if not is_timber(obj):
         raise ValueError(translated(_NOT_A_WOOD_PART, {"label": quoted_value(obj.Label)}))
     footprint = footprint_of(obj) if with_footprint else None
-    return PlacedBlock(dimensions_of(obj), rigid_transform(obj.Placement), footprint)
+    placement = obj.Placement if frame_of is None else placement_in_frame_of(obj, frame_of)
+    return PlacedBlock(dimensions_of(obj), rigid_transform(placement), footprint)
 
 
 def _inputs(joint: DocumentObject) -> tuple[Any, PlacedBlock, PlacedBlock, Any]:
     """Stratégie, brutes (hôte, invitée) et paramètres de l'assemblage ``joint``."""
     proxy: JointFeature = joint.Proxy
     host = placed_blank(joint.HostPart, proxy.KIND is JointKind.FOOT)
-    guest = placed_blank(joint.GuestPart)
+    guest = placed_blank(joint.GuestPart, frame_of=joint.HostPart)
     return strategy_for(proxy.KIND), host, guest, proxy.params(joint)
 
 

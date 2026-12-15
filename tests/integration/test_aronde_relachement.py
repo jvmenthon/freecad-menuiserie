@@ -5,24 +5,26 @@ usinées) et garde le déplacement, une seule transaction annulable, aucun recal
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse
 from tests.integration.bureau import build_parts
 from tests.integration.cadre import stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-geometry = pytest.importorskip("freecad.menuiserie.core.geometry")
-drag = pytest.importorskip("freecad.menuiserie.features.part_drag")
-joints = pytest.importorskip("freecad.menuiserie.features.joints.base")
-machined = pytest.importorskip("freecad.menuiserie.features.machined_part")
-drag_joints = pytest.importorskip("freecad.menuiserie.features.drag_joints")
-feasible = pytest.importorskip("freecad.menuiserie.features.joints.feasible")
-snap = pytest.importorskip("freecad.menuiserie.core.snap")
+api = importlib.import_module("freecad.menuiserie.api")
+geometry = importlib.import_module("freecad.menuiserie.core.geometry")
+drag = importlib.import_module("freecad.menuiserie.features.part_drag")
+joints = importlib.import_module("freecad.menuiserie.features.joints.base")
+machined = importlib.import_module("freecad.menuiserie.features.machined_part")
+drag_joints = importlib.import_module("freecad.menuiserie.features.drag_joints")
+feasible = importlib.import_module("freecad.menuiserie.features.joints.feasible")
+snap = importlib.import_module("freecad.menuiserie.core.snap")
 
 Vec3 = geometry.Vec3
 FAR = Vec3(1000, 0, 0)  # le voile n'arrive plus à toucher ses joues
@@ -88,7 +90,7 @@ def test_annuler_sans_transaction_propre_remet_aussi_la_piece(document: Any) -> 
         drag.end_drag(memento, Chooser(False))
     assert voile.Placement == start
     assert machined.machined_part_of(voile).Placement == start
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
 
 
 def test_supprimer_l_assemblage_garde_le_deplacement(document: Any) -> None:
@@ -223,5 +225,5 @@ def test_assemblage_impossible_refuse_avant_tout_recalcul(document: Any) -> None
 def test_assemblage_possible_cree_par_la_commande(document: Any) -> None:
     bureau = build_parts(document)
     joint = api.make_dowels(bureau.parts["JG"], bureau.parts["V"], check=feasible.feasible_joint)
-    assert "Invalid" not in joint.State
+    assert not objet_casse(joint)
     assert stale_or_invalid(document) == []

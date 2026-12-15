@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Actions du panneau « Structure » : menu contextuel et glisser-déposer (ADR 0046, lot 3).
 
-Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure_actions.py`` et
-``core/structure_menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
+Les décisions (permis ou refusé, et pourquoi) viennent de ``core/structure/actions.py`` et
+``core/structure/menu.py`` ; ici on les présente (entrées grisées avec infobulle, refus expliqué)
 et on les exécute par l'api de l'atelier, chaque action dans **une** transaction annulable d'un
 seul Ctrl+Z. Rien ne se fait si la décision est un refus. Le panneau se redessine ensuite.
 
@@ -13,7 +13,8 @@ seul Ctrl+Z. Rien ne se fait si la décision est un refus. Le panneau se redessi
   fenêtres et avertissements que l'arbre natif (``onDelete`` de l'ensemble, fenêtre « assemblage
   lié » de la pièce usinée) et la transaction de FreeCAD ;
 - ouvrir : le signal de double-clic de l'arbre, donc le même chemin.
-- dissocier la copie : `api.dissociate`, comme la commande de la répétition.
+- dissocier la répétition : `api.dissociate`, comme la commande de la répétition (toutes les
+  copies deviennent libres, la répétition est supprimée).
 """
 
 from __future__ import annotations
@@ -29,28 +30,30 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.structure_actions import (
+from freecad.menuiserie.core.structure.actions import (
     Decision,
     MoveFacts,
     creates_sub_furniture,
     decide_drop,
     decide_rename,
     plain_tooltip,
+    split_delete,
 )
-from freecad.menuiserie.core.structure_decision import Note
-from freecad.menuiserie.core.structure_menu import Action, MenuEntry, menu_entries, verbatim_text
+from freecad.menuiserie.core.structure.decision import Note
+from freecad.menuiserie.core.structure.menu import Action, MenuEntry, menu_entries, verbatim_text
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import furniture_of
 from freecad.menuiserie.features.furniture_members import member_object
-from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.repeat import is_copy
+from freecad.menuiserie.features.i18n import report_warning, translated
+from freecad.menuiserie.features.repeat import repeats_of
+from freecad.menuiserie.features.std_part_watch import REMOVE_TRANSACTION
 from freecad.menuiserie.features.structure_facts import facts_of
-from freecad.menuiserie.gui.commands.base import report_refusal
+from freecad.menuiserie.gui import dissociate_confirm, task_control
+from freecad.menuiserie.gui.commands.base import refusable_transaction, report_refusal
 from freecad.menuiserie.gui.commands.furniture import refresh_tree, show_notices
 from freecad.menuiserie.gui.structure_dnd import DropTree
 from freecad.menuiserie.gui.structure_sync import NO_DOCUMENT, later, report_errors
 from freecad.menuiserie.gui.structure_tree_widget import KEY_ROLE, item_for, selected_keys
-from freecad.menuiserie.gui.task_panels.base import aborted_on_error, close_transaction
 
 __all__ = ["StructureActions", "current_facts", "decision_text"]
 
@@ -59,7 +62,11 @@ _MOVE_OUT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sortir de l'ensemble")
 _CREATE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un ensemble")
 _CREATE_SUB: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un sous-ensemble")
 _RENAME: Final = QT_TRANSLATE_NOOP("Menuiserie", "Renommer")
-_DISSOCIATE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dissocier la copie")
+_DISSOCIATE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Dissocier la répétition")
+_DELETED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "« {label} » supprimé avec ses pièces (Ctrl+Z pour annuler)."
+)
+_KEY_ACTIONS: Final = {QtCore.Qt.Key_F2: Action.RENAME, QtCore.Qt.Key_Delete: Action.DELETE}
 _RENAME_PROMPT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Nouveau nom :")
 
 Handler = Callable[[MenuEntry], None]
@@ -70,7 +77,7 @@ def current_facts() -> MoveFacts | None:
     doc = App.ActiveDocument
     if doc is None:
         return None
-    return replace(facts_of(doc), busy=bool(Gui.Control.activeDialog()))
+    return replace(facts_of(doc), busy=bool(task_control.dialog_open()))
 
 
 def decision_text(decision: Decision) -> str:
@@ -84,16 +91,11 @@ def run_in_transaction(
     """Exécute ``action`` dans une transaction ``name`` (une entrée d'annulation). Un refus de
     l'api (``TypeError``, ``ValueError`` traduites) abandonne la transaction, rien ne change, et
     s'explique par :func:`report_refusal` (``None``). Renvoie les avertissements sinon."""
-    doc.openTransaction(translated(name))
-    transaction = App.getActiveTransaction()
-    try:
-        with aborted_on_error(transaction):
-            messages = action()
-    except (TypeError, ValueError) as error:
-        report_refusal(str(error))
-        return None
-    close_transaction(transaction, abort=False)
-    show_notices(messages)
+    messages: Sequence[str] | None = None
+    with refusable_transaction(doc, name):  # refus : abandon, signalé, bloc interrompu
+        messages = action()
+    if messages is not None:
+        show_notices(messages)
     return messages
 
 
@@ -163,6 +165,44 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
         tree.judge = self._drop_refusal
         tree.on_drop = self._dropped
         tree.on_drag_start = self._read_facts
+        self._renaming = False  # boîte « Renommer » ouverte : un second F2 n'en ouvre pas d'autre
+        tree.installEventFilter(self)
+
+    # --- Clavier --------------------------------------------------------------------------
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        """F2 renomme la ligne sélectionnée, comme dans l'arbre de FreeCAD, et Suppr la supprime
+        (un ensemble avec ses pièces, ADR 0075) : mêmes entrées que le menu (donc mêmes refus).
+        ``ShortcutOverride`` est accepté pour que la touche arrive à l'arbre plutôt qu'au
+        raccourci global de FreeCAD (Suppr supprimerait sinon l'ensemble seul) ; la touche avec
+        un modificateur (Ctrl, Maj, Alt) est laissée aux raccourcis."""
+        if watched is not self._tree or self._renaming:  # boîte « Renommer » ouverte : rien
+            return False
+        action = _KEY_ACTIONS.get(getattr(event, "key", lambda: None)())
+        if action is None or event.modifiers() != QtCore.Qt.NoModifier:
+            return False
+        if event.type() == QtCore.QEvent.ShortcutOverride:
+            event.accept()
+            return True
+        if event.type() == QtCore.QEvent.KeyPress:
+            if not event.isAutoRepeat():
+                keys = selected_keys(self._tree)
+                later(partial(report_errors, self._run_key, action, keys))
+            return True
+        return False
+
+    def _run_key(self, action: Action, keys: Sequence[str]) -> None:
+        """Touche du clavier : l'entrée du menu, ou la raison de son refus (barre d'état et vue
+        rapport, comme une commande grisée), pour qu'une touche ne soit jamais muette."""
+        if self.run_action(action, keys):
+            return
+        facts = current_facts()
+        entries = menu_entries(facts, keys) if facts is not None else []
+        entry = next((e for e in entries if e.action is action), None)
+        reason = decision_text(entry.decision) if entry is not None else translated(NO_DOCUMENT)
+        if reason:  # pas de boîte : une touche refusée ne doit pas ouvrir de fenêtre
+            report_warning(reason)
+            show_notices([reason])
 
     # --- Glisser-déposer ------------------------------------------------------------------
 
@@ -283,14 +323,20 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
         key = entry.decision.keys[0]
         if doc is None or facts is None or doc.getObject(key) is None:
             return
+        if self._renaming:
+            return
         old = facts.plain_label(key)
-        text, accepted = QtGui.QInputDialog.getText(
-            self._tree,
-            translated(_RENAME),
-            translated(_RENAME_PROMPT),
-            QtGui.QLineEdit.Normal,
-            old,
-        )
+        self._renaming = True
+        try:
+            text, accepted = QtGui.QInputDialog.getText(
+                self._tree,
+                translated(_RENAME),
+                translated(_RENAME_PROMPT),
+                QtGui.QLineEdit.Normal,
+                old,
+            )
+        finally:
+            self._renaming = False
         if not accepted:
             return
         decision = decide_rename(old, text, furniture=key in facts.furnitures)
@@ -302,17 +348,19 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
         run_in_transaction(doc, _RENAME, partial(_rename, doc.getObject(key), text))
 
     def _dissociate(self, entry: MenuEntry) -> None:
-        """Copies dissociées comme la commande « Dissocier la copie » : elles gardent leurs valeurs
-        et deviennent libres, en une seule transaction (refus de l'api : rien ne change)."""
+        """Répétitions des copies choisies dissociées comme par la commande « Dissocier la
+        répétition » : toutes leurs copies gardent leurs valeurs et deviennent libres, les
+        répétitions sont supprimées, en une seule transaction (refus de l'api : rien ne change)."""
         doc = App.ActiveDocument
         if doc is None:
             return
-        copies = [obj for obj in _objects(doc, entry.decision.keys) if is_copy(obj)]
+        repeats = repeats_of(_objects(doc, entry.decision.keys))
+        if not dissociate_confirm.confirmed(repeats):
+            return
 
         def action() -> Sequence[str]:
-            for copy in copies:
-                if is_copy(copy):  # un ensemble copie dissocié a déjà dissocié ses membres
-                    api.dissociate(copy, transaction=False)
+            for rep in repeats:
+                api.dissociate(rep, transaction=False)
             return ()
 
         run_in_transaction(doc, _DISSOCIATE, action)
@@ -340,16 +388,32 @@ class StructureActions(QtCore.QObject):  # type: ignore[misc]
             Gui.Selection.addSelection(doc.Name, created[0])
 
     def _delete(self, entry: MenuEntry) -> None:
-        """« Supprimer » de FreeCAD sur les objets des lignes : mêmes fenêtres que l'arbre natif
-        (onDelete de l'ensemble, fenêtre « assemblage lié » de la pièce usinée), une seule
-        transaction annulable, ouverte et fermée par FreeCAD."""
+        """Ensembles choisis : supprimés avec tout leur contenu, sans fenêtre, dans une seule
+        transaction « Supprimer l'ensemble » (ADR 0075). Autres lignes (hors de ces ensembles) :
+        « Supprimer » de FreeCAD, donc les mêmes fenêtres que l'arbre natif (fenêtre
+        « assemblage lié » de la pièce usinée), dans sa propre transaction."""
         doc = App.ActiveDocument
-        if doc is None:
+        facts = current_facts()
+        if doc is None or facts is None:
             return
+        furniture_keys, others = split_delete(facts, entry.decision.keys)
+        furnitures = _objects(doc, furniture_keys)
+        if furnitures:
+            labels = [str(obj.Label) for obj in furnitures]
+
+            def action() -> Sequence[str]:
+                messages = api.delete_furniture(furnitures)
+                done = [translated(_DELETED, {"label": label}) for label in labels]
+                return [*done, *messages]
+
+            if run_in_transaction(doc, REMOVE_TRANSACTION, action) is None:
+                return  # refus : rien n'a changé, les autres lignes non plus
         Gui.Selection.clearSelection()
-        for key in entry.decision.keys:
-            if doc.getObject(key) is not None:
-                Gui.Selection.addSelection(doc.Name, key)
+        rest = [key for key in others if doc.getObject(key) is not None]
+        if not rest:
+            return
+        for key in rest:
+            Gui.Selection.addSelection(doc.Name, key)
         Gui.runCommand("Std_Delete")
 
 

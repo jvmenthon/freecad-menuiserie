@@ -18,7 +18,7 @@ from typing import Any, Final
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.core.structure_actions import BUSY
+from freecad.menuiserie.core.structure.actions import BUSY
 from freecad.menuiserie.core.task_switch import (
     APPLY_LABEL,
     ASK_TEXT,
@@ -32,9 +32,11 @@ from freecad.menuiserie.core.task_switch import (
     resolve,
 )
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.display_layers import object_alive
 from freecad.menuiserie.gui.task_panels import active
+from freecad.menuiserie.kit.config.message_box import plain_box
 
 __all__ = ["ASK_BOX_NAME", "ask_user", "switch_to"]
 
@@ -45,12 +47,10 @@ _STATUS_MS: Final = 4000
 def ask_user() -> Choice | None:
     """Boîte modale (texte brut) : appliquer, annuler les modifications ou poursuivre. Échap et la
     fermeture de la boîte valent « poursuivre »."""
-    box = QtGui.QMessageBox(Gui.getMainWindow())
+    box = plain_box(
+        Gui.getMainWindow(), translated(ASK_TITLE), translated(ASK_TEXT), QtGui.QMessageBox.Question
+    )
     box.setObjectName(ASK_BOX_NAME)
-    box.setIcon(QtGui.QMessageBox.Question)
-    box.setWindowTitle(translated(ASK_TITLE))
-    box.setTextFormat(QtCore.Qt.PlainText)
-    box.setText(translated(ASK_TEXT))
     apply = box.addButton(translated(APPLY_LABEL), QtGui.QMessageBox.AcceptRole)
     discard = box.addButton(translated(DISCARD_LABEL), QtGui.QMessageBox.DestructiveRole)
     stay = box.addButton(translated(STAY_LABEL), QtGui.QMessageBox.RejectRole)
@@ -66,9 +66,9 @@ def switch_to(
 ) -> None:
     """Ouvre le panneau de ``obj`` (par ``open_panel``) en réglant d'abord la tâche en cours ;
     ``choose`` demande quoi faire (appliquer, annuler, poursuivre) s'il y a des modifications."""
-    panel = active.current()
+    panel = active.current(task_control.panel_key())
     action = plan(
-        task_open=bool(Gui.Control.activeDialog()),
+        task_open=bool(task_control.dialog_open()),
         ours=panel is not None,
         creating=panel is not None and panel.creating,
         changed=panel is not None and panel.has_changes(),
@@ -110,5 +110,5 @@ def _open_later(obj: Any, open_panel: Callable[[Any], bool]) -> None:
 def _open(obj: Any, open_panel: Callable[[Any], bool]) -> None:
     if not object_alive(obj):
         return  # supprimé avec la tâche abandonnée (création)
-    if not open_panel(obj) and Gui.Control.activeDialog():
+    if not open_panel(obj) and task_control.dialog_open():
         Gui.getMainWindow().statusBar().showMessage(translated(BUSY), _STATUS_MS)

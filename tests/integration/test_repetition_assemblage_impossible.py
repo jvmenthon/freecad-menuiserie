@@ -8,6 +8,7 @@ nombre d'assemblages non recopiés est signalé. Chaque édition de la répétit
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
@@ -20,9 +21,9 @@ from tests.integration.test_repetition_assemblages import Scene, children, copie
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-repeat_joints = pytest.importorskip("freecad.menuiserie.features.repeat_joints")
-plan_cache = pytest.importorskip("freecad.menuiserie.features.joints.plan_cache")
+api = importlib.import_module("freecad.menuiserie.api")
+repeat_joints = importlib.import_module("freecad.menuiserie.features.repeat_joints")
+plan_cache = importlib.import_module("freecad.menuiserie.features.joints.plan_cache")
 NOT_COPIED = "n'ont pas été recopiés"
 LENGTH_B = 500
 

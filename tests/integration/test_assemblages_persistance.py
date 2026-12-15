@@ -3,18 +3,20 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from tests.etat_objets import objet_casse, objet_invalide
 from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre, placement, stale_or_invalid
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-api = pytest.importorskip("freecad.menuiserie.api")
-wood_part = pytest.importorskip("freecad.menuiserie.features.wood_part")
+api = importlib.import_module("freecad.menuiserie.api")
+wood_part = importlib.import_module("freecad.menuiserie.features.wood_part")
 
 Reopen = Callable[[Any], Any]
 # Masse volumique relue en kg/mm³ (arrondi, cf. J1b) ; les textes qui citent une adresse
@@ -121,7 +123,7 @@ def test_propriete_d_un_type_inattendu(
     assert restored_joint.getTypeIdOfProperty("TenonThickness") == "App::PropertyLength"
     assert restored_joint.TenonThickness.Value == 0
     assert restored_machined.getTypeIdOfProperty("Version") == "App::PropertyInteger"
-    assert restored_machined.Version == 1
+    assert restored_machined.Version == 2
     warnings = " ".join(vue_rapport.de_niveau("Warning"))
     assert "propriété TenonThickness d'un type inattendu" in warnings
     assert "Pièce usinée « T" in warnings
@@ -200,9 +202,9 @@ def test_supprimer_une_brute(cadre_assemble: Cadre) -> None:
     doc.removeObject(cadre_assemble.parts["T2"].Name)
     doc.recompute()
     for pair in (("M1", "T2"), ("M2", "T2")):
-        assert not cadre_assemble.joints[pair].isValid()
+        assert objet_invalide(cadre_assemble.joints[pair])
     # Dépendante d'assemblages invalides, la pièce usinée n'est pas recalculée (comme en O6).
-    assert "Invalid" in machined.State or "Touched" in machined.State
+    assert objet_casse(machined) or "Touched" in machined.State
     assert cadre_assemble.machined("T1").isValid()
 
 
@@ -240,7 +242,7 @@ def test_deplacer_la_piece_usinee(cadre_assemble: Cadre) -> None:
     assert blank.Placement == machined.Placement
     doc.recompute()
     assert blank.Placement == machined.Placement
-    assert "Invalid" in cadre_assemble.joints["M1", "T1"].State
+    assert objet_casse(cadre_assemble.joints["M1", "T1"])
     doc.undo()
     doc.recompute()
     assert blank.Placement == placement(60, 60, 90)
