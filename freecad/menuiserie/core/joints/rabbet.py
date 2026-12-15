@@ -39,7 +39,7 @@ from freecad.menuiserie.core.joints._outline import (
     convex_pieces,
     widened,
 )
-from freecad.menuiserie.core.joints._overlap import oblique_overlap
+from freecad.menuiserie.core.joints._overlap import ObliqueOverlap, oblique_overlap
 
 __all__ = ["RabbetParams", "RabbetStrategy", "RabbetValues"]
 
@@ -116,8 +116,9 @@ def _planned(
         bridge = _bridge(host, guest, params)
         cut = _square_cut(host, bridge, params)
         return bridge.plan(JointPlan(host_cuts=(cut,))), bridge.extension
-    bridge = _bridge(host, guest, replace(params, through=False))
-    cut = _square_cut(host, bridge, replace(params, through=False))
+    blind = replace(params, through=False)
+    bridge = _bridge(host, guest, blind)
+    cut = _square_cut(host, bridge, blind)
     host_cuts = clipped_to_outline(cut, pieces, relative_transform(host, guest))
     if not host_cuts:
         raise JointError(SEPARATED, {})
@@ -185,11 +186,11 @@ def _oblique_cuts(host: PlacedBlock, guest: PlacedBlock) -> tuple[Box | Polyhedr
     """Feuillure entre pièces en biais : :func:`_oblique_values`, limitée au contour réel d'une
     pièce logée non rectangulaire (ADR 0087) ; ses bouts dépassent comme la boîte prolongée.
     Les refus de :func:`_oblique_values` portent sur la boîte (refus prudent, ADR 0087)."""
-    cut = _oblique_values(host, guest).cut
+    overlap = oblique_overlap(host, guest)
+    cut = _oblique_values(host, overlap).cut
     pieces = _pieces_of(guest)
     if pieces is None:
         return (cut,)
-    overlap = oblique_overlap(host, guest)
     box = overlap.guest_box
     axis = max(range(3), key=box.size)
     if axis == 2:  # pièce plus épaisse que large : contour inexploitable
@@ -206,11 +207,10 @@ def _oblique_cuts(host: PlacedBlock, guest: PlacedBlock) -> tuple[Box | Polyhedr
     return solids
 
 
-def _oblique_values(host: PlacedBlock, guest: PlacedBlock) -> RabbetValues:
+def _oblique_values(host: PlacedBlock, overlap: ObliqueOverlap) -> RabbetValues:
     """Feuillure entre pièces en biais (ADR 0034) : la boîte de l'invitée, prolongée de
     ``CUT_OVERRUN_MM`` à chaque bout de son axe le plus long ; l'option « filante » est sans
     effet. Refus si elle enlèverait tout l'hôte."""
-    overlap = oblique_overlap(host, guest)
     box = host.local_box()
     if overlap.common.volume() >= box.size(0) * box.size(1) * box.size(2) - CONTACT_TOLERANCE_MM:
         raise JointError(NO_MATERIAL_LEFT, {})

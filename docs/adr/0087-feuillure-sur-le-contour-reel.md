@@ -32,9 +32,13 @@ bande de joue de trop part le long de l'écharpe ; repère d'équerre, c'est tou
 4. **Calcul** (`core/joints/_outline.py`, Python pur) : boucle extérieure triangulée par oreilles,
    triangles voisins réunis en morceaux convexes d'au plus 6 côtés ; chaque morceau coupe la
    boîte par les plans de ses côtés (`Polyhedron`). Les trous du contour ne sont pas suivis ;
-   contour dégénéré, croisé ou de plus de 400 points : encombrement, comme avant.
+   contour dégénéré, croisé, à coordonnées non finies, de plus de 100 points
+   (`MAX_OUTLINE_POINTS`) ou donnant plus de 32 morceaux (`MAX_OUTLINE_PIECES`) :
+   encombrement, comme avant.
 5. **Cache** : la clé du cache des plans comprend le contour de la pièce logée ; le découpage
-   d'un contour est mémorisé (cache borné de 64 contours).
+   d'un contour est mémorisé dans un `lru_cache` borné à 64 contours, vidé par
+   `reset_plan_cache` (via `reset_outline_cache`). C'est une exception, bornée et vidée
+   explicitement, à la règle « pas d'état global » de `CONTRIBUTING.md`.
 6. **Valeurs affichées** : `resolve` dérive du même calcul que `plan` ; le panneau montre
    l'encombrement de la feuillure réellement taillée, et refuse les mêmes cas.
 
