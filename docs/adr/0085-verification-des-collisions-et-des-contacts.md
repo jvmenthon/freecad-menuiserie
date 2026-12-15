@@ -1,4 +1,4 @@
-# ADR 0085 — Vérification des collisions et des contacts sans assemblage
+# ADR 0085 — Vérification des collisions, des contacts sans assemblage et des pièces non tenues
 
 - Statut : **proposé** (demande de jv du 2026-12-10 ; questions Q1 à Q6 et maquettes en attente)
 - Date : 2026-12-10
@@ -13,7 +13,8 @@
 ## Contexte
 
 jv veut savoir si deux pièces se chevauchent (il manque un assemblage ou une découpe) ou se
-touchent sans assemblage. L'atelier sait déjà classer deux **planches** (`core.contact.relation` :
+touchent sans assemblage ; puis (2026-12-15) si une pièce est dans le vide ou n'est tenue par
+aucun assemblage. L'atelier sait déjà classer deux **planches** (`core.contact.relation` :
 contact, chevauchement, écart, en biais compris) et repérer deux pièces proches
 (`core.near_gap`), mais seulement pour une paire choisie, sur les boîtes des pièces brutes. Il ne
 sait pas parcourir un document entier, ni tenir compte des usinages (une mortaise rend légitime
@@ -42,15 +43,22 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 4. **Contact déclaré** = assemblage de l'atelier entre les deux pièces (même défait, ADR 0077 :
    le rapport renvoie alors vers « Réparer les assemblages »), Empreinte, ou « contact voulu »
    (Q1). Une paire répétée à l'identique sur des copies est regroupée en une ligne.
-5. **Lecture seule** : la vérification n'ajoute aucun objet et ne modifie rien ; la mise en
+5. **Pièces non tenues, par graphe et sans géométrie de plus** : les contacts et collisions
+   trouvés en 2 donnent les « meubles physiques » (composantes connexes) ; les liaisons
+   (assemblages qui tiennent, coulisses, Empreintes, contacts voulus) donnent les groupes tenus.
+   Dans chaque meuble physique, tout groupe hors du groupe principal (le plus grand, à égalité
+   celui qui porte des pieds) est « non tenu » ; une pièce sans aucun contact est « dans le
+   vide », avec la distance à la plus proche (`core.near_gap` au-dessous de 20 mm). Logique pure
+   dans `core/interference/`, union-find en O(n α(n)).
+6. **Lecture seule** : la vérification n'ajoute aucun objet et ne modifie rien ; la mise en
    évidence est faite de nœuds Coin temporaires retirés à la fermeture. Seul « Contact voulu »
-   écrit (propriété masquée sur notre pièce, dans une transaction).
-6. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
+   écrit (propriété masquée sur notre pièce, dans une transaction) ; de même « Pièce libre ».
+7. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
    candidats, classement, regroupement, rapport), `features/interference.py` (document et OCC
    derrière un protocole `ShapeOracle`), panneau de tâche par document (ADR 0082) et commande
    `Menuiserie_CheckInterferences` dans la barre « Assemblages ». API publique en lecture seule
    `api.check_interferences`.
-7. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
+8. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
    et arrêt au-delà d'une seconde.
 
 ## Conséquences

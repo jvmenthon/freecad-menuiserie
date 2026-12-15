@@ -26,6 +26,9 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
    un assemblage (tenon, feuillure…), une découpe (Empreinte, ADR 0083) ou une cote est fausse.
 2. **Contact sans assemblage** : deux pièces se touchent par une face sans assemblage déclaré.
    Le meuble ne tiendra pas, ou l'assemblage oublié manquera au débit et aux plans.
+3. **Pièce dans le vide ou non tenue** (jv, 2026-12-15 : « vérifier les pièces qui sont dans le
+   vide ou pas tenues par un assemblage ») : une pièce ne touche rien, ou un groupe de pièces
+   n'est relié au reste du meuble par aucun assemblage.
 
 ## Définitions
 
@@ -37,6 +40,10 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Contact | Pas de collision, distance entre les formes ≤ **0,01 mm**, et surface de contact ≥ **100 mm²**. Un contact sur une arête ou un point (surface nulle) est ignoré. |
 | Contact déclaré | Les deux pièces sont reliées par un assemblage de l'atelier (même défait), une Empreinte (ADR 0083), ou un « contact voulu » (Q1). |
 | Contact sans assemblage | Contact non déclaré. |
+| Liaison | Ce qui tient deux pièces ensemble : assemblage de l'atelier **qui tient** (pas défait), quincaillerie qui relie deux pièces (coulisses), Empreinte, « contact voulu » (Q1). Les pieds, qui ne portent qu'une pièce, n'en sont pas. |
+| Meuble physique | Groupe de pièces reliées de proche en proche par des contacts, collisions ou liaisons (composante connexe). |
+| Pièce dans le vide | Pièce sans contact, collision ni liaison avec une autre pièce, dans un document qui en compte au moins deux, et non marquée « Pièce libre » (Q7). |
+| Pièce non tenue | Dans un meuble physique, pièce ou groupe de pièces qui n'est pas relié par des liaisons au **groupe principal** : le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds, sinon le premier créé) (Q8). |
 
 ### Natures signalées
 
@@ -45,6 +52,8 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
 | Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
 | Contact sans assemblage | contact non déclaré | « Assembler… » ou « Contact voulu » |
+| Pièce dans le vide | aucune autre pièce ne la touche ; la distance à la plus proche est donnée | « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039), sinon « Pièce libre » |
+| Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal |
 
 ## Portée (Q2)
 
@@ -73,7 +82,11 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
    - double-clic : centre la vue sur la paire.
    Après une action et à chaque recalcul pendant que le panneau est ouvert, la vérification
    est refaite sur les seules paires des objets modifiés.
-4. **API** pour les scripts et autres ateliers : `api.check_interferences(doc, objects=None,
+4. **Pièces non tenues** : calculées après les contacts, sur le graphe des pièces (arêtes = liaisons),
+   sans calcul géométrique supplémentaire. Une pièce non tenue a souvent aussi un « contact sans
+   assemblage » : la ligne « non tenue » est gardée, le contact est rangé dessous pour ne pas
+   compter deux fois le même problème.
+5. **API** pour les scripts et autres ateliers : `api.check_interferences(doc, objects=None,
    settings=None) -> InterferenceReport` (lecture seule).
 
 ## Réglages (configuration de l'atelier, ADR 0069)
@@ -116,12 +129,15 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le panneau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
 | Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
 | Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
-| Q6 | Quincaillerie | ★ exclue (plus tard : coulisse qui traverse une joue, etc.) | incluse dès maintenant |
+| Q6 | Quincaillerie | ★ exclue des collisions et contacts (plus tard : coulisse qui traverse une joue, etc.) ; les coulisses comptent comme liaison | incluse dès maintenant |
+| Q7 | Pièce isolée voulue (plateau posé à part, échantillon) | ★ marque « Pièce libre », plus signalée | toujours signalée |
+| Q8 | Groupe principal d'un meuble | ★ le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds) | la pièce qui porte les pieds, sinon le plus grand groupe |
 
 ## Lots prévus (après choix de jv)
 
 - **IC-a** `core/interference/` : candidats (balayage et élagage), classement, regroupement des
-  copies, modèle du rapport ; tests unitaires.
+  copies, graphe des liaisons (meubles physiques, groupe principal, pièces non tenues), modèle
+  du rapport ; tests unitaires.
 - **IC-b** `features/interference.py` + API : formes affichées, exclusions, contacts déclarés,
   calculs OCC, cache ; tests d'intégration (cadre tenon-mortaise sans collision ; planches qui se
   croisent ; contact oublié ; copies ; Std Parts imbriqués ; 500 pièces < 2 s).
@@ -141,4 +157,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies ». |
 | V7 | Mise en évidence retirée à la fermeture du panneau ou du document ; aucun objet ajouté, aucune entrée d'annulation (sauf « Contact voulu »). |
 | V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
+| V10 | Étagère à 3 mm de la joue, sans autre contact : « Pièce dans le vide », à 3 mm de « Joue gauche », « Rapprocher… » proposé. |
+| V11 | Tiroir de 4 pièces assemblées entre elles, posé dans le caisson sans coulisse ni assemblage : une ligne « non tenue » pour le groupe ; avec des coulisses : rien. |
+| V12 | Deux meubles séparés dans le document : chacun a son groupe principal, aucun n'est « dans le vide ». |
 | V9 | Panneau ouvert dans un document : un autre document garde ses commandes actives (ADR 0082). |
