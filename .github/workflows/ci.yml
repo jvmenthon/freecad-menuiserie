@@ -119,8 +119,9 @@ jobs:
         # Chaque module tests/qtest/scenario_*.py dans un vrai FreeCAD, sur un vrai serveur X :
         # claviers et clics de QTest sur les panneaux. Lancés par tests/qtest/lanceur.py (rapport
         # dans un fichier, sortie par os._exit). « timeout » met fin à un FreeCAD bloqué.
-        # softpipe seulement pour le scénario qui prend une capture : avec llvmpipe la vue 3D
-        # hors écran sort blanche, mais softpipe est dix fois plus lent.
+        # softpipe seulement pour les scénarios qui rendent la vue 3D (capture, mesure des
+        # textures) : avec llvmpipe la vue 3D hors écran sort blanche, mais softpipe est dix fois
+        # plus lent.
         # Même dossier utilisateur que l'étape précédente, qui y a lié l'atelier (Mod/Menuiserie)
         # et coupé la zone de notifications.
         env:
@@ -137,12 +138,13 @@ jobs:
             module="tests.qtest.$(basename "$fichier" .py)"
             echo "=== $module" >> "$journal"
             rm -f "$RAPPORT_QTEST" "$PILE_EN_CAS_DE_PLANTAGE"
-            if [ "$module" = tests.qtest.scenario_queue_aronde ]; then
-              export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest"
-            else
-              export GALLIUM_DRIVER=llvmpipe
-              unset CAPTURES_QTEST
-            fi
+            case "$module" in
+              tests.qtest.scenario_queue_aronde | tests.qtest.scenario_textures_selection)
+                export GALLIUM_DRIVER=softpipe CAPTURES_QTEST="$RUNNER_TEMP/captures-qtest" ;;
+              *)
+                export GALLIUM_DRIVER=llvmpipe
+                unset CAPTURES_QTEST ;;
+            esac
             SCENARIO="$module" timeout --kill-after=10 600 \
               xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/qtest/lanceur.py \
               >> "$journal" 2>&1 || { echo "ÉCHEC de $module (statut $?)" >> "$journal"; statut=1; }

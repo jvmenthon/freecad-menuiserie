@@ -41,8 +41,9 @@ certaines compilations de Coin ; Qt (`QImageReader`) est toujours présent dans 
 
 1. **Option 4.** Le ViewProvider insère dans `vobj.RootNode`, juste avant `vobj.SwitchNode`, un
    `SoSwitch` nommé `MenuiserieTexture` contenant un `SoTextureCoordinatePlane` propre à la pièce
-   et un `SoTexture2` partagé. Projection en mm⁻¹ dans le repère local : S = coordonnée selon
-   l'axe du fil / largeur de l'image, T = somme des deux autres coordonnées / hauteur de l'image.
+   et un `SoTexture2` partagé (sur l'unité de texture 1 depuis l'ADR 0086). Projection en mm⁻¹
+   dans le repère local : S = coordonnée selon l'axe du fil / largeur de l'image, T = somme des
+   deux autres coordonnées / hauteur de l'image.
    Parement et chants parallèles au fil sont justes et à l'échelle ; le bois de bout montre une
    bande étirée (limite acceptée). La projection ne dépend ni des cotes ni du `Placement`.
 2. **Modèle `MODULATE` sur une couleur diffuse blanche** : la texture garde ses vraies couleurs
