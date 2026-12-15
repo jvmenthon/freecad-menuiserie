@@ -254,7 +254,7 @@ class ShapeHandles(FaceHandles):
         : les étiquettes de cote n'en sortent pas."""
         try:
             width, height = (float(size) for size in self._view().getSize())
-        except (AttributeError, RuntimeError, TypeError, ValueError):
+        except Exception:  # pylint: disable=broad-exception-caught  # vue fermée ou en destruction
             return None
         return (0.0, 0.0, width, height) if min(width, height) > 0 else None
 

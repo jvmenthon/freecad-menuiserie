@@ -33,7 +33,12 @@ from freecad.menuiserie.core.machining._contour_edit import SNAP_PX
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, Screen
 from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
-from freecad.menuiserie.core.machining._errors import NOT_FINITE, TYPED_NEGATIVE, MachiningError
+from freecad.menuiserie.core.machining._errors import (
+    NOT_FINITE,
+    TYPED_ANGLE,
+    TYPED_NEGATIVE,
+    MachiningError,
+)
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._label_spread import Rect, default_label_size
@@ -185,6 +190,14 @@ class ShapeEditor:
         self.changed()
         return False
 
+    def _typed_angle(self, box: ShapeBox, value: float) -> bool:
+        """Angle tapé : refusé avec un message hors des bornes du champ Rotation du panneau."""
+        if box.rotation is None:  # forme qui ne tourne pas : pas de cote d'angle
+            return False
+        if abs(value) > MAX_ROTATION_DEG:
+            return self._refuse(MachiningError(TYPED_ANGLE, {"limit": f"{MAX_ROTATION_DEG:g}"}))
+        return self.propose(with_rotation(self.values, value))
+
     def type_value(self, key: DimKey, value: float) -> bool:
         """Cote ``key`` tapée : la taille de la forme (son point de pose reste), ou sa position,
         mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé ;
@@ -195,8 +208,7 @@ class ShapeEditor:
         if not math.isfinite(value):
             return self._refuse(MachiningError(NOT_FINITE, {}))
         if key is DimKey.ANGLE:  # bornes du champ Rotation du panneau
-            turns = box.rotation is not None and abs(value) <= MAX_ROTATION_DEG
-            return turns and self.propose(with_rotation(self.values, value))
+            return self._typed_angle(box, value)
         if value < 0:
             return self._refuse(MachiningError(TYPED_NEGATIVE, {}))
         if key in (DimKey.SIZE_U, DimKey.SIZE_V):

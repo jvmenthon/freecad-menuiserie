@@ -302,11 +302,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
         )
 
     def _face_camera(self) -> None:
-        """Caméra tournée face à la face choisie de la première pièce usinée."""
+        """Caméra tournée face à la face choisie de la première pièce usinée ; la face n'est
+        retenue que si la caméra a tourné (sinon, nouvel essai au prochain rafraîchissement)."""
         found = self.machinings()
-        self._camera_face = self._chosen_face()
-        if found and found[0].Part is not None:
-            face_camera(found[0].Part, self._camera_face)
+        face = self._chosen_face()
+        if found and found[0].Part is not None and face_camera(found[0].Part, face):
+            self._camera_face = face
 
     def _chosen_face(self) -> Face:
         """Face choisie dans le panneau (celle d'une esquisse neuve)."""

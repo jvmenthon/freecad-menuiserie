@@ -106,8 +106,8 @@ def _inside(rect: Rect, bounds: Rect | None) -> bool:
 
 
 def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> Point2:
-    """Première place libre dans la vue ; sinon, au-delà d'un bout de la ligne, celle qui touche
-    le moins (le bout de départ sans vue pour trancher) ; sinon celle qui touche le moins."""
+    """Première place libre dans la vue ; sinon celle qui touche le moins, sur la ligne ou au-delà
+    d'un de ses bouts (au-delà d'abord à égalité : la ligne reste lisible)."""
 
     def hits(at: Point2) -> int:
         return sum(_touches(_rect(at, slot.size), other) for other in placed)
@@ -117,7 +117,7 @@ def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> Poi
         if hits(at) == 0:
             return at
     beyond = [at for at in _beyond_ends(slot) if _inside(_rect(at, slot.size), bounds)]
-    options = beyond or shown
+    options = beyond + shown  # min garde le premier à égalité : au-delà d'abord
     return min(options, key=hits) if options else slot.at
 
 

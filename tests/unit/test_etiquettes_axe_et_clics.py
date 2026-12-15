@@ -280,3 +280,16 @@ def test_poignee_du_centre_reste_atteignable_quand_une_etiquette_la_recouvre_a_m
         pytest.skip("le centre est entièrement recouvert par des étiquettes")
     assert edit.press(vue, libres[0])
     assert edit.dragging and not ouvertes
+
+
+def test_place_sur_la_ligne_qui_touche_moins_l_emporte_sur_le_bout() -> None:
+    """Au-delà des bouts, deux obstacles ; sur la ligne, un seul : l'étiquette reste au milieu."""
+    slot = LabelSlot("cote", (0.0, 0.0), (100.0, 0.0), (20.0, 10.0))
+    obstacles = [((0.0, 0.0), 110.0), ((65.0, 0.0), 5.0), ((-65.0, 0.0), 5.0)]
+    assert spread_labels([slot], obstacles) == {"cote": (0.0, 0.0)}
+
+
+def test_a_egalite_le_bout_de_la_ligne_l_emporte() -> None:
+    """Toutes les places touchent un obstacle : l'étiquette part au-delà d'un bout."""
+    slot = LabelSlot("cote", (0.0, 0.0), (100.0, 0.0), (20.0, 10.0))
+    assert spread_labels([slot], [((0.0, 0.0), 300.0)]) == {"cote": (64.0, 0.0)}

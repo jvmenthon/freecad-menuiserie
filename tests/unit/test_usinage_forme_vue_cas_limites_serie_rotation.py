@@ -148,10 +148,12 @@ def test_angle_aux_bornes(tape: float) -> None:
 
 
 @pytest.mark.parametrize("tape", [360.001, -360.001, float("nan"), float("inf")])
-def test_angle_hors_bornes_refuse(tape: float) -> None:
+def test_angle_hors_bornes_refuse_avec_message(tape: float) -> None:
     edit, written = editeur(lumiere())
+    annonces: list[str] = []
+    edit.changed = lambda: annonces.append(edit.message)
     assert not edit.type_value(DimKey.ANGLE, tape)
-    assert not written
+    assert not written and edit.message and annonces == [edit.message]
 
 
 def test_chant_etroit_aimantation_bornee_au_dixieme() -> None:

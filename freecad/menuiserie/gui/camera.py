@@ -85,15 +85,16 @@ def face_rotation(face: Face) -> Any:
     return App.Rotation(right, up, look, "ZYX")
 
 
-def face_camera(part: DocumentObject, face: Face) -> None:
+def face_camera(part: DocumentObject, face: Face) -> bool:
     """Vue 3D du document de ``part`` tournée face à ``face`` de la pièce (``Placement`` global
-    compris), puis recadrée ; sans effet sans vue 3D."""
+    compris), puis recadrée ; sans effet sans vue 3D. Vrai si la caméra a tourné."""
     try:
         view = document_view(part.Document.Name)
         if view is None or not hasattr(view, "setCameraOrientation"):
-            return
+            return False
         rotation = part.getGlobalPlacement().Rotation.multiply(face_rotation(face))
         view.setCameraOrientation(rotation)
     except (AttributeError, ReferenceError, RuntimeError):  # vue ou pièce disparue
-        return
+        return False
     _fit(view)
+    return True
