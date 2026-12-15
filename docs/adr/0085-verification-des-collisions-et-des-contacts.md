@@ -1,7 +1,7 @@
 # ADR 0085 — Vérification des collisions, des contacts sans assemblage et des pièces non tenues
 
 - Statut : **proposé** (demande de jv du 2026-12-10 ; choix de jv du 2026-12-15 : tableau
-  maquette B, icône B, Q7, Q8 ; Q1 à Q6 en attente)
+  maquette B, icône B, Q1 (assemblage « Collage »), Q7, Q8 ; Q2 à Q6 en attente)
 - Date : 2026-12-10
 - Issue : #307
 - Spécification : [docs/specs/verifier-collisions-et-assemblages.md](../specs/verifier-collisions-et-assemblages.md)
@@ -42,11 +42,11 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    contact si distance ≤ `CONTACT_TOLERANCE_MM` et surface ≥ 100 mm². Réglables dans la
    configuration de l'atelier (ADR 0069).
 4. **Contact déclaré** = assemblage de l'atelier entre les deux pièces (même défait, ADR 0077 :
-   le rapport renvoie alors vers « Réparer les assemblages »), Empreinte, ou « contact voulu »
-   (Q1). Une paire répétée à l'identique sur des copies est regroupée en une ligne.
+   le rapport renvoie alors vers « Réparer les assemblages »), Collage compris, ou Empreinte.
+   Une paire répétée à l'identique sur des copies est regroupée en une ligne.
 5. **Pièces non tenues, par graphe et sans géométrie de plus** : les contacts et collisions
    trouvés en 2 donnent les « meubles physiques » (composantes connexes) ; les liaisons
-   (assemblages qui tiennent, coulisses, Empreintes, contacts voulus) donnent les groupes tenus.
+   (assemblages qui tiennent, Collage compris, coulisses, Empreintes) donnent les groupes tenus.
    Dans chaque meuble physique, tout groupe hors du groupe principal est « non tenu ». Le groupe
    principal est celui qui est le plus haut dans la hiérarchie du panneau Structure (niveau du
    groupe = profondeur de sa pièce la moins profonde ; une pièce d'un ensemble passe avant
@@ -57,9 +57,15 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    dans `core/interference/`, union-find en O(n α(n)). Un **jeu** (écart voulu) ne crée ni
    contact ni collision : une pièce avec jeu est tenue par ses liaisons, quel que soit l'écart.
 6. **Lecture seule** : la vérification n'ajoute aucun objet et ne modifie rien ; la mise en
-   évidence est faite de nœuds Coin temporaires retirés à la fermeture. Seul « Contact voulu »
-   écrit (propriété masquée sur notre pièce, dans une transaction).
-7. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
+   évidence est faite de nœuds Coin temporaires retirés à la fermeture. Seules les actions du
+   tableau créent des objets, par les commandes d'assemblage existantes.
+7. **Collage = un assemblage, pas une marque** (Q1, jv 2026-12-15 : « il faut ajouter le simple
+   collage dans les assemblages ») : nouveau type `JointKind.GLUE` (commande `Menuiserie_Glue`,
+   « Collage »), au plan d'usinage vide, faisable seulement si les pièces se touchent par une
+   face, sinon défait (ADR 0077). Un contact sans assemblage se règle donc toujours par un
+   assemblage, Collage compris : il apparaît dans Structure, se répare, suit les copies, et le
+   tableau propose « Coller » sur chaque contact sans assemblage. Aucune marque sur les pièces.
+8. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
    candidats, classement, regroupement, rapport), `features/interference.py` (document et OCC
    derrière un protocole `ShapeOracle`), **tableau ancré non modal** (`QDockWidget`, maquette B :
    pas un panneau de tâche, ne grise aucune commande, un rapport gardé par document et celui du
@@ -67,7 +73,7 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    `Menuiserie_CheckInterferences` dans la barre « Assemblages », icône **B** (tablette contre une
    joue, face de contact orange, loupe ; moteur `tools/icones_svg.py`). API publique en lecture seule
    `api.check_interferences`.
-8. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
+9. **Pas de fil d'exécution** : le calcul tourne par paquets dans la boucle Qt, avec progression
    et arrêt au-delà d'une seconde.
 
 ## Conséquences
@@ -78,12 +84,14 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 - Le coût est porté par les seules paires candidates ; 500 pièces visées en moins de 2 s.
 - Un usinage mal réglé (tenon plus long que la mortaise) apparaît comme « collision malgré un
   assemblage » : utile, mais à distinguer clairement dans le texte du rapport.
-- Si jv choisit Q1 B (assemblage « Bout à bout »), un nouveau type d'assemblage sans usinage
-  sera spécifié à part ; la décision 4 reste valable.
+- Le Collage est un nouveau type d'assemblage (lot GL, avant le tableau) : sa sous-issue et
+  son icône (3 propositions) passent avant le code.
 
 ## Options écartées
 
 - **OCC sur toutes les paires** : trop lent.
+- **Marque sur les pièces qui accepte un contact sans assemblage** : invisible dans Structure et aux plans ; remplacée
+  par l'assemblage Collage (jv, 2026-12-15).
 - **Comparer les brutes** : signalerait chaque tenon comme collision.
 - **Objet « Vérification » enregistré dans le document** : alourdit le fichier et gêne les autres
   ateliers ; le rapport se recalcule en quelques secondes.
@@ -93,7 +101,6 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 
 ## Questions ouvertes (spécification, recommandation ★)
 
-- **Q1** Contact voulu sans usinage : ★ marque « Contact voulu » ; ou assemblage « Bout à bout ».
 - **Q2** Portée : ★ sélection, sinon tout le document.
 - **Q3** Déclenchement : ★ commande, puis revérification auto tant que le tableau est ouvert.
 - **Q4** Solides d'autres ateliers : ★ exclus.

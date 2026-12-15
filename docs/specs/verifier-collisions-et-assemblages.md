@@ -1,8 +1,9 @@
 # Vérifier les collisions et les assemblages manquants
 
-- Statut : **brouillon**, en attente des choix de jv (Q1 à Q6). Choix faits (jv, 2026-12-15) :
+- Statut : **brouillon**, en attente des choix de jv (Q2 à Q6). Choix faits (jv, 2026-12-15) :
   panneau **maquette B** (tableau ancré) ; icône **B** (loupe) ; Q7 (pas de « Pièce libre ») ;
-  Q8 (groupe principal par la hiérarchie de Structure, puis boîte englobante)
+  Q8 (groupe principal par la hiérarchie de Structure, puis boîte englobante) ; Q1 (nouvel
+  assemblage « Collage », sans usinage)
 - Date : 2026-12-10
 - Issue : #307
 - Demande de jv (2026-12-10) : « un outil qui permette de valider si deux pièces sont en
@@ -40,9 +41,9 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Exclu | Quincaillerie (pieds, coulisses, taquets…), pièces rapportées des assemblages (tourillons, lamellos, faux tenons), objets d'autres ateliers (Q4), brute remplacée par sa pièce usinée, pièce marquée « Ne pas vérifier ». |
 | Collision | Volume commun des deux formes > **1 mm³** et sa plus petite dimension > **0,01 mm** (`CONTACT_TOLERANCE_MM`) : écarte les faux positifs d'arrondi sur des faces jointives. |
 | Contact | Pas de collision, distance entre les formes ≤ **0,01 mm**, et surface de contact ≥ **100 mm²**. Un contact sur une arête ou un point (surface nulle) est ignoré. |
-| Contact déclaré | Les deux pièces sont reliées par un assemblage de l'atelier (même défait), une Empreinte (ADR 0083), ou un « contact voulu » (Q1). |
+| Contact déclaré | Les deux pièces sont reliées par un assemblage de l'atelier (même défait), Collage compris (Q1), ou une Empreinte (ADR 0083). |
 | Contact sans assemblage | Contact non déclaré. |
-| Liaison | Ce qui tient deux pièces ensemble : assemblage de l'atelier **qui tient** (pas défait), quincaillerie qui relie deux pièces (coulisses), Empreinte, « contact voulu » (Q1). Les pieds, qui ne portent qu'une pièce, n'en sont pas. |
+| Liaison | Ce qui tient deux pièces ensemble : assemblage de l'atelier **qui tient** (pas défait), quincaillerie qui relie deux pièces (coulisses), Empreinte. Le Collage est un assemblage : il tient. Les pieds, qui ne portent qu'une pièce, n'en sont pas. |
 | Meuble physique | Groupe de pièces reliées de proche en proche par des contacts, collisions ou liaisons (composante connexe). |
 | Pièce dans le vide | Pièce sans contact, collision ni liaison avec une autre pièce, dans un document qui en compte au moins deux. Toujours signalée (Q7, jv 2026-12-15 : pas de « Pièce libre » pour le moment). |
 | Jeu | Écart voulu entre deux pièces (porte à 2 mm du caisson, tiroir à 12,5 mm des joues, tenon plus fin que sa mortaise). Un jeu n'est ni un contact ni une collision. Une pièce avec jeu est tenue si une liaison la relie au meuble (assemblage, coulisses, plus tard charnières), quel que soit l'écart ; sans liaison, elle est « dans le vide » et l'écart est affiché (« à 2 mm de Joue gauche »). Le jeu intérieur d'un assemblage (tenon dans sa mortaise) est déjà dans sa forme usinée : rien n'est signalé. |
@@ -54,7 +55,7 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | --- | --- | --- |
 | Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
 | Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
-| Contact sans assemblage | contact non déclaré | « Assembler… » ou « Contact voulu » |
+| Contact sans assemblage | contact non déclaré | « Coller » (crée un Collage sur la paire) ou « Assembler… » |
 | Pièce dans le vide | aucune autre pièce ne la touche ni ne la tient ; la distance à la plus proche est donnée | « Assembler… » (le jeu est gardé), ou « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039) |
 | Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal |
 
@@ -84,7 +85,8 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
    - « Assembler… » : sélectionne les deux pièces et ouvre le choix du type d'assemblage
      (commandes existantes, rien de nouveau dans le calcul des assemblages) ;
    - « Empreinte… » (collision) : ouvre la commande Empreinte (ADR 0083) sur la paire ;
-   - « Contact voulu » (Q1) : la paire n'est plus signalée, annulable (Ctrl+Z) ;
+   - « Coller » (contact) : crée directement un assemblage Collage sur la paire (une entrée
+     d'annulation, comme toute création d'assemblage) ;
    - double-clic : centre la vue sur la paire.
    Après une action et à chaque recalcul pendant que le tableau est ouvert, la vérification
    est refaite sur les seules paires des objets modifiés.
@@ -127,14 +129,34 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
   derrière un protocole remplaçable par un faux en test), `gui/interference_dock.py`,
   `gui/commands/interference.py`. Le cœur est réutilisable dans un autre atelier.
 - Compatibilité (ADR 0007) : aucune modification globale, aucun objet ajouté au document pour
-  la vérification ; seul « Contact voulu » écrit une propriété dans nos propres objets.
+  la vérification ; seules les actions (« Coller », « Assembler… ») créent des objets, par les
+  commandes d'assemblage existantes.
 - Textes GUI professionnels, concis, clairs.
+
+## Assemblage « Collage » (Q1, jv 2026-12-15 : « ajouter le simple collage dans les assemblages »)
+
+Nouveau type d'assemblage de l'atelier, pour deux pièces simplement collées face contre face
+(chant contre joue, pièces contrecollées), sans usinage. Spécifié en détail dans sa propre
+sous-issue ; l'essentiel :
+
+- Même modèle que les autres assemblages (`JointFeature`, ADR 0006) : `JointKind.GLUE`
+  (« Glue »), proxy `Menuiserie::Glue`, commande `Menuiserie_Glue` (« Collage ») dans la barre
+  « Assemblages », nom « Collage : {hôte} {invitée} ».
+- **Plan d'usinage vide** : aucune pièce usinée créée pour lui seul, forme de l'assemblage vide,
+  liste de débit et cotes des pièces inchangées.
+- **Faisable si les pièces se touchent** par une face (surface ≥ seuil de contact) ; sinon
+  **défait** sans erreur FreeCAD (ADR 0077, « Les pièces ne se touchent pas »), réparable
+  (ADR 0074), comme les autres. Fonctionne en biais (contact de `core.contact.relation`).
+- Suit les pièces (glissement, répétition, copies) comme les autres assemblages ; rangé sous
+  « Assemblages » dans Structure ; panneau de tâche minimal (les deux pièces, la face de contact
+  en surbrillance, aucun réglage) ; plans : pas de cote d'usinage.
+- Icône : 3 propositions, au choix de jv avant tout code.
 
 ## Questions à jv
 
 | | Question | Recommandation ★ | Autre choix |
 | --- | --- | --- | --- |
-| Q1 | Contact voulu sans usinage (pièce posée, vissée, collée bout à bout) | ★ A : « Contact voulu », propriété sur la pièce, plus signalé | B : nouveau type d'assemblage « Bout à bout » (sans usinage, visible dans Structure, au débit et aux plans) |
+| Q1 | Contact sans assemblage voulu, sans usinage | **tranché (jv, 2026-12-15) : nouvel assemblage « Collage »** (section « Assemblage Collage ») | — |
 | Q2 | Portée | ★ sélection, sinon tout le document | toujours tout le document |
 | Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le tableau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
 | Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
@@ -145,13 +167,15 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 
 ## Lots prévus (après choix de jv)
 
+- **GL** (avant IC-c) : assemblage « Collage » (core, feature, commande, icône, panneau, tests).
+
 - **IC-a** `core/interference/` : candidats (balayage et élagage), classement, regroupement des
   copies, graphe des liaisons (meubles physiques, groupe principal, pièces non tenues), modèle
   du rapport ; tests unitaires.
 - **IC-b** `features/interference.py` + API : formes affichées, exclusions, contacts déclarés,
   calculs OCC, cache ; tests d'intégration (cadre tenon-mortaise sans collision ; planches qui se
   croisent ; contact oublié ; copies ; Std Parts imbriqués ; 500 pièces < 2 s).
-- **IC-c** tableau ancré, commande, icône, mise en évidence 3D, « Contact voulu » ; tests QTest ;
+- **IC-c** tableau ancré, commande, icône, mise en évidence 3D, action « Coller » ; tests QTest ;
   captures.
 - **IC-d** réglages dans la configuration de l'atelier, traductions, doc utilisateur.
 
@@ -165,7 +189,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | V4 | Faces jointives à 1e-7 mm près, ou contact sur une arête : rien de signalé. |
 | V5 | Pieds, coulisses, tourillons et solides d'autres ateliers ignorés (Q4, Q6). |
 | V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies ». |
-| V7 | Mise en évidence retirée à la fermeture du tableau ou du document, ou au changement de document actif ; aucun objet ajouté, aucune entrée d'annulation (sauf « Contact voulu »). |
+| V7 | Mise en évidence retirée à la fermeture du tableau ou du document, ou au changement de document actif ; aucun objet ajouté, aucune entrée d'annulation (sauf les actions qui créent un assemblage). |
 | V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
 | V10 | Étagère à 3 mm de la joue, sans autre contact : « Pièce dans le vide », à 3 mm de « Joue gauche », « Rapprocher… » proposé. |
 | V11 | Tiroir de 4 pièces assemblées entre elles, posé dans le caisson sans coulisse ni assemblage : une ligne « non tenue » pour le groupe ; avec des coulisses : rien. |
