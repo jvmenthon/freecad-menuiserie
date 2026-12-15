@@ -42,7 +42,8 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Contact sans assemblage | Contact non déclaré. |
 | Liaison | Ce qui tient deux pièces ensemble : assemblage de l'atelier **qui tient** (pas défait), quincaillerie qui relie deux pièces (coulisses), Empreinte, « contact voulu » (Q1). Les pieds, qui ne portent qu'une pièce, n'en sont pas. |
 | Meuble physique | Groupe de pièces reliées de proche en proche par des contacts, collisions ou liaisons (composante connexe). |
-| Pièce dans le vide | Pièce sans contact, collision ni liaison avec une autre pièce, dans un document qui en compte au moins deux, et non marquée « Pièce libre » (Q7). |
+| Pièce dans le vide | Pièce sans contact, collision ni liaison avec une autre pièce, dans un document qui en compte au moins deux. Toujours signalée (Q7, jv 2026-12-15 : pas de « Pièce libre » pour le moment). |
+| Jeu | Écart voulu entre deux pièces (porte à 2 mm du caisson, tiroir à 12,5 mm des joues, tenon plus fin que sa mortaise). Un jeu n'est ni un contact ni une collision. Une pièce avec jeu est tenue si une liaison la relie au meuble (assemblage, coulisses, plus tard charnières), quel que soit l'écart ; sans liaison, elle est « dans le vide » et l'écart est affiché (« à 2 mm de Joue gauche »). Le jeu intérieur d'un assemblage (tenon dans sa mortaise) est déjà dans sa forme usinée : rien n'est signalé. |
 | Pièce non tenue | Dans un meuble physique, pièce ou groupe de pièces qui n'est pas relié par des liaisons au **groupe principal** : le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds, sinon le premier créé) (Q8). |
 
 ### Natures signalées
@@ -52,7 +53,7 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
 | Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
 | Contact sans assemblage | contact non déclaré | « Assembler… » ou « Contact voulu » |
-| Pièce dans le vide | aucune autre pièce ne la touche ; la distance à la plus proche est donnée | « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039), sinon « Pièce libre » |
+| Pièce dans le vide | aucune autre pièce ne la touche ni ne la tient ; la distance à la plus proche est donnée | « Assembler… » (le jeu est gardé), ou « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039) |
 | Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal |
 
 ## Portée (Q2)
@@ -130,7 +131,7 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
 | Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
 | Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
 | Q6 | Quincaillerie | ★ exclue des collisions et contacts (plus tard : coulisse qui traverse une joue, etc.) ; les coulisses comptent comme liaison | incluse dès maintenant |
-| Q7 | Pièce isolée voulue (plateau posé à part, échantillon) | ★ marque « Pièce libre », plus signalée | toujours signalée |
+| Q7 | Pièce isolée voulue | **tranché (jv, 2026-12-15) : pas pour le moment**, toujours signalée | — |
 | Q8 | Groupe principal d'un meuble | ★ le plus grand groupe relié par liaisons (à égalité, celui qui porte des pieds) | la pièce qui porte les pieds, sinon le plus grand groupe |
 
 ## Lots prévus (après choix de jv)

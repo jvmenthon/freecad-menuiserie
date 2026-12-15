@@ -49,10 +49,11 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
    Dans chaque meuble physique, tout groupe hors du groupe principal (le plus grand, à égalité
    celui qui porte des pieds) est « non tenu » ; une pièce sans aucun contact est « dans le
    vide », avec la distance à la plus proche (`core.near_gap` au-dessous de 20 mm). Logique pure
-   dans `core/interference/`, union-find en O(n α(n)).
+   dans `core/interference/`, union-find en O(n α(n)). Un **jeu** (écart voulu) ne crée ni
+   contact ni collision : une pièce avec jeu est tenue par ses liaisons, quel que soit l'écart.
 6. **Lecture seule** : la vérification n'ajoute aucun objet et ne modifie rien ; la mise en
    évidence est faite de nœuds Coin temporaires retirés à la fermeture. Seul « Contact voulu »
-   écrit (propriété masquée sur notre pièce, dans une transaction) ; de même « Pièce libre ».
+   écrit (propriété masquée sur notre pièce, dans une transaction).
 7. **Modules** : `core/interference/` (pur Python, réutilisable dans un autre atelier :
    candidats, classement, regroupement, rapport), `features/interference.py` (document et OCC
    derrière un protocole `ShapeOracle`), panneau de tâche par document (ADR 0082) et commande
