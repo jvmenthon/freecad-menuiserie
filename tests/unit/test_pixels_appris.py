@@ -80,3 +80,64 @@ def test_oublier_efface_tout() -> None:
     fit = appris((300.0, 200.0), (420.0, 330.0))
     fit.clear()
     assert fit.pixel((300.0, 200.0)) is None
+
+
+def test_arrondi_des_pixels_ne_fait_pas_oublier_la_droite() -> None:
+    """Coin donne des pixels entiers : l'arrondi ne doit pas passer pour un déplacement."""
+    fit = PixelFit()
+    for i in range(200):
+        point = (300.0 + 3.7 * i % 400, 200.0 + 5.3 * i % 300)
+        brut = ecran_150(point)
+        fit.add(point, (float(round(brut[0])), float(round(brut[1]))))
+    assert len(fit._samples) > 20  # pylint: disable=protected-access
+    x, y = fit.pixel((555.5, 444.5))  # type: ignore[misc]
+    assert (x, y) == pytest.approx(ecran_150((555.5, 444.5)), abs=1.0)
+
+
+def test_couple_aberrant_isole_ne_fausse_pas_la_conversion() -> None:
+    """Un seul couple faux (mouvement mal apparié) ne doit ni effacer ce qui est appris ni
+    fausser la conversion qui suit : au pire ``None`` (repli), jamais un pixel faux."""
+    fit = appris((300.0, 200.0), (420.0, 330.0), (500.0, 400.0), (350.0, 250.0))
+    fit.add((380.0, 300.0), (10.0, 10.0))  # aberrant
+    fit.add((600.0, 500.0), ecran_150((600.0, 500.0)))  # bon
+    resultat = fit.pixel((450.0, 350.0))
+    assert resultat is None or resultat == pytest.approx(ecran_150((450.0, 350.0)), abs=1.0)
+
+
+def test_couple_aberrant_ne_detruit_pas_la_droite_apprise() -> None:
+    fit = appris(*((300.0 + 11 * i, 200.0 + 7 * i) for i in range(12)))
+    fit.add((380.0, 300.0), (10.0, 10.0))  # aberrant
+    assert fit.pixel((450.0, 350.0)) == pytest.approx(ecran_150((450.0, 350.0)), abs=1.0)
+
+
+def test_mouvement_horizontal_seul_donne_au_moins_le_pixel_exact() -> None:
+    fit = appris(*((300.0 + 20 * i, 200.0) for i in range(10)))
+    assert fit.pixel((320.0, 200.0)) == pytest.approx(ecran_150((320.0, 200.0)))
+    assert fit.pixel((320.0, 260.0)) is None  # pas de pente verticale : repli du pointeur
+
+
+def plus_haut(p: tuple[float, float]) -> tuple[float, float]:
+    return ecran_150(p)[0], ecran_150(p)[1] + 300.0
+
+
+def test_vue_redimensionnee_la_droite_se_reapprend() -> None:
+    fit = appris((300.0, 200.0), (420.0, 330.0), (500.0, 400.0))
+    for p in ((310.0, 210.0), (450.0, 380.0), (520.0, 300.0)):
+        fit.add(p, plus_haut(p))
+    assert fit.pixel((400.0, 250.0)) == pytest.approx(plus_haut((400.0, 250.0)), abs=1.0)
+
+
+@pytest.mark.parametrize("grand", [1e12, -1e12, 1e300])
+def test_coordonnees_tres_grandes_sans_erreur(grand: float) -> None:
+    fit = appris((300.0, 200.0), (420.0, 330.0))
+    fit.add((grand, grand), (grand, grand))
+    resultat = fit.pixel((grand, 0.0))
+    assert resultat is None or all(math.isfinite(v) for v in resultat)
+    fit.point((grand, grand))
+
+
+def test_point_jamais_vu_apres_oubli_reste_none() -> None:
+    fit = appris((300.0, 200.0), (420.0, 330.0))
+    fit.clear()
+    fit.add((300.0, 200.0), ecran_150((300.0, 200.0)))
+    assert fit.point((0.0, 0.0)) is None
