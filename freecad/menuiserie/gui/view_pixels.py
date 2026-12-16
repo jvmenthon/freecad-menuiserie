@@ -18,7 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
-__all__ = ["MAX_RATIO", "qt_point", "render_ratio", "view_of", "view_point"]
+__all__ = ["MAX_RATIO", "local_point", "qt_point", "render_ratio", "view_of", "view_point"]
 
 View = Any
 VIEW_3D: Final = "Gui::View3DInventor"
@@ -45,6 +45,12 @@ def view_of(viewport: QtGui.QWidget, view: View | None = None) -> View | None:
             if candidate.graphicsView().viewport() == viewport:
                 return candidate
     return None
+
+
+def local_point(event: Any) -> tuple[float, float]:
+    """Point Qt d'un évènement souris dans le widget qui le reçoit (Qt 6, sinon Qt 5)."""
+    position = event.position() if hasattr(event, "position") else event.pos()
+    return float(position.x()), float(position.y())
 
 
 def _plausible(ratio: float) -> bool:

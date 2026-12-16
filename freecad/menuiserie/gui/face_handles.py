@@ -117,7 +117,8 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
         """Vrai (consommé) seulement pour un geste des poignées ; une erreur annule le geste et
         rend l'évènement."""
         try:
-            self._handles.pointer.expect(event, self._handles.watches(watched))
+            if event.type() == QtCore.QEvent.MouseMove:  # seul évènement appris
+                self._handles.pointer.expect(event, self._handles.watches(watched))
             used = self._handles.handle(watched, event)
             if used:  # FreeCAD ne verra pas ce mouvement : rien à apparier
                 self._handles.pointer.expect(None)
@@ -138,7 +139,7 @@ class FaceHandles(ABC):
         self._overlay: Overlay | None = None
         self._filter: _Filter | None = None
         self._port: FacePort | None = None
-        self.pointer = CoinPointer(None)  # pixels du pointeur appris de FreeCAD (posé à start)
+        self._pointer = CoinPointer()  # pixels du pointeur appris de FreeCAD (posé à start)
 
     def _view(self) -> Any:
         """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui
@@ -148,6 +149,11 @@ class FaceHandles(ABC):
         except (AttributeError, ReferenceError, RuntimeError):  # pièce supprimée
             return None
         return document_view(name)
+
+    @property
+    def pointer(self) -> CoinPointer:
+        """Pixels du pointeur dans la vue, appris des mouvements que FreeCAD a convertis."""
+        return self._pointer
 
     def watches(self, watched: QtCore.QObject) -> bool:
         """Vrai si ``watched`` est la zone d'affichage de la vue des poignées (la fenêtre native
@@ -164,8 +170,7 @@ class FaceHandles(ABC):
         if self._filter is not None or not hasattr(view, "getSceneGraph"):
             return
         self._overlay = Overlay(ViewPort(view).scene_graph(), self._node_name)
-        self.pointer = CoinPointer(view)
-        self.pointer.start()
+        self._pointer.start(view)
         self._filter = _Filter(self)
         QtGui.QApplication.instance().installEventFilter(self._filter)
         self.refresh()
@@ -176,7 +181,7 @@ class FaceHandles(ABC):
         if self._filter is not None and application is not None:
             application.removeEventFilter(self._filter)
         self._filter = None
-        self.pointer.stop()
+        self._pointer.stop()
         if self._overlay is not None:
             self._overlay.remove()
         self._overlay = None

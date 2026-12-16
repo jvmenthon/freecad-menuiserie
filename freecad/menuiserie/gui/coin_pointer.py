@@ -19,7 +19,7 @@ from typing import Any, Final
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.pixel_fit import PixelFit
-from freecad.menuiserie.gui.view_pixels import qt_point, view_point
+from freecad.menuiserie.gui.view_pixels import local_point, qt_point, view_point
 
 __all__ = ["CoinPointer", "global_point"]
 
@@ -45,18 +45,24 @@ def _move_type() -> Any:
 class CoinPointer:
     """Mouvements de la souris de ``view`` appris de :meth:`start` à :meth:`stop`."""
 
-    def __init__(self, view: Any) -> None:
+    def __init__(self, view: Any = None) -> None:
         self._view = view
         self._fit = PixelFit()
         self._callback: Any = None
         self._pending: Point | None = None
 
-    def start(self) -> None:
-        """Écoute les mouvements Coin de la vue (sans effet sans vue ou déjà posé)."""
+    def start(self, view: Any = None) -> None:
+        """Écoute les mouvements Coin de ``view`` (sinon de la vue donnée à la création) ; sans
+        effet sans vue ou déjà posé."""
         if self._callback is not None:
             return
+        if view is not None:
+            self._view = view
+            self._fit.clear()
         with contextlib.suppress(*_ERRORS, ImportError):
             returned = self._view.addEventCallbackPivy(_move_type(), self._on_move)
+            # sans objet rendu, la méthode liée sert au retrait (deux méthodes liées au même
+            # objet sont égales, ce que removeEventCallbackPivy compare)
             self._callback = self._on_move if returned is None else returned
 
     def stop(self) -> None:
@@ -95,8 +101,7 @@ class CoinPointer:
         learned = None if point is None else self._fit.pixel(point)
         if learned is not None:
             return learned
-        local = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
-        x, y = view_point(viewport, local.x(), local.y(), self._view)
+        x, y = view_point(viewport, *local_point(event), self._view)
         return float(x), float(y)
 
     def qt_point(self, viewport: QtGui.QWidget, pixel: Point) -> Point:

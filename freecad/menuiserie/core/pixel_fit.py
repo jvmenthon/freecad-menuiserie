@@ -102,9 +102,12 @@ class PixelFit:
     def _without_one(self) -> Lines | None:
         """Droites des couples retenus sauf un, quand un seul couple faux (appris avant toute
         droite) les empêche ; ce couple est alors oublié."""
-        if len(self._samples) < REPLACE_AFTER:
-            return None
         samples = list(self._samples)
+        spreads = (
+            max(s[0][axis] for s in samples) - min(s[0][axis] for s in samples) for axis in (0, 1)
+        )
+        if len(samples) < REPLACE_AFTER or min(spreads) < MIN_SPREAD:  # souris presque immobile
+            return None
         for index in range(len(samples)):
             rest = samples[:index] + samples[index + 1 :]
             lines = _fit(rest)
@@ -123,18 +126,16 @@ class PixelFit:
                 return pixel
         if self._lines is None:
             return None
-        return tuple(  # type: ignore[return-value]
-            slope * point[axis] + offset for axis, (slope, offset) in enumerate(self._lines)
-        )
+        (slope_x, offset_x), (slope_y, offset_y) = self._lines
+        return slope_x * point[0] + offset_x, slope_y * point[1] + offset_y
 
     def point(self, pixel: Point) -> Point | None:
         """Point Qt sous le pixel ``pixel`` de la vue (inverse de :meth:`pixel`) ; ``None`` sans
         droite apprise."""
         if self._lines is None or not all(math.isfinite(value) for value in pixel):
             return None
-        return tuple(  # type: ignore[return-value]
-            (pixel[axis] - offset) / slope for axis, (slope, offset) in enumerate(self._lines)
-        )
+        (slope_x, offset_x), (slope_y, offset_y) = self._lines
+        return (pixel[0] - offset_x) / slope_x, (pixel[1] - offset_y) / slope_y
 
     def clear(self) -> None:
         """Couples oubliés (vue fermée ou changée)."""

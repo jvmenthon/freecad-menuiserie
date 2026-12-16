@@ -117,7 +117,7 @@ def shape_handles(
     )
     module.is_viewport_3d = lambda _widget: True
     handles = module.ShapeHandles(editor, MagicMock(), size)
-    handles.pointer = SimpleNamespace(
+    handles._pointer = SimpleNamespace(  # pylint: disable=protected-access
         pixel=lambda _viewport, event: (event.position().x(), event.position().y()),
         expect=lambda _event: None,
         stop=lambda: None,
