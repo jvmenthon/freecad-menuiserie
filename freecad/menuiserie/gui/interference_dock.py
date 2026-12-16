@@ -35,6 +35,7 @@ from freecad.menuiserie.core.structure.sync import Coalescer
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translate_text, translated
 from freecad.menuiserie.features.interference import start_check
+from freecad.menuiserie.features.interference_settings import configured_settings
 from freecad.menuiserie.gui import interference_actions as actions
 from freecad.menuiserie.gui.interference_highlight import PairOverlay, merged_highlight
 from freecad.menuiserie.gui.interference_runner import CheckRunner
@@ -238,7 +239,9 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
         self._overlay.clear()
         objects = None if scope is None else [o for n in scope if (o := doc.getObject(n))]
         try:
-            check = start_check(doc, objects or None, cache=self._store.cache(doc.Name))
+            check = start_check(
+                doc, objects or None, configured_settings(), cache=self._store.cache(doc.Name)
+            )
         except ValueError as error:
             self._summary.setText(translated(_BAD_SCOPE, {"error": str(error)}))
             return

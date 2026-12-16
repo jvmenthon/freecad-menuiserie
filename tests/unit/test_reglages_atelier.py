@@ -87,6 +87,7 @@ def test_groupes_et_textes(module: Any) -> None:
         module.CUTLIST,
         module.DRAWINGS,
         module.DISPLAY,
+        module.CHECK,
         module.STORAGE,
     )
     for setting in module.CATALOG:
