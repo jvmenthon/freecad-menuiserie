@@ -43,6 +43,7 @@ ASSEMBLAGES = frozenset(
         "LooseTenon",
         "Biscuit",
         "DrawerSlide",
+        "Glue",
     )
 )
 UNE_PIECE = frozenset({"Menuiserie_Foot", "Menuiserie_ShelfPins", "Menuiserie_CloseCarcass"})
