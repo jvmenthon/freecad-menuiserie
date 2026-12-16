@@ -93,7 +93,10 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 4. **Pièces non tenues** : calculées après les contacts, sur le graphe des pièces (arêtes = liaisons),
    sans calcul géométrique supplémentaire. Une pièce non tenue a souvent aussi un « contact sans
    assemblage » : la ligne « non tenue » est gardée, le contact est rangé dessous pour ne pas
-   compter deux fois le même problème.
+   compter deux fois le même problème. Libellés de nature dans le tableau : « Collision »,
+   « Collision malgré un assemblage », « Contact sans assemblage », « Non tenue », « Dans le vide »
+   (maquette B). Le résumé compte les occurrences (une ligne « et 3 copies » compte 4) ; un groupe
+   non tenu compte pour un.
 5. **API** pour les scripts et autres ateliers : `api.check_interferences(doc, objects=None,
    settings=None) -> InterferenceReport` (lecture seule).
 
@@ -187,10 +190,10 @@ sous-issue #311 ; l'essentiel :
 | --- | --- |
 | V1 | Cadre tenon-mortaise et tourillons complet : « Aucun problème trouvé ». |
 | V2 | Deux planches qui se croisent sans assemblage : une collision, volume et dimensions justes. |
-| V3 | Étagère posée entre deux joues sans assemblage : deux contacts sans assemblage. |
+| V3 | Caisson assemblé, étagère posée entre les deux joues sans assemblage : une ligne « Non tenue » (Étagère) qui porte ses deux contacts sans assemblage, chacun avec « Coller ». Sans aucun assemblage dans le document, chaque pièce hors du groupe principal est « non tenue » avec ses contacts. |
 | V4 | Faces jointives à 1e-7 mm près, ou contact sur une arête : rien de signalé. |
 | V5 | Pieds, coulisses, tourillons et solides d'autres ateliers ignorés (Q4, Q6). |
-| V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies ». |
+| V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies » ; le résumé compte les occurrences (4). |
 | V7 | Mise en évidence retirée à la fermeture du tableau ou du document, ou au changement de document actif ; aucun objet ajouté, aucune entrée d'annulation (sauf les actions qui créent un assemblage). |
 | V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
 | V10 | Étagère à 3 mm de la joue, sans autre contact : « Pièce dans le vide », à 3 mm de « Joue gauche », « Rapprocher… » proposé. |
