@@ -27,7 +27,7 @@ from typing import Any, Final
 import FreeCAD as App
 import Part
 
-from freecad.menuiserie.core.interference.engine import CheckedPart, CommonVolume
+from freecad.menuiserie.core.interference import CheckedPart, CommonVolume
 
 __all__ = ["OccOracle", "common_solids", "contact_faces"]
 
@@ -146,7 +146,7 @@ def contact_faces(first: Any, second: Any, tolerance_mm: float) -> list[Any]:
 
 
 class OccOracle:
-    """:class:`~freecad.menuiserie.core.interference.engine.ShapeOracle` d'OpenCASCADE."""
+    """:class:`~freecad.menuiserie.core.interference.ShapeOracle` d'OpenCASCADE."""
 
     def distance(self, first: CheckedPart, second: CheckedPart) -> float:
         """Distance minimale entre les deux formes (``distToShape``)."""

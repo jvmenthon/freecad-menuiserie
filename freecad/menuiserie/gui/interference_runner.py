@@ -3,7 +3,9 @@
 
 Pas de fil d'exécution : OpenCASCADE et le document ne sont pas sûrs entre fils. Une minuterie
 appelle :meth:`InterferenceCheck.step` pendant un budget de temps, puis rend la main à Qt
-(progression, bouton « Annuler »). Le document est lu une fois, au départ de la vérification.
+(progression, bouton « Annuler »). La lecture du document fait partie des paquets : elle est
+annulable et montre sa progression comme les mesures. :class:`Debounce` regroupe une rafale de
+demandes (recalculs du document) en une seule, après une pause.
 """
 
 from __future__ import annotations
@@ -17,9 +19,35 @@ from PySide import QtCore
 
 from freecad.menuiserie.core.interference import DEFAULT_BUDGET_S, InterferenceCheck, Progress
 
-__all__ = ["CheckRunner"]
+__all__ = ["CheckRunner", "Debounce"]
 
 _INTERVAL_MS: Final = 0  # paquet suivant dès que Qt a traité ses événements
+
+
+class Debounce:
+    """Exécute ``action`` une fois, ``delay_ms`` après la dernière demande : chaque demande
+    relance la minuterie, donc une rafale (recalculs en série d'un glissement) n'en déclenche
+    qu'une, après la pause. La minuterie appartient à ``parent`` : détruite avec lui, jamais
+    rappelée après sa destruction."""
+
+    def __init__(self, parent: QtCore.QObject, delay_ms: int, action: Callable[[], None]) -> None:
+        self._timer = QtCore.QTimer(parent)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(delay_ms)
+        self._timer.timeout.connect(action)
+
+    @property
+    def pending(self) -> bool:
+        """Vrai si l'action est attendue."""
+        return bool(self._timer.isActive())
+
+    def request(self) -> None:
+        """Demande l'action, après une pause de ``delay_ms`` sans nouvelle demande."""
+        self._timer.start()
+
+    def cancel(self) -> None:
+        """Annule l'action attendue."""
+        self._timer.stop()
 
 
 class CheckRunner:
@@ -55,7 +83,9 @@ class CheckRunner:
         return self._current is not None
 
     def start(self, doc_name: str, check: InterferenceCheck) -> None:
-        """Lance ``check`` (celle en cours est abandonnée)."""
+        """Lance ``check`` ; celle en cours est d'abord annulée explicitement (ses générateurs
+        sont fermés : plus aucune étape, plus de lecture du document)."""
+        self.cancel()
         self._current = (doc_name, check)
         self._on_progress(check.progress)
         self._timer.start()
@@ -63,7 +93,9 @@ class CheckRunner:
     def cancel(self) -> None:
         """Abandonne la vérification en cours (sans rapport)."""
         self._timer.stop()
-        self._current = None
+        current, self._current = self._current, None
+        if current is not None:
+            current[1].cancel()
 
     def _tick(self) -> None:
         if self._current is None:
