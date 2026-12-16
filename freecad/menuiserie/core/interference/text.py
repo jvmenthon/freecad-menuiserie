@@ -78,7 +78,7 @@ def summary_text(report: InterferenceReport, translate: Translate | None = None)
     """Résumé d'une ligne : « 2 collisions, 3 contacts sans assemblage » ou « Aucun problème
     trouvé »."""
     tr = translate or (lambda text: text)
-    if report.is_clean:
+    if report.clean:
         return tr(NO_PROBLEM)
     return ", ".join(_plural(_SUMMARY[nature], n, tr) for nature, n in report.summary)
 

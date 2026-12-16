@@ -28,7 +28,7 @@ class InterferenceReport:
     lines: tuple[ReportLine, ...] = ()
 
     @property
-    def is_clean(self) -> bool:
+    def clean(self) -> bool:
         """``True`` : « Aucun problème trouvé »."""
         return not self.lines
 

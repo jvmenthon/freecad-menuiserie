@@ -112,7 +112,7 @@ def test_tiroir_avec_coulisses_rien_a_signaler() -> None:
     options["links"] = [*options["links"], ("c1", "t1")]
     options["findings"] = []
     resultat = rapport(**options)
-    assert resultat.is_clean
+    assert resultat.clean
     assert resultat.lines == ()
 
 
@@ -120,7 +120,7 @@ def test_deux_meubles_separes_chacun_son_groupe_principal() -> None:
     """V12 : aucun n'est dans le vide ni non tenu."""
     boites = {"a1": cube(0), "a2": cube(10), "b1": cube(500), "b2": cube(510)}
     liens = [("a1", "a2"), ("b1", "b2")]
-    assert rapport(boxes=boites, links=liens, touching=liens).is_clean
+    assert rapport(boxes=boites, links=liens, touching=liens).clean
 
 
 def test_piece_dans_le_vide_a_3_mm_est_rapprochable() -> None:
@@ -152,12 +152,12 @@ def test_seuil_de_rapprochement(distance: float, rapprochable: bool) -> None:
 
 def test_piece_avec_liaison_n_est_jamais_dans_le_vide_malgre_l_ecart() -> None:
     boites = {"a": cube(0), "b": cube(500)}
-    assert rapport(boxes=boites, links=[("a", "b")]).is_clean
+    assert rapport(boxes=boites, links=[("a", "b")]).clean
 
 
 def test_une_seule_piece_n_est_pas_dans_le_vide() -> None:
-    assert rapport(boxes={"a": cube(0)}).is_clean
-    assert rapport(boxes={}).is_clean
+    assert rapport(boxes={"a": cube(0)}).clean
+    assert rapport(boxes={}).clean
 
 
 def test_hierarchie_avant_boite_englobante() -> None:
