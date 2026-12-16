@@ -11,6 +11,11 @@ refait seul ; « Rapprocher… » ouvre la fenêtre « Pièces proches » ; un r
 relance la vérification et « Revérifier » la refait. Deux documents gardent chacun leur rapport ;
 fermer un document efface le sien et retire la mise en évidence.
 
+La case « Uniquement la sélection » reflète la portée (cochée s'il y avait une sélection au
+lancement) et la change à la main. Pendant qu'un menu d'« Assembler… » est ouvert, une
+revérification qui finit ne reconstruit pas le tableau (le menu a pour parent le dock, la mise à
+jour attend la fin de l'action).
+
 Non simulés : le clic dans la vue 3D (``Gui.Selection``), le calcul par paquets (``QTimer`` réel,
 attendu par ``attendre``).
 """
@@ -23,7 +28,7 @@ from typing import Any, ClassVar
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtGui
+from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.interference import Nature, ReportRow, RowAction, summary_text
@@ -31,6 +36,7 @@ from freecad.menuiserie.features.i18n import translate_text
 from freecad.menuiserie.gui.interference_dock import (
     DOCK_NAME,
     RECHECK_NAME,
+    SELECTION_NAME,
     SUMMARY_NAME,
     InterferencePanel,
     panel,
@@ -245,6 +251,120 @@ class TableauDeVerification(Etapes):
         self.assertFalse(tableau().highlighted)
         self.assertFalse(tableau().attached, "observateur laissé en place")
         self.assertEqual(erreurs_python(vue_rapport()), [])
+
+
+class CaseUniquementLaSelection(Etapes):
+    """Case « Uniquement la sélection » : cochée au lancement s'il y a une sélection (règle Q2),
+    décochée sinon ; la cocher ou la décocher refait la vérification sur la sélection ou sur tout
+    le document."""
+
+    doc: ClassVar[Any]
+    pieces: ClassVar[dict[str, Any]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.doc = preparer("ScenarioVerificationCase")
+        cls.addClassCleanup(fermer, cls.doc)
+        cls.pieces = poser_les_pieces(cls.doc)
+        selectionner()
+        vider_la_vue_rapport()
+
+    @staticmethod
+    def case() -> Any:
+        return tableau().findChild(QtGui.QCheckBox, SELECTION_NAME)
+
+    def resume_attendu(self, *noms: str) -> str:
+        objets = [self.pieces[nom] for nom in noms] or None
+        return summary_text(api.check_interferences(self.doc, objets), translate_text)
+
+    def test_01_sans_selection_la_case_est_decochee_et_tout_le_document_est_verifie(self) -> None:
+        selectionner()
+        lancer(COMMANDE)
+        self.assertTrue(calcule(lambda t: bool(t.rows)), "aucun rapport affiché")
+        self.assertFalse(self.case().isChecked())
+        self.assertTrue(lignes(Nature.UNJOINED_CONTACT))
+        self.assertTrue(lignes(Nature.COLLISION))
+        self.assertEqual(resume(), self.resume_attendu())
+
+    def test_02_avec_une_selection_la_case_est_cochee_et_la_portee_est_la_selection(self) -> None:
+        selectionner(self.pieces["C"], self.pieces["D"])
+        lancer(COMMANDE)
+        self.assertTrue(calcule(lambda t: t.only_selection and bool(t.rows)))
+        self.assertTrue(self.case().isChecked())
+        self.assertTrue(lignes(Nature.COLLISION))
+        self.assertEqual(lignes(Nature.UNJOINED_CONTACT), [], "A et B ne sont pas dans la portée")
+        self.assertEqual(resume(), self.resume_attendu("C", "D"))
+
+    def test_03_decocher_verifie_tout_le_document(self) -> None:
+        cliquer(self.case())
+        self.assertTrue(calcule(lambda t: bool(lignes(Nature.UNJOINED_CONTACT))))
+        self.assertFalse(self.case().isChecked())
+        self.assertEqual(resume(), self.resume_attendu())
+
+    def test_04_cocher_reprend_la_selection(self) -> None:
+        selectionner(self.pieces["C"], self.pieces["D"])
+        cliquer(self.case())
+        self.assertTrue(calcule(lambda t: not lignes(Nature.UNJOINED_CONTACT)))
+        self.assertTrue(self.case().isChecked())
+        self.assertEqual(resume(), self.resume_attendu("C", "D"))
+
+    def test_05_fermer_le_tableau(self) -> None:
+        dock().close()
+        traiter_les_evenements()
+        self.assertFalse(dock().isVisible())
+        self.assertEqual(erreurs_python(vue_rapport()), [])
+
+
+class ReconstructionPendantUneAction(Etapes):
+    """« Assembler… » ouvre un menu (boucle d'événements imbriquée) : une vérification qui
+    finit pendant ce temps ne reconstruit pas le tableau, donc ne détruit pas le bouton cliqué ;
+    le tableau est rafraîchi à la fin de l'action."""
+
+    doc: ClassVar[Any]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.doc = preparer("ScenarioVerificationMenu")
+        cls.addClassCleanup(fermer, cls.doc)
+        piece(cls.doc, PLANCHE, (0.0, 0.0, 0.0), repere="A")
+        piece(cls.doc, PLANCHE, (0.0, 0.0, 20.0), repere="B")
+        cls.doc.recompute()
+        selectionner()
+        vider_la_vue_rapport()
+
+    def test_01_le_tableau_est_calcule(self) -> None:
+        lancer(COMMANDE)
+        self.assertTrue(calcule(lambda t: bool(t.rows)), "aucun rapport affiché")
+
+    def test_02_le_menu_survit_a_une_reverification_qui_finit_pendant_qu_il_est_ouvert(
+        self,
+    ) -> None:
+        ((rang, _ligne),) = lignes(Nature.UNJOINED_CONTACT)
+        bouton = action_button(tableau().table, rang, RowAction.ASSEMBLE)
+        self.assertIsNotNone(bouton)
+        pendant_le_menu: list[tuple[bool, bool]] = []
+
+        def constater() -> None:
+            courant = action_button(tableau().table, rang, RowAction.ASSEMBLE)
+            pendant_le_menu.append((not tableau().running, courant == bouton))
+
+        QtCore.QTimer.singleShot(20, tableau().recheck)  # finit bien avant la réponse au menu
+        QtCore.QTimer.singleShot(250, constater)
+        with ReponseAuMenu("Collage"):
+            cliquer(bouton)
+        self.assertEqual(
+            pendant_le_menu,
+            [(True, True)],
+            "le tableau a été reconstruit (bouton remplacé) pendant que le menu était ouvert",
+        )
+        self.assertTrue(panneau_ouvert(), "panneau de l'assemblage non ouvert")
+        cliquer(bouton_annuler())
+        self.assertFalse(panneau_ouvert())
+        self.assertTrue(calcule(lambda t: bool(t.rows)), "tableau non rafraîchi après l'action")
+        self.assertIsNotNone(action_button(tableau().table, rang, RowAction.ASSEMBLE))
+        self.assertEqual(erreurs_python(vue_rapport()), [])
+        dock().close()
+        traiter_les_evenements()
 
 
 class DeuxDocuments(Etapes):
