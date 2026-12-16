@@ -1,6 +1,6 @@
 # Vérifier les collisions et les assemblages manquants
 
-- Statut : **brouillon**, en attente des choix de jv (Q2 à Q6). Choix faits (jv, 2026-12-15) :
+- Statut : **validée** (jv, 2026-12-16 : Q2 à Q6). Choix de jv (2026-12-15 et 16) :
   panneau **maquette B** (tableau ancré) ; icône **B** (loupe) ; Q7 (pas de « Pièce libre ») ;
   Q8 (groupe principal par la hiérarchie de Structure, puis boîte englobante) ; Q1 (nouvel
   assemblage « Collage », sans usinage)
@@ -159,15 +159,15 @@ sous-issue #311 ; l'essentiel :
 | | Question | Recommandation ★ | Autre choix |
 | --- | --- | --- | --- |
 | Q1 | Contact sans assemblage voulu, sans usinage | **tranché (jv, 2026-12-15) : nouvel assemblage « Collage »** (section « Assemblage Collage ») | — |
-| Q2 | Portée | ★ sélection, sinon tout le document | toujours tout le document |
-| Q3 | Déclenchement | ★ commande manuelle ; revérification auto tant que le tableau est ouvert | aussi en continu, alertes dans Structure (pastille ADR 0046) |
-| Q4 | Solides d'autres ateliers (Part, PartDesign) | ★ exclus | inclus (case « Inclure les autres solides ») |
-| Q5 | Seuils par défaut | ★ 0,01 mm, 1 mm³, 100 mm² | autres valeurs |
-| Q6 | Quincaillerie | ★ exclue des collisions et contacts (plus tard : coulisse qui traverse une joue, etc.) ; les coulisses comptent comme liaison | incluse dès maintenant |
+| Q2 | Portée | **tranché (jv, 2026-12-16)** : la sélection si des éléments sont sélectionnés, sinon tout le document | — |
+| Q3 | Déclenchement | **tranché (jv, 2026-12-16)** : commande ; revérification auto tant que le tableau est ouvert | — |
+| Q4 | Solides d'autres ateliers (Part, PartDesign) | **tranché (jv, 2026-12-16)** : exclus | — |
+| Q5 | Seuils par défaut | **tranché (jv, 2026-12-16)** : 0,01 mm, 1 mm³, 100 mm², paramétrables (configuration de l'atelier) | — |
+| Q6 | Quincaillerie | **tranché (jv, 2026-12-16)** : exclue des collisions et contacts ; les coulisses comptent comme liaison | — |
 | Q7 | Pièce isolée voulue | **tranché (jv, 2026-12-15) : pas pour le moment**, toujours signalée | — |
 | Q8 | Groupe principal d'un meuble | **tranché (jv, 2026-12-15)** : le plus haut dans la hiérarchie de Structure ; au même niveau, la plus grande boîte englobante | — |
 
-## Lots prévus (après choix de jv)
+## Lots prévus
 
 - **GL** (avant IC-c) : assemblage « Collage » (core, feature, commande, icône, panneau, tests).
 

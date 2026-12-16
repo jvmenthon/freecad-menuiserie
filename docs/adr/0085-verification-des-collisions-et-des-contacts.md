@@ -1,7 +1,7 @@
 # ADR 0085 — Vérification des collisions, des contacts sans assemblage et des pièces non tenues
 
-- Statut : **proposé** (demande de jv du 2026-12-10 ; choix de jv du 2026-12-15 : tableau
-  maquette B, icône B, Q1 (assemblage « Collage »), Q7, Q8 ; Q2 à Q6 en attente)
+- Statut : **accepté** (jv : demande du 2026-12-10 ; choix du 2026-12-15 : tableau maquette B,
+  icône B, Q1 assemblage « Collage », Q7, Q8 ; Q2 à Q6 le 2026-12-16, recommandations retenues)
 - Date : 2026-12-10
 - Issue : #307
 - Spécification : [docs/specs/verifier-collisions-et-assemblages.md](../specs/verifier-collisions-et-assemblages.md)
@@ -99,10 +99,10 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
   jv (2026-12-15) ; le tableau ancré reste ouvert pendant le travail.
 - **Calcul dans un fil séparé** : OCC et le document FreeCAD ne sont pas sûrs entre fils.
 
-## Questions ouvertes (spécification, recommandation ★)
+## Choix de jv (Q2 à Q6, 2026-12-16)
 
-- **Q2** Portée : ★ sélection, sinon tout le document.
-- **Q3** Déclenchement : ★ commande, puis revérification auto tant que le tableau est ouvert.
-- **Q4** Solides d'autres ateliers : ★ exclus.
-- **Q5** Seuils : ★ 0,01 mm, 1 mm³, 100 mm².
-- **Q6** Quincaillerie : ★ exclue des collisions et contacts ; les coulisses comptent comme liaison.
+- **Q2** Portée : la sélection si des éléments sont sélectionnés, sinon tout le document.
+- **Q3** Déclenchement : commande, puis revérification auto tant que le tableau est ouvert.
+- **Q4** Solides d'autres ateliers : exclus.
+- **Q5** Seuils : 0,01 mm, 1 mm³, 100 mm², paramétrables (configuration de l'atelier).
+- **Q6** Quincaillerie : exclue des collisions et contacts ; les coulisses comptent comme liaison.
