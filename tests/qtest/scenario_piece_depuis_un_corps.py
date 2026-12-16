@@ -21,6 +21,7 @@ from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
+    attendre,
     bouton_annuler,
     bouton_ok,
     cliquer,
@@ -153,7 +154,9 @@ class PieceDepuisUnCorps(Etapes):
         self.assertEqual(enfant(form, "markEdit").text(), "P1")
         taper(enfant(form, "markEdit"), "P2")
         cliquer(bouton_annuler())
-        self.assertFalse(panneau_ouvert())
+        # fermeture laissée à la boucle d'événements (runner lent) : un panneau vraiment resté
+        # ouvert échoue toujours après le délai
+        self.assertTrue(attendre(lambda: not panneau_ouvert()), "panneau resté ouvert")
         self.assertEqual(self.piece_en_bois.Mark, "P1")
         self.assertEqual(self.doc.UndoNames, annulations)
         controler_le_document(self, self.doc)
