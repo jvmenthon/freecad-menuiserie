@@ -17,16 +17,20 @@ from freecad.menuiserie.core.interference.copies import group_copies
 from freecad.menuiserie.core.interference.depths import part_depths
 from freecad.menuiserie.core.interference.engine import (
     DEFAULT_BUDGET_S,
+    InterferenceCheck,
+    Progress,
+)
+from freecad.menuiserie.core.interference.holding import HoldingResult, analyze_holding
+from freecad.menuiserie.core.interference.inputs import (
+    MAX_CHECKED_PARTS,
     CheckedPart,
     CheckInputs,
     CommonVolume,
     DeclaredLink,
+    InputReader,
     InterferenceCache,
-    InterferenceCheck,
-    Progress,
     ShapeOracle,
 )
-from freecad.menuiserie.core.interference.holding import HoldingResult, analyze_holding
 from freecad.menuiserie.core.interference.model import (
     GroupFinding,
     InterferenceInput,
@@ -61,6 +65,7 @@ from freecad.menuiserie.core.interference.text import (
 
 __all__ = [
     "DEFAULT_BUDGET_S",
+    "MAX_CHECKED_PARTS",
     "CheckInputs",
     "CheckResult",
     "CheckedPart",
@@ -68,6 +73,7 @@ __all__ = [
     "DeclaredLink",
     "GroupFinding",
     "HoldingResult",
+    "InputReader",
     "InterferenceCache",
     "InterferenceCheck",
     "InterferenceInput",

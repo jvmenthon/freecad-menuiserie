@@ -131,7 +131,13 @@ def test_v8_cinq_cents_pieces(document: Any, capsys: pytest.CaptureFixture[str])
     assert elapsed < PERFORMANCE_LIMIT_S
     assert report.lines_of(Nature.COLLISION) == ()
     assert report.lines_of(Nature.FLOATING) == ()  # toutes se touchent
-    assert report.count(Nature.NOT_HELD) == COLUMNS * ROWS - 1  # aucun assemblage : une seule tient
+    # Aucun assemblage : une seule pièce tient. Les copies de mêmes origines et de mêmes contacts
+    # sont regroupées (« et N copies », V6) : moins de lignes, mais le compte des occurrences reste
+    # celui des pièces non tenues.
+    not_held = report.lines_of(Nature.NOT_HELD)
+    assert len(not_held) < COLUMNS * ROWS - 1
+    assert sum(1 + line.copies for line in not_held) == COLUMNS * ROWS - 1
+    assert report.count(Nature.NOT_HELD) == COLUMNS * ROWS - 1
 
 
 def test_v8_chemin_rapide_et_occ_donnent_le_meme_rapport(document: Any) -> None:

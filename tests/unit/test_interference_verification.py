@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import pytest
 
-from freecad.menuiserie.core.interference import GroupFinding, Nature, PairFinding
-from freecad.menuiserie.core.interference.blocks import block_distance, block_measures
-from freecad.menuiserie.core.interference.engine import (
+from freecad.menuiserie.core.interference import (
     CheckedPart,
     DeclaredLink,
+    GroupFinding,
     InterferenceCache,
+    Nature,
+    PairFinding,
 )
+from freecad.menuiserie.core.interference.blocks import block_distance, block_measures
 from tests.unit.aides_verification import FakeOracle, check_of, plank, report_of
 
 
@@ -168,7 +170,7 @@ def test_portee_de_la_selection() -> None:
     assert len(tout.lines_of(Nature.COLLISION)) == 2
     seul = report_of(parts, scope=frozenset({"c"}))
     (collision,) = seul.lines_of(Nature.COLLISION)
-    assert collision.key == ("c", "d")  # type: ignore[union-attr]
+    assert collision.key == ("c", "d")
     assert all("a" not in getattr(line, "parts", ()) for line in seul.lines)
 
 

@@ -11,10 +11,12 @@ import math
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Final
 
 from freecad.menuiserie.core.geometry import Box
 
 __all__ = [
+    "NATURE_ORDER",
     "GroupFinding",
     "InterferenceInput",
     "Nature",
@@ -41,6 +43,9 @@ class Nature(Enum):
     UNJOINED_CONTACT = "unjoined_contact"
     NOT_HELD = "not_held"
     FLOATING = "floating"
+
+
+NATURE_ORDER: Final = {nature: index for index, nature in enumerate(Nature)}  # ordre du rapport
 
 
 def _require_non_negative(name: str, *values: float) -> None:
@@ -90,8 +95,8 @@ class PairFinding:
     """Ligne « paire » : collision, collision malgré un assemblage ou contact sans assemblage.
 
     ``repair`` : l'assemblage est défait, « Réparer les assemblages » est proposé. ``copies`` :
-    nombre d'autres copies de répétition identiques (« et N copies »), listées dans
-    ``copy_pairs``.
+    nombre d'autres copies de répétition identiques (« et N copies »), dont les paires sont
+    listées dans ``copy_keys``.
     """
 
     part_a: str
@@ -100,7 +105,7 @@ class PairFinding:
     measures: PairMeasures
     repair: bool = False
     copies: int = 0
-    copy_pairs: tuple[PairKey, ...] = ()
+    copy_keys: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
         if self.nature not in (
@@ -124,22 +129,40 @@ class GroupFinding:
 
     ``parts`` : pièces du groupe (triées) ; ``main_parts`` : pièces du groupe principal du meuble
     (non tenu seulement) ; ``contacts`` : contacts sans assemblage rattachés à cette ligne (non
-    tenu) ; ``nearest`` et ``nearable`` : pièce la plus proche, et « rapprochable » si elle est à
-    ``near_gap_mm`` ou moins (dans le vide).
+    tenu) ; ``broken`` : paires que relie un assemblage défait (non tenu) : « Réparer les
+    assemblages » est proposé ; ``nearest`` et ``nearable`` : pièce la plus proche, et
+    « rapprochable » si elle est à ``near_gap_mm`` ou moins (dans le vide) ; ``copies`` : nombre
+    d'autres groupes identiques sur des copies de répétition (« et N copies »), dont les pièces
+    sont listées dans ``copy_keys``.
     """
 
     nature: Nature
     parts: tuple[str, ...]
     main_parts: tuple[str, ...] = ()
     contacts: tuple[PairFinding, ...] = ()
+    broken: tuple[PairKey, ...] = ()
     nearest: NearestPart | None = None
     nearable: bool = False
+    copies: int = 0
+    copy_keys: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
         if self.nature not in (Nature.NOT_HELD, Nature.FLOATING):
             raise ValueError(f"Nature {self.nature.name} invalide pour un groupe.")
         if not self.parts:
             raise ValueError("Un groupe compte au moins une pièce.")
+        if self.copies < 0:
+            raise ValueError("Le nombre de copies est positif ou nul.")
+
+    @property
+    def key(self) -> tuple[str, ...]:
+        """Identité du groupe : ses pièces."""
+        return self.parts
+
+    @property
+    def repair(self) -> bool:
+        """Vrai si un assemblage défait touche ce groupe."""
+        return bool(self.broken)
 
 
 @dataclass(frozen=True)
@@ -151,7 +174,8 @@ class InterferenceInput:
     en contact ou en collision, déclarées ou non ; ``links`` : paires reliées par une liaison qui
     tient ; ``depths`` : profondeur de chaque pièce dans Structure (0 si absente) ; ``nearest`` :
     pièce la plus proche de chaque pièce (utile pour celles dans le vide) ; ``origins`` : clé
-    d'origine de chaque copie de répétition (la pièce elle-même si absente).
+    d'origine de chaque copie de répétition (la pièce elle-même si absente) ; ``undone`` : paires
+    dont tous les assemblages sont défaits (ADR 0077).
     """
 
     boxes: Mapping[str, Box]
@@ -161,3 +185,4 @@ class InterferenceInput:
     depths: Mapping[str, int] = field(default_factory=dict)
     nearest: Mapping[str, NearestPart] = field(default_factory=dict)
     origins: Mapping[str, str] = field(default_factory=dict)
+    undone: Collection[PairKey] = ()

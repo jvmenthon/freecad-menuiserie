@@ -41,6 +41,7 @@ class RowAction(Enum):
     IMPRINT = "imprint"  # « Empreinte… » (ADR 0083)
     GLUE = "glue"  # « Coller » : assemblage Collage sur la paire
     MOVE_CLOSER = "move_closer"  # « Rapprocher… » : fenêtre Déplacer / Agrandir (ADR 0039)
+    REPAIR = "repair"  # « Réparer les assemblages » (ADR 0074) : assemblage défait
 
 
 @dataclass(frozen=True)
@@ -70,30 +71,35 @@ def actions_for(
     line: ReportLine, *, has_pair: bool = True, imprint_available: bool = False
 ) -> tuple[RowAction, ...]:
     """Actions proposées pour ``line`` selon sa nature ; ``has_pair`` : une paire de pièces est
-    connue pour agir ; ``imprint_available`` : la commande Empreinte existe."""
+    connue pour agir ; ``imprint_available`` : la commande Empreinte existe. « Réparer les
+    assemblages » est proposé dès qu'un assemblage défait est en cause."""
     if not has_pair:
         return ()
+    repair = (RowAction.REPAIR,) if line.repair else ()
     if line.nature is Nature.COLLISION:
         return (RowAction.ASSEMBLE, *((RowAction.IMPRINT,) if imprint_available else ()))
     if line.nature is Nature.UNJOINED_CONTACT:
         return (RowAction.GLUE, RowAction.ASSEMBLE)
     if line.nature is Nature.NOT_HELD:
-        return (RowAction.ASSEMBLE,)
+        # Seul un assemblage défait relie la pièce : le réparer, pas en poser un autre.
+        only_broken = isinstance(line, GroupFinding) and line.repair and not line.contacts
+        return repair if only_broken else (RowAction.ASSEMBLE, *repair)
     if line.nature is Nature.FLOATING:
         nearable = isinstance(line, GroupFinding) and line.nearable
         return (RowAction.ASSEMBLE, *((RowAction.MOVE_CLOSER,) if nearable else ()))
-    return ()  # collision malgré un assemblage : modifier l'assemblage, hors du tableau
+    return repair  # collision malgré un assemblage : le réparer s'il est défait, sinon rien
 
 
 def _group_pair(line: GroupFinding) -> PairKey | None:
     """Paire visée par un groupe : le contact qui le relie au groupe principal, sinon le premier
-    contact ; pour une pièce dans le vide, elle et sa voisine la plus proche."""
+    contact, sinon sa première liaison défaite ; pour une pièce dans le vide, elle et sa voisine la
+    plus proche."""
     if line.nature is Nature.FLOATING:
         return None if line.nearest is None else pair_key(line.parts[0], line.nearest.part)
     main = set(line.main_parts)
     keys = [contact.key for contact in line.contacts]
     toward_main = [key for key in keys if (key[0] in main) != (key[1] in main)]
-    found = toward_main or keys
+    found = toward_main or keys or list(line.broken)
     return found[0] if found else None
 
 

@@ -3,8 +3,8 @@
 
 Complète les tests du cœur : les scénarios de la spécification sont rejoués de bout en bout
 (boîtes, mesures, liaisons déclarées, rapport) sans FreeCAD, avec les seuils aux limites.
-Les tests marqués ``xfail(strict=True)`` documentent un défaut renvoyé au développeur : ils
-passent au vert (et font échouer la suite, ``strict``) dès que le défaut est corrigé.
+Un défaut renvoyé au développeur est marqué ``xfail(strict=True)`` jusqu'à sa correction ; aucun
+à ce jour.
 """
 
 from __future__ import annotations
@@ -15,7 +15,10 @@ import math
 import pytest
 
 from freecad.menuiserie.core.interference import (
+    CheckedPart,
+    DeclaredLink,
     GroupFinding,
+    InterferenceCache,
     InterferenceReport,
     InterferenceSettings,
     Nature,
@@ -24,11 +27,6 @@ from freecad.menuiserie.core.interference import (
 )
 from freecad.menuiserie.core.interference.blocks import block_measures
 from freecad.menuiserie.core.interference.candidates import candidate_pairs
-from freecad.menuiserie.core.interference.engine import (
-    CheckedPart,
-    DeclaredLink,
-    InterferenceCache,
-)
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.glue import GlueParams
 from freecad.menuiserie.core.tolerances import MIN_CONTACT_AREA_MM2
@@ -273,17 +271,9 @@ def test_portee_une_piece_dans_le_vide_choisie_est_signalee_seule() -> None:
     assert (ligne.nature, ligne.parts) == (Nature.FLOATING, ("loin",))  # type: ignore[union-attr]
 
 
-# --- Défauts renvoyés au développeur ---------------------------------------------------------
+# --- Défauts corrigés (anciens xfail) ----------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "V6 : quatre étagères copies posées sur une joue sans assemblage donnent quatre lignes "
-        "« Non tenue » ; seules les paires restantes passent par group_copies (holding.py, "
-        "report.py:58), jamais les groupes."
-    ),
-)
 def test_v6_quatre_etageres_copies_sans_assemblage_une_ligne_et_trois_copies() -> None:
     pieces = [plank("joue", 0, size=(1000.0, 20.0, 400.0))]
     pieces += [
@@ -291,18 +281,20 @@ def test_v6_quatre_etageres_copies_sans_assemblage_une_ligne_et_trois_copies() -
     ]
     rapport = report_of(pieces)
     assert len(rapport.lines) == 1
-    assert getattr(rapport.lines[0], "copies", 0) == 3
+    (ligne,) = rapport.lines
+    assert ligne.nature is Nature.NOT_HELD
+    assert ligne.copies == 3
+    assert rapport.count(Nature.NOT_HELD) == 4  # le résumé compte les occurrences
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Progress.fraction vaut 1,0 avant le premier paquet (total inconnu = 0) : la barre "
-    "de progression s'affiche pleine au départ (engine.py:123).",
-)
 def test_la_progression_n_est_pas_pleine_avant_le_premier_paquet() -> None:
-    check = check_of([plank("a", 0), plank("b", 50, 10, 5)])
+    check = check_of([plank(f"p{i}", 0, 0, 20 * i) for i in range(4)])
     assert not check.finished
-    assert check.progress.fraction < 1.0
+    assert check.progress.fraction == 0.0  # total inconnu : la barre part de zéro
+    check.step(0.0)
+    assert 0.0 < check.progress.fraction < 1.0
+    check.run()
+    assert check.progress.fraction == 1.0
 
 
 # --- Cœur : candidats, graphe, étapes ---------------------------------------------------------

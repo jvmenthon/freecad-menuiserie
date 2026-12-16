@@ -78,6 +78,22 @@ def test_collage_remplace_le_contact_sans_assemblage(document: Any) -> None:
     assert [line.nature for line in report.lines] == [Nature.FLOATING, Nature.FLOATING]
 
 
+def test_collision_avec_un_collage_defait_est_une_seule_ligne_a_reparer(document: Any) -> None:
+    """Le collage défait par le chevauchement est déjà la « collision malgré un assemblage » : la
+    pièce n'est pas aussi « Non tenue » (le problème n'est pas compté deux fois)."""
+    first = wood(document, "A", BOARD, (0, 0, 0))
+    second = wood(document, "B", BOARD, App.Placement(App.Vector(0, 0, 22), App.Rotation()))
+    document.recompute()
+    api.make_glue(first, second)
+    second.Placement = App.Placement(App.Vector(0, 0, 10), App.Rotation())  # chevauche A
+    document.recompute()
+    report = checked(document)
+    (line,) = report.lines
+    assert line.nature is Nature.COLLISION_DESPITE_JOINT
+    assert line.repair
+    assert report.count(Nature.NOT_HELD) == 0
+
+
 def test_v6_repetition_de_quatre_etageres_une_seule_ligne(document: Any) -> None:
     wood(document, "Montant", (600, 50, 22), (0, 0, 0))
     shelf = wood(document, "Etagere", (50, 200, 22), (100, -75, 0))  # traverse le montant
@@ -87,7 +103,7 @@ def test_v6_repetition_de_quatre_etageres_une_seule_ligne(document: Any) -> None
     report = checked(document)
     (line,) = report.lines_of(Nature.COLLISION)
     assert line.copies == 3
-    assert len(line.copy_pairs) == 3
+    assert len(line.copy_keys) == 3
     assert line.measures.common_volume_mm3 == pytest.approx(50 * 50 * 22, rel=1e-6)
     assert report.count(Nature.COLLISION) == 4  # le résumé compte les occurrences
     assert dict(report.summary)[Nature.COLLISION] == 4
@@ -95,6 +111,23 @@ def test_v6_repetition_de_quatre_etageres_une_seule_ligne(document: Any) -> None
     assert [line.copies for line in only_source.lines_of(Nature.COLLISION)] == [0]
     whole = checked(document, [repeat])  # la répétition : la source et ses copies
     assert [line.copies for line in whole.lines_of(Nature.COLLISION)] == [3]
+
+
+def test_v6_repetition_de_quatre_etageres_posees_une_ligne_non_tenue(document: Any) -> None:
+    """Quatre étagères copies posées contre un montant sans assemblage : une ligne « Non tenue »
+    et trois copies ; le résumé compte les quatre occurrences."""
+    wood(document, "Montant", (600, 50, 22), (0, 0, 0))
+    shelf = wood(document, "Etagere", (50, 200, 22), (100, 50, 0))  # contre la face du montant
+    document.recompute()
+    api.make_repeat([shelf], api.RepeatParams(count=3, step=150.0, axis="X"))
+    document.recompute()
+    report = checked(document)
+    (line,) = report.lines_of(Nature.NOT_HELD)
+    assert line.copies == 3
+    assert len(line.copy_keys) == 3
+    assert len(line.contacts) == 1
+    assert report.count(Nature.NOT_HELD) == 4
+    assert dict(report.summary)[Nature.NOT_HELD] == 4
 
 
 def test_portee_de_la_selection(document: Any) -> None:
