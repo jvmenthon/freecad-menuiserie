@@ -2,11 +2,11 @@
 """Cache borné des plans d'usinage (répétition : les copies d'un assemblage ont les mêmes
 cotes, le même placement relatif et les mêmes paramètres que leur source).
 
-Un plan est exprimé dans le repère de chaque pièce ; il ne dépend donc que des cotes des deux
-pièces, de leur placement relatif, de la rotation de l'hôte (le bas, pour les pieds et les
-étagères) et des paramètres. La clé est exacte (aucun arrondi) ; sans clé hachable, ou en cas
-d'échec (``JointError``, jamais mémorisé), le plan est recalculé. Un :class:`JointPlan` est
-immuable : il peut être partagé. Cache explicite, borné et réinitialisable.
+Un plan est exprimé dans le repère de chaque pièce ; il ne dépend donc que des cotes et du
+contour réel des deux pièces, de leur placement relatif, de la rotation de l'hôte (le bas, pour
+les pieds et les étagères) et des paramètres. La clé est exacte (aucun arrondi) ; sans clé
+hachable, ou en cas d'échec (``JointError``, jamais mémorisé), le plan est recalculé. Un
+:class:`JointPlan` est immuable : il peut être partagé. Cache explicite, borné et réinitialisable.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from collections.abc import Hashable
 from typing import Any, Final
 
 from freecad.menuiserie.core.geometry import PlacedBlock
-from freecad.menuiserie.core.joints import JointPlan
+from freecad.menuiserie.core.joints import JointPlan, reset_outline_cache
 
 __all__ = ["cached_plan", "plan_cache_size", "reset_plan_cache"]
 
@@ -26,8 +26,10 @@ _CACHE: OrderedDict[Hashable, JointPlan] = OrderedDict()
 
 
 def reset_plan_cache() -> None:
-    """Vide le cache (tests, rechargement, fermeture du dernier document : F7)."""
+    """Vide le cache (tests, rechargement, fermeture du dernier document : F7), ainsi que celui
+    des contours découpés en morceaux convexes."""
     _CACHE.clear()
+    reset_outline_cache()
 
 
 def plan_cache_size() -> int:
@@ -43,6 +45,7 @@ def _key_of(strategy: Any, host: PlacedBlock, guest: PlacedBlock, params: Any) -
         host.dimensions,
         host.footprint,
         guest.dimensions,
+        guest.footprint,
         host.placement.rotation,
         relative,
         params,
