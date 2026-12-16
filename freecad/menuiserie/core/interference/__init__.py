@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Vérification des collisions, des contacts sans assemblage et des pièces non tenues (ADR 0085).
+
+Cœur pur Python, sans FreeCAD ni Qt, réutilisable par un autre atelier. L'appelant mesure les
+paires (volume commun, distance, surface de contact) ; ce paquet choisit les paires à mesurer
+(:func:`candidate_pairs`), les classe (:func:`classify_pair`), regroupe les copies de répétition
+(:func:`group_copies`), calcule les pièces non tenues et dans le vide (:func:`analyze_holding`) et
+bâtit le rapport (:func:`build_report`, :func:`summary_text`).
+"""
+
+from freecad.menuiserie.core.interference.candidates import candidate_pairs
+from freecad.menuiserie.core.interference.classify import Relation, classify_pair, relation_of
+from freecad.menuiserie.core.interference.copies import group_copies
+from freecad.menuiserie.core.interference.depths import part_depths
+from freecad.menuiserie.core.interference.holding import HoldingResult, analyze_holding
+from freecad.menuiserie.core.interference.model import (
+    GroupFinding,
+    InterferenceInput,
+    Nature,
+    NearestPart,
+    PairFinding,
+    PairKey,
+    PairMeasures,
+    pair_key,
+)
+from freecad.menuiserie.core.interference.report import (
+    InterferenceReport,
+    ReportLine,
+    build_report,
+)
+from freecad.menuiserie.core.interference.settings import InterferenceSettings
+from freecad.menuiserie.core.interference.text import (
+    Translate,
+    describe_line,
+    report_text,
+    summary_text,
+)
+
+__all__ = [
+    "GroupFinding",
+    "HoldingResult",
+    "InterferenceInput",
+    "InterferenceReport",
+    "InterferenceSettings",
+    "Nature",
+    "NearestPart",
+    "PairFinding",
+    "PairKey",
+    "PairMeasures",
+    "Relation",
+    "ReportLine",
+    "Translate",
+    "analyze_holding",
+    "build_report",
+    "candidate_pairs",
+    "classify_pair",
+    "describe_line",
+    "group_copies",
+    "pair_key",
+    "part_depths",
+    "relation_of",
+    "report_text",
+    "summary_text",
+]
