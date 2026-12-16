@@ -134,7 +134,7 @@ class TableauDeVerification(Etapes):
         selectionner()
         vider_la_vue_rapport()
 
-    def test_1_la_commande_ouvre_le_tableau_et_verifie_tout_le_document(self) -> None:
+    def test_01_la_commande_ouvre_le_tableau_et_verifie_tout_le_document(self) -> None:
         lancer(COMMANDE)
         self.assertTrue(dock().isVisible(), "tableau fermé")
         self.assertTrue(calcule(lambda t: bool(t.rows)), "aucun rapport affiché")
@@ -147,7 +147,7 @@ class TableauDeVerification(Etapes):
         self.assertTrue(lignes(Nature.NOT_HELD))
         self.assertEqual(self.doc.UndoNames, [], "la vérification a écrit dans l'historique")
 
-    def test_2_aucune_commande_n_est_grisee(self) -> None:
+    def test_02_aucune_commande_n_est_grisee(self) -> None:
         for commande in AUTRES_COMMANDES:
             with self.subTest(commande=commande):
                 self.assertTrue(
@@ -155,7 +155,7 @@ class TableauDeVerification(Etapes):
                     f"{commande} grisée tant que le tableau est ouvert",
                 )
 
-    def test_3_un_clic_sur_une_collision_selectionne_et_dessine_le_volume(self) -> None:
+    def test_03_un_clic_sur_une_collision_selectionne_et_dessine_le_volume(self) -> None:
         ((rang, ligne),) = lignes(Nature.COLLISION)
         cliquer_la_ligne(rang)
         self.assertEqual(selection(), {self.pieces["C"].Name, self.pieces["D"].Name})
@@ -163,7 +163,7 @@ class TableauDeVerification(Etapes):
         self.assertEqual(self.doc.UndoNames, [], "la mise en évidence a écrit dans l'historique")
         self.assertEqual(set(ligne.parts), selection())
 
-    def test_4_changer_de_ligne_remplace_la_mise_en_evidence(self) -> None:
+    def test_04_changer_de_ligne_remplace_la_mise_en_evidence(self) -> None:
         ((rang, _ligne),) = lignes(Nature.UNJOINED_CONTACT)
         cliquer_la_ligne(rang)
         self.assertEqual(selection(), {self.pieces["A"].Name, self.pieces["B"].Name})
@@ -174,7 +174,7 @@ class TableauDeVerification(Etapes):
         self.assertFalse(tableau().highlighted, "un jeu n'a ni volume commun ni face commune")
         self.assertEqual(self.doc.UndoNames, [])
 
-    def test_5_assembler_propose_les_types_et_ouvre_le_panneau_choisi(self) -> None:
+    def test_05_assembler_propose_les_types_et_ouvre_le_panneau_choisi(self) -> None:
         self.assertTrue(calcule())
         ((rang, _ligne),) = lignes(Nature.UNJOINED_CONTACT)
         bouton = action_button(tableau().table, rang, RowAction.ASSEMBLE)
@@ -188,7 +188,7 @@ class TableauDeVerification(Etapes):
         self.assertFalse(panneau_ouvert())
         self.assertEqual(collages(self.doc), [])
 
-    def test_6_coller_cree_un_collage_et_le_tableau_se_refait(self) -> None:
+    def test_06_coller_cree_un_collage_et_le_tableau_se_refait(self) -> None:
         self.assertTrue(calcule())
         avant = len(lignes(Nature.NOT_HELD))
         ((rang, _ligne),) = lignes(Nature.UNJOINED_CONTACT)
@@ -204,7 +204,7 @@ class TableauDeVerification(Etapes):
         attendu = api.check_interferences(self.doc)
         self.assertEqual(resume(), summary_text(attendu, translate_text))
 
-    def test_7_rapprocher_deplace_la_piece_dans_le_vide(self) -> None:
+    def test_07_rapprocher_deplace_la_piece_dans_le_vide(self) -> None:
         self.assertTrue(calcule())
         ((rang, _ligne),) = lignes(Nature.FLOATING)
         bouton = action_button(tableau().table, rang, RowAction.MOVE_CLOSER)
@@ -217,7 +217,7 @@ class TableauDeVerification(Etapes):
         )
         self.assertEqual(self.doc.UndoNames[0], "Rapprocher deux pièces")
 
-    def test_8_un_recalcul_du_document_relance_la_verification(self) -> None:
+    def test_08_un_recalcul_du_document_relance_la_verification(self) -> None:
         d = self.pieces["D"]
         placement = App.Placement(App.Vector(1200.0, 300.0, 10.0), d.Placement.Rotation)
         deplacer(self.doc, d, placement)  # D s'écarte de C : plus de collision
@@ -226,7 +226,7 @@ class TableauDeVerification(Etapes):
             "la collision est restée affichée après le recalcul",
         )
 
-    def test_9_reverifier_refait_le_calcul(self) -> None:
+    def test_09_reverifier_refait_le_calcul(self) -> None:
         bouton = tableau().findChild(QtGui.QPushButton, RECHECK_NAME)
         avant = resume()
         cliquer(bouton)
@@ -256,16 +256,16 @@ class DeuxDocuments(Etapes):
     @classmethod
     def setUpClass(cls) -> None:
         premier = preparer("ScenarioVerificationUn")
-        cls.addClassCleanup(lambda: _fermer_si_ouvert(premier))
+        cls.addClassCleanup(_fermer_si_ouvert, premier.Name)
         second = preparer("ScenarioVerificationDeux")
-        cls.addClassCleanup(lambda: _fermer_si_ouvert(second))
+        cls.addClassCleanup(_fermer_si_ouvert, second.Name)
         cls.docs = [premier, second]
         poser_les_pieces(premier)  # contact, collision et pièce dans le vide
         piece(second, PLANCHE, repere="Seule")
         second.recompute()
         selectionner()
 
-    def test_1_chaque_document_garde_son_rapport(self) -> None:
+    def test_01_chaque_document_garde_son_rapport(self) -> None:
         premier, second = self.docs
         passer_a(premier)
         lancer(COMMANDE)
@@ -281,21 +281,22 @@ class DeuxDocuments(Etapes):
         self.assertTrue(attendre(lambda: resume() == rapport_un), resume())
         self.assertTrue(tableau().rows)
 
-    def test_2_fermer_un_document_efface_son_rapport_et_sa_mise_en_evidence(self) -> None:
+    def test_02_fermer_un_document_efface_son_rapport_et_sa_mise_en_evidence(self) -> None:
         premier, second = self.docs
         passer_a(premier)
         self.assertTrue(calcule())
         ((rang, _),) = lignes(Nature.COLLISION)
         cliquer_la_ligne(rang)
         self.assertTrue(tableau().highlighted)
+        nom = premier.Name
         fermer(premier)
         self.assertFalse(tableau().highlighted, "mise en évidence restée après la fermeture")
-        self.assertFalse(tableau().reported(premier.Name))
+        self.assertFalse(tableau().reported(nom))
         self.assertTrue(tableau().reported(second.Name), "le rapport de l'autre document a disparu")
         self.assertEqual(erreurs_python(vue_rapport()), [])
         dock().close()
 
 
-def _fermer_si_ouvert(doc: Any) -> None:
-    if doc.Name in App.listDocuments():
-        fermer(doc)
+def _fermer_si_ouvert(nom: str) -> None:
+    if nom in App.listDocuments():
+        fermer(App.getDocument(nom))
