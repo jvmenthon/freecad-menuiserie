@@ -84,8 +84,8 @@ FreeCAD réutilisable par l'atelier n'a été trouvée (à revérifier en IC-b, 
 - Le coût est porté par les seules paires candidates ; 500 pièces visées en moins de 2 s.
 - Un usinage mal réglé (tenon plus long que la mortaise) apparaît comme « collision malgré un
   assemblage » : utile, mais à distinguer clairement dans le texte du rapport.
-- Le Collage est un nouveau type d'assemblage (lot GL, avant le tableau) : sa sous-issue et
-  son icône (3 propositions) passent avant le code.
+- Le Collage est un nouveau type d'assemblage (lot GL, avant le tableau, sous-issue #311) ;
+  icône G choisie par jv le 2026-12-16 (cordon de colle sur la tranche, petit bidon).
 
 ## Options écartées
 

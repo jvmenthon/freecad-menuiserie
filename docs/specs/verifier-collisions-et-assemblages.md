@@ -150,7 +150,9 @@ sous-issue #311 ; l'essentiel :
 - Suit les pièces (glissement, répétition, copies) comme les autres assemblages ; rangé sous
   « Assemblages » dans Structure ; panneau de tâche minimal (les deux pièces, la face de contact
   en surbrillance, aucun réglage) ; plans : pas de cote d'usinage.
-- Icône : 3 propositions, au choix de jv avant tout code.
+- Icône : **G** choisie par jv le 2026-12-16 (planche sur chant, cordon de colle orange sur la
+  tranche, petit bidon renversé ; moteur `tools/icones_svg.py`, source
+  `/mnt/project-files/verification-collisions/icones_collage_3.py`).
 
 ## Questions à jv
 
