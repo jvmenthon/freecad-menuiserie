@@ -141,7 +141,27 @@ MITER = Scenario(
     500 * 60 * 20 - MITER_CUT,
     500 * 60 * 20 - MITER_CUT,
 )
-SCENARIOS = (TONGUE_GROOVE, RABBET, DOWELS, LOOSE_TENON, BISCUIT, HALF_LAP, DOVETAIL, MITER)
+# Collage chant à chant (lot GL, ADR 0085) : aucun usinage, les pièces usinées gardent le volume de
+# leur brute.
+GLUE = Scenario(
+    "collage",
+    "make_glue",
+    ((600, 100, 22), (0, 0, 0)),
+    ((600, 100, 22), (0, 100, 0)),
+    600 * 100 * 22,
+    600 * 100 * 22,
+)
+SCENARIOS = (
+    TONGUE_GROOVE,
+    RABBET,
+    DOWELS,
+    LOOSE_TENON,
+    BISCUIT,
+    HALF_LAP,
+    DOVETAIL,
+    MITER,
+    GLUE,
+)
 PROXIES = {
     "make_tongue_groove": ("tongue_groove", "TongueGrooveJoint"),
     "make_rabbet": ("rabbet", "RabbetJoint"),
@@ -151,6 +171,7 @@ PROXIES = {
     "make_half_lap": ("half_lap", "HalfLapJoint"),
     "make_dovetail": ("dovetail", "DovetailJoint"),
     "make_miter": ("miter", "MiterJoint"),
+    "make_glue": ("glue", "GlueJoint"),
 }
 
 

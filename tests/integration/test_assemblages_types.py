@@ -74,6 +74,7 @@ PROPERTIES: dict[str, list[Row]] = {
     ],
     "make_biscuits": [],  # mêmes propriétés que les faux tenons (voir ci-dessous)
     "make_miter": [],  # aucune propriété propre (A4 de J4)
+    "make_glue": [],  # aucune propriété propre (lot GL)
 }
 
 PROPERTIES["make_biscuits"] = PROPERTIES["make_loose_tenons"]  # taille de la liste Lamello
