@@ -90,6 +90,15 @@ des étiquettes) et les apparie au point Qt du même mouvement ; `core/pixel_fit
 conversion (point du dernier mouvement, sinon droite apprise par axe). Le calcul de
 `view_pixels` ne sert plus que de repli tant qu'aucun mouvement n'a été vu.
 
+**Traces de jv du 2026-12-16** : la conversion du clic était juste (pixel appris = ancien
+calcul) ; c'était la position des étiquettes qui ne l'était pas. Sous Windows avec FreeCAD 26.3,
+`getPointOnScreen` projette avec une taille de vue qui n'est pas celle de l'image dessinée
+(étiquettes dessinées environ 1,3 fois plus loin du milieu en hauteur). L'incrustation porte
+donc une sonde (`SoCallback`, `gui/drag/overlay.py`) qui relit à chaque rendu la matrice et la
+zone d'affichage de Coin (`core/render_frame.py`, registre `gui/drag/frames.py`) ;
+`ViewPort.project` et `ViewPort.ray` s'en servent (cotes, poignées des faces et flèches des
+pièces), `getPointOnScreen` et `getPoint` restent le repli avant le premier rendu sondé.
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

@@ -17,6 +17,7 @@ import unittest
 from functools import partial
 from typing import Any, ClassVar
 
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
@@ -394,6 +395,29 @@ class Usinages(Etapes):
             zone, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, cible
         )
         self.assertTrue(attendre(self.saisie_ouverte), cle)
+
+    def test_17_positions_lues_dans_le_rendu(self) -> None:
+        """jv (2026-12-16) : sous Windows, ``getPointOnScreen`` s'écarte du dessin ; les poignées
+        projettent avec la matrice relue pendant le rendu de la vue, ici égale à FreeCAD."""
+        self.ouvrir(DECOUPER)
+        self.addCleanup(self.annuler_si_ouvert)
+        panneau: Any = active.current(task_control.panel_key(self.doc))
+        port = panneau._shape.handles._port  # pylint: disable=protected-access
+        vue = port.view
+        vue.redraw()
+        traiter_les_evenements()
+        vue_port = port._port  # pylint: disable=protected-access
+        self.assertIsNotNone(vue_port._drawn(), "rendu sondé")  # pylint: disable=protected-access
+        for point in ((0.0, 0.0), (300.0, 200.0), (600.0, 400.0)):
+            dessine = port.to_screen(point)
+            centre = port.to_global(point)
+            attendu = vue.getPointOnScreen(App.Vector(centre.x, centre.y, centre.z))
+            self.assertAlmostEqual(dessine[0], attendu[0], delta=1.0)
+            self.assertAlmostEqual(dessine[1], attendu[1], delta=1.0)
+            retour = port.to_plane(dessine)
+            self.assertIsNotNone(retour)
+            self.assertAlmostEqual(retour[0], point[0], delta=0.5)
+            self.assertAlmostEqual(retour[1], point[1], delta=0.5)
 
     @staticmethod
     def bouger(zone: Any, point: Any) -> None:
