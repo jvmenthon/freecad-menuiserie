@@ -206,8 +206,11 @@ def test_coller_un_contact_signale_ne_cree_jamais_un_collage_defait(
     guest = wood(document, "I", (600, 100, 22), (599, 100, 0))
     document.recompute()
     rapport = api.check_interferences(document, settings=configured_settings())
-    contacts = rapport.lines_of(Nature.UNJOINED_CONTACT)
-    assert [line.key for line in contacts] == [tuple(sorted((host.Name, guest.Name)))]
+    # Deux pièces seules : l'une ne tient pas, la ligne « Non tenue » porte le contact (V3).
+    (non_tenue,) = rapport.lines_of(Nature.NOT_HELD)
+    assert [contact.key for contact in non_tenue.contacts] == [
+        tuple(sorted((host.Name, guest.Name)))
+    ]
     joint = api.make_glue(host, guest, check=feasible.feasible_joint)
     document.recompute()
     assert raison_casse(joint) == ""
