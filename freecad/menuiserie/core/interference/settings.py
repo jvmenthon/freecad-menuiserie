@@ -7,17 +7,15 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
-from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM
+from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM, MIN_CONTACT_AREA_MM2
 
 __all__ = [
     "DEFAULT_MIN_COLLISION_VOLUME_MM3",
-    "DEFAULT_MIN_CONTACT_AREA_MM2",
     "DEFAULT_NEAR_GAP_MM",
     "InterferenceSettings",
 ]
 
 DEFAULT_MIN_COLLISION_VOLUME_MM3: Final = 1.0  # en dessous, le volume commun est un arrondi
-DEFAULT_MIN_CONTACT_AREA_MM2: Final = 100.0  # en dessous, le contact est une arête ou un point
 DEFAULT_NEAR_GAP_MM: Final = 20.0  # au-delà, une pièce écartée l'est volontairement
 
 
@@ -41,7 +39,7 @@ class InterferenceSettings:
 
     contact_tolerance_mm: float = CONTACT_TOLERANCE_MM
     min_collision_volume_mm3: float = DEFAULT_MIN_COLLISION_VOLUME_MM3
-    min_contact_area_mm2: float = DEFAULT_MIN_CONTACT_AREA_MM2
+    min_contact_area_mm2: float = MIN_CONTACT_AREA_MM2
     near_gap_mm: float = DEFAULT_NEAR_GAP_MM
 
     def __post_init__(self) -> None:

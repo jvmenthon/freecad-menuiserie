@@ -15,10 +15,9 @@ from typing import Final
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.interference.settings import (
     DEFAULT_MIN_COLLISION_VOLUME_MM3,
-    DEFAULT_MIN_CONTACT_AREA_MM2,
     DEFAULT_NEAR_GAP_MM,
 )
-from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM
+from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM, MIN_CONTACT_AREA_MM2
 from freecad.menuiserie.features.settings_build import MM
 from freecad.menuiserie.kit.config.catalog import Kind, Setting
 
@@ -99,7 +98,7 @@ def interference_settings() -> list[Setting]:
         ),
         _setting(
             CHECK_MIN_CONTACT_AREA,
-            DEFAULT_MIN_CONTACT_AREA_MM2,
+            MIN_CONTACT_AREA_MM2,
             QT_TRANSLATE_NOOP("Menuiserie", "Surface minimale d'un contact"),
             QT_TRANSLATE_NOOP(
                 "Menuiserie", "Un contact par une surface plus petite (arête, point) est ignoré."

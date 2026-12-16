@@ -30,7 +30,8 @@ from freecad.menuiserie.core.interference.engine import (
     InterferenceCache,
 )
 from freecad.menuiserie.core.joints import JointKind, strategy_for
-from freecad.menuiserie.core.joints.glue import MIN_CONTACT_AREA_MM2, GlueParams
+from freecad.menuiserie.core.joints.glue import GlueParams
+from freecad.menuiserie.core.tolerances import MIN_CONTACT_AREA_MM2
 from tests.unit.aides_assemblages import block
 from tests.unit.aides_interference import SETTINGS, cube, data
 from tests.unit.aides_verification import FakeOracle, check_of, plank, report_of
@@ -371,8 +372,8 @@ def test_tout_contact_signale_peut_etre_colle(dx: float, dy: float) -> None:
     assert mesures is not None
     colle = strategy_for(JointKind.GLUE)
     if mesures.contact_area_mm2 >= SETTINGS.min_contact_area_mm2:
-        assert colle.resolve(host, guest, GlueParams()).area == pytest.approx(
-            mesures.contact_area_mm2
-        )
+        assert colle.resolve(
+            host, guest, GlueParams(min_contact_area_mm2=SETTINGS.min_contact_area_mm2)
+        ).area == pytest.approx(mesures.contact_area_mm2)
     else:
         assert mesures.contact_area_mm2 < MIN_CONTACT_AREA_MM2

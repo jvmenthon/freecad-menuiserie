@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-from freecad.menuiserie.core.contact import Contact, Overlap, relation
+from freecad.menuiserie.core.contact import Contact, Overlap, contact_area, relation
 from freecad.menuiserie.core.geometry import (
     PlacedBlock,
     is_square,
@@ -53,6 +53,5 @@ def block_measures(first: PlacedBlock, second: PlacedBlock) -> PairMeasures | No
         sizes = (found.common.size(0), found.common.size(1), found.common.size(2))
         return PairMeasures(math.prod(sizes), sizes, distance)
     if isinstance(found, Contact):
-        sides = sorted(found.rectangle.size(i) for i in range(3))
-        return PairMeasures(distance_mm=distance, contact_area_mm2=sides[1] * sides[2])
+        return PairMeasures(distance_mm=distance, contact_area_mm2=contact_area(found, second))
     return PairMeasures(distance_mm=distance)
