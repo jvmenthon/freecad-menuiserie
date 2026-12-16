@@ -15,7 +15,14 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.interference.model import GroupFinding, Nature, PairFinding
 from freecad.menuiserie.core.interference.report import InterferenceReport, ReportLine
 
-__all__ = ["Translate", "describe_line", "report_text", "summary_text"]
+__all__ = [
+    "Translate",
+    "describe_line",
+    "detail_text",
+    "nature_text",
+    "report_text",
+    "summary_text",
+]
 
 Translate = Callable[[str], str]
 _TIMES: Final = " \u00d7 "
@@ -59,6 +66,23 @@ _NOT_HELD: Final = QT_TRANSLATE_NOOP("Menuiserie", "Non tenu : {parts}")
 _FLOATING: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièce dans le vide : {part}")
 _NEAREST: Final = QT_TRANSLATE_NOOP("Menuiserie", "à {distance} mm de {other}")
 _NEARABLE: Final = QT_TRANSLATE_NOOP("Menuiserie", "rapprochable")
+# Libellés de la colonne « Nature » du tableau (maquette B).
+_NATURE: Final = {
+    Nature.COLLISION: QT_TRANSLATE_NOOP("Menuiserie", "Collision"),
+    Nature.COLLISION_DESPITE_JOINT: QT_TRANSLATE_NOOP(
+        "Menuiserie", "Collision malgré un assemblage"
+    ),
+    Nature.UNJOINED_CONTACT: QT_TRANSLATE_NOOP("Menuiserie", "Contact sans assemblage"),
+    Nature.NOT_HELD: QT_TRANSLATE_NOOP("Menuiserie", "Non tenue"),
+    Nature.FLOATING: QT_TRANSLATE_NOOP("Menuiserie", "Dans le vide"),
+}
+_VOLUME_DETAIL: Final = QT_TRANSLATE_NOOP("Menuiserie", "volume commun {volume} mm³ ({size} mm)")
+_AREA_DETAIL: Final = QT_TRANSLATE_NOOP("Menuiserie", "surface de contact {area} mm²")
+_NOT_HELD_DETAIL: Final = (
+    QT_TRANSLATE_NOOP("Menuiserie", "aucun assemblage ne la relie au reste de l'ensemble"),
+    QT_TRANSLATE_NOOP("Menuiserie", "aucun assemblage ne les relie au reste de l'ensemble"),
+)
+_ALONE_DETAIL: Final = QT_TRANSLATE_NOOP("Menuiserie", "ne touche aucune autre pièce")
 _COPIES: Final = (
     QT_TRANSLATE_NOOP("Menuiserie", "et {count} copie"),
     QT_TRANSLATE_NOOP("Menuiserie", "et {count} copies"),
@@ -107,6 +131,47 @@ def _group_text(line: GroupFinding, tr: Translate, labels: Mapping[str, str]) ->
         other = labels.get(line.nearest.part, line.nearest.part)
         text += " ; " + tr(_NEAREST).format(distance=_number(line.nearest.distance_mm), other=other)
     return text + (" ; " + tr(_NEARABLE) if line.nearable else "")
+
+
+def nature_text(nature: Nature, translate: Translate | None = None) -> str:
+    """Libellé de la colonne « Nature » : « Collision », « Collision malgré un assemblage »,
+    « Contact sans assemblage », « Non tenue » ou « Dans le vide »."""
+    tr = translate or (lambda text: text)
+    return tr(_NATURE[nature])
+
+
+def _pair_detail(line: PairFinding, tr: Translate) -> list[str]:
+    m = line.measures
+    if line.nature is Nature.UNJOINED_CONTACT:
+        return [tr(_AREA_DETAIL).format(area=_number(m.contact_area_mm2))]
+    size = _TIMES.join(_number(x) for x in sorted(m.common_dimensions_mm, reverse=True))
+    notes = [tr(_VOLUME_DETAIL).format(volume=_number(m.common_volume_mm3), size=size)]
+    return notes + ([tr(_REPAIR)] if line.repair else [])
+
+
+def _group_detail(line: GroupFinding, tr: Translate, labels: Mapping[str, str]) -> list[str]:
+    if line.nature is Nature.NOT_HELD:
+        return [tr(_NOT_HELD_DETAIL[0 if len(line.parts) == 1 else 1])]
+    if line.nearest is None:
+        return [tr(_ALONE_DETAIL)]
+    other = labels.get(line.nearest.part, line.nearest.part)
+    return [tr(_NEAREST).format(distance=_number(line.nearest.distance_mm), other=other)]
+
+
+def detail_text(
+    line: ReportLine, translate: Translate | None = None, labels: Mapping[str, str] | None = None
+) -> str:
+    """Colonne « Détail » du tableau : la mesure seule (volume commun et dimensions, surface de
+    contact, écart à la pièce la plus proche), sans la nature ni les pièces des autres colonnes ;
+    « et N copies » en fin de ligne d'une paire répétée."""
+    tr = translate or (lambda text: text)
+    if isinstance(line, PairFinding):
+        notes = _pair_detail(line, tr)
+        if line.copies:
+            notes.append(_plural(_COPIES, line.copies, tr))
+    else:
+        notes = _group_detail(line, tr, labels if labels is not None else {})
+    return " ; ".join(notes)
 
 
 def describe_line(
