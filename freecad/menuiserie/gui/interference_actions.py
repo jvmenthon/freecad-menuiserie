@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Actions d'une ligne du tableau de la vérification (ADR 0085) : « Assembler… », « Empreinte… »,
+« Coller » et « Rapprocher… ».
+
+Rien de nouveau dans le calcul des assemblages : chaque action sélectionne les deux pièces puis
+passe par les commandes et l'api existantes (choix du type d'assemblage, Collage, fenêtre
+« Pièces proches » de l'ADR 0039). Les actions qui écrivent le font dans une transaction (une
+entrée d'annulation) ; un refus est expliqué comme celui d'une commande, sans exception.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtGui
+
+from freecad.menuiserie import api, icon_path
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.interference import PairKey
+from freecad.menuiserie.features.drag_joints import DragCancelledError
+from freecad.menuiserie.features.freecad_types import Document, DocumentObject
+from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.joints.feasible import feasible_joint
+from freecad.menuiserie.gui import joint_choice, near_gap, task_control
+from freecad.menuiserie.gui.commands import joints
+from freecad.menuiserie.gui.commands.base import refusable_transaction, report_refusal
+
+__all__ = [
+    "ASSEMBLY_COMMANDS",
+    "IMPRINT_COMMAND",
+    "assemble",
+    "glue",
+    "imprint",
+    "imprint_available",
+    "move_closer",
+    "select_parts",
+]
+
+# Types d'assemblage proposés par « Assembler… » : les commandes à deux pièces de l'atelier.
+ASSEMBLY_COMMANDS: Final = (
+    joints.MORTISE_TENON,
+    joints.TONGUE_GROOVE,
+    joints.RABBET,
+    joints.DOWELS,
+    joints.HALF_LAP,
+    joints.DOVETAIL,
+    joints.MITER,
+    joints.LOOSE_TENON,
+    joints.BISCUIT,
+    joints.GLUE,
+)
+# Commande Empreinte (ADR 0083, pas encore dans l'atelier) : le lien n'apparaît que si elle existe.
+IMPRINT_COMMAND: Final = "Menuiserie_Imprint"
+_GLUE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un collage")
+_CLOSE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rapprocher deux pièces")
+_BUSY: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Terminez d'abord l'action en cours : un panneau de tâche est ouvert."
+)
+_GONE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Une des pièces n'existe plus : revérifiez l'assemblage."
+)
+
+
+def _objects(doc: Document, pair: PairKey) -> tuple[DocumentObject, DocumentObject] | None:
+    """Les deux objets de ``pair`` dans ``doc``, ``None`` (et un message) si l'un a disparu."""
+    first, second = doc.getObject(pair[0]), doc.getObject(pair[1])
+    if first is None or second is None:
+        report_refusal(translated(_GONE))
+        return None
+    return first, second
+
+
+def select_parts(doc: Document, names: tuple[str, ...]) -> None:
+    """Sélectionne dans la vue 3D les pièces ``names`` de ``doc`` (celles qui existent)."""
+    Gui.Selection.clearSelection()
+    for name in names:
+        if doc.getObject(name) is not None:
+            Gui.Selection.addSelection(doc.Name, name)
+
+
+def _menu_entries() -> list[tuple[str, str]]:
+    """(commande, libellé) des types d'assemblage que FreeCAD connaît et que l'état actuel
+    permet."""
+    found = []
+    for name in ASSEMBLY_COMMANDS:
+        command = Gui.Command.get(name)
+        if command is not None and command.isActive():
+            found.append((name, str(command.getInfo()["menuText"])))
+    return found
+
+
+def assemble(doc: Document, pair: PairKey, anchor: Any) -> bool:
+    """« Assembler… » : sélectionne la paire et propose le type d'assemblage dans un menu sous
+    ``anchor`` (le bouton cliqué) ; la commande choisie ouvre son panneau. Vrai si une commande a
+    été lancée."""
+    select_parts(doc, pair)
+    menu = QtGui.QMenu(anchor)
+    for name, text in _menu_entries():
+        action = menu.addAction(QtGui.QIcon(icon_path(f"{name}.svg")), text)
+        action.setData(name)
+    if menu.isEmpty():
+        return False
+    chosen = menu.exec(anchor.mapToGlobal(anchor.rect().bottomLeft()))
+    if chosen is None:
+        return False
+    Gui.runCommand(str(chosen.data()))
+    return True
+
+
+def imprint_available() -> bool:
+    """Vrai si la commande Empreinte (ADR 0083) existe dans cette version de l'atelier."""
+    return Gui.Command.get(IMPRINT_COMMAND) is not None
+
+
+def imprint(doc: Document, pair: PairKey) -> bool:
+    """« Empreinte… » : sélectionne la paire et lance la commande Empreinte."""
+    if not imprint_available():
+        return False
+    select_parts(doc, pair)
+    Gui.runCommand(IMPRINT_COMMAND)
+    return True
+
+
+def glue(doc: Document, pair: PairKey) -> bool:
+    """« Coller » : un assemblage Collage entre les deux pièces, dans une transaction (une
+    entrée d'annulation). Vrai s'il est créé ; un refus de l'api est expliqué sans rien créer."""
+    objects = _objects(doc, pair)
+    if objects is None:
+        return False
+    if task_control.dialog_open(doc):
+        report_refusal(translated(_BUSY))
+        return False
+    host, guest = joints.ordered_roles(*objects)
+    created: list[DocumentObject] = []
+    with refusable_transaction(doc, _GLUE_TRANSACTION):
+        created.append(api.make_glue(host, guest, check=feasible_joint))
+    return bool(created)
+
+
+def move_closer(doc: Document, pair: PairKey) -> bool:
+    """« Rapprocher… » : la fenêtre « Pièces proches » (ADR 0039) propose de déplacer ou d'agrandir
+    une pièce jusqu'au contact ; le rapprochement est une entrée d'annulation. Vrai s'il est
+    fait."""
+    objects = _objects(doc, pair)
+    if objects is None:
+        return False
+    if task_control.dialog_open(doc):
+        report_refusal(translated(_BUSY))
+        return False
+    host, guest = joints.ordered_roles(*objects)
+    how = near_gap.propose(host, guest)
+    if how in (near_gap.CANCEL, near_gap.KEEP):
+        return False
+    done: list[bool] = []
+    try:
+        with refusable_transaction(doc, _CLOSE_TRANSACTION):
+            for message in api.close_gap(host, guest, how, joint_choice.choose):
+                App.Console.PrintWarning(f"{message}\n")
+            done.append(True)
+    except DragCancelledError:
+        return False  # rapprochement refusé (assemblage défait) : transaction abandonnée
+    return bool(done)

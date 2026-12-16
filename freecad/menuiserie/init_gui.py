@@ -84,6 +84,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
                 "Menuiserie_Miter",
                 "Menuiserie_Glue",
                 "Menuiserie_RepairJoints",  # réparer les assemblages (ADR 0074)
+                "Menuiserie_CheckInterferences",  # vérifier l'assemblage (ADR 0085)
             ),
         ),
         (
@@ -181,6 +182,9 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
 
         self.repair_refused = set()
         joint_repair.register(self.repair_refused)
+        from freecad.menuiserie.gui.commands import interference  # vérifier l'assemblage (ADR 0085)
+
+        interference.register()
         # Un menu, thèmes séparés : FreeCAD déforme les accents du titre d'un sous-menu.
         menu: list[str] = []
         for theme, names in self.themes:
@@ -209,6 +213,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
         from freecad.menuiserie.gui import (
             cache_release,
             double_click,
+            interference_dock,
             selection_veil,
             structure_panel,
         )
@@ -221,6 +226,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
             (selection_veil.install, selection_veil.uninstall),  # voile des pièces (ADR 0086)
             (self._install_watch, self._remove_watch),
             (structure_panel.resume, structure_panel.suspend),  # dock lié à l'atelier (ADR 0046)
+            (interference_dock.resume, interference_dock.suspend),  # tableau lié à l'atelier
         ]
 
     def _install_watch(self) -> None:
