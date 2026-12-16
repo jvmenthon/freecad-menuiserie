@@ -64,8 +64,8 @@ def cached_plan(strategy: Any, host: PlacedBlock, guest: PlacedBlock, params: An
     if key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key]
-    plan = strategy.plan(host, guest, params)
-    _CACHE[key] = plan
+    fresh: JointPlan = strategy.plan(host, guest, params)
+    _CACHE[key] = fresh
     if len(_CACHE) > MAX_ENTRIES:
         _CACHE.popitem(last=False)
-    return plan
+    return fresh

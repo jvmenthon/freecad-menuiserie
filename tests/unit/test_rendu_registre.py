@@ -80,3 +80,41 @@ def test_vue_sans_taille_freecad_sert_de_repli(view_module: Any) -> None:
     port = view_module.ViewPort(vue(racine, (0, 0)))
     assert port.project(Vec3(1.0, 2.0, 3.0)) == (-1.0, -1.0)
     view_module.frames.forget(888)
+
+
+def test_nouvelle_taille_retenue_au_second_rendu(view_module: Any) -> None:
+    frames = view_module.frames
+    vue_800 = cadre()
+    vignette = RenderFrame(IDENTITE, (0.0, 0.0), (128.0, 128.0), (128.0, 128.0))
+    frames.record(55, vue_800)
+    frames.record(55, vignette)  # rendu isolé hors écran : ignoré
+    assert frames.latest(55) == vue_800
+    frames.record(55, vue_800)  # la vue reprend : la vignette en attente est oubliée
+    frames.record(55, vignette)
+    assert frames.latest(55) == vue_800
+    frames.record(55, vignette)  # seconde fois de suite : fenêtre redimensionnée
+    assert frames.latest(55) == vignette
+    frames.forget(55)
+
+
+def test_rendu_oublie_au_retrait_de_la_derniere_incrustation(view_module: Any) -> None:
+    frames = view_module.frames
+    frames.hold(66)
+    frames.hold(66)
+    frames.record(66, cadre())
+    frames.release(66)
+    assert frames.latest(66) == cadre()  # une incrustation sonde encore la racine
+    frames.release(66)
+    assert frames.latest(66) is None
+    frames.release(66)  # retrait de trop : sans effet
+    frames.hold(None)
+    frames.release(None)
+    assert frames.latest(66) is None
+
+
+def test_point_derriere_la_camera_sans_place() -> None:
+    perspective = list(IDENTITE)
+    perspective[11], perspective[15] = -1.0, 0.0  # w = -z : devant la caméra si z < 0
+    rendu = RenderFrame(tuple(perspective), (0.0, 0.0), (800.0, 400.0), (800.0, 400.0))
+    assert rendu.to_unit(Vec3(1.0, 1.0, -5.0)) is not None
+    assert rendu.to_unit(Vec3(1.0, 1.0, 5.0)) is None

@@ -29,7 +29,10 @@ PROBE_MM = 100.0  # segment de référence de la mesure de l'échelle
 
 class ViewPort:
     """Vue 3D de FreeCAD : ``view`` doit offrir ``getPoint``, ``getPointOnScreen``,
-    ``getViewDirection``, ``getCameraType``, ``getCameraNode`` et ``getSceneGraph``."""
+    ``getViewDirection``, ``getCameraType``, ``getCameraNode`` et ``getSceneGraph``.
+
+    Pixels comme ceux de Coin : origine en bas à gauche, comme les fractions de
+    :meth:`RenderFrame.to_unit` (aucun retournement vertical)."""
 
     def __init__(self, view: Any) -> None:
         self.view = view

@@ -10,8 +10,10 @@ retiré ; rien n'est écrit dans le document. Il est invisible pour la sélectio
 from __future__ import annotations
 
 import contextlib
+from traceback import format_exc
 from typing import Any, Final
 
+import FreeCAD as App
 from pivy import coin
 
 from freecad.menuiserie.core.geometry import Vec3
@@ -24,6 +26,7 @@ __all__ = ["NODE_NAME", "Overlay"]
 
 NODE_NAME: Final = "MenuiserieDrag"
 LABEL_PX: Final = 18  # taille du texte de l'angle
+_FIXED: Final = 3  # enfants posés par Overlay.__init__ (style, éclairage, sonde), gardés
 SoNode = Any
 
 
@@ -122,17 +125,23 @@ def _knob_node(knob: Knob) -> SoNode:
     return _image_node(knob.position, picture)
 
 
+def _pair(vector: Any) -> tuple[float, float]:
+    """Les deux composantes d'un ``SbVec2s`` ou ``SbVec2f`` de Coin."""
+    first, second = vector.getValue()
+    return float(first), float(second)
+
+
 def _frame(action: Any) -> RenderFrame:
     """Matrice et zone d'affichage avec lesquelles Coin dessine, lues dans l'état du rendu."""
     state = action.getState()
     volume = coin.SoViewVolumeElement.get(state)
     region = coin.SoViewportRegionElement.get(state)
-    matrix = coin.SoModelMatrixElement.get(state) * volume.getMatrix()
+    matrix = volume.getMatrix()  # scène entière : le placement d'un nœud local n'y entre pas
     return RenderFrame(
         tuple(float(value) for row in matrix.getValue() for value in row),
-        tuple(float(v) for v in region.getViewportOriginPixels().getValue()),  # type: ignore[arg-type]
-        tuple(float(v) for v in region.getViewportSizePixels().getValue()),  # type: ignore[arg-type]
-        tuple(float(v) for v in region.getWindowSize().getValue()),  # type: ignore[arg-type]
+        _pair(region.getViewportOriginPixels()),
+        _pair(region.getViewportSizePixels()),
+        _pair(region.getWindowSize()),
     )
 
 
@@ -141,18 +150,22 @@ class _Probe:
     clé ``key`` (:mod:`~freecad.menuiserie.gui.drag.frames`). Ne lève jamais : elle est appelée
     au milieu du rendu de FreeCAD."""
 
+    warned = False
+
     def __init__(self, key: int | None) -> None:
         self.key = key
+        frames.hold(key)
         self.node = coin.SoCallback()
         self.node.setCallback(self._seen)
 
     def _seen(self, _data: Any, action: Any) -> None:
-        with contextlib.suppress(Exception):  # rendu de FreeCAD : rien ne doit remonter
+        try:
             if action.isOfType(coin.SoGLRenderAction.getClassTypeId()):
                 frames.record(self.key, _frame(action))
-
-
-_FIXED: Final = 3  # style de sélection, éclairage, sonde : jamais effacés par draw
+        except Exception:  # pylint: disable=broad-exception-caught  # rendu : rien ne remonte
+            if not _Probe.warned:  # une seule fois par session : la projection de FreeCAD sert
+                _Probe.warned = True
+                App.Console.PrintLog(format_exc())
 
 
 class Overlay:
@@ -193,7 +206,7 @@ class Overlay:
     def remove(self) -> None:
         """Retire l'incrustation de la vue (sans effet si elle n'y est plus)."""
         root, self._root = self._root, None
-        frames.forget(self._probe.key)
+        frames.release(self._probe.key)
         with contextlib.suppress(RuntimeError):  # vue déjà détruite (document fermé)
             if root is not None and root.findChild(self._node) >= 0:
                 root.removeChild(self._node)

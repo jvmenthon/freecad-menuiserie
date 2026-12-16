@@ -45,10 +45,13 @@ def invert(matrix: Sequence[float]) -> Matrix | None:
     return tuple(value for row in rows for value in row[4:])
 
 
-def _apply(matrix: Matrix, x: float, y: float, z: float) -> tuple[float, float, float] | None:
-    """Point ``(x, y, z)`` transformé par ``matrix`` (vecteur ligne, division par w)."""
+def _apply(
+    matrix: Matrix, x: float, y: float, z: float, *, ahead: bool = False
+) -> tuple[float, float, float] | None:
+    """Point ``(x, y, z)`` transformé par ``matrix`` (vecteur ligne, division par w) ; ``None``
+    si w est nul, ou négatif avec ``ahead`` (point derrière la caméra en perspective)."""
     w = x * matrix[3] + y * matrix[7] + z * matrix[11] + matrix[15]
-    if abs(w) < _SINGULAR:
+    if abs(w) < _SINGULAR or (ahead and w < 0):
         return None
     return tuple(  # type: ignore[return-value]
         (x * matrix[c] + y * matrix[4 + c] + z * matrix[8 + c] + matrix[12 + c]) / w
@@ -78,7 +81,7 @@ class RenderFrame:
     def to_unit(self, point: Vec3) -> tuple[float, float] | None:
         """Place de ``point`` dans l'image : fractions de la largeur et de la hauteur de la
         fenêtre (origine en bas à gauche) ; ``None`` si la projection est impossible."""
-        projected = _apply(self.matrix, point.x, point.y, point.z)
+        projected = _apply(self.matrix, point.x, point.y, point.z, ahead=True)
         if projected is None:
             return None
         return tuple(  # type: ignore[return-value]
@@ -99,6 +102,6 @@ class RenderFrame:
         ]
         near = _apply(inverse, ndc[0], ndc[1], -1.0)
         far = _apply(inverse, ndc[0], ndc[1], 1.0)
-        if near is None or far is None:
+        if near is None or far is None or not all(map(math.isfinite, (*near, *far))):
             return None
         return Vec3(near[0], near[1], near[2]), Vec3(far[0], far[1], far[2])
