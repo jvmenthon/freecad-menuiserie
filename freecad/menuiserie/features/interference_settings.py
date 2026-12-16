@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Seuils de la vérification de l'assemblage lus dans la configuration de l'atelier (ADR 0069)."""
+"""Seuils de la vérification de l'assemblage lus dans la configuration de l'atelier (ADR 0069).
+
+Lecture seule : les clés, les valeurs par défaut, les bornes et les libellés de ces réglages sont
+décrits dans :mod:`freecad.menuiserie.features.settings_interference` (catalogue), dont ce module
+est le pendant à la lecture. Le Collage lit aussi la surface minimale de contact ici
+(:mod:`freecad.menuiserie.features.joints.glue`).
+"""
 
 from __future__ import annotations
 

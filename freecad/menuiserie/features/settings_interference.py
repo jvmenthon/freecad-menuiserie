@@ -5,7 +5,9 @@
 Ce module ne lit aucune préférence : il décrit seulement les réglages, que
 :mod:`freecad.menuiserie.features.settings` réunit dans le catalogue de l'atelier. Ils sont rangés
 dans les réglages avancés : les valeurs par défaut suffisent. Ils sont relus à chaque vérification
-(:mod:`freecad.menuiserie.features.interference_settings`).
+par :mod:`freecad.menuiserie.features.interference_settings`, pendant de ce module à la lecture
+(il en fait un :class:`~freecad.menuiserie.core.interference.InterferenceSettings`) : toute clé
+ajoutée ici s'y lit aussi.
 """
 
 from __future__ import annotations

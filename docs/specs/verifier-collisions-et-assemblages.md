@@ -9,7 +9,7 @@
 - Demande de jv (2026-12-10) : « un outil qui permette de valider si deux pièces sont en
   collision (il manque alors un assemblage, une découpe) et s'il manque des assemblages (deux
   pièces qui se touchent sans assemblage) »
-- ADR : [0085 — Vérification des collisions et des contacts](../adr/0085-verification-des-collisions-et-des-contacts.md) (proposé)
+- ADR : [0085 — Vérification des collisions et des contacts](../adr/0085-verification-des-collisions-et-des-contacts.md) (accepté)
 - ADR liés : [0006](../adr/0006-piece-brute-et-piece-usinee.md) (pièce usinée),
   [0007](../adr/0007-compatibilite-avec-les-autres-ateliers.md) (compatibilité),
   [0024](../adr/0024-assemblages-entre-pieces-en-biais.md) (contact en biais),
@@ -54,29 +54,45 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Nature | Cas | Proposition |
 | --- | --- | --- |
 | Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
-| Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
+| Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » (hors du tableau) ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
 | Contact sans assemblage | contact non déclaré | « Coller » (crée un Collage sur la paire) ou « Assembler… » |
 | Pièce dans le vide | aucune autre pièce ne la touche ni ne la tient ; la distance à la plus proche est donnée | « Assembler… » (le jeu est gardé), ou « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039) |
-| Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal |
+| Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal ; si un assemblage défait la touche, « Réparer les assemblages » (seul, s'il n'y a aucun contact sans assemblage) |
 
 ## Portée (Q2)
 
 - Avec une sélection (pièces, ensembles, répétitions) : paires dont **au moins une** pièce est
   dans la sélection (on vérifie une pièce contre tout le document).
 - Sans sélection : tout le document actif.
+- Case « Uniquement la sélection » du tableau : **cochée**, la vérification porte sur la sélection ;
+  **décochée**, sur tout le document. La règle Q2 donne le choix par défaut à l'ouverture : la case
+  est cochée s'il y a une sélection au lancement de la commande, décochée sinon. La cocher ou la
+  décocher refait la vérification (cochée sans sélection : la portée de la vérification précédente
+  est reprise, sinon la case revient décochée avec un message dans la barre d'état) ; elle reflète
+  toujours la portée du rapport affiché.
+- Plafond : le **document entier** est refusé au-delà de 5 000 pièces (`MAX_CHECKED_PARTS`), avec
+  un message qui invite à vérifier une sélection ; une sélection n'est pas plafonnée.
 - Pièces de Std Parts différents comparées à leur position globale ([ADR 0054](../adr/0054-assemblage-entre-std-parts-imbriques.md)).
 - Copies de répétition : une paire répétée à l'identique sur N copies est **une seule ligne**
-  « et N copies » (les assemblages recopiés comptent pour chaque copie, ADR 0044).
+  « et N copies » (les assemblages recopiés comptent pour chaque copie, ADR 0044). Il en va de
+  même pour les lignes « Non tenue » et « Dans le vide » : deux groupes sont des copies quand ils
+  ont la même nature, le même multi-ensemble d'origines de pièces (la pièce répétée dont chaque
+  pièce est une copie) et les mêmes contacts rattachés (nature, origines et mesures à 0,001 près) ;
+  la ligne gardée est celle de la première copie par identifiant (pour « Dans le vide », l'écart
+  affiché est le sien). La portée s'applique avant le regroupement.
 
 ## Résultat
 
 1. **Rapport** dans un **tableau ancré sous la vue 3D** (maquette B choisie par jv le 2026-12-15),
-   non modal : il reste ouvert pendant que l'on assemble ou modifie les pièces. Colonnes
-   triables : nature (pastille rouge, orange ou violette), pièce A, pièce B, mesure, actions en
-   liens. En tête : résumé, « Revérifier », « Uniquement la sélection ». Une ligne par paire :
-   pièce A, pièce B, nature, mesure (volume commun et ses dimensions L × l × e, ou surface de
-   contact), action proposée. Résumé en tête (« 2 collisions, 3 contacts sans assemblage ») ;
-   « Aucun problème trouvé » sinon. Copie du résumé dans la vue rapport.
+   non modal : il reste ouvert pendant que l'on assemble ou modifie les pièces. Quatre colonnes :
+   **Nature** (pastille rouge, orange ou violette, et libellé), **Pièces** (les deux pièces d'une
+   paire, ou les pièces du groupe), **Détail** (la mesure : volume commun et ses dimensions
+   L × l × e, surface de contact, écart à la pièce la plus proche ; « assemblage défait, à
+   réparer » ; « et N copies ») et **Action** (un lien par action proposée). En tête : résumé,
+   case « Uniquement la sélection » (voir Portée), barre de progression et « Annuler » pendant le
+   calcul, « Revérifier ». Un contact rattaché à une ligne « Non tenue » est rangé dessous, en
+   retrait. Résumé en tête (« 2 collisions, 3 contacts sans assemblage ») ; « Aucun problème
+   trouvé » sinon. Les libellés des pièces sont affichés en texte brut (jamais lus comme du HTML).
 2. **Mise en évidence dans la vue 3D** de la ligne choisie : les autres pièces en transparence
    (comme Structure, ADR 0046), le volume commun en **rouge**, la face de contact en **orange**.
    Nœuds Coin temporaires : rien n'est écrit dans le document, aucune entrée d'annulation,
@@ -85,25 +101,41 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
    - « Assembler… » : sélectionne les deux pièces et ouvre le choix du type d'assemblage
      (commandes existantes, rien de nouveau dans le calcul des assemblages) ;
    - « Empreinte… » (collision) : ouvre la commande Empreinte (ADR 0083) sur la paire ;
+   - « Réparer les assemblages » (assemblage défait : « Collision malgré un assemblage » ou
+     « Non tenue ») : sélectionne la paire et lance la commande Menuiserie_RepairJoints
+     (ADR 0074) ; si elle n'a rien à réparer, le refus est expliqué ;
    - « Coller » (contact) : crée directement un assemblage Collage sur la paire (une entrée
      d'annulation, comme toute création d'assemblage) ;
    - double-clic : centre la vue sur la paire.
    Après une action et à chaque recalcul pendant que le tableau est ouvert, la vérification
-   est refaite sur les seules paires des objets modifiés.
+   est refaite après une **pause** des recalculs (300 ms sans nouveau recalcul : un glissement ne
+   la relance pas à chaque pas), mesures gardées en cache : seules les paires modifiées sont
+   recalculées. Une action qui ouvre un menu ou une fenêtre modale reporte la mise à jour du
+   tableau à sa fin (le menu a pour parent le panneau ancré, pas le bouton cliqué). Une erreur
+   d'action est écrite dans la vue rapport et signalée par un message traduit.
 4. **Pièces non tenues** : calculées après les contacts, sur le graphe des pièces (arêtes = liaisons),
    sans calcul géométrique supplémentaire. Une pièce non tenue a souvent aussi un « contact sans
    assemblage » : la ligne « non tenue » est gardée, le contact est rangé dessous pour ne pas
-   compter deux fois le même problème. Libellés de nature dans le tableau : « Collision »,
+   compter deux fois le même problème. **Assemblage défait** (ADR 0077) : il ne relie pas, donc la
+   pièce qu'il devrait tenir est « non tenue » et la ligne porte « assemblage défait, à réparer »
+   avec l'action « Réparer les assemblages » ; si ces pièces se chevauchent, la ligne « Collision
+   malgré un assemblage » (à réparer elle aussi) signale déjà ce même défaut : la pièce n'a alors
+   **pas** de ligne « non tenue » en plus, sauf si elle a un autre problème (un contact sans
+   assemblage rattaché). Libellés de nature dans le tableau : « Collision »,
    « Collision malgré un assemblage », « Contact sans assemblage », « Non tenue », « Dans le vide »
-   (maquette B). Le résumé compte les occurrences (une ligne « et 3 copies » compte 4) ; un groupe
-   non tenu compte pour un.
+   (maquette B). Le résumé compte les occurrences (une ligne « et 3 copies » compte 4, pour une paire
+   comme pour un groupe) ; un groupe non tenu compte pour un.
 5. **API** pour les scripts et autres ateliers : `api.check_interferences(doc, objects=None,
    settings=None) -> InterferenceReport` (lecture seule).
 
 ## Réglages (configuration de l'atelier, ADR 0069)
 
 Tolérance de contact (0,01 mm), volume minimal de collision (1 mm³), surface minimale de
-contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans « Avancé ».
+contact (100 mm²) et écart de « Rapprocher… » (20 mm : une pièce dans le vide plus proche que
+cet écart est rapprochable). Les valeurs par défaut suffisent : la page les range dans « Avancé ».
+Elles sont relues à chaque vérification. La surface minimale de contact est **aussi** celle de
+l'assemblage Collage (un seul seuil, une seule constante `MIN_CONTACT_AREA_MM2`) : « Coller »,
+proposé pour tout contact signalé, ne crée jamais un Collage défait.
 
 ## Performance
 
@@ -115,9 +147,14 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
   pièces en bois et formes quelconques.
 - **Cache** par paire (identité des formes `isPartner` et placements) : revérifier après une
   modification ne recalcule que les paires touchées.
-- Objectif : 500 pièces en moins de 2 s sur un PC courant, hors formes très complexes ; au-delà
-  d'une seconde, barre de progression et bouton « Arrêter » dans le tableau (calcul par paquets
-  dans la boucle Qt, sans fil d'exécution : OCC et le document ne sont pas sûrs entre fils).
+- **Lecture incrémentale** : le document n'est pas lu d'un bloc avant le premier paquet ; sa
+  lecture (une étape par objet) est consommée par les mêmes paquets que les mesures, donc la
+  progression et l'annulation fonctionnent aussi pendant la lecture. Annuler, ou lancer une
+  nouvelle vérification, ferme explicitement le calcul précédent.
+- Objectif : 500 pièces en moins de 2 s sur un PC courant, hors formes très complexes ; une barre
+  de progression et le bouton « Annuler » apparaissent dans le tableau pendant le calcul (par
+  paquets dans la boucle Qt, sans fil d'exécution : OCC et le document ne sont pas sûrs entre
+  fils). Plafond : voir Portée.
 
 ## Contraintes
 
@@ -127,13 +164,21 @@ contact (100 mm²). Les valeurs par défaut suffisent : la page les range dans �
   document change le rapport affiché et retire la mise en évidence de l'ancien document ;
   fermer un document efface son rapport. Fermé par défaut, ouvert par la commande ; sa place
   est mémorisée par FreeCAD comme celle des autres panneaux ancrés.
-- Modularité : `core/interference/` sans FreeCAD (candidats, classement, regroupement des
-  copies, modèle du rapport), `features/interference.py` (lecture du document, calculs OCC
-  derrière un protocole remplaçable par un faux en test), `gui/interference_dock.py`,
-  `gui/commands/interference.py`. Le cœur est réutilisable dans un autre atelier.
+- Modularité : `core/interference/` sans FreeCAD (`model`, `candidates`, `classify`, `blocks`
+  (chemin rapide), `copies`, `holding` (graphe des liaisons), `report`, `rows`, `text`,
+  `results`, `inputs`, `measurer`, `engine`, `settings`, `depths`) ; `features/` : `interference`
+  (point d'entrée, plafond), `interference_read` (lecture par étapes), `interference_occ` (calculs
+  OCC derrière un protocole remplaçable par un faux en test), `interference_highlight`,
+  `interference_settings` (seuils lus dans la configuration) et `settings_interference` (leur
+  catalogue) ; `gui/` : `interference_dock` (le `QDockWidget`, `show_panel`, `suspend`,
+  `resume`), `interference_panel` (le contenu), `interference_table`, `interference_runner`
+  (paquets et regroupement des demandes), `interference_watch` (observateur de documents),
+  `interference_actions`, `interference_highlight`, `commands/interference.py` ; `_api/interference.py`.
+  Le cœur est réutilisable dans un autre atelier.
 - Compatibilité (ADR 0007) : aucune modification globale, aucun objet ajouté au document pour
   la vérification ; seules les actions (« Coller », « Assembler… ») créent des objets, par les
-  commandes d'assemblage existantes.
+  commandes d'assemblage existantes ; le Collage, la réparation et « Rapprocher… » passent par leurs
+  commandes et l'api existantes.
 - Textes GUI professionnels, concis, clairs.
 
 ## Assemblage « Collage » (Q1, jv 2026-12-15 : « ajouter le simple collage dans les assemblages »)
@@ -147,7 +192,8 @@ sous-issue #311 ; l'essentiel :
   « Assemblages », nom « Collage : {hôte} {invitée} ».
 - **Plan d'usinage vide** : aucune pièce usinée créée pour lui seul, forme de l'assemblage vide,
   liste de débit et cotes des pièces inchangées.
-- **Faisable si les pièces se touchent** par une face (surface ≥ seuil de contact) ; sinon
+- **Faisable si les pièces se touchent** par une face (surface ≥ surface minimale de contact de la
+  configuration de l'atelier, 100 mm² par défaut, la même que pour la vérification) ; sinon
   **défait** sans erreur FreeCAD (ADR 0077, « Les pièces ne se touchent pas »), réparable
   (ADR 0074), comme les autres. Fonctionne en biais (contact de `core.contact.relation`).
 - Suit les pièces (glissement, répétition, copies) comme les autres assemblages ; rangé sous
@@ -193,10 +239,12 @@ sous-issue #311 ; l'essentiel :
 | V3 | Caisson assemblé, étagère posée entre les deux joues sans assemblage : une ligne « Non tenue » (Étagère) qui porte ses deux contacts sans assemblage, chacun avec « Coller ». Sans aucun assemblage dans le document, chaque pièce hors du groupe principal est « non tenue » avec ses contacts. |
 | V4 | Faces jointives à 1e-7 mm près, ou contact sur une arête : rien de signalé. |
 | V5 | Pieds, coulisses, tourillons et solides d'autres ateliers ignorés (Q4, Q6). |
-| V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies » ; le résumé compte les occurrences (4). |
+| V6 | Répétition de 4 étagères sans assemblage : une ligne « et 3 copies » (paires comme lignes « Non tenue » et « Dans le vide ») ; le résumé compte les occurrences (4). 500 pièces en copies : moins de lignes, mais 499 occurrences non tenues. |
 | V7 | Mise en évidence retirée à la fermeture du tableau ou du document, ou au changement de document actif ; aucun objet ajouté, aucune entrée d'annulation (sauf les actions qui créent un assemblage). |
 | V8 | 500 pièces : vérification < 2 s (intégration, mesurée en CI à titre indicatif). |
 | V10 | Étagère à 3 mm de la joue, sans autre contact : « Pièce dans le vide », à 3 mm de « Joue gauche », « Rapprocher… » proposé. |
 | V11 | Tiroir de 4 pièces assemblées entre elles, posé dans le caisson sans coulisse ni assemblage : une ligne « non tenue » pour le groupe ; avec des coulisses : rien. |
 | V12 | Deux meubles séparés dans le document : chacun a son groupe principal, aucun n'est « dans le vide ». |
+| V13 | Assemblage défait sur un contact : « Non tenue » avec « Réparer les assemblages ». Assemblage défait sur des pièces qui se chevauchent : une seule ligne « Collision malgré un assemblage » (à réparer), pas de « Non tenue » en plus. |
+| V14 | Case « Uniquement la sélection » : cochée avec une sélection, décochée sans ; la changer refait la vérification sur la sélection ou le document. Plus de 5 000 pièces sans sélection : refus traduit qui invite à choisir une sélection. |
 | V9 | Tableau ouvert : aucune commande grisée ; deux documents vérifiés gardent chacun leur rapport, affiché selon le document actif (ADR 0082). |
