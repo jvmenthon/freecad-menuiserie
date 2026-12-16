@@ -122,8 +122,8 @@ laissez la souris sur son bouton, la dernière ligne de l'infobulle (« Prérequ
 sélectionnées… ») dit quoi sélectionner.
 
 Sélectionnez deux pièces (dans l'arbre ou la vue 3D), puis **Tenon-mortaise**,
-**Rainure-languette**, **Feuillure**, **Tourillons**, **Mi-bois**, **Queue d'aronde** ou
-**Onglet** (barre d'outils ou menu *Menuiserie*).
+**Rainure-languette**, **Feuillure**, **Tourillons**, **Mi-bois**, **Queue d'aronde**,
+**Onglet** ou **Collage** (barre d'outils ou menu *Menuiserie*).
 L'atelier devine quelle pièce reçoit la mortaise (la traverse dont le bout touche le montant
 porte le tenon) et ouvre le panneau de l'assemblage : pièces reliées, bouton **Inverser** pour
 échanger leurs rôles, et un champ par paramètre. Une cote cochée **Auto** suit les pièces
@@ -134,6 +134,9 @@ un double-clic sur une pièce usinée ouvre celui de sa brute.
 Pour un **Onglet**, dessinez les deux pièces à leur longueur hors tout (de pointe longue à pointe
 longue), qui se chevauchent au coin : la coupe passe par le coin extérieur et le coin intérieur
 (45° pour deux largeurs égales) et le panneau affiche les angles de coupe.
+Un **Collage** relie deux pièces qui se touchent par une face (au moins 100 mm²), sans usinage :
+les pièces et la liste de débit sont inchangées ; si les pièces s'écartent, l'assemblage est défait
+(**Réparer les assemblages**).
 
 ## Définir une distance
 

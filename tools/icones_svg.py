@@ -44,6 +44,9 @@ MATIERES: dict[str, tuple[tuple[str, str], tuple[str, str], tuple[str, str], str
         ("#cfa262", "#b88b4c"),
         "#5c3a17",
     ),
+    "orange": (("#ffb35c", "#f57900"), ("#e86f00", "#ce5c00"), ("#ce5c00", "#a84a00"), "#7a3a00"),
+    "flacon": (("#ffffff", "#f3f3f1"), ("#ecece9", "#d9dcd5"), ("#cfd2cb", "#babdb6"), "#555753"),
+    "bouchon": (("#fcaf3e", "#f57900"), ("#e86f00", "#ce5c00"), ("#ce5c00", "#a84a00"), "#7a3a00"),
 }
 VEINAGE = {"chene": "#b8823f", "hetre": "#d1a072", "noyer": "#5e381d"}
 TROU = "#3b2410"

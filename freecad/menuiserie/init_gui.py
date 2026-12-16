@@ -82,6 +82,7 @@ class MenuiserieWorkbench(Gui.Workbench):  # type: ignore[misc]
                 "Menuiserie_HalfLap",
                 "Menuiserie_Dovetail",
                 "Menuiserie_Miter",
+                "Menuiserie_Glue",
                 "Menuiserie_RepairJoints",  # réparer les assemblages (ADR 0074)
             ),
         ),

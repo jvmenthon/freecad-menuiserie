@@ -52,6 +52,7 @@ DOWELS: Final = "Menuiserie_Dowels"
 HALF_LAP: Final = "Menuiserie_HalfLap"
 DOVETAIL: Final = "Menuiserie_Dovetail"
 MITER: Final = "Menuiserie_Miter"
+GLUE: Final = "Menuiserie_Glue"
 LOOSE_TENON: Final = "Menuiserie_LooseTenon"
 BISCUIT: Final = "Menuiserie_Biscuit"
 FOOT: Final = "Menuiserie_Foot"
@@ -231,6 +232,20 @@ class BiscuitCommand(JointCommand):
     TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Créer un assemblage à biscuits")
 
 
+class GlueCommand(JointCommand):
+    """Collage : deux pièces collées face contre face, sans usinage."""
+
+    NAME = GLUE
+    FACTORY = api.make_glue
+    MENU_TEXT = QT_TRANSLATE_NOOP("Menuiserie_Glue", "Collage")
+    TOOL_TIP = QT_TRANSLATE_NOOP(
+        "Menuiserie_Glue",
+        "Colle les deux pièces sélectionnées face contre face, sans usinage : elles doivent se "
+        "toucher par une face.",
+    )
+    TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Créer un collage")
+
+
 class DrawerSlideCommand(JointCommand):
     """Coulisse de tiroir : côté de caisson et côté de tiroir face à face ; si les côtés se
     touchent, la coulisse est posée puis une fenêtre propose de réduire le tiroir ou d'élargir le
@@ -403,6 +418,7 @@ def register() -> None:
     Gui.addCommand(HALF_LAP, HalfLapCommand())
     Gui.addCommand(DOVETAIL, DovetailCommand())
     Gui.addCommand(MITER, MiterCommand())
+    Gui.addCommand(GLUE, GlueCommand())
     Gui.addCommand(LOOSE_TENON, LooseTenonCommand())
     Gui.addCommand(BISCUIT, BiscuitCommand())
     Gui.addCommand(FOOT, FootCommand())

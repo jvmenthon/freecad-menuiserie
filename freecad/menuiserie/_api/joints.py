@@ -27,6 +27,7 @@ from freecad.menuiserie.features.joints.factories import (
     create_dowels,
     create_drawer_slide,
     create_foot,
+    create_glue,
     create_half_lap,
     create_loose_tenons,
     create_miter,
@@ -184,6 +185,18 @@ def make_drawer_slide(
     return _make_joint(
         create_drawer_slide, host, guest, _with_reference(JointKind.DRAWER_SLIDE, params), check
     )
+
+
+def make_glue(
+    host: DocumentObject, guest: DocumentObject, *, check: _Check | None = None, **params: object
+) -> DocumentObject:
+    """Colle ``host`` et ``guest`` face contre face, sans usinage, et recalcule le document :
+    les pièces doivent se toucher par une face d'au moins 100 mm² (pièces en biais comprises) ;
+    sinon l'assemblage est défait (sa raison est dans ``Undone``). Aucun paramètre (un nom
+    inconnu lève ``TypeError``) ; mêmes validations et même absence de transaction que
+    :func:`make_mortise_tenon`.
+    """
+    return _make_joint(create_glue, host, guest, params, check)
 
 
 def slide_shortfall(joint: DocumentObject) -> float:
