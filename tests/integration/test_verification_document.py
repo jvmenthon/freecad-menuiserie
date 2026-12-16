@@ -22,7 +22,7 @@ interference = importlib.import_module("freecad.menuiserie.features.interference
 occ = importlib.import_module("freecad.menuiserie.features.interference_occ")
 BOARD = (600, 100, 22)
 PERFORMANCE_LIMIT_S = 10.0  # objectif de la spécification : 2 s sur un PC courant ; CI plus lente
-COLUMNS, ROWS = 25, 20
+COLUMNS, ROWS, BANDS = 25, 20, 5
 
 
 def snapshot(doc: Any) -> dict[str, Any]:
@@ -32,7 +32,8 @@ def snapshot(doc: Any) -> dict[str, Any]:
             obj.Label,
             tuple(obj.State),
             obj.Placement.toMatrix().A if hasattr(obj, "Placement") else None,
-            obj.Shape.hashCode() if hasattr(obj, "Shape") and not obj.Shape.isNull() else None,
+            # Forme stockée seulement : celle d'un ``App::Link`` est recalculée à chaque lecture.
+            obj.Shape.hashCode() if "Shape" in obj.PropertiesList else None,
         )
         for obj in doc.Objects
     }
@@ -108,15 +109,19 @@ def test_selection_d_un_autre_document_refusee(document: Any) -> None:
 
 
 def test_v8_cinq_cents_pieces(document: Any, capsys: pytest.CaptureFixture[str]) -> None:
-    """Grille de 25 x 20 planches jointives (copies liées d'une répétition) : mesurée et affichée ;
-    le chemin rapide donne le même rapport qu'OCC sur un échantillon."""
-    source = wood(document, "P", (100, 50, 20), (0, 0, 0))
-    document.recompute()
-    grid = (
-        api.AxisRepeat(api.RepeatAxis.X, COLUMNS, 100.0),
-        api.AxisRepeat(api.RepeatAxis.Y, ROWS, 50.0),
-    )
-    api.make_repeat([source], api.RepeatParams(grid=grid))
+    """Grille de 25 x 20 planches jointives (copies liées de répétitions) : mesurée et affichée.
+
+    Une répétition donne au plus 100 pièces (``MAX_COPIES``) : cinq bandes de 25 x 4 planches,
+    jointives entre elles."""
+    band = ROWS // BANDS
+    for index in range(BANDS):
+        source = wood(document, f"P{index}", (100, 50, 20), (0, index * band * 50.0, 0))
+        document.recompute()
+        grid = (
+            api.AxisRepeat(api.RepeatAxis.X, COLUMNS, 100.0),
+            api.AxisRepeat(api.RepeatAxis.Y, band, 50.0),
+        )
+        api.make_repeat([source], api.RepeatParams(grid=grid))
     document.recompute()
     started = time.perf_counter()
     report = api.check_interferences(document)
