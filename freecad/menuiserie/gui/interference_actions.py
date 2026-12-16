@@ -52,7 +52,7 @@ ASSEMBLY_COMMANDS: Final = (
     joints.GLUE,
 )
 # Commande Empreinte (ADR 0083, pas encore dans l'atelier) : le lien n'apparaît que si elle existe.
-IMPRINT_COMMAND: Final = "Menuiserie_Imprint"
+IMPRINT_COMMAND: Final = "Menuiserie_Footprint"
 _GLUE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Créer un collage")
 _CLOSE_TRANSACTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Rapprocher deux pièces")
 _BUSY: Final = QT_TRANSLATE_NOOP(
