@@ -76,12 +76,25 @@ _FAILED: Final = QT_TRANSLATE_NOOP(
 )
 _BAD_SCOPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Vérification impossible : {error}")
 
+
+def _imprint(doc: Document, pair: tuple[str, str], _anchor: QtGui.QWidget) -> bool:
+    return actions.imprint(doc, pair)
+
+
+def _glue(doc: Document, pair: tuple[str, str], _anchor: QtGui.QWidget) -> bool:
+    return actions.glue(doc, pair)
+
+
+def _move_closer(doc: Document, pair: tuple[str, str], _anchor: QtGui.QWidget) -> bool:
+    return actions.move_closer(doc, pair)
+
+
 # Action -> (document, paire, bouton cliqué) -> vrai si elle a agi.
 _HANDLERS: Final[dict[RowAction, Callable[[Document, tuple[str, str], QtGui.QWidget], bool]]] = {
     RowAction.ASSEMBLE: actions.assemble,
-    RowAction.IMPRINT: lambda doc, pair, _anchor: actions.imprint(doc, pair),
-    RowAction.GLUE: lambda doc, pair, _anchor: actions.glue(doc, pair),
-    RowAction.MOVE_CLOSER: lambda doc, pair, _anchor: actions.move_closer(doc, pair),
+    RowAction.IMPRINT: _imprint,
+    RowAction.GLUE: _glue,
+    RowAction.MOVE_CLOSER: _move_closer,
 }
 
 
