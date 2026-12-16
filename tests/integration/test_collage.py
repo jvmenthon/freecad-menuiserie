@@ -187,7 +187,7 @@ def test_la_surface_minimale_est_le_reglage_de_la_verification(
     """Contact de 1 mm x 22 mm = 22 mm² : refusé au seuil par défaut (100 mm²), faisable si
     l'utilisateur règle la surface minimale de contact de la vérification à 10 mm²."""
     host = wood(document, "H", *GLUE.host)
-    guest = wood(document, "I", (600, 100, 22), (599, 0, 0))
+    guest = wood(document, "I", (600, 100, 22), (599, 100, 0))
     document.recompute()
     with pytest.raises(ValueError, match="surface de contact"):
         api.make_glue(host, guest, check=feasible.feasible_joint)
@@ -203,7 +203,7 @@ def test_coller_un_contact_signale_ne_cree_jamais_un_collage_defait(
     """Le contact que la vérification signale (seuil réglé) est collable avec le même seuil."""
     reglages.set(config.CHECK_MIN_CONTACT_AREA, 10.0)
     host = wood(document, "H", *GLUE.host)
-    guest = wood(document, "I", (600, 100, 22), (599, 0, 0))
+    guest = wood(document, "I", (600, 100, 22), (599, 100, 0))
     document.recompute()
     rapport = api.check_interferences(document, settings=configured_settings())
     contacts = rapport.lines_of(Nature.UNJOINED_CONTACT)
