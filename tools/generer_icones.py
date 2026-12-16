@@ -368,6 +368,30 @@ def onglet() -> str:
     return ic.svg()
 
 
+def bidon_renverse(ic: Icone, cx: float, cy: float, z_bas: float, h: float, r: float) -> None:
+    """Bidon blanc tête en bas : corps, bouchon orange en haut, bec gris vers le bas, goutte."""
+    ic.cylindre(cx, cy, z_bas + 8, z_bas + 13, r * 0.65, "flacon")  # épaule
+    ic.cylindre(cx, cy, z_bas + 13, z_bas + 13 + h, r, "flacon")  # corps
+    ic.cylindre(cx, cy, z_bas + 13 + h, z_bas + 17 + h, r * 0.55, "bouchon")  # fond
+    ic.bande(
+        [(cx - 4, cy + 4, z_bas + 9), (cx + 4, cy - 4, z_bas + 9), (cx, cy, z_bas - 2)], "#555753"
+    )
+    goutte = [
+        (cx + 3.2 * math.cos(t) * 0.7, cy - 3.2 * math.cos(t) * 0.7, z_bas - 7 + 3.2 * math.sin(t))
+        for t in angles(16)
+    ]
+    ic.bande(goutte, "#f57900")
+
+
+def collage() -> str:
+    ic = Icone("Collage : planche sur chant, bidon renversé qui dépose un cordon sur la tranche")
+    ic.boite((0, 20, 0), (84, 12, 40), "chene")
+    ic.veinage((4, 80), (26, 40), "chene", amplitude=0.5)
+    ic.trait([(6 + 3.8 * k, 26 + 1.2 * math.sin(k * 1.3), 40) for k in range(14)], "#f57900", 5)
+    bidon_renverse(ic, 66, 26, 52, h=30, r=10)
+    return ic.svg()
+
+
 def caisson() -> str:
     ic = Icone("Caisson : côtés, fond, tablette, dessus et dos")
     ic.boite((4, 0, 4), (42, 3, 52), "contreplaque")  # dos
@@ -429,6 +453,7 @@ ICONES = {
     "Menuiserie_HalfLap.svg": mi_bois,
     "Menuiserie_Dovetail.svg": queue_d_aronde,
     "Menuiserie_Miter.svg": onglet,
+    "Menuiserie_Glue.svg": collage,
     "Menuiserie_LooseTenon.svg": faux_tenons,
     "Menuiserie_Biscuit.svg": biscuits,
     "Menuiserie_Foot.svg": pieds,
