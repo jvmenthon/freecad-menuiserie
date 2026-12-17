@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Clics sur les étiquettes et les poignées lus par le point de la face sous le curseur, comme
+le glissement (``LocalPixels``) : justes même quand la projection vers l'écran (``to_screen``)
+s'écarte de l'image dessinée (traces de jv du 2026-12-16 et du 2026-12-17, Windows à 150 %)."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from freecad.menuiserie.core.machining import ContourEditor, DimKey
+from freecad.menuiserie.core.machining._local_pixels import LocalPixels
+from freecad.menuiserie.core.machining._shape_editor import ShapeEditor
+from tests.unit.aides_vue_forme import Dessus
+from tests.unit.test_usinage_contour_edition import SIZE as CONTOUR_SIZE
+from tests.unit.test_usinage_contour_edition import pentagon
+from tests.unit.test_usinage_forme_vue_etiquettes import LABEL, SIZE, petite_lumiere
+
+MIDDLE_Y = 100.0  # milieu de la face de 800 x 200 en vue de dessus
+STRETCH = 1.32  # écart relevé chez jv : image étirée en hauteur autour du milieu
+
+
+class ProjectionFausse(Dessus):
+    """Point sous le curseur juste, projection vers l'écran étirée en hauteur (comme chez jv)."""
+
+    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
+        return at[0], MIDDLE_Y + (at[1] - MIDDLE_Y) / STRETCH
+
+
+class Tournee(Dessus):
+    """Face tournée de 30° et vue à 2 pixels par mm, décalée."""
+
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        x, y = (pixel[0] - 40.0) / 2.0, (pixel[1] - 10.0) / 2.0
+        c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+        return c * x + s * y, -s * x + c * y
+
+
+class DeChant(Dessus):
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return None
+
+
+class Ecrasee(Dessus):
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return pixel[0], 0.0  # toute la hauteur de l'écran sur une seule ligne de la face
+
+
+def test_ecart_exact_dans_une_vue_tournee() -> None:
+    vue = Tournee()
+    curseur = (300.0, 220.0)
+    local = LocalPixels(vue, curseur)
+    cible = vue.to_plane((312.0, 211.0))
+    assert cible is not None
+    gap = local.offset(cible)
+    assert gap is not None
+    assert gap == pytest.approx((12.0, -9.0))
+    assert local.distance(cible) == pytest.approx(15.0)
+    assert local.within(cible, 12.5, 9.5) and not local.within(cible, 11.5, 9.5)
+
+
+@pytest.mark.parametrize("vue", [DeChant(), Ecrasee()])
+def test_face_illisible_sous_le_curseur_aucun_ecart(vue: Dessus) -> None:
+    local = LocalPixels(vue, (10.0, 10.0))
+    assert local.offset((10.0, 10.0)) is None
+    assert local.distance((10.0, 10.0)) == math.inf
+    assert not local.within((10.0, 10.0), 1e9, 1e9)
+
+
+@pytest.mark.parametrize("key", [DimKey.TOP, DimKey.BOTTOM, DimKey.LEFT, DimKey.RIGHT])
+def test_clic_sur_l_etiquette_malgre_une_projection_etiree(key: DimKey) -> None:
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    ouvertes: list[DimKey] = []
+    edit.edit = lambda k, _value: ouvertes.append(k)
+    vue = ProjectionFausse()
+    layout = edit.layout(vue)
+    assert layout is not None
+    dimension = dict(layout.dims)[key]
+    assert edit.press(vue, dimension.label)  # vue de dessus : 1 pixel par mm, là où c'est dessiné
+    assert ouvertes == [key]
+
+
+def test_poignee_saisie_malgre_une_projection_etiree() -> None:
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    edit.edit = lambda _k, _value: pytest.fail("la poignée l'emporte sur l'étiquette")
+    vue = ProjectionFausse()
+    layout = edit.layout(vue)
+    assert layout is not None
+    side = max(layout.sides, key=lambda entry: entry[1][1])[1]  # côté du haut, loin du milieu
+    assert edit.press(vue, side)
+
+
+def test_point_du_contour_saisi_malgre_une_projection_etiree() -> None:
+    cut = ContourEditor(pentagon(), CONTOUR_SIZE, lambda _c: None)
+    vue = ProjectionFausse()
+    haut = max(cut.points(), key=lambda point: point[1])
+    assert cut.press(vue, haut)
+    assert cut.points()[cut.active] == haut

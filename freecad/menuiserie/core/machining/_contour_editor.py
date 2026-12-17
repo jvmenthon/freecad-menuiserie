@@ -33,13 +33,13 @@ from freecad.menuiserie.core.machining._contour_edit import (
     inserted_point,
     moved_point,
     nearest_edge,
-    nearest_point,
     point_dimensions,
     removed_point,
     snapped,
 )
 from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import PartSize
+from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 
 __all__ = [
     "EDGE_PX",
@@ -186,15 +186,13 @@ class ContourEditor:
 
     # --- Gestes -----------------------------------------------------------------------------
 
-    def _pixels(self, screen: Screen) -> list[Point2]:
-        return [screen.to_screen(point) for point in self.points()]
-
     def press(self, screen: Screen, pixel: Point2) -> bool:
         """Bouton enfoncé : saisit le point sous le curseur, ou donne le focus à la cote sous le
         curseur. Vrai si le clic est consommé (sinon il revient à la vue)."""
-        pixels = self._pixels(screen)
-        index, distance = nearest_point(pixels, pixel)
-        if distance <= GRAB_PX:
+        local = LocalPixels(screen, pixel)  # écarts lus comme le glissement, sans to_screen
+        distances = [local.distance(point) for point in self.points()]
+        index = min(range(len(distances)), key=distances.__getitem__)
+        if distances[index] <= GRAB_PX:
             at = screen.to_plane(pixel)
             point = self.points()[index]
             grab = (0.0, 0.0) if at is None else (point[0] - at[0], point[1] - at[1])
@@ -202,27 +200,26 @@ class ContourEditor:
             self._drag = _Drag(index, self.cut, grab)
             self.changed()
             return True
-        return self._press_label(screen, pixel)
+        return self._press_label(local)
 
-    def _press_label(self, screen: Screen, pixel: Point2) -> bool:
+    def _press_label(self, local: LocalPixels) -> bool:
         """Clic sur une cote : celle du point actif donne le focus à son champ ; celle d'un côté
         active le point où il aboutit (son champ « le long » reçoit le focus)."""
         layout = self.layout()
         for axis, dimension in enumerate(layout.point_dims):
-            if self._on_label(screen, dimension, pixel):
+            if self._on_label(local, dimension):
                 self.focus(axis)
                 return True
         for index, dimension in enumerate(layout.edges):
-            if self._on_label(screen, dimension, pixel):
+            if self._on_label(local, dimension):
                 self.select((index + 1) % len(layout.points))
                 self.focus(0)
                 return True
         return False
 
     @staticmethod
-    def _on_label(screen: Screen, dimension: Dimension, pixel: Point2) -> bool:
-        x, y = screen.to_screen(dimension.middle)
-        return abs(pixel[0] - x) <= LABEL_HALF_PX[0] and abs(pixel[1] - y) <= LABEL_HALF_PX[1]
+    def _on_label(local: LocalPixels, dimension: Dimension) -> bool:
+        return local.within(dimension.middle, *LABEL_HALF_PX)
 
     def move(self, screen: Screen, pixel: Point2) -> bool:
         """Curseur déplacé : le point saisi suit, aimanté au millimètre, aux bords, au milieu et
