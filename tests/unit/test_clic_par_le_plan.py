@@ -135,3 +135,24 @@ def test_second_clic_apres_un_zoom_vise_l_etiquette_dessinee() -> None:
         assert edit.press(zoomee, zoomee.to_screen(dimension.label)), key
         edit.shown_layout(zoomee)  # ce que fait l'ouverture de la saisie (ShapeHandles.ask)
     assert ouvertes == [key for key, _dimension in dessinee.dims]
+
+
+class Inclinee(Dessus):
+    """Face très inclinée : 1 pixel vaut 1 mm en u mais 4 mm en v."""
+
+    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
+        return at[0], at[1] / 4
+
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return pixel[0], pixel[1] * 4
+
+    def mm(self, pixels: float) -> float:
+        return pixels  # échelle unique, fausse en v : ce que le double-clic ne lit plus
+
+
+def test_double_clic_sur_un_cote_mesure_en_pixels_sur_une_face_inclinee() -> None:
+    vue = Inclinee()
+    cut = ContourEditor(pentagon(), CONTOUR_SIZE, lambda _c: None)
+    bas = vue.to_screen((300.0, 0.0))  # milieu du côté du bas
+    assert not cut.double_click(vue, (bas[0], bas[1] + 8.0))  # 8 px : trop loin
+    assert cut.double_click(vue, (bas[0], bas[1] + 2.0))  # 2 px (8 mm) : sur le côté

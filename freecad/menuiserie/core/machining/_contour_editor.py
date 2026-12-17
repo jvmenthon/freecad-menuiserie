@@ -251,14 +251,18 @@ class ContourEditor:
     def double_click(self, screen: Screen, pixel: Point2) -> bool:
         """Double-clic sur un côté : un point y est ajouté (et devient actif). Vrai si un côté est
         visé (sinon le double-clic revient à la vue)."""
-        at = screen.to_plane(pixel)
+        local = LocalPixels(screen, pixel)  # écarts en pixels, lus comme le glissement
+        at = local.at
         if at is None:
             return False
-        edge, distance, foot = nearest_edge(self.points(), at)
-        if distance > screen.mm(EDGE_PX) or any(
-            math.dist(foot, p) <= screen.mm(GRAB_PX) for p in self.points()
-        ):
+        edge, _distance, foot = nearest_edge(self.points(), at)
+        to_foot = local.offset(foot)
+        if to_foot is None or math.hypot(*to_foot) > EDGE_PX:
             return False
+        for point in self.points():  # trop près d'un point : c'est lui qu'on vise
+            gap = local.offset(point)
+            if gap is None or math.dist(gap, to_foot) <= GRAB_PX:
+                return False
         where = (round(foot[0], 2), round(foot[1], 2))
         if self.propose(inserted_point(self.cut, self.size, edge, where)):
             self.active = edge + 1
