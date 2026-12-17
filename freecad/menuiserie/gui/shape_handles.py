@@ -285,7 +285,7 @@ class ShapeHandles(FaceHandles):
         self._close_field()
         field = ValueField(viewport, lambda text: self._typed(key, text))
         field.setText(f"{value:g}")
-        field.move(int(x) - 48, int(y) - 12)
+        field.move(round(x) - 48, round(y) - 12)
         field.show()
         field.selectAll()
         self._field = field

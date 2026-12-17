@@ -92,8 +92,9 @@ def test_champ_pose_sur_l_etiquette(module: Any) -> None:
     vars(module)["ValueField"] = field
     handles._view = lambda: view  # pylint: disable=protected-access
     handles.ask("w", 12.0)
-    # étiquette en (856, 209) pixels de FreeCAD = (570,67 ; 500) points Qt, champ décalé de (48, 12)
-    fields[0].move.assert_called_once_with(570 - 48, 500 - 12)
+    # étiquette en (856, 209) pixels de FreeCAD = (570,67 ; 500) points Qt arrondis, champ
+    # décalé de (48, 12)
+    fields[0].move.assert_called_once_with(571 - 48, 500 - 12)
 
 
 def test_filtre_rend_l_evenement_en_cas_d_erreur(module: Any) -> None:

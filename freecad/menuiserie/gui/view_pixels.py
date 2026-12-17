@@ -95,5 +95,8 @@ def qt_point(
     """Point Qt de ``viewport`` sous le pixel de FreeCAD ``pixel`` : l'inverse de
     :func:`view_point` (pour poser un widget sur un point de la vue)."""
     ratio_x, ratio_y = render_ratio(viewport, view)
-    height = round(viewport.height() * ratio_y)
+    try:
+        height = round(viewport.height() * ratio_y)
+    except RuntimeError:  # widget détruit : pixel tel quel
+        return pixel
     return pixel[0] / ratio_x, (height - 1 - pixel[1]) / ratio_y

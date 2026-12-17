@@ -134,7 +134,10 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
             return self._handles.handle(watched, event)
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
-            self._handles.cancel()
+            try:  # rien ne doit remonter dans la boucle d'évènements de Qt
+                self._handles.cancel()
+            except Exception:  # pylint: disable=broad-exception-caught
+                App.Console.PrintError(traceback.format_exc())
             return False
 
 
