@@ -42,10 +42,19 @@ from freecad.menuiserie.core.interference.report import (
     ReportLine,
     build_report,
 )
+from freecad.menuiserie.core.interference.results import CheckResult, ResultStore
+from freecad.menuiserie.core.interference.rows import (
+    ReportRow,
+    RowAction,
+    actions_for,
+    build_rows,
+)
 from freecad.menuiserie.core.interference.settings import InterferenceSettings
 from freecad.menuiserie.core.interference.text import (
     Translate,
     describe_line,
+    detail_text,
+    nature_text,
     report_text,
     summary_text,
 )
@@ -53,6 +62,7 @@ from freecad.menuiserie.core.interference.text import (
 __all__ = [
     "DEFAULT_BUDGET_S",
     "CheckInputs",
+    "CheckResult",
     "CheckedPart",
     "CommonVolume",
     "DeclaredLink",
@@ -71,16 +81,23 @@ __all__ = [
     "Progress",
     "Relation",
     "ReportLine",
+    "ReportRow",
+    "ResultStore",
+    "RowAction",
     "ShapeOracle",
     "Translate",
+    "actions_for",
     "analyze_holding",
     "block_distance",
     "block_measures",
     "build_report",
+    "build_rows",
     "candidate_pairs",
     "classify_pair",
     "describe_line",
+    "detail_text",
     "group_copies",
+    "nature_text",
     "pair_key",
     "part_depths",
     "relation_of",

@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from typing import Any, Final
 
 import FreeCAD as App
@@ -28,7 +29,7 @@ import Part
 
 from freecad.menuiserie.core.interference.engine import CheckedPart, CommonVolume
 
-__all__ = ["OccOracle"]
+__all__ = ["OccOracle", "common_solids", "contact_faces"]
 
 _OPPOSITE: Final = 1.0e-12  # 1 + n.n' en deçà duquel deux normales sont opposées (~1,4e-6 rad)
 _Vec = tuple[float, float, float]
@@ -72,21 +73,76 @@ def _box_overlap_area(first: tuple[float, ...], second: tuple[float, ...]) -> fl
     return spans[1] * spans[2]
 
 
+def _common_face(first: _FaceInfo, second: _FaceInfo) -> Any:
+    """Partie commune de deux faces planes en vis-à-vis (face ou forme nulle), la seconde ramenée
+    dans le plan de la première ; ``Part.OCCError`` si OpenCASCADE échoue."""
+    face_a, normal, offset_a, _box_a = first
+    face_b, _normal_b, offset_b, _box_b = second
+    moved = face_b.copy()
+    moved.reverse()  # même sens que la première face : l'intersection ne dépend pas du sens
+    shift = offset_a + offset_b  # écart des plans le long de la normale de la première
+    if abs(shift) > 0.0:
+        moved.translate(App.Vector(normal[0] * shift, normal[1] * shift, normal[2] * shift))
+    return face_a.common(moved)
+
+
 def _common_area(first: _FaceInfo, second: _FaceInfo) -> float:
-    """Aire commune de deux faces planes en vis-à-vis, la seconde ramenée dans le plan de la
-    première."""
-    face_a, normal, offset_a, box_a = first
-    face_b, _normal_b, offset_b, box_b = second
+    """Aire commune de deux faces planes en vis-à-vis (majorant par les boîtes si OpenCASCADE
+    échoue)."""
     try:
-        moved = face_b.copy()
-        moved.reverse()  # même sens que la première face : l'intersection ne dépend pas du sens
-        shift = offset_a + offset_b  # écart des plans le long de la normale de la première
-        if abs(shift) > 0.0:
-            moved.translate(App.Vector(normal[0] * shift, normal[1] * shift, normal[2] * shift))
-        common = face_a.common(moved)
-        return 0.0 if common.isNull() else float(common.Area)
+        common = _common_face(first, second)
     except Part.OCCError:
-        return _box_overlap_area(box_a, box_b)
+        return _box_overlap_area(first[3], second[3])
+    return 0.0 if common.isNull() else float(common.Area)
+
+
+def _facing(first: _FaceInfo, second: _FaceInfo, tolerance_mm: float) -> bool:
+    """Vrai si les faces ont des normales opposées, des plans à ``tolerance_mm`` au plus l'un de
+    l'autre et des boîtes qui se touchent."""
+    _face_a, normal_a, offset_a, box_a = first
+    _face_b, normal_b, offset_b, box_b = second
+    dot = sum(a * b for a, b in zip(normal_a, normal_b, strict=True))
+    return (
+        1.0 + dot <= _OPPOSITE
+        and math.fabs(offset_a + offset_b) <= tolerance_mm
+        and _boxes_meet(box_a, box_b, tolerance_mm)
+    )
+
+
+def _facing_faces(
+    first: Any, second: Any, tolerance_mm: float
+) -> Iterator[tuple[_FaceInfo, _FaceInfo]]:
+    """Paires de faces planes en vis-à-vis des deux formes."""
+    faces_b = _planar_faces(second)
+    for info_a in _planar_faces(first):
+        for info_b in faces_b:
+            if _facing(info_a, info_b, tolerance_mm):
+                yield info_a, info_b
+
+
+def common_solids(first: Any, second: Any) -> Any | None:
+    """Volume commun de deux formes (un ou plusieurs solides), ``None`` s'il est vide ou si
+    OpenCASCADE échoue."""
+    try:
+        common = first.common(second)
+    except Part.OCCError:
+        App.Console.PrintLog("Menuiserie : volume commun non calculé (échec d'OpenCASCADE).\n")
+        return None
+    return common if common.Solids and float(common.Volume) > 0.0 else None
+
+
+def contact_faces(first: Any, second: Any, tolerance_mm: float) -> list[Any]:
+    """Faces de contact des deux formes : partie commune de chaque paire de faces planes en
+    vis-à-vis à ``tolerance_mm`` près, ramenée dans le plan de la première (affichage)."""
+    found = []
+    for info_a, info_b in _facing_faces(first, second, tolerance_mm):
+        try:
+            common = _common_face(info_a, info_b)
+        except Part.OCCError:
+            continue
+        if not common.isNull() and common.Faces:
+            found.append(common)
+    return found
 
 
 class OccOracle:
@@ -98,39 +154,18 @@ class OccOracle:
 
     def common(self, first: CheckedPart, second: CheckedPart) -> CommonVolume:
         """Volume commun et dimensions de sa boîte dans le repère de ``first``."""
-        try:
-            common = _shape(first).common(_shape(second))
-        except Part.OCCError:
-            App.Console.PrintLog("Menuiserie : volume commun non calculé (échec d'OpenCASCADE).\n")
-            return CommonVolume(0.0, (0.0, 0.0, 0.0))
-        volume = max(0.0, float(common.Volume)) if common.Solids else 0.0
-        if volume == 0.0:
+        common = common_solids(_shape(first), _shape(second))
+        if common is None:
             return CommonVolume(0.0, (0.0, 0.0, 0.0))
         local = common.copy()
         local.transformShape(_shape(first).Placement.inverse().toMatrix())
         box = local.BoundBox
-        return CommonVolume(volume, (box.XLength, box.YLength, box.ZLength))
+        return CommonVolume(float(common.Volume), (box.XLength, box.YLength, box.ZLength))
 
     def contact_area(self, first: CheckedPart, second: CheckedPart, tolerance_mm: float) -> float:
         """Surface de contact : faces planes en vis-à-vis à ``tolerance_mm`` près (voir le
         module)."""
-        faces_b = _planar_faces(_shape(second))
-        total = 0.0
-        for info_a in _planar_faces(_shape(first)):
-            for info_b in faces_b:
-                if self._facing(info_a, info_b, tolerance_mm):
-                    total += _common_area(info_a, info_b)
-        return total
-
-    @staticmethod
-    def _facing(first: _FaceInfo, second: _FaceInfo, tolerance_mm: float) -> bool:
-        """Vrai si les faces ont des normales opposées, des plans à ``tolerance_mm`` au plus l'un
-        de l'autre et des boîtes qui se touchent."""
-        _face_a, normal_a, offset_a, box_a = first
-        _face_b, normal_b, offset_b, box_b = second
-        dot = sum(a * b for a, b in zip(normal_a, normal_b, strict=True))
-        return (
-            1.0 + dot <= _OPPOSITE
-            and math.fabs(offset_a + offset_b) <= tolerance_mm
-            and _boxes_meet(box_a, box_b, tolerance_mm)
+        return sum(
+            _common_area(info_a, info_b)
+            for info_a, info_b in _facing_faces(_shape(first), _shape(second), tolerance_mm)
         )

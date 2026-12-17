@@ -62,6 +62,7 @@ SANS_SELECTION = frozenset(
         "Menuiserie_PartDrawings",
         "Menuiserie_ExplodedDrawing",
         "Menuiserie_DrawingPdf",  # export : panneau du choix des plans
+        "Menuiserie_CheckInterferences",  # la sélection, sinon tout le document (ADR 0085)
     }
 )
 # Demandent autre chose que des pièces entières (faces, ensemble, copie, corps) : jamais

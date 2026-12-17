@@ -138,6 +138,26 @@ Un **Collage** relie deux pièces qui se touchent par une face (au moins 100 mm�
 les pièces et la liste de débit sont inchangées ; si les pièces s'écartent, l'assemblage est défait
 (**Réparer les assemblages**).
 
+## Vérifier l'assemblage
+
+**Vérifier l'assemblage** (barre *Assemblages* ou menu *Menuiserie*) cherche les pièces qui se
+traversent, celles qui se touchent sans assemblage et celles que rien ne tient. Avec une
+sélection, ses pièces sont vérifiées contre tout le document ; sans sélection, tout le document.
+Le résultat reste affiché dans un tableau sous la vue 3D, qui ne bloque aucune commande : une ligne
+par problème (**Collision**, **Collision malgré un assemblage**, **Contact sans assemblage**,
+**Non tenue**, **Dans le vide**), avec les pièces, la mesure (volume commun, surface de contact,
+écart) et les actions possibles. Un clic sur une ligne sélectionne ses pièces et dessine dans la
+vue 3D le volume commun en rouge et la face de contact en orange (rien n'est écrit dans le
+document) ; un double-clic centre la vue sur elles.
+
+- **Assembler…** propose les types d'assemblage pour les deux pièces ; **Coller** crée directement
+  un Collage entre elles (une entrée d'annulation) ; **Rapprocher…** déplace ou agrandit une pièce
+  à 20 mm ou moins jusqu'au contact.
+- Le tableau se refait seul après chaque recalcul du document tant qu'il est ouvert ;
+  **Revérifier** le refait à la demande, **Annuler** arrête un calcul long.
+- Chaque document garde son rapport ; le tableau montre celui du document actif.
+- Depuis un script : `api.check_interferences(doc)` (lecture seule, rapport `InterferenceReport`).
+
 ## Définir une distance
 
 Sélectionnez **deux éléments** (face, arête ou sommet) de **deux objets différents**, dans la vue
