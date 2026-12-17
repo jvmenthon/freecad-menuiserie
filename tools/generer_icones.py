@@ -368,6 +368,52 @@ def onglet() -> str:
     return ic.svg()
 
 
+def bidon_renverse(ic: Icone, cx: float, cy: float, z_bas: float, h: float, r: float) -> None:
+    """Bidon blanc tête en bas : corps, bouchon orange en haut, bec gris vers le bas, goutte."""
+    ic.cylindre(cx, cy, z_bas + 8, z_bas + 13, r * 0.65, "flacon")  # épaule
+    ic.cylindre(cx, cy, z_bas + 13, z_bas + 13 + h, r, "flacon")  # corps
+    ic.cylindre(cx, cy, z_bas + 13 + h, z_bas + 17 + h, r * 0.55, "bouchon")  # fond
+    ic.bande(
+        [(cx - 4, cy + 4, z_bas + 9), (cx + 4, cy - 4, z_bas + 9), (cx, cy, z_bas - 2)], "#555753"
+    )
+    goutte = [
+        (cx + 3.2 * math.cos(t) * 0.7, cy - 3.2 * math.cos(t) * 0.7, z_bas - 7 + 3.2 * math.sin(t))
+        for t in angles(16)
+    ]
+    ic.bande(goutte, "#f57900")
+
+
+def collage() -> str:
+    ic = Icone("Collage : planche sur chant, bidon renversé qui dépose un cordon sur la tranche")
+    ic.boite((0, 20, 0), (84, 12, 40), "chene")
+    ic.veinage((4, 80), (26, 40), "chene", amplitude=0.5)
+    ic.trait([(6 + 3.8 * k, 26 + 1.2 * math.sin(k * 1.3), 40) for k in range(14)], "#f57900", 5)
+    bidon_renverse(ic, 66, 26, 52, h=30, r=10)
+    return ic.svg()
+
+
+def verifier_l_assemblage() -> str:
+    ic = Icone("Vérifier l'assemblage : tablette contre une joue, face de contact orange, loupe")
+    ic.boite((0, 0, 0), (12, 56, 60), "chene")  # joue debout
+    ic.veinage((4, 52), (6, 60), "chene", amplitude=0.6, axe="y")
+    ic.boite((12, 0, 0), (60, 56, 12), "hetre")  # tablette posée contre
+    ic.veinage((16, 68), (14, 12), "hetre", amplitude=0.8)
+    ic.veinage((16, 68), (40, 12), "hetre", amplitude=0.8, phase=0.5)
+    orange = "#f57900"
+    ic.bande([(12, 0, 0.5), (12, 56, 0.5), (12, 56, 12), (12, 0, 12)], orange)  # face de contact
+    ic.trait([(12, 0, 12), (12, 56, 12)], orange, 3)
+    droite = (0.7071, -0.7071)  # vers la droite de l'écran, dans le plan face à l'observateur
+
+    def sur_la_loupe(a: float, b: float) -> tuple[float, float, float]:
+        return (46 + a * droite[0], 26 + a * droite[1], 40 + b)
+
+    verre = [sur_la_loupe(15 * math.cos(t), 15 * math.sin(t)) for t in angles(40)]
+    ic.bande(verre, "#dbe9f7")
+    ic.trait([sur_la_loupe(10.6, -10.6), sur_la_loupe(26, -26)], "#555753", 6)  # manche
+    ic.trait([*verre, verre[0]], "#555753", 3.4)  # monture
+    return ic.svg()
+
+
 def caisson() -> str:
     ic = Icone("Caisson : côtés, fond, tablette, dessus et dos")
     ic.boite((4, 0, 4), (42, 3, 52), "contreplaque")  # dos
@@ -429,6 +475,7 @@ ICONES = {
     "Menuiserie_HalfLap.svg": mi_bois,
     "Menuiserie_Dovetail.svg": queue_d_aronde,
     "Menuiserie_Miter.svg": onglet,
+    "Menuiserie_Glue.svg": collage,
     "Menuiserie_LooseTenon.svg": faux_tenons,
     "Menuiserie_Biscuit.svg": biscuits,
     "Menuiserie_Foot.svg": pieds,
@@ -471,6 +518,8 @@ ICONES = {
     "Menuiserie_RepeatObject.svg": repetition,
     # Réparer les assemblages (ADR 0074, RA-e)
     "Menuiserie_RepairJoints.svg": reparer_les_assemblages,
+    # Vérifier l'assemblage (ADR 0085, IC-c)
+    "Menuiserie_CheckInterferences.svg": verifier_l_assemblage,
 }
 
 

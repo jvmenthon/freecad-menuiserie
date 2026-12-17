@@ -80,6 +80,15 @@ Liste de débit (J2) ::
     feuille = make_cut_list(doc)  # feuille « Liste de débit », réécrite à chaque recalcul
     export_cut_list_csv(doc, "/chemin/debit.csv", objects=[caisson])
 
+Vérifier les collisions, les contacts sans assemblage et les pièces non tenues (ADR 0085), en
+lecture seule ::
+
+    from freecad.menuiserie.api import InterferenceNature, check_interferences
+
+    rapport = check_interferences(doc)  # ou check_interferences(doc, [caisson])
+    rapport.clean  # vrai : « Aucun problème trouvé »
+    rapport.lines_of(InterferenceNature.COLLISION)  # paires de pièces qui se chevauchent
+
 Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes hors tout ::
 
     from freecad.menuiserie.api import DrawingOptions, make_overall_drawing
@@ -88,9 +97,9 @@ Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes 
     make_overall_drawing(doc, [bureau], DrawingOptions(page_format="A4", client="Dupont"))
 
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
-``cutlist``, ``drawing``, ``repair``), les seuls modules hors de ``gui/`` autorisés à importer
-``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi
-dans ``freecadcmd``.
+``cutlist``, ``drawing``, ``repair``, ``interference``), les seuls modules hors de ``gui/``
+autorisés à importer ``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils
+fonctionnent aussi dans ``freecadcmd``.
 """
 
 from __future__ import annotations
@@ -137,6 +146,7 @@ from freecad.menuiserie._api.furniture import (
     unlock_and_resize,
     unlock_and_set_thickness,
 )
+from freecad.menuiserie._api.interference import check_interferences
 from freecad.menuiserie._api.joints import (
     close_gap,
     closing_options,
@@ -145,6 +155,7 @@ from freecad.menuiserie._api.joints import (
     make_dowels,
     make_drawer_slide,
     make_foot,
+    make_glue,
     make_half_lap,
     make_loose_tenons,
     make_miter,
@@ -165,6 +176,8 @@ from freecad.menuiserie._api.wood import (
 )
 from freecad.menuiserie.core.cutlist import FRENCH_CSV, INTERNATIONAL_CSV
 from freecad.menuiserie.core.drawing import Orientation
+from freecad.menuiserie.core.interference import InterferenceReport, InterferenceSettings
+from freecad.menuiserie.core.interference import Nature as InterferenceNature
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
@@ -208,6 +221,9 @@ __all__ = [
     "ClosingParams",
     "ClosingRole",
     "DrawingOptions",
+    "InterferenceNature",
+    "InterferenceReport",
+    "InterferenceSettings",
     "LockedPiecesError",
     "LoopPolicy",
     "Orientation",
@@ -224,6 +240,7 @@ __all__ = [
     "add_to_furniture",
     "align_faces",
     "blank_of",
+    "check_interferences",
     "close_gap",
     "closing_options",
     "closing_params",
@@ -252,6 +269,7 @@ __all__ = [
     "make_exploded_drawing",
     "make_foot",
     "make_furniture",
+    "make_glue",
     "make_half_lap",
     "make_loose_tenons",
     "make_miter",

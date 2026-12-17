@@ -111,6 +111,7 @@ def run_python(arguments: list[str], cwd: Path, pythonpath: list[Path]) -> str:
         "freecad.menuiserie.features.joints.mortise_tenon",
         "freecad.menuiserie.features.joints.tongue_groove",
         "freecad.menuiserie.features.joints.rabbet",
+        "freecad.menuiserie.features.joints.glue",
         "freecad.menuiserie.features.joints.dowels",
         "freecad.menuiserie.features.joints.base",
     ],
