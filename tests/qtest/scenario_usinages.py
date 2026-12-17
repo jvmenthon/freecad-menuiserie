@@ -107,6 +107,14 @@ class Usinages(Etapes):
     def champ(self, form: Any, propriete: str) -> Any:
         return enfant(form, f"field_{propriete}")
 
+    @staticmethod
+    def regard_pose(attendu: float) -> float:
+        """Composante z du regard une fois la caméra posée : l'animation de la vue (réglage de
+        FreeCAD, actif chez jv) la fait tourner quelques instants."""
+        vue = Gui.ActiveDocument.ActiveView
+        attendre(lambda: abs(vue.getViewDirection().z - attendu) < 1e-7)
+        return float(vue.getViewDirection().z)
+
     def test_01_les_commandes_demandent_une_piece(self) -> None:
         selectionner()
         for commande in (PERCER, DECOUPER):
@@ -119,13 +127,13 @@ class Usinages(Etapes):
         form = self.ouvrir(PERCER)
         self.assertEqual(len(self.usinages()), 1, "aperçu : l'usinage existe dès l'ouverture")
         self.assertLess(self.matiere(), pleine, "aperçu : trou visible")
-        regard = Gui.ActiveDocument.ActiveView.getViewDirection()
-        self.assertAlmostEqual(regard.z, -1.0, places=6, msg="caméra face au parement (Z+)")
+        regard = self.regard_pose(-1.0)
+        self.assertAlmostEqual(regard, -1.0, places=6, msg="caméra face au parement (Z+)")
         face = enfant(form, "face")
         face.setCurrentIndex(face.findData("Z-"))
         attendre(lambda: self.usinages()[0].Face == "Z-")
-        regard = Gui.ActiveDocument.ActiveView.getViewDirection()
-        self.assertAlmostEqual(regard.z, 1.0, places=6, msg="caméra face au contre-parement")
+        regard = self.regard_pose(1.0)
+        self.assertAlmostEqual(regard, 1.0, places=6, msg="caméra face au contre-parement")
         face.setCurrentIndex(face.findData("Z+"))
         attendre(lambda: self.usinages()[0].Face == "Z+")
         self.assertTrue(enfant(form, "through").isChecked())
