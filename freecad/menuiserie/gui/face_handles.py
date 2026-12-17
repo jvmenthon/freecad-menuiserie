@@ -28,11 +28,11 @@ from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.machining import PartSize, face_frame, ray_plane_hit
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.camera import document_view
-from freecad.menuiserie.gui.coin_pointer import CoinPointer
 from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.drawing import Drawing
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.drag.view import ViewPort
+from freecad.menuiserie.gui.view_pixels import local_point, view_point
 
 __all__ = ["FaceHandles", "FacePort"]
 
@@ -131,12 +131,7 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
         """Vrai (consommé) seulement pour un geste des poignées ; une erreur annule le geste et
         rend l'évènement."""
         try:
-            if event.type() == QtCore.QEvent.MouseMove:  # seul évènement appris
-                self._handles.pointer.expect(event, self._handles.watches(watched))
-            used = self._handles.handle(watched, event)
-            if used:  # FreeCAD ne verra pas ce mouvement : rien à apparier
-                self._handles.pointer.expect(None)
-            return used
+            return self._handles.handle(watched, event)
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
             self._handles.cancel()
@@ -153,7 +148,6 @@ class FaceHandles(ABC):
         self._overlay: Overlay | None = None
         self._filter: _Filter | None = None
         self._port: FacePort | None = None
-        self._pointer = CoinPointer()  # pixels du pointeur appris de FreeCAD (posé à start)
 
     def _view(self) -> Any:
         """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui
@@ -164,15 +158,12 @@ class FaceHandles(ABC):
             return None
         return document_view(name)
 
-    @property
-    def pointer(self) -> CoinPointer:
-        """Pixels du pointeur dans la vue, appris des mouvements que FreeCAD a convertis."""
-        return self._pointer
-
-    def watches(self, watched: QtCore.QObject) -> bool:
-        """Vrai si ``watched`` est la zone d'affichage de la vue des poignées (la fenêtre native
-        qui la porte, qui reçoit la souris en premier sous Windows, n'en est pas)."""
-        return self._port is not None and in_view(self._port, watched)
+    def pixel(self, viewport: QtCore.QObject, event: QtCore.QEvent) -> Point2:
+        """Pixel de FreeCAD (origine en bas à gauche) sous l'évènement souris ``event`` de la
+        zone d'affichage ``viewport``."""
+        port = self._port
+        x, y = view_point(viewport, *local_point(event), None if port is None else port.view)
+        return float(x), float(y)
 
     def shown(self) -> bool:
         """Vrai si les poignées sont posées dans la vue 3D de la pièce."""
@@ -184,7 +175,6 @@ class FaceHandles(ABC):
         if self._filter is not None or not hasattr(view, "getSceneGraph"):
             return
         self._overlay = Overlay(ViewPort(view).scene_graph(), self._node_name)
-        self._pointer.start(view)
         self._filter = _Filter(self)
         QtGui.QApplication.instance().installEventFilter(self._filter)
         self.refresh()
@@ -198,7 +188,6 @@ class FaceHandles(ABC):
         finally:
             self._filter = None
             try:
-                self._pointer.stop()
                 if self._overlay is not None:
                     self._overlay.remove()
             finally:
@@ -238,7 +227,7 @@ class FaceHandles(ABC):
             if kind == QtCore.QEvent.MouseButtonRelease:
                 self._released_elsewhere()
             return False
-        return self._mouse(kind, event, port, self.pointer.pixel(watched, event))
+        return self._mouse(kind, event, port, self.pixel(watched, event))
 
     @abstractmethod
     def _released_elsewhere(self) -> None:

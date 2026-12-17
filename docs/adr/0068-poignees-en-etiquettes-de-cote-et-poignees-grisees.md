@@ -109,6 +109,12 @@ l'image : les sept ouvrent leur saisie ; `getPointOnScreen` s'écartait de 45 à
 hauteur dès que la vue est plus haute que large. Le placement des étiquettes reste en pixels
 projetés (sonde de rendu, juste à 1,5 pixel près).
 
+**Allègement du 2026-12-17** (demande de jv) : la conversion apprise du clic (`gui/coin_pointer.py`,
+`core/pixel_fit.py`) est retirée. Les traces de jv ont montré qu'elle donnait toujours le même
+pixel que le calcul de `gui/view_pixels.py`, qui redevient la seule conversion du clic
+(`FaceHandles.pixel`). Restent : `view_pixels` (point Qt ↔ pixel de FreeCAD), la sonde de rendu
+(projection juste de la vue) et `LocalPixels` (écarts du clic lus par le plan).
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

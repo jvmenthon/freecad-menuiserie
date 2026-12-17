@@ -49,6 +49,7 @@ from freecad.menuiserie.gui.drag.drawing import (
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
+from freecad.menuiserie.gui.view_pixels import qt_point
 
 __all__ = ["ShapeHandles", "shape_drawing"]
 
@@ -280,8 +281,7 @@ class ShapeHandles(FaceHandles):
             return
         middle = dimension.label
         viewport = view.graphicsView().viewport()
-        # point Qt de l'étiquette, converti comme le clic (appris des mouvements de FreeCAD)
-        x, y = self.pointer.qt_point(viewport, port.to_screen(middle))
+        x, y = qt_point(viewport, port.to_screen(middle), view)  # inverse du clic
         self._close_field()
         field = ValueField(viewport, lambda text: self._typed(key, text))
         field.setText(f"{value:g}")

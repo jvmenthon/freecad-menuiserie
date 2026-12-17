@@ -22,7 +22,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import DimKey
-from freecad.menuiserie.gui import coin_pointer, task_control
+from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import active
 from tests.gui.verifications_double_clic import vue_3d_active
 from tests.qtest.aides import (
@@ -376,39 +376,7 @@ class Usinages(Etapes):
             )
             self.assertTrue(attendre(self.saisie_ouverte), cle)
 
-    def test_16_clic_converti_comme_freecad(self) -> None:
-        """jv (2026-12-15) : le clic sur une étiquette est converti d'après les mouvements de la
-        souris que FreeCAD a lui-même convertis (évènements Coin), pas d'après l'échelle de
-        l'écran annoncée par Qt."""
-        self.ouvrir(DECOUPER)
-        self.addCleanup(self.annuler_si_ouvert)
-        panneau: Any = active.current(task_control.panel_key(self.doc))
-        outil = panneau._shape  # pylint: disable=protected-access
-        port = outil.handles._port  # pylint: disable=protected-access
-        zone = vue_3d_active(self.doc)
-        ratio = zone.devicePixelRatioF()
-        hauteur = round(zone.height() * ratio)
-        cle, cote = outil.editor.layout(port).dims[0]
-        x, y = port.to_screen(cote.label)
-        cible = QtCore.QPoint(round(x / ratio), round((hauteur - 1 - y) / ratio))
-        for dx, dy in ((-120, -80), (90, 60), (0, 0)):  # survol jusqu'à l'étiquette
-            self.bouger(zone, cible + QtCore.QPoint(dx, dy))
-        # calcul d'échelle faux, comme sous Windows à 150 % : le clic appris ne s'en sert pas
-        espace = vars(coin_pointer)
-        self.addCleanup(espace.__setitem__, "view_point", espace["view_point"])
-        espace["view_point"] = lambda *_args: (0, 0)
-        appris = outil.handles.pointer._fit  # pylint: disable=protected-access
-        globale = zone.mapToGlobal(cible)
-        pixel = appris.pixel((float(globale.x()), float(globale.y())))
-        self.assertIsNotNone(pixel, "mouvements de FreeCAD appris")
-        self.assertAlmostEqual(pixel[0], x, delta=2.0)
-        self.assertAlmostEqual(pixel[1], y, delta=2.0)
-        QTest.mouseClick(
-            zone, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, cible
-        )
-        self.assertTrue(attendre(self.saisie_ouverte), cle)
-
-    def test_17_positions_lues_dans_le_rendu(self) -> None:
+    def test_16_positions_lues_dans_le_rendu(self) -> None:
         """jv (2026-12-16) : sous Windows, ``getPointOnScreen`` s'écarte du dessin ; les poignées
         projettent avec la matrice relue pendant le rendu de la vue, ici égale à FreeCAD."""
         self.ouvrir(DECOUPER)
