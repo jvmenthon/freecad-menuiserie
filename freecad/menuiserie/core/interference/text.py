@@ -124,13 +124,21 @@ def _pair_text(line: PairFinding, tr: Translate, labels: Mapping[str, str]) -> s
 
 def _group_text(line: GroupFinding, tr: Translate, labels: Mapping[str, str]) -> str:
     names = [labels.get(part, part) for part in line.parts]
+    notes = []
     if line.nature is Nature.NOT_HELD:
-        return tr(_NOT_HELD).format(parts=", ".join(names))
-    text = tr(_FLOATING).format(part=names[0])
-    if line.nearest is not None:
-        other = labels.get(line.nearest.part, line.nearest.part)
-        text += " ; " + tr(_NEAREST).format(distance=_number(line.nearest.distance_mm), other=other)
-    return text + (" ; " + tr(_NEARABLE) if line.nearable else "")
+        text = tr(_NOT_HELD).format(parts=", ".join(names))
+        notes = [tr(_REPAIR)] if line.repair else []
+    else:
+        text = tr(_FLOATING).format(part=names[0])
+        if line.nearest is not None:
+            other = labels.get(line.nearest.part, line.nearest.part)
+            distance = _number(line.nearest.distance_mm)
+            notes.append(tr(_NEAREST).format(distance=distance, other=other))
+        if line.nearable:
+            notes.append(tr(_NEARABLE))
+    if line.copies:
+        notes.append(_plural(_COPIES, line.copies, tr))
+    return text + "".join(f" ; {note}" for note in notes)
 
 
 def nature_text(nature: Nature, translate: Translate | None = None) -> str:
@@ -151,7 +159,8 @@ def _pair_detail(line: PairFinding, tr: Translate) -> list[str]:
 
 def _group_detail(line: GroupFinding, tr: Translate, labels: Mapping[str, str]) -> list[str]:
     if line.nature is Nature.NOT_HELD:
-        return [tr(_NOT_HELD_DETAIL[0 if len(line.parts) == 1 else 1])]
+        notes = [tr(_NOT_HELD_DETAIL[0 if len(line.parts) == 1 else 1])]
+        return notes + ([tr(_REPAIR)] if line.repair else [])
     if line.nearest is None:
         return [tr(_ALONE_DETAIL)]
     other = labels.get(line.nearest.part, line.nearest.part)
@@ -167,10 +176,10 @@ def detail_text(
     tr = translate or (lambda text: text)
     if isinstance(line, PairFinding):
         notes = _pair_detail(line, tr)
-        if line.copies:
-            notes.append(_plural(_COPIES, line.copies, tr))
     else:
         notes = _group_detail(line, tr, labels if labels is not None else {})
+    if line.copies:
+        notes.append(_plural(_COPIES, line.copies, tr))
     return " ; ".join(notes)
 
 

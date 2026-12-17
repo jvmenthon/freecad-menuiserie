@@ -15,7 +15,7 @@ from typing import Any, Final
 import Part
 
 from freecad.menuiserie.core.geometry import Vec3
-from freecad.menuiserie.core.interference.engine import CheckedPart
+from freecad.menuiserie.core.interference import CheckedPart
 from freecad.menuiserie.features.interference_occ import common_solids, contact_faces
 
 __all__ = ["PairHighlight", "Triangle", "pair_highlight"]

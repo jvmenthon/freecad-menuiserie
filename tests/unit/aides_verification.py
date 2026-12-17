@@ -8,14 +8,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from freecad.menuiserie.core.geometry import Box, Matrix3, PlacedBlock, RigidTransform, Vec3
-from freecad.menuiserie.core.interference import InterferenceReport, InterferenceSettings
-from freecad.menuiserie.core.interference.engine import (
+from freecad.menuiserie.core.interference import (
     CheckedPart,
     CheckInputs,
     CommonVolume,
     DeclaredLink,
     InterferenceCache,
     InterferenceCheck,
+    InterferenceReport,
+    InterferenceSettings,
 )
 from freecad.menuiserie.core.part_model import Dimensions
 

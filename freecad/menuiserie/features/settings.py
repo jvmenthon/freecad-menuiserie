@@ -25,6 +25,7 @@ from freecad.menuiserie.core.repeat import DEFAULT_COPY_DISTANCE_MM
 from freecad.menuiserie.features import settings_edges as edges
 from freecad.menuiserie.features import settings_hardware as hardware
 from freecad.menuiserie.features import settings_interface as interface
+from freecad.menuiserie.features import settings_interference as check
 from freecad.menuiserie.features import settings_joints as joints
 from freecad.menuiserie.features import settings_output as output
 from freecad.menuiserie.features import settings_templates as templates
@@ -87,6 +88,11 @@ DISPLAY: Final = interface.DISPLAY
 ROTATION_STEP: Final = interface.ROTATION_STEP
 HANDLE_STEP: Final = interface.HANDLE_STEP
 STRUCTURE_AUTO_OPEN: Final = interface.STRUCTURE_AUTO_OPEN
+CHECK: Final = check.CHECK
+CHECK_CONTACT_TOLERANCE: Final = check.CHECK_CONTACT_TOLERANCE
+CHECK_MIN_CONTACT_AREA: Final = check.CHECK_MIN_CONTACT_AREA
+CHECK_MIN_VOLUME: Final = check.CHECK_MIN_VOLUME
+CHECK_NEAR_GAP: Final = check.CHECK_NEAR_GAP
 
 # Clés (noms des paramètres FreeCAD, figés : une clé renommée perd la valeur de l'utilisateur).
 LENGTH: Final = "NewPartLength"
@@ -240,6 +246,7 @@ CATALOG: Final = Catalog(
         *templates.template_settings(),
         *output.output_settings(),
         *interface.interface_settings(),
+        *check.interference_settings(),
         *_storage(),
     ],
     hardware.hardware_relations(),

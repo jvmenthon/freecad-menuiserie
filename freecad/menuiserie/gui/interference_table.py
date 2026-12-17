@@ -9,6 +9,7 @@ retrait.
 
 from __future__ import annotations
 
+import html
 from collections.abc import Callable, Sequence
 from typing import Final
 
@@ -18,7 +19,7 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.interference import Nature, ReportRow, RowAction
 from freecad.menuiserie.features.i18n import translated
 
-__all__ = ["ACTION_PREFIX", "ResultTable", "action_button"]
+__all__ = ["ACTION_PREFIX", "ResultTable", "action_button", "plain_tip"]
 
 ACTION_PREFIX: Final = "MenuiserieInterferenceAction_"
 _COLUMNS: Final = (
@@ -32,6 +33,7 @@ _ACTION_TEXT: Final = {
     RowAction.IMPRINT: QT_TRANSLATE_NOOP("Menuiserie", "Empreinte…"),
     RowAction.GLUE: QT_TRANSLATE_NOOP("Menuiserie", "Coller"),
     RowAction.MOVE_CLOSER: QT_TRANSLATE_NOOP("Menuiserie", "Rapprocher…"),
+    RowAction.REPAIR: QT_TRANSLATE_NOOP("Menuiserie", "Réparer les assemblages"),
 }
 _ACTION_TIP: Final = {
     RowAction.ASSEMBLE: QT_TRANSLATE_NOOP(
@@ -45,6 +47,9 @@ _ACTION_TIP: Final = {
     ),
     RowAction.MOVE_CLOSER: QT_TRANSLATE_NOOP(
         "Menuiserie", "Déplacer ou agrandir une pièce jusqu'au contact."
+    ),
+    RowAction.REPAIR: QT_TRANSLATE_NOOP(
+        "Menuiserie", "Ouvrir « Réparer les assemblages » : un assemblage défait relie ces pièces."
     ),
 }
 _DOT_COLORS: Final = {
@@ -77,10 +82,17 @@ def _dot(nature: Nature) -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
+def plain_tip(text: str) -> str:
+    """Infobulle qui affiche ``text`` tel quel : un libellé de pièce comme ``<b>x</b>`` ne doit
+    pas être lu comme du texte riche (Qt le ferait pour toute infobulle qui y ressemble). Le texte
+    est échappé puis enveloppé d'une balise, pour que Qt le lise comme du texte riche sûr."""
+    return f"<p style='white-space:pre-wrap'>{html.escape(text)}</p>"
+
+
 def _cell(text: str, tip: str) -> QtGui.QTableWidgetItem:
     item = QtGui.QTableWidgetItem(text)
     item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
-    item.setToolTip(tip)
+    item.setToolTip(plain_tip(tip))
     return item
 
 

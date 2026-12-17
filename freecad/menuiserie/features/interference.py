@@ -11,8 +11,8 @@ Deux façons de s'en servir ::
     rapport = check_document(doc)               # synchrone
 
     check = start_check(doc, cache=cache)       # par paquets, pour une interface réactive
-    while not check.step(0.05):
-        afficher(check.progress)
+    while not check.step(0.05):                 # la lecture du document en fait partie
+        afficher(check.progress)                # « Annuler » : check.cancel()
     rapport = check.report()
 """
 
@@ -20,19 +20,22 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from freecad.menuiserie.core.interference import InterferenceReport, InterferenceSettings
-from freecad.menuiserie.core.interference.engine import (
+from freecad.menuiserie.core.interference import (
+    MAX_CHECKED_PARTS,
     InterferenceCache,
     InterferenceCheck,
+    InterferenceReport,
+    InterferenceSettings,
     Progress,
     ShapeOracle,
 )
 from freecad.menuiserie.features.cutlist_collect import checked_objects
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.interference_occ import OccOracle
-from freecad.menuiserie.features.interference_read import LinkSource, read_inputs
+from freecad.menuiserie.features.interference_read import LinkSource, check_size, read_steps
 
 __all__ = [
+    "MAX_CHECKED_PARTS",
     "InterferenceCache",
     "InterferenceCheck",
     "LinkSource",
@@ -58,11 +61,14 @@ def start_check(
     ``cache`` : mesures gardées d'une vérification à l'autre (seules les paires dont une forme ou
     un placement a changé sont recalculées) ; ``oracle`` : calculs géométriques (OCC par
     défaut) ; ``extra_links`` : sources de liaisons déclarées en plus des assemblages (Empreinte).
-    ``ValueError`` traduite si un objet est d'un autre document. Le document est lu ici, une
+    ``ValueError`` traduite si un objet est d'un autre document, ou si le document entier compte
+    plus de :data:`MAX_CHECKED_PARTS` pièces (il faut alors choisir une sélection). Rien n'est lu
+    ici : le document est lu par étapes, par les premiers :meth:`InterferenceCheck.step`, et une
     seule fois."""
     chosen = checked_objects(doc, objects)
-    inputs = read_inputs(doc, chosen, extra_links)
-    return InterferenceCheck(inputs, oracle or OccOracle(), settings, cache)
+    check_size(doc, chosen)
+    reader = read_steps(doc, chosen, extra_links)
+    return InterferenceCheck(reader, oracle or OccOracle(), settings, cache)
 
 
 def check_document(
@@ -73,5 +79,5 @@ def check_document(
     cache: InterferenceCache | None = None,
 ) -> InterferenceReport:
     """Rapport de la vérification de ``doc`` (ou de ``objects`` contre tout le document), d'un
-    seul tenant (:func:`start_check` pour le calcul par paquets)."""
+    seul tenant (:func:`start_check` pour le calcul par paquets et le plafond de pièces)."""
     return start_check(doc, objects, settings, cache=cache).run()

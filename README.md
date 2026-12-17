@@ -156,6 +156,11 @@ document) ; un double-clic centre la vue sur elles.
 - Le tableau se refait seul après chaque recalcul du document tant qu'il est ouvert ;
   **Revérifier** le refait à la demande, **Annuler** arrête un calcul long.
 - Chaque document garde son rapport ; le tableau montre celui du document actif.
+- Les seuils sont réglables dans *Édition > Préférences > Menuiserie*, groupe **Vérification de
+  l'assemblage** (affichez les réglages avancés) : tolérance de contact (0,01 mm), volume minimal
+  d'une collision (1 mm³), surface minimale d'un contact (100 mm²) et écart maximal de
+  **Rapprocher…** (20 mm). Ils sont relus à chaque vérification ; les valeurs par défaut
+  conviennent à la plupart des projets.
 - Depuis un script : `api.check_interferences(doc)` (lecture seule, rapport `InterferenceReport`).
 
 ## Définir une distance

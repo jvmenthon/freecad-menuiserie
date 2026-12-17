@@ -11,7 +11,7 @@ par identifiant ; les autres groupes sont « non tenus ». Aucun calcul géomét
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from freecad.menuiserie.core.geometry import Box
 from freecad.menuiserie.core.interference.model import (
@@ -122,29 +122,47 @@ def _floating(physical: UnionFind, data: InterferenceInput, near_gap: float) -> 
     return found
 
 
-def _attach(
-    groups: list[GroupFinding], contacts: Iterable[PairFinding]
-) -> tuple[list[GroupFinding], list[PairFinding]]:
-    """Rattache chaque contact sans assemblage entre un groupe non tenu et une autre pièce."""
+def _split_contacts(
+    groups: list[GroupFinding], findings: Iterable[PairFinding]
+) -> tuple[dict[int, list[PairFinding]], list[PairFinding]]:
+    """Contacts sans assemblage entre un groupe non tenu et une autre pièce, par groupe ; les
+    autres lignes de paires restent à part."""
     owner = {part: index for index, g in enumerate(groups) for part in g.parts}
     attached: dict[int, list[PairFinding]] = {}
     remaining = []
-    for finding in contacts:
+    for finding in findings:
         first, second = owner.get(finding.part_a), owner.get(finding.part_b)
         targets = [i for i in (first, second) if i is not None]
         if finding.nature is Nature.UNJOINED_CONTACT and targets and first != second:
             attached.setdefault(min(targets), []).append(finding)
         else:
             remaining.append(finding)
-    return [
-        GroupFinding(
-            g.nature,
-            g.parts,
-            main_parts=g.main_parts,
-            contacts=tuple(sorted(attached.get(i, ()), key=lambda f: f.key)),
-        )
-        for i, g in enumerate(groups)
-    ], remaining
+    return attached, remaining
+
+
+def _broken_joints(group: GroupFinding, undone: Iterable[PairKey]) -> tuple[PairKey, ...]:
+    """Paires défaites (assemblage défait, ADR 0077) qui relient une pièce du groupe à une autre."""
+    members = set(group.parts)
+    return tuple(sorted(key for key in undone if (key[0] in members) != (key[1] in members)))
+
+
+def _attach(
+    groups: list[GroupFinding], data: InterferenceInput
+) -> tuple[list[GroupFinding], list[PairFinding]]:
+    """Rattache chaque contact sans assemblage entre un groupe non tenu et une autre pièce, et
+    note les assemblages défaits du groupe. Un groupe dont le seul problème est un assemblage
+    défait déjà signalé comme « collision malgré un assemblage » n'a pas de ligne à lui : la
+    ligne de collision le porte (le problème n'est pas compté deux fois)."""
+    attached, remaining = _split_contacts(groups, data.findings)
+    reported = {f.key for f in remaining if f.nature is Nature.COLLISION_DESPITE_JOINT and f.repair}
+    found = []
+    for index, group in enumerate(groups):
+        contacts = tuple(sorted(attached.get(index, ()), key=lambda f: f.key))
+        broken = _broken_joints(group, data.undone)
+        if broken and not contacts and all(key in reported for key in broken):
+            continue
+        found.append(replace(group, contacts=contacts, broken=broken))
+    return found, remaining
 
 
 def analyze_holding(data: InterferenceInput, settings: InterferenceSettings) -> HoldingResult:
@@ -153,10 +171,13 @@ def analyze_holding(data: InterferenceInput, settings: InterferenceSettings) -> 
     Une pièce reliée par une liaison n'est jamais « dans le vide », quel que soit l'écart. Un
     contact sans assemblage entre une pièce non tenue et une autre pièce est rattaché à la ligne
     « non tenue » (il n'est pas compté deux fois) ; les autres paires sont rendues telles quelles.
+    Un assemblage défait entre une pièce non tenue et une autre est noté sur sa ligne (``broken``),
+    sauf si ce défaut est déjà la « collision malgré un assemblage » d'une ligne de paire : la
+    pièce n'a alors pas de ligne « non tenue » en plus.
     """
     _check_known(data.boxes, data.touching, data.links)
     physical = _components(data.boxes, data.touching, data.links)
     held = _components(data.boxes, data.links)
-    not_held, remaining = _attach(_not_held_groups(held, physical, data), data.findings)
+    not_held, remaining = _attach(_not_held_groups(held, physical, data), data)
     floating = _floating(physical, data, settings.near_gap_mm)
     return HoldingResult(tuple(not_held + floating), tuple(remaining))

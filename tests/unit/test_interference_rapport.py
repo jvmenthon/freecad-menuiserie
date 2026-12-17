@@ -58,7 +58,7 @@ def test_quatre_etageres_identiques_donnent_une_ligne_et_trois_copies() -> None:
     assert len(groupes) == 1
     assert groupes[0].copies == 3
     assert groupes[0].part_a == "etagere0"
-    assert groupes[0].copy_pairs == (
+    assert groupes[0].copy_keys == (
         ("etagere1", "joue"),
         ("etagere2", "joue"),
         ("etagere3", "joue"),

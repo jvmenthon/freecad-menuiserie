@@ -7,6 +7,7 @@ création sont aussi couverts avec les autres types (``test_assemblages_types*.p
 from __future__ import annotations
 
 import importlib
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -20,8 +21,22 @@ pytestmark = pytest.mark.integration
 App = pytest.importorskip("FreeCAD")
 api = importlib.import_module("freecad.menuiserie.api")
 feasible = importlib.import_module("freecad.menuiserie.features.joints.feasible")
+config = importlib.import_module("freecad.menuiserie.features.settings")
+configured_settings = importlib.import_module(
+    "freecad.menuiserie.features.interference_settings"
+).configured_settings
+Nature = importlib.import_module("freecad.menuiserie.core.interference").Nature
 
 BOARD = 600 * 100 * 22
+
+
+@pytest.fixture
+def reglages() -> Iterator[Any]:
+    """Réglages de l'atelier : toutes les clés du catalogue rétablies avant et après le test."""
+    values = config.settings()
+    values.reset_all()
+    yield values
+    values.reset_all()
 
 
 def glued(document: Any) -> Montage:
@@ -164,3 +179,38 @@ def test_annuler_le_deplacement_qui_defait_le_collage(document: Any) -> None:
     document.recompute()
     assert raison_casse(montage.joint) == ""
     montage.assert_expected()
+
+
+def test_la_surface_minimale_est_le_reglage_de_la_verification(
+    document: Any, reglages: Any
+) -> None:
+    """Contact de 1 mm x 22 mm = 22 mm² : refusé au seuil par défaut (100 mm²), faisable si
+    l'utilisateur règle la surface minimale de contact de la vérification à 10 mm²."""
+    host = wood(document, "H", *GLUE.host)
+    guest = wood(document, "I", (600, 100, 22), (599, 100, 0))
+    document.recompute()
+    with pytest.raises(ValueError, match="surface de contact"):
+        api.make_glue(host, guest, check=feasible.feasible_joint)
+    reglages.set(config.CHECK_MIN_CONTACT_AREA, 10.0)
+    joint = api.make_glue(host, guest, check=feasible.feasible_joint)
+    document.recompute()
+    assert raison_casse(joint) == ""
+
+
+def test_coller_un_contact_signale_ne_cree_jamais_un_collage_defait(
+    document: Any, reglages: Any
+) -> None:
+    """Le contact que la vérification signale (seuil réglé) est collable avec le même seuil."""
+    reglages.set(config.CHECK_MIN_CONTACT_AREA, 10.0)
+    host = wood(document, "H", *GLUE.host)
+    guest = wood(document, "I", (600, 100, 22), (599, 100, 0))
+    document.recompute()
+    rapport = api.check_interferences(document, settings=configured_settings())
+    # Deux pièces seules : l'une ne tient pas, la ligne « Non tenue » porte le contact (V3).
+    (non_tenue,) = rapport.lines_of(Nature.NOT_HELD)
+    assert [contact.key for contact in non_tenue.contacts] == [
+        tuple(sorted((host.Name, guest.Name)))
+    ]
+    joint = api.make_glue(host, guest, check=feasible.feasible_joint)
+    document.recompute()
+    assert raison_casse(joint) == ""

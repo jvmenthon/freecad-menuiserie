@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
-from freecad.menuiserie.core.interference.engine import CheckedPart, InterferenceCache
+from freecad.menuiserie.core.interference.inputs import CheckedPart, InterferenceCache
 from freecad.menuiserie.core.interference.report import InterferenceReport
 
 __all__ = ["CheckResult", "ResultStore"]
