@@ -16,6 +16,7 @@ Module réutilisable, sans panneau :
 
 from __future__ import annotations
 
+import contextlib
 import traceback
 from abc import ABC, abstractmethod
 from typing import Any, Final
@@ -134,10 +135,8 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
             return self._handles.handle(watched, event)
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
-            try:  # rien ne doit remonter dans la boucle d'évènements de Qt
+            with contextlib.suppress(Exception):  # rien ne remonte dans la boucle de Qt
                 self._handles.cancel()
-            except Exception:  # pylint: disable=broad-exception-caught
-                App.Console.PrintError(traceback.format_exc())
             return False
 
 

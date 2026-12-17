@@ -82,13 +82,12 @@ l'échelle du rendu de la vue (`gui/view_pixels.py` : `getSize` rapporté à la 
 car sous Windows le widget de la vue peut annoncer une échelle de 100 % quand l'écran est à 150 % ;
 les étiquettes et les pointes suivent la même échelle.
 
-**Retour de jv du 2026-12-15** (« trouve une solution plus fiable » ; conversion apprise retirée le 2026-12-17, voir plus bas) : même avec cette échelle,
-des clics sur les étiquettes restaient sans effet sous Windows. Les poignées posées sur une face
-ne convertissent plus le clic elles-mêmes : `gui/coin_pointer.py` écoute les mouvements de la
-souris que FreeCAD a déjà convertis en évènements Coin (le repère de sa sélection et du dessin
-des étiquettes) et les apparie au point Qt du même mouvement ; `core/pixel_fit.py` en tire la
-conversion (point du dernier mouvement, sinon droite apprise par axe). Le calcul de
-`view_pixels` ne sert plus que de repli tant qu'aucun mouvement n'a été vu.
+**Retour de jv du 2026-12-15** (« trouve une solution plus fiable ») : même avec cette échelle,
+des clics sur les étiquettes restaient sans effet sous Windows. Les poignées avaient alors cessé
+de convertir le clic elles-mêmes : `gui/coin_pointer.py` écoutait les mouvements de la souris
+déjà convertis par FreeCAD en évènements Coin et les appariait au point Qt du même mouvement ;
+`core/pixel_fit.py` en tirait la conversion. Ces deux modules ont été retirés le 2026-12-17
+(voir plus bas) : ils donnaient le même pixel que `view_pixels`.
 
 **Traces de jv du 2026-12-16** : la conversion du clic était juste (pixel appris = ancien
 calcul) ; c'était la position des étiquettes qui ne l'était pas. Sous Windows avec FreeCAD 26.3,
