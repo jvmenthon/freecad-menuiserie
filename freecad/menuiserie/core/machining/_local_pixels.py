@@ -21,7 +21,7 @@ from freecad.menuiserie.core._extrusion import Point2
 __all__ = ["LocalPixels", "PlaneReader"]
 
 STEP_PX: Final = 8.0  # écart (pixels) des points relus autour du curseur
-_MIN_DET: Final = 1e-12  # face vue de chant : aucun écart lisible
+_MIN_DET: Final = 1e-9  # face vue de chant : aucun écart lisible (rapport à l'échelle²)
 
 
 class PlaneReader(Protocol):
@@ -46,8 +46,14 @@ class LocalPixels:
         a, c = (right[0] - self._base[0]) / STEP_PX, (right[1] - self._base[1]) / STEP_PX
         b, d = (up[0] - self._base[0]) / STEP_PX, (up[1] - self._base[1]) / STEP_PX
         det = a * d - b * c
-        if math.isfinite(det) and abs(det) > _MIN_DET:
+        scale = max(a * a + c * c, b * b + d * d)  # seuil relatif : juste à tout zoom
+        if math.isfinite(det) and math.isfinite(scale) and abs(det) > _MIN_DET * scale:
             self._inverse = (d / det, -b / det, -c / det, a / det)
+
+    @property
+    def at(self) -> Point2 | None:
+        """Point (u, v) de la face sous le curseur, ``None`` s'il ne se lit pas."""
+        return self._base
 
     def offset(self, at: Point2) -> Point2 | None:
         """Écart (pixels, x vers la droite, y vers le haut) du point ``at`` de la face par

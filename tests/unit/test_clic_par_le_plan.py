@@ -99,3 +99,22 @@ def test_point_du_contour_saisi_malgre_une_projection_etiree() -> None:
     haut = max(cut.points(), key=lambda point: point[1])
     assert cut.press(vue, haut)
     assert cut.points()[cut.active] == haut
+
+
+def test_seuil_relatif_au_zoom_extreme() -> None:
+    class Microscope(Dessus):
+        def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+            return pixel[0] * 1e-6, pixel[1] * 1e-6  # 1 µm par pixel : déterminant 1e-12
+
+    local = LocalPixels(Microscope(), (100.0, 100.0))
+    assert local.offset((100e-6 + 5e-6, 100e-6)) == pytest.approx((5.0, 0.0))
+    assert local.at == pytest.approx((100e-6, 100e-6))
+
+
+def test_vue_de_chant_rend_le_clic_a_la_vue() -> None:
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    edit.edit = lambda _k, _value: pytest.fail("aucune saisie de chant")
+    layout = edit.layout(Dessus())
+    assert layout is not None
+    assert not edit.press(DeChant(), layout.centre)

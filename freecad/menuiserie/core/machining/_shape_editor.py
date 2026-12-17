@@ -238,19 +238,18 @@ class ShapeEditor:
         layout = self._last_shown() or self.layout(screen)
         if layout is None:
             return False
-        grabbed = self._grabbed(layout, screen, pixel)
+        local = LocalPixels(screen, pixel)  # écarts lus comme le glissement, une fois par clic
+        grabbed = self._grabbed(layout, local)
         if grabbed is not None:  # les cercles des poignées l'emportent sur les étiquettes
             return True
-        key = self._label_at(layout, screen, pixel)
+        key = self._label_at(layout, local)
         if key is None:
             return False
         self.edit(key, self.value(key))
         return True
 
-    def _label_at(self, layout: ShapeLayout, screen: Screen, pixel: Point2) -> DimKey | None:
-        """Cote dont l'étiquette est sous le curseur (la plus proche de lui), s'il y en a une.
-        Écarts lus par le point de la face sous le curseur, comme le glissement."""
-        local = LocalPixels(screen, pixel)
+    def _label_at(self, layout: ShapeLayout, local: LocalPixels) -> DimKey | None:
+        """Cote dont l'étiquette est sous le curseur (la plus proche de lui), s'il y en a une."""
         hits = []
         for key, dimension in layout.dims:
             width, height = self.label_size(key, dimension.text)
@@ -259,15 +258,14 @@ class ShapeEditor:
                 hits.append((local.distance(dimension.label), key))
         return min(hits, key=lambda hit: hit[0])[1] if hits else None
 
-    def _grabbed(self, layout: ShapeLayout, screen: Screen, pixel: Point2) -> _Drag | None:
+    def _grabbed(self, layout: ShapeLayout, local: LocalPixels) -> _Drag | None:
         """Glissement commencé si le curseur est dans le cercle d'une poignée (``GRAB_PX``)."""
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]
         if layout.stem is not None:
             targets.append((DimKey.ANGLE, layout.stem[1]))
-        local = LocalPixels(screen, pixel)
         for target, point in targets:
             if local.distance(point) <= GRAB_PX:
-                at = screen.to_plane(pixel)
+                at = local.at
                 centre = layout.centre
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 turn = 0.0

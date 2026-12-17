@@ -191,9 +191,9 @@ class ContourEditor:
         curseur. Vrai si le clic est consommé (sinon il revient à la vue)."""
         local = LocalPixels(screen, pixel)  # écarts lus comme le glissement, sans to_screen
         distances = [local.distance(point) for point in self.points()]
-        index = min(range(len(distances)), key=distances.__getitem__)
-        if distances[index] <= GRAB_PX:
-            at = screen.to_plane(pixel)
+        index = min(range(len(distances)), key=distances.__getitem__, default=None)
+        if index is not None and distances[index] <= GRAB_PX:
+            at = local.at
             point = self.points()[index]
             grab = (0.0, 0.0) if at is None else (point[0] - at[0], point[1] - at[1])
             self.active = index
