@@ -277,7 +277,9 @@ class ShapeHandles(FaceHandles):
     def ask(self, key: DimKey, value: float) -> None:
         """Champ de saisie de la cote ``key`` posé sur elle dans la vue, prérempli de ``value``."""
         view, port = self._view(), self._port
-        layout = None if port is None else self.editor.layout(port)
+        # disposition dessinée, sans la recalculer : après un zoom, la recalculer remplacerait
+        # celle où les étiquettes sont dessinées et les clics suivants viseraient à côté
+        layout = None if port is None else self.editor.shown_layout(port)
         if view is None or port is None or layout is None:
             return
         dimension = dict(layout.dims).get(key)

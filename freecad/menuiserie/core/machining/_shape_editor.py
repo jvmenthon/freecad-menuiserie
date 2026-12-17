@@ -166,6 +166,12 @@ class ShapeEditor:
         values, from_center, layout = self._shown
         return layout if values == self.values and from_center == self._from_center else None
 
+    def shown_layout(self, screen: Screen) -> ShapeLayout | None:
+        """Disposition telle qu'elle est dessinée : la dernière calculée pour l'écran si la forme
+        n'a pas changé depuis (la vue a pu zoomer sans que le dessin soit refait), sinon celle de
+        ``screen``. Ne remplace jamais la disposition dessinée par une autre."""
+        return self._last_shown() or self.layout(screen)
+
     # --- Écriture ---------------------------------------------------------------------------
 
     def propose(self, values: Values) -> bool:
@@ -235,7 +241,7 @@ class ShapeEditor:
         saisie de la cote dont l'étiquette est sous lui, hors des cercles des poignées. Vrai si
         le clic est consommé (sinon il revient à la vue)."""
         # les étiquettes se cliquent là où elles ont été dessinées, même si la vue a bougé depuis
-        layout = self._last_shown() or self.layout(screen)
+        layout = self.shown_layout(screen)
         if layout is None:
             return False
         local = LocalPixels(screen, pixel)  # écarts lus comme le glissement, une fois par clic

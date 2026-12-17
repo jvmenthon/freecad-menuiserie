@@ -15,7 +15,7 @@ from freecad.menuiserie.core.machining._shape_editor import ShapeEditor
 from tests.unit.aides_vue_forme import Dessus
 from tests.unit.test_usinage_contour_edition import SIZE as CONTOUR_SIZE
 from tests.unit.test_usinage_contour_edition import pentagon
-from tests.unit.test_usinage_forme_vue_etiquettes import LABEL, SIZE, petite_lumiere
+from tests.unit.test_usinage_forme_vue_etiquettes import LABEL, SIZE, Loin, petite_lumiere
 
 MIDDLE_Y = 100.0  # milieu de la face de 800 x 200 en vue de dessus
 STRETCH = 1.32  # écart relevé chez jv : image étirée en hauteur autour du milieu
@@ -118,3 +118,20 @@ def test_vue_de_chant_rend_le_clic_a_la_vue() -> None:
     layout = edit.layout(Dessus())
     assert layout is not None
     assert not edit.press(DeChant(), layout.centre)
+
+
+def test_second_clic_apres_un_zoom_vise_l_etiquette_dessinee() -> None:
+    """Retour de jv du 2026-12-17 : après un zoom, l'ouverture de la saisie recalculait la
+    disposition au zoom du moment et le clic suivant visait là où rien n'est dessiné."""
+    edit = ShapeEditor(petite_lumiere(), SIZE, lambda _v: None)
+    edit.label_size = lambda _key, _text: LABEL
+    ouvertes: list[DimKey] = []
+    edit.edit = lambda k, _value: ouvertes.append(k)
+    dessinee = edit.layout(Dessus())
+    assert dessinee is not None
+    zoomee = Loin()
+    assert edit.shown_layout(zoomee) is dessinee  # le champ se pose sur l'étiquette dessinée
+    for key, dimension in dessinee.dims:
+        assert edit.press(zoomee, zoomee.to_screen(dimension.label)), key
+        edit.shown_layout(zoomee)  # ce que fait l'ouverture de la saisie (ShapeHandles.ask)
+    assert ouvertes == [key for key, _dimension in dessinee.dims]
