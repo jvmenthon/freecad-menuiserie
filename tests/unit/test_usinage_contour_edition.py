@@ -29,7 +29,6 @@ from freecad.menuiserie.core.machining._contour_edit import (
     inserted_point,
     moved_point,
     nearest_edge,
-    nearest_point,
     point_dimensions,
     removed_point,
     snapped,
@@ -105,11 +104,6 @@ def test_arete_la_plus_proche_et_son_pied() -> None:
     edge, distance, foot = nearest_edge(points, (60.0, 8.0))
     assert (edge, distance, foot) == (0, 8.0, (60.0, 0.0))
     assert nearest_edge(points, (4.0, 50.0))[0] == 3  # le dernier côté rejoint le premier
-
-
-def test_point_le_plus_proche() -> None:
-    index, distance = nearest_point([(0.0, 0.0), (10.0, 10.0)], (9.0, 8.0))
-    assert index == 1 and distance == pytest.approx(2.236, abs=1e-3)
 
 
 def test_insertion_d_un_point_sur_un_cote() -> None:

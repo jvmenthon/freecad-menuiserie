@@ -18,6 +18,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
   - Angle tapé hors de ±360° refusé avec un message ; caméra retenue seulement si elle a vraiment tourné ; étiquette sans place libre posée là où elle touche le moins, au-delà du bout de sa ligne à égalité.
   - Clic sur les étiquettes et les poignées converti comme FreeCAD convertit la souris (appris de ses évènements Coin, `gui/coin_pointer.py`), sans dépendre de l'échelle d'écran annoncée par Qt.
   - Poignées, cotes et flèches projetées avec la matrice relue pendant le rendu de la vue (sonde de l'incrustation, `core/render_frame.py`) : sous Windows, `getPointOnScreen` de FreeCAD 26.3 s'écartait de l'image dessinée.
+  - Clics sur les étiquettes de cote, les poignées et les points du contour lus comme le glissement : point de la face sous le curseur (`core/machining/_local_pixels.py`), sans projection vers l'écran ; vérifié sur le PC de jv. Scénario des usinages qui attend la fin de l'animation de la caméra.
 
 - Découpes et perçages, scénarios QTest des panneaux corrigés : les rappels faibles des panneaux (`weak_callback`) recevaient la valeur du signal Qt (`valueChanged(double)`) et la passaient à des méthodes sans argument (`TypeError` dans la vue rapport, champs Jeu, cotes nommées et décalage sans effet) ; nouvelle `weak_slot` qui l'ignore. Les étapes `test_10` et suivantes des scénarios Usinages et Contour passaient avant `test_1` (ordre alphabétique) : numéros à deux chiffres. La commande Contour entre dans le scénario d'activation.
 

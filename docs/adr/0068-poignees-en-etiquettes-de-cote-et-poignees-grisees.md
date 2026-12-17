@@ -99,6 +99,16 @@ zone d'affichage de Coin (`core/render_frame.py`, registre `gui/drag/frames.py`)
 `ViewPort.project` et `ViewPort.ray` s'en servent (cotes, poignées des faces et flèches des
 pièces), `getPointOnScreen` et `getPoint` restent le repli avant le premier rendu sondé.
 
+**Traces de jv du 2026-12-17** : cotes haute, basse et de taille encore manquées, alors que le
+glissement des poignées suit fidèlement la souris. Les clics des usinages (étiquettes, cercles
+des poignées, points du contour) ne projettent donc plus rien vers l'écran : ils lisent, comme
+le glissement, le point de la face sous le curseur (`to_plane`) en trois pixels voisins et en
+déduisent l'écart en pixels de chaque cible (`core/machining/_local_pixels.py`). Vérifié sur le
+PC de jv (FreeCAD 26.3, écran à 150 %) en cliquant au centre de chaque étiquette relevé dans
+l'image : les sept ouvrent leur saisie ; `getPointOnScreen` s'écartait de 45 à 65 pixels en
+hauteur dès que la vue est plus haute que large. Le placement des étiquettes reste en pixels
+projetés (sonde de rendu, juste à 1,5 pixel près).
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

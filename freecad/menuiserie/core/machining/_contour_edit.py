@@ -38,7 +38,6 @@ __all__ = [
     "inserted_point",
     "moved_point",
     "nearest_edge",
-    "nearest_point",
     "point_dimensions",
     "ray_plane_hit",
     "removed_point",
@@ -114,12 +113,6 @@ def nearest_edge(points: Sequence[Point2], at: Point2) -> tuple[int, float, Poin
     if best is None:
         raise ValueError("nearest_edge : aucun point")
     return best
-
-
-def nearest_point(points: Sequence[Point2], at: Point2) -> tuple[int, float]:
-    """Rang du point le plus proche de ``at`` et sa distance."""
-    index = min(range(len(points)), key=lambda rank: math.dist(points[rank], at))
-    return index, math.dist(points[index], at)
 
 
 def _snap_axis(value: float, extent: float, tolerance: float, others: Sequence[float]) -> float:
