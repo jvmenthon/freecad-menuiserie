@@ -17,7 +17,7 @@ from collections import deque
 from collections.abc import Sequence
 from typing import Final
 
-__all__ = ["MAX_SAMPLES", "MIN_SPREAD", "REPLACE_AFTER", "PixelFit"]
+__all__ = ["MAX_SAMPLES", "PixelFit"]
 
 Point = tuple[float, float]
 

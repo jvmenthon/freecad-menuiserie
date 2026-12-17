@@ -34,9 +34,8 @@ from freecad.menuiserie.core.machining import (
     Dimension,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
-from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
+from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ContourHandles", "FacePort", "contour_drawing"]
 
@@ -115,34 +114,12 @@ class ContourHandles(FaceHandles):
 
     # --- Évènements -------------------------------------------------------------------------
 
-    def handle(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
-        """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste du contour."""
-        kind = event.type()
-        if kind in (
-            QtCore.QEvent.KeyPress,
-            QtCore.QEvent.KeyRelease,
-            QtCore.QEvent.ShortcutOverride,
-        ):
-            return self._key(kind, event)
-        mouse = (
-            QtCore.QEvent.MouseButtonPress,
-            QtCore.QEvent.MouseMove,
-            QtCore.QEvent.MouseButtonRelease,
-            QtCore.QEvent.MouseButtonDblClick,
-        )
-        if (
-            kind not in mouse
-            or self._port is None
-            or not is_viewport_3d(watched)
-            or not in_view(self._port, watched)
-        ):
-            return False
-        return self._mouse(kind, event, self.pointer.pixel(watched, event))
+    def _released_elsewhere(self) -> None:
+        """Relâché hors de la vue : le contour ne garde aucun clic."""
 
-    def _mouse(self, kind: QtCore.QEvent.Type, event: Event, pixel: Point2) -> bool:
-        editor, port = self.editor, self._port
-        if port is None:
-            return False
+    def _mouse(self, kind: QtCore.QEvent.Type, event: Event, port: FacePort, pixel: Point2) -> bool:
+        """Glissement d'un point, clic sur une cote, double-clic sur un côté (insertion)."""
+        editor = self.editor
         if kind == QtCore.QEvent.MouseMove:
             return editor.move(port, pixel)
         modifiers = event.modifiers() & (QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier)

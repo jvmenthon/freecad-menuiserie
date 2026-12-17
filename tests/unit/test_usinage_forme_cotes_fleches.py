@@ -6,6 +6,7 @@ et PySide remplacés par des doublures."""
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -175,7 +176,8 @@ def mouse(kind: str, button: int = _Qt.LeftButton, modifiers: int = 0) -> Any:
 
 
 def send(shape: Any, event: Any) -> bool:
-    return bool(shape._mouse(object(), object(), event))  # pylint: disable=protected-access
+    at = (event.position().x(), event.position().y())
+    return bool(shape._mouse(event.type(), event, object(), at))  # pylint: disable=protected-access
 
 
 def test_relachement_d_un_clic_consomme_est_garde(handles_module: Any) -> None:
@@ -281,9 +283,11 @@ def test_geste_dans_une_autre_vue_n_est_pas_pour_les_poignees(handles_module: An
     port = SimpleNamespace(
         view=SimpleNamespace(graphicsView=lambda: SimpleNamespace(viewport=lambda: zone))
     )
-    assert handles_module.in_view(port, zone)
-    assert not handles_module.in_view(port, autre)
-    assert handles_module.in_view(object(), autre)  # vue inconnue : accepté
+    assert sys.modules[handles_module.FaceHandles.__module__].in_view(port, zone)
+    assert not sys.modules[handles_module.FaceHandles.__module__].in_view(port, autre)
+    assert sys.modules[handles_module.FaceHandles.__module__].in_view(
+        object(), autre
+    )  # vue inconnue : accepté
 
 
 def test_cote_courte_pointes_au_dehors(handles_module: Any) -> None:

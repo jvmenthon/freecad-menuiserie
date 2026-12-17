@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import traceback
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Final
 
 import FreeCAD as App
 from PySide import QtCore, QtGui
@@ -29,6 +29,7 @@ from freecad.menuiserie.core.machining import PartSize, face_frame, ray_plane_hi
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.camera import document_view
 from freecad.menuiserie.gui.coin_pointer import CoinPointer
+from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.drawing import Drawing
 from freecad.menuiserie.gui.drag.overlay import Overlay
 from freecad.menuiserie.gui.drag.view import ViewPort
@@ -106,6 +107,19 @@ def in_view(port: FacePort | None, viewport: QtCore.QObject) -> bool:
         return False
 
 
+_KEYS: Final = (
+    QtCore.QEvent.KeyPress,
+    QtCore.QEvent.KeyRelease,
+    QtCore.QEvent.ShortcutOverride,
+)
+_MOUSE: Final = (  # un second clic rapide arrive en double-clic
+    QtCore.QEvent.MouseButtonPress,
+    QtCore.QEvent.MouseButtonDblClick,
+    QtCore.QEvent.MouseMove,
+    QtCore.QEvent.MouseButtonRelease,
+)
+
+
 class _Filter(QtCore.QObject):  # type: ignore[misc]
     """Filtre d'application : rend à :meth:`FaceHandles.handle` chaque évènement."""
 
@@ -178,14 +192,18 @@ class FaceHandles(ABC):
     def stop(self) -> None:
         """Retire le filtre et l'incrustation (sans effet s'ils ne sont pas posés)."""
         application = QtGui.QApplication.instance()
-        if self._filter is not None and application is not None:
-            application.removeEventFilter(self._filter)
-        self._filter = None
-        self._pointer.stop()
-        if self._overlay is not None:
-            self._overlay.remove()
-        self._overlay = None
-        self._port = None
+        try:  # le filtre d'application ne doit jamais survivre aux poignées
+            if self._filter is not None and application is not None:
+                application.removeEventFilter(self._filter)
+        finally:
+            self._filter = None
+            try:
+                self._pointer.stop()
+                if self._overlay is not None:
+                    self._overlay.remove()
+            finally:
+                self._overlay = None
+                self._port = None
 
     def refresh(self) -> None:
         """Poignées redessinées d'après l'état du contrôleur (rien si elles ne sont pas posées)."""
@@ -203,9 +221,39 @@ class FaceHandles(ABC):
     def drawing(self, port: FacePort) -> Drawing:
         """Dessin des poignées sur le plan ``port``."""
 
-    @abstractmethod
     def handle(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
-        """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste."""
+        """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste. Les touches
+        vont à :meth:`_key`, la souris de la vue des poignées à :meth:`_mouse` ; le reste revient
+        aussitôt à Qt."""
+        kind = event.type()
+        if kind in _KEYS:
+            return self._key(kind, event)
+        port = self._port
+        if (
+            kind not in _MOUSE
+            or port is None
+            or not is_viewport_3d(watched)
+            or not in_view(port, watched)
+        ):
+            if kind == QtCore.QEvent.MouseButtonRelease:
+                self._released_elsewhere()
+            return False
+        return self._mouse(kind, event, port, self.pointer.pixel(watched, event))
+
+    @abstractmethod
+    def _released_elsewhere(self) -> None:
+        """Bouton relâché hors de la vue des poignées."""
+
+    @abstractmethod
+    def _key(self, kind: QtCore.QEvent.Type, event: QtCore.QEvent) -> bool:
+        """Touche (appui, relâchement, test de raccourci) : vrai si elle est consommée."""
+
+    @abstractmethod
+    def _mouse(
+        self, kind: QtCore.QEvent.Type, event: QtCore.QEvent, port: FacePort, pixel: Point2
+    ) -> bool:
+        """Évènement souris de la vue des poignées, au pixel de FreeCAD ``pixel`` : vrai s'il
+        est consommé par un geste."""
 
     @abstractmethod
     def cancel(self) -> None:

@@ -210,7 +210,11 @@ def _contour_points(values: Mapping[str, Any]) -> tuple[ContourPoint, ...]:
     courte, document d'avant les références)."""
     references = list(values.get("ContourAnchors", ()))
     points = []
-    for rank, (u, v, radius) in enumerate(values["ShapePoints"]):
+    for rank, entry in enumerate(values["ShapePoints"]):
+        try:  # document abîmé : élément non itérable ou de mauvaise longueur
+            u, v, radius = entry
+        except TypeError as error:
+            raise ValueError(f"ShapePoints[{rank}]") from error
         text = references[rank] if rank < len(references) else ""
         u_ref, _, v_ref = text.partition(":")
         points.append(

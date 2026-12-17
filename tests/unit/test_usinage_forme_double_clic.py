@@ -5,6 +5,7 @@ rien sous le curseur), où il reste au filtre de double-clic de l'atelier."""
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from typing import Any
 
@@ -86,7 +87,7 @@ def test_double_clic_sans_plan_reste_a_la_vue(shape_module: Any) -> None:
 
 def test_double_clic_hors_vue_3d_reste_a_la_vue(shape_module: Any) -> None:
     shape = make(shape_module, [True])
-    shape_module.is_viewport_3d = lambda _widget: False
+    vars(sys.modules[shape_module.FaceHandles.__module__])["is_viewport_3d"] = lambda _w: False
     assert envoyer(shape, _Qt.MouseButtonDblClick) is False
 
 

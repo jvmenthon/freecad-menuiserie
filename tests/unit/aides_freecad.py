@@ -86,6 +86,7 @@ class Qt:
     AltModifier, MetaModifier, ShiftModifier = 4, 8, 16
     MouseButtonPress, MouseButtonRelease, MouseMove = "press", "release", "move"
     MouseButtonDblClick, KeyPress, ShortcutOverride = "dblclick", "key", "shortcut"
+    KeyRelease = "keyrelease"
 
 
 @contextmanager
@@ -115,7 +116,7 @@ def shape_handles(
         edit=None,
         label_size=None,
     )
-    module.is_viewport_3d = lambda _widget: True
+    vars(sys.modules[module.FaceHandles.__module__])["is_viewport_3d"] = lambda _widget: True
     handles = module.ShapeHandles(editor, MagicMock(), size)
     handles._pointer = SimpleNamespace(  # pylint: disable=protected-access
         pixel=lambda _viewport, event: (event.position().x(), event.position().y()),

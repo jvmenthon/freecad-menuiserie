@@ -38,7 +38,6 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.dimension_field import ValueField, parse_length
-from freecad.menuiserie.gui.double_click import is_viewport_3d
 from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
 from freecad.menuiserie.gui.drag.drawing import (
     AXIS_COLORS,
@@ -49,7 +48,7 @@ from freecad.menuiserie.gui.drag.drawing import (
     Solid,
     Stroke,
 )
-from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort, in_view
+from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ShapeHandles", "shape_drawing"]
 
@@ -63,12 +62,6 @@ ARROW_PX: Final = 6.0  # longueur d'une pointe de flèche de cote, en points d'�
 ARROW_HALF_PX: Final = 2.0  # demi-largeur de sa base : pointe pleine et fine
 BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
-_MOUSE: Final = (  # un second clic rapide arrive en double-clic : traité comme un clic
-    QtCore.QEvent.MouseButtonPress,
-    QtCore.QEvent.MouseButtonDblClick,
-    QtCore.QEvent.MouseMove,
-    QtCore.QEvent.MouseButtonRelease,
-)
 
 
 def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
@@ -322,22 +315,9 @@ class ShapeHandles(FaceHandles):
 
     # --- Évènements -------------------------------------------------------------------------
 
-    def handle(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
-        """Évènement ``event`` de ``watched`` : vrai s'il est consommé par un geste de la forme."""
-        kind = event.type()
-        if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
-            return self._key(kind, event)
-        port = self._port
-        if (
-            kind not in _MOUSE
-            or port is None
-            or not is_viewport_3d(watched)
-            or not in_view(port, watched)
-        ):
-            if kind == QtCore.QEvent.MouseButtonRelease:  # relâché ailleurs : rien n'est gardé
-                self._pressed = False
-            return False
-        return self._mouse(port, watched, event)
+    def _released_elsewhere(self) -> None:
+        """Relâché ailleurs : aucun clic n'est gardé."""
+        self._pressed = False
 
     def _key(self, kind: QtCore.QEvent.Type, event: QtCore.QEvent) -> bool:
         """Échap annule le geste en cours (et masque le raccourci tant qu'il dure)."""
@@ -347,10 +327,12 @@ class ShapeHandles(FaceHandles):
             self.editor.escape()
         return True
 
-    def _mouse(self, port: FacePort, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
-        """Évènement souris de la vue 3D : saisie, glissement ou relâchement d'une poignée."""
-        kind = event.type()
-        at = self.pointer.pixel(watched, event)
+    def _mouse(
+        self, kind: QtCore.QEvent.Type, event: QtCore.QEvent, port: FacePort, pixel: Point2
+    ) -> bool:
+        """Évènement souris de la vue 3D : saisie, glissement ou relâchement d'une poignée (un
+        second clic rapide arrive en double-clic : traité comme un clic)."""
+        at = pixel
         if kind == QtCore.QEvent.MouseMove:
             fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré
             return self.editor.move(port, at, fine)
