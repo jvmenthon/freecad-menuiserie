@@ -183,47 +183,6 @@ def detail_text(
     return " ; ".join(notes)
 
 
-def nature_text(nature: Nature, translate: Translate | None = None) -> str:
-    """Libellé de la colonne « Nature » : « Collision », « Collision malgré un assemblage »,
-    « Contact sans assemblage », « Non tenue » ou « Dans le vide »."""
-    tr = translate or (lambda text: text)
-    return tr(_NATURE[nature])
-
-
-def _pair_detail(line: PairFinding, tr: Translate) -> list[str]:
-    m = line.measures
-    if line.nature is Nature.UNJOINED_CONTACT:
-        return [tr(_AREA_DETAIL).format(area=_number(m.contact_area_mm2))]
-    size = _TIMES.join(_number(x) for x in sorted(m.common_dimensions_mm, reverse=True))
-    notes = [tr(_VOLUME_DETAIL).format(volume=_number(m.common_volume_mm3), size=size)]
-    return notes + ([tr(_REPAIR)] if line.repair else [])
-
-
-def _group_detail(line: GroupFinding, tr: Translate, labels: Mapping[str, str]) -> list[str]:
-    if line.nature is Nature.NOT_HELD:
-        return [tr(_NOT_HELD_DETAIL[0 if len(line.parts) == 1 else 1])]
-    if line.nearest is None:
-        return [tr(_ALONE_DETAIL)]
-    other = labels.get(line.nearest.part, line.nearest.part)
-    return [tr(_NEAREST).format(distance=_number(line.nearest.distance_mm), other=other)]
-
-
-def detail_text(
-    line: ReportLine, translate: Translate | None = None, labels: Mapping[str, str] | None = None
-) -> str:
-    """Colonne « Détail » du tableau : la mesure seule (volume commun et dimensions, surface de
-    contact, écart à la pièce la plus proche), sans la nature ni les pièces des autres colonnes ;
-    « et N copies » en fin de ligne d'une paire répétée."""
-    tr = translate or (lambda text: text)
-    if isinstance(line, PairFinding):
-        notes = _pair_detail(line, tr)
-        if line.copies:
-            notes.append(_plural(_COPIES, line.copies, tr))
-    else:
-        notes = _group_detail(line, tr, labels if labels is not None else {})
-    return " ; ".join(notes)
-
-
 def describe_line(
     line: ReportLine, translate: Translate | None = None, labels: Mapping[str, str] | None = None
 ) -> str:
