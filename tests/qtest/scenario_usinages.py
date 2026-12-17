@@ -310,6 +310,10 @@ class Usinages(Etapes):
         self.assertIn("perdue", legende.text())
         cliquer(enfant(form, "unref_U"))  # ✕ : la cote reprend sa valeur saisie
         cliquer(bouton_annuler())
+        # panneau ouvert par setEdit : FreeCAD le referme et abandonne sa transaction un peu
+        # plus tard sous Windows (étape échouée sur le PC de jv le 2026-12-17)
+        self.assertTrue(attendre(lambda: not panneau_ouvert()), "panneau resté ouvert")
+        attendre(lambda: not self.doc.HasPendingTransaction)
         controler_le_document(self, self.doc)
 
     def test_14_forme_modifiee_dans_la_vue(self) -> None:
