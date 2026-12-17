@@ -5,13 +5,27 @@ Cœur pur Python, sans FreeCAD ni Qt, réutilisable par un autre atelier. L'appe
 paires (volume commun, distance, surface de contact) ; ce paquet choisit les paires à mesurer
 (:func:`candidate_pairs`), les classe (:func:`classify_pair`), regroupe les copies de répétition
 (:func:`group_copies`), calcule les pièces non tenues et dans le vide (:func:`analyze_holding`) et
-bâtit le rapport (:func:`build_report`, :func:`summary_text`).
+bâtit le rapport (:func:`build_report`, :func:`summary_text`). :class:`InterferenceCheck` enchaîne
+le tout par paquets de temps (calcul interruptible) à partir de pièces et d'un
+:class:`ShapeOracle` ; ``features/interference.py`` lit le document et fournit les calculs OCC.
 """
 
+from freecad.menuiserie.core.interference.blocks import block_distance, block_measures
 from freecad.menuiserie.core.interference.candidates import candidate_pairs
 from freecad.menuiserie.core.interference.classify import Relation, classify_pair, relation_of
 from freecad.menuiserie.core.interference.copies import group_copies
 from freecad.menuiserie.core.interference.depths import part_depths
+from freecad.menuiserie.core.interference.engine import (
+    DEFAULT_BUDGET_S,
+    CheckedPart,
+    CheckInputs,
+    CommonVolume,
+    DeclaredLink,
+    InterferenceCache,
+    InterferenceCheck,
+    Progress,
+    ShapeOracle,
+)
 from freecad.menuiserie.core.interference.holding import HoldingResult, analyze_holding
 from freecad.menuiserie.core.interference.model import (
     GroupFinding,
@@ -37,8 +51,15 @@ from freecad.menuiserie.core.interference.text import (
 )
 
 __all__ = [
+    "DEFAULT_BUDGET_S",
+    "CheckInputs",
+    "CheckedPart",
+    "CommonVolume",
+    "DeclaredLink",
     "GroupFinding",
     "HoldingResult",
+    "InterferenceCache",
+    "InterferenceCheck",
     "InterferenceInput",
     "InterferenceReport",
     "InterferenceSettings",
@@ -47,10 +68,14 @@ __all__ = [
     "PairFinding",
     "PairKey",
     "PairMeasures",
+    "Progress",
     "Relation",
     "ReportLine",
+    "ShapeOracle",
     "Translate",
     "analyze_holding",
+    "block_distance",
+    "block_measures",
     "build_report",
     "candidate_pairs",
     "classify_pair",
