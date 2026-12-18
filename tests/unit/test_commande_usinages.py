@@ -106,13 +106,14 @@ def test_le_panneau_ecrit_par_l_api_sans_ouvrir_sa_transaction() -> None:
     la transaction du panneau (``transaction=False``), jamais par une écriture directe."""
     calls = [
         (ast.unparse(node.func), [kw.arg for kw in node.keywords])
-        for node in ast.walk(tree(PANELS / "machining.py"))
+        for module in ("machining.py", "machining_write.py")  # l'écriture est dans le second
+        for node in ast.walk(tree(PANELS / module))
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "set_machining"
     ]
-    assert calls == [("api.set_machining", ["transaction"])]
-    text = (PANELS / "machining.py").read_text(encoding="utf-8")
+    assert calls == [("api.set_machining", ["fixed", "transaction"])]
+    text = (PANELS / "machining_write.py").read_text(encoding="utf-8")
     assert "api.make_drilling" in text and "api.make_cutout" in text
     assert "transaction=False" in text
 

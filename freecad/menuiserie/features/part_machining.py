@@ -39,7 +39,12 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
-from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
+from freecad.menuiserie.features.freecad_types import (
+    DocumentObject,
+    StatelessProxy,
+    has_expression,
+    proxy_is,
+)
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.part_machining_contour import contour_solid
 from freecad.menuiserie.features.part_machining_footprint import (
@@ -90,6 +95,7 @@ _NO_PART: Final = QT_TRANSLATE_NOOP(
 )
 _IGNORED: Final = QT_TRANSLATE_NOOP("Menuiserie", "L'usinage « {label} » est ignoré : {message}")
 _POINTS: Final = "ShapePoints"
+_SAME_VALUE: Final = 1e-6
 
 
 class PartMachining(StatelessProxy):
@@ -176,13 +182,26 @@ def read_values(obj: DocumentObject) -> dict[str, Any]:
     }
 
 
+def _clearly_different(current: Any, value: Any) -> bool:
+    """Vrai si ``value`` n'est pas celle de la propriété : un écart de nombres inférieur à 1e-6
+    (arrondi du champ du panneau) n'en est pas un."""
+    if isinstance(current, float) and isinstance(value, int | float):
+        return abs(current - float(value)) > _SAME_VALUE
+    return bool(current != value)
+
+
 def write_values(obj: DocumentObject, values: Mapping[str, Any]) -> None:
     """Écrit ``values`` (:func:`values_from_description`) dans l'usinage ``obj``, seulement celles
     qui changent (une propriété pilotée par une expression n'est pas touchée si sa valeur
-    du moment est déjà la bonne)."""
+    du moment est déjà la bonne). Une valeur qui change fixe la cote : l'expression de la
+    propriété est retirée (un nombre tapé ou tiré à la souris remplace l'expression, comme dans
+    les champs de FreeCAD)."""
     for name, value in values.items():
-        if _plain(getattr(obj, name)) == value:
+        current = _plain(getattr(obj, name))
+        if current == value:
             continue
+        if _clearly_different(current, value) and has_expression(obj, name):
+            obj.setExpression(name, None)
         setattr(obj, name, [App.Vector(*point) for point in value] if name == _POINTS else value)
 
 

@@ -28,7 +28,7 @@ from freecad.menuiserie.gui.drag.badge_place import (
 )
 from freecad.menuiserie.gui.drag.drawing import AXIS_COLORS, LOCKED_COLOR, BadgeState, Color
 
-__all__ = ["badge_pixels", "clear_badge_cache", "knob_pixels"]
+__all__ = ["badge_pixels", "clear_badge_cache", "knob_pixels", "lock_icon"]
 
 MARGIN_PX: Final = 6.0  # marge autour de la pastille : ombre et halo
 NAME_PX: Final = 11.5  # taille du nom
@@ -88,6 +88,21 @@ def _lock(painter: QtGui.QPainter, color: QtGui.QColor, scale: float) -> None:
     painter.restore()
 
 
+def lock_icon(side: int = 16, color: str = VALUE_INK) -> QtGui.QIcon:
+    """Icône du cadenas fermé (celui des étiquettes de la vue 3D), de ``side`` pixels, à la
+    couleur ``color`` : le bouton qui libère une cote dans le panneau."""
+    pixmap = QtGui.QPixmap(side, side)
+    pixmap.fill(QtCore.Qt.transparent)
+    painter = QtGui.QPainter(pixmap)
+    try:
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.translate(side / 2, side / 2 + 0.5)
+        _lock(painter, QtGui.QColor(color), side / 19 / LOCK_SCALE)
+    finally:
+        painter.end()
+    return QtGui.QIcon(pixmap)
+
+
 def _halo(painter: QtGui.QPainter, body: QtCore.QRectF, glow: QtGui.QColor, scale: float) -> None:
     """Halo de survol : couronnes de plus en plus claires autour de la pastille ``body``."""
     radius = body.height() / 2
@@ -101,7 +116,11 @@ def _halo(painter: QtGui.QPainter, body: QtCore.QRectF, glow: QtGui.QColor, scal
 
 
 def _body(
-    painter: QtGui.QPainter, body: QtCore.QRectF, name_w: float, color: QtGui.QColor, hot: bool
+    painter: QtGui.QPainter,
+    body: QtCore.QRectF,
+    name_w: float,
+    color: QtGui.QColor,
+    hot: bool,
 ) -> None:
     """Ombre portée, pastille blanche bordée de ``color``, puis partie du nom (largeur
     ``name_w``) remplie de ``color``."""
@@ -123,31 +142,35 @@ def _body(
     painter.drawRoundedRect(body, radius, radius)
 
 
-def _texts(  # pylint: disable=too-many-arguments
+def _texts(
     painter: QtGui.QPainter,
     body: QtCore.QRectF,
     name_w: float,
     name: str,
     text: str,
-    locked: bool,
+    state: BadgeState,
 ) -> None:
-    """Nom en blanc sur la partie colorée, valeur à droite, cadenas au bout si la cote est
-    figée."""
+    """Nom en blanc sur la partie colorée, valeur à droite ; cadenas au bout si la cote est
+    figée (poignée impossible), à gauche de la valeur si elle est fixée (#317)."""
+    locked, padlock = state.locked, state is BadgeState.FIXED
     scale = body.height() / BADGE_H_PX
     painter.setFont(_font(NAME_PX, scale))
     painter.setPen(QtGui.QColor("#ffffff"))
     name_area = QtCore.QRectF(body.left(), body.top(), name_w, body.height())
     painter.drawText(name_area, QtCore.Qt.AlignCenter, name)
     ink = QtGui.QColor(LOCKED_INK if locked else VALUE_INK)
-    lock_w = LOCK_PX * scale if locked else 0.0
+    lock_w = LOCK_PX * scale if locked or padlock else 0.0
     painter.setFont(_font(VALUE_PX, scale))
     painter.setPen(ink)
-    left = body.left() + name_w
-    value_area = QtCore.QRectF(left, body.top(), body.right() - left - lock_w, body.height())
-    painter.drawText(value_area, QtCore.Qt.AlignCenter, text)
-    if locked:
+    left = body.left() + name_w + (lock_w if padlock else 0.0)
+    right = body.right() - (0.0 if padlock else lock_w)
+    painter.drawText(
+        QtCore.QRectF(left, body.top(), right - left, body.height()), QtCore.Qt.AlignCenter, text
+    )
+    if locked or padlock:
         painter.save()
-        painter.translate(body.right() - lock_w * 0.75, body.center().y() - 1.0 * scale)
+        x = body.left() + name_w + lock_w * 0.5 if padlock else body.right() - lock_w * 0.75
+        painter.translate(x, body.center().y() - 1.0 * scale)
         _lock(painter, ink, scale)
         painter.restore()
 
@@ -155,7 +178,8 @@ def _texts(  # pylint: disable=too-many-arguments
 def _paint(name: str, text: str, state: BadgeState, axis: int, scale: float) -> QtGui.QImage:
     locked = state.locked
     hot = state in (BadgeState.HOVER, BadgeState.LOCKED_HOVER)
-    name_w, width = (w * scale for w in badge_width_px(name, text, locked))
+    padlock = state is BadgeState.FIXED
+    name_w, width = (w * scale for w in badge_width_px(name, text, locked, padlock))
     height = BADGE_H_PX * scale
     margin = MARGIN_PX * scale
     if max(width, height) + 2 * margin > MAX_SIDE_PX:  # jamais d'image démesurée
@@ -176,7 +200,7 @@ def _paint(name: str, text: str, state: BadgeState, axis: int, scale: float) -> 
         if hot:
             _halo(painter, body, color, scale)
         _body(painter, body, name_w, color, hot)
-        _texts(painter, body, name_w, name, text, locked)
+        _texts(painter, body, name_w, name, text, state)
     finally:
         painter.end()
     return image

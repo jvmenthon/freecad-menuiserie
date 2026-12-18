@@ -14,7 +14,8 @@ d'évènements de l'application : glisser le centre, un côté ou la poignée de
 degré), Échap.
 
 Un clic sur une cote ouvre un **champ de saisie dans la vue**, posé sur la cote : Entrée applique
-la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm »), Échap ou la perte du focus ferme.
+la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm » ; une part aussi, « 1/3 », « 50 % »),
+Échap ou la perte du focus ferme.
 """
 
 from __future__ import annotations
@@ -37,10 +38,12 @@ from freecad.menuiserie.core.machining import (
     ShapeLayout,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.constraint_style import fully_constrained_color
 from freecad.menuiserie.gui.dimension_field import ValueField, parse_length
-from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
+from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px, padlock_span_px
 from freecad.menuiserie.gui.drag.drawing import (
     AXIS_COLORS,
+    LOCKED_COLOR,
     Badge,
     BadgeState,
     Dots,
@@ -49,12 +52,12 @@ from freecad.menuiserie.gui.drag.drawing import (
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
+from freecad.menuiserie.gui.shape_state import BOX_COLOR, Shown, badge_state, show_lock_tip
 from freecad.menuiserie.gui.view_pixels import qt_point
 
 __all__ = ["ShapeHandles", "shape_drawing"]
 
 NODE_NAME: Final = "MenuiserieShape"
-BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
 HANDLE_FILL: Final = (1.0, 1.0, 1.0)
 ROTATION_COLOR: Final = (0.12, 0.43, 0.70)  # tige et poignée de rotation : bleues (jv, 2026-12-10)
 LINE_WIDTH: Final = 1.6
@@ -65,14 +68,16 @@ BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
 
 
-def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
+def _badge(
+    key: DimKey, dimension: Dimension, port: FacePort, name: str, state: BadgeState
+) -> Badge:
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
-    lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
+    lisible, à la couleur de l'axe de la pièce qu'elle mesure (cadenas si fixée)."""
     where = port.to_global(dimension.label)
     u_axis, v_axis = port.axes
     # l'angle tourne autour de la normale à la face : il en prend la couleur
     axis = 3 - u_axis - v_axis if key is DimKey.ANGLE else port.axes[key.axis]
-    return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
+    return Badge(where, name, dimension.text, state, axis, port.scale())
 
 
 def _badge_name(key: DimKey, round_shape: bool) -> str:
@@ -138,7 +143,10 @@ def _dimension_lines(
         ]
     _low, (u1, v1) = layout.box
     over = port.mm(ARROW_PX * 0.5 * scale)
-    if key is DimKey.SIZE_U:
+    feet = {found: (start, end) for found, start, end in layout.feet}  # forme tournée
+    if key in feet:  # traits de rappel jusqu'aux bouts du côté mesuré, pas de l'axe de la face
+        lines += [(foot, end) for foot, end in zip(feet[key], (dim.start, dim.end), strict=True)]
+    elif key is DimKey.SIZE_U:
         lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
     elif key is DimKey.SIZE_V:
         lines += [((u1, v), (dim.start[0] + over, v)) for v in (dim.start[1], dim.end[1])]
@@ -185,32 +193,38 @@ def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...
     )
 
 
-def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
+def shape_drawing(layout: ShapeLayout, port: FacePort, shown: Shown | None = None) -> Drawing:
     """Dessin de ``layout`` : boîte de la forme, cotes (:func:`_dimension_strokes`), textes des
-    cotes, poignée du centre et des côtés, tige de rotation."""
-    glob = port.to_global
+    cotes, poignée du centre et des côtés, tige de rotation. ``shown`` : cotes libres."""
+    glob, shown = port.to_global, shown or Shown()
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
     sides = tuple(glob(point) for _key, point in layout.sides)
+    loose = tuple(glob(p) for key, p in layout.sides if key not in shown.locked)
+    held = tuple(glob(p) for key, p in layout.sides if key in shown.locked)
     stems = () if layout.stem is None else ((glob(layout.stem[0]), glob(layout.stem[1])),)
     knobs = () if layout.stem is None else (glob(layout.stem[1]),)
+    turn = LOCKED_COLOR if DimKey.ANGLE in shown.locked else ROTATION_COLOR
+    centre = LOCKED_COLOR if None in shown.locked else BOX_COLOR  # poignée grisée : cote fixée
     return Drawing(
         strokes=(
             *_dimension_strokes(layout, port),
-            Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
-            Stroke(ROTATION_COLOR, BOX_WIDTH, stems),
+            Stroke(shown.box_color, BOX_WIDTH, (outline,)),
+            Stroke(turn, BOX_WIDTH, stems),
         ),
         dots=(
-            Dots(BOX_COLOR, CENTRE_PX, (glob(layout.centre),)),
+            Dots(centre, CENTRE_PX, (glob(layout.centre),)),
             Dots(HANDLE_FILL, CENTRE_PX - 6, (glob(layout.centre),)),
-            Dots(BOX_COLOR, HANDLE_PX + 3, sides),
+            Dots(BOX_COLOR, HANDLE_PX + 3, loose),
+            Dots(LOCKED_COLOR, HANDLE_PX + 3, held),
             Dots(HANDLE_FILL, HANDLE_PX - 3, sides),
-            Dots(ROTATION_COLOR, CENTRE_PX, knobs),
+            Dots(turn, CENTRE_PX, knobs),
             Dots(HANDLE_FILL, CENTRE_PX - 6, knobs),
         ),
         solids=_dimension_heads(layout, port),
         badges=tuple(
-            _badge(key, dim, port, _badge_name(key, layout.diameter)) for key, dim in layout.dims
+            _badge(key, dim, port, _badge_name(key, layout.diameter), badge_state(key, shown))
+            for key, dim in layout.dims
         ),
     )
 
@@ -229,6 +243,9 @@ class ShapeHandles(FaceHandles):
         editor.edit = self.ask
         editor.label_size = self._label_size
         editor.view_bounds = self._view_bounds
+        editor.lock_span = self._lock_span
+        self._fixed: frozenset[DimKey] = frozenset()  # cadenas dessinés : l'étiquette s'élargit
+        self._tip = False  # infobulle d'une poignée grisée affichée
 
     def stop(self) -> None:
         """Retire le filtre, le champ de saisie et l'incrustation."""
@@ -239,8 +256,14 @@ class ShapeHandles(FaceHandles):
     def _label_size(self, key: DimKey, text: str) -> tuple[float, float]:
         """Taille à l'écran (pixels) de l'étiquette de la cote ``key`` : la mesure du dessin."""
         scale = 1.0 if self._port is None else self._port.scale()
-        _name, width = badge_width_px(_badge_name(key, True), text, False)
+        _name, width = badge_width_px(_badge_name(key, True), text, False, key in self._fixed)
         return width * scale, BADGE_H_PX * scale
+
+    def _lock_span(self, key: DimKey, text: str) -> tuple[float, float]:
+        """Début et fin (pixels, depuis le centre de l'étiquette) du cadenas de la cote ``key``."""
+        scale = 1.0 if self._port is None else self._port.scale()
+        start, end = padlock_span_px(_badge_name(key, True), text)
+        return start * scale, end * scale
 
     def _view_bounds(self) -> tuple[float, float, float, float] | None:
         """Vue 3D en pixels de FreeCAD (gauche, bas, droite, haut), ``None`` si elle est inconnue
@@ -258,8 +281,17 @@ class ShapeHandles(FaceHandles):
 
     def drawing(self, port: FacePort) -> Drawing:
         """Forme, poignées et cotes d'après le contrôleur (rien sans forme)."""
+        self._fixed = self.editor.fixed_keys()  # avant la disposition : largeur des étiquettes
         layout = self.editor.layout(port)
-        return Drawing() if layout is None else shape_drawing(layout, port)
+        return Drawing() if layout is None else shape_drawing(layout, port, self._shown())
+
+    def _shown(self) -> Shown:
+        """Cotes libres et fixées de la forme (clés de leurs étiquettes), poignées grisées et
+        couleur de la boîte."""
+        editor = self.editor
+        color = fully_constrained_color() if editor.constraint().fully else BOX_COLOR
+        self._fixed = editor.fixed_keys()
+        return Shown(editor.free_keys(), self._fixed, editor.locked_handles(), self.lit, color)
 
     def cancel(self) -> None:
         """Glissement en cours annulé."""
@@ -284,7 +316,7 @@ class ShapeHandles(FaceHandles):
         x, y = qt_point(viewport, port.to_screen(middle), view)  # inverse du clic
         self._close_field()
         field = ValueField(viewport, lambda text: self._typed(key, text))
-        field.setText(f"{value:g}")
+        field.setText(self.editor.relative_text(key) or f"{value:g}")
         field.move(round(x) - 48, round(y) - 12)
         field.show()
         field.selectAll()
@@ -301,9 +333,10 @@ class ShapeHandles(FaceHandles):
 
     def _typed(self, key: DimKey, text: str) -> None:
         try:
-            value = parse_length(text)
-            if value is not None:
-                self.editor.type_value(key, value)
+            if not self.editor.type_text(key, text):  # « 1/3 », « 50 % » : une part
+                value = parse_length(text)
+                if value is not None:
+                    self.editor.type_value(key, value)
         finally:
             self._close_field()
 
@@ -314,6 +347,11 @@ class ShapeHandles(FaceHandles):
                 field.close_field()
 
     # --- Évènements -------------------------------------------------------------------------
+
+    def _hover(self, port: FacePort, pixel: Point2, dragging: bool) -> None:
+        """Infobulle de la poignée grisée sous le curseur : pourquoi elle ne se tire pas."""
+        locked = None if dragging else self.editor.locked_at(port, pixel)
+        self._tip = show_lock_tip(locked, self._tip)
 
     def _released_elsewhere(self) -> None:
         """Relâché ailleurs : aucun clic n'est gardé."""
@@ -335,7 +373,9 @@ class ShapeHandles(FaceHandles):
         at = pixel
         if kind == QtCore.QEvent.MouseMove:
             fine = bool(event.modifiers() & QtCore.Qt.ShiftModifier)  # rotation au degré
-            return self.editor.move(port, at, fine)
+            moved = self.editor.move(port, at, fine)
+            self._hover(port, at, moved)
+            return moved
         if event.button() != QtCore.Qt.LeftButton:
             return False
         if kind == QtCore.QEvent.MouseButtonRelease:

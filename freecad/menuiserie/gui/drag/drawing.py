@@ -122,6 +122,7 @@ class BadgeState(Enum):
     HOVER = "hover"
     LOCKED = "locked"
     LOCKED_HOVER = "locked-hover"
+    FIXED = "fixed"  # cote fixée : cadenas fermé à gauche de la valeur, la souris n'y touche pas
 
     @property
     def locked(self) -> bool:

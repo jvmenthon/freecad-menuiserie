@@ -15,12 +15,13 @@ impossible (côtés qui se recoupent, point hors de la brute) est refusé, le me
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
 from freecad.menuiserie.core._extrusion import Arc, Point2, Segment
 from freecad.menuiserie.core.machining._contour_cut import (
+    CONTOUR_FAMILY,
     ContourCut,
     check_contour,
     contour_extents,
@@ -40,6 +41,14 @@ from freecad.menuiserie.core.machining._contour_edit import (
 from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
+from freecad.menuiserie.core.machining.constraint import (
+    POINT_PREFIX,
+    Constraint,
+    constraint_of,
+    point_name,
+    points_inserted,
+    points_removed,
+)
 
 __all__ = [
     "EDGE_PX",
@@ -87,7 +96,18 @@ class ContourLayout:
 class _Drag:
     index: int
     origin: ContourCut  # contour au début du geste, rétabli par Échap
+    fixed: tuple[str, ...]  # cotes fixées au début du geste, rétablies par Échap
     grab: Point2  # écart entre le point et le curseur à la saisie (mm)
+
+
+def _no_lock_span(_text: str) -> tuple[float, float]:
+    """Cadenas inconnu (contrôleur sans vue) : aucune zone."""
+    return (0.0, 0.0)
+
+
+def default_size(_text: str, _padlock: bool) -> Point2:
+    """Taille d'étiquette par défaut (pixels), sans vue qui la mesure."""
+    return 2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1]
 
 
 def outline_of(cut: ContourCut, size: PartSize) -> tuple[Point2, ...]:
@@ -122,9 +142,14 @@ class ContourEditor:
         explain: Callable[[Exception], str] = str,
     ) -> None:
         self.cut, self.size, self.active = cut, size, 0
+        self.fixed: tuple[str, ...] = ()  # cotes fixées (tapées dans le panneau)
         self.message = ""  # dernier refus, vide si le dernier geste a réussi
         self.changed: Callable[[], None] = lambda: None
         self.focus: Callable[[int], None] = lambda _axis: None
+        # taille à l'écran (pixels) de l'étiquette d'un texte (avec cadenas ou non), puis début et
+        # fin du cadenas depuis son centre
+        self.label_size: Callable[[str, bool], Point2] = default_size
+        self.lock_span: Callable[[str], tuple[float, float]] = _no_lock_span
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
 
@@ -139,6 +164,25 @@ class ContourEditor:
     def extents(self) -> tuple[float, float]:
         """Étendues (u, v) de la face du contour."""
         return contour_extents(self.size, self.cut.face)
+
+    def constraint(self) -> Constraint:
+        """État du contour : ses points posés ou tirés à la souris sont libres, ceux dont une
+        coordonnée a été tapée sont fixés sur cette coordonnée."""
+        values = {"Family": CONTOUR_FAMILY, "ShapePoints": self.cut.points}
+        return constraint_of(values, self.fixed)
+
+    def free_axes(self) -> frozenset[tuple[int, int]]:
+        """Cotes libres, en (rang du point, axe) : 0 pour u, 1 pour v."""
+        return self._axes(self.constraint().free)
+
+    def fixed_axes(self) -> frozenset[tuple[int, int]]:
+        """Cotes fixées, en (rang du point, axe) : 0 pour u, 1 pour v."""
+        return self._axes(self.constraint().fixed)
+
+    @staticmethod
+    def _axes(names: tuple[str, ...]) -> frozenset[tuple[int, int]]:
+        found = (name[len(POINT_PREFIX) :].split("].") for name in names)
+        return frozenset((int(rank), "uv".index(axis)) for rank, axis in found)
 
     def points(self) -> tuple[Point2, ...]:
         """Positions (u, v) des points, en mm."""
@@ -163,13 +207,18 @@ class ContourEditor:
 
     # --- Écriture ---------------------------------------------------------------------------
 
-    def propose(self, cut: ContourCut) -> bool:
+    def propose(self, cut: ContourCut, fixed: Iterable[str] | None = None) -> bool:
         """``cut`` remplace le contour s'il est possible et accepté par le document ; sinon le
-        message dit pourquoi et le contour reste. Vrai si le contour a changé."""
+        message dit pourquoi et le contour reste. ``fixed`` : nouvelles cotes fixées (inchangées
+        si absent). Vrai si le contour a changé."""
+        before = self.fixed
+        if fixed is not None:
+            self.fixed = tuple(dict.fromkeys(fixed))
         try:
             check_contour(cut, self.size)
             self._apply(cut)
         except ValueError as error:  # MachiningError en est une : refus du calcul ou du document
+            self.fixed = before
             self.message = self._explain(error)
             self.changed()
             return False
@@ -197,7 +246,9 @@ class ContourEditor:
             point = self.points()[index]
             grab = (0.0, 0.0) if at is None else (point[0] - at[0], point[1] - at[1])
             self.active = index
-            self._drag = _Drag(index, self.cut, grab)
+            held = {axis for axis in (0, 1) if point_name(index, axis) in self.fixed}
+            if len(held) < 2:  # deux coordonnées fixées : la poignée est grisée, pas tirée
+                self._drag = _Drag(index, self.cut, self.fixed, grab)
             self.changed()
             return True
         return self._press_label(local)
@@ -205,21 +256,37 @@ class ContourEditor:
     def _press_label(self, local: LocalPixels) -> bool:
         """Clic sur une cote : celle du point actif donne le focus à son champ ; celle d'un côté
         active le point où il aboutit (son champ « le long » reçoit le focus)."""
-        layout = self.layout()
+        layout, fixed = self.layout(), self.fixed_axes()
         for axis, dimension in enumerate(layout.point_dims):
-            if self._on_label(local, dimension):
-                self.focus(axis)
+            held = (self.active, axis) in fixed
+            if self._on_label(local, dimension, self.label_size(dimension.text, held)):
+                if held and self._on_lock(local, dimension):
+                    self.release_axis(axis)  # le cadenas libère la cote
+                else:
+                    self.focus(axis)
                 return True
         for index, dimension in enumerate(layout.edges):
-            if self._on_label(local, dimension):
+            if self._on_label(local, dimension, default_size(dimension.text, False)):
                 self.select((index + 1) % len(layout.points))
                 self.focus(0)
                 return True
         return False
 
     @staticmethod
-    def _on_label(local: LocalPixels, dimension: Dimension) -> bool:
-        return local.within(dimension.middle, *LABEL_HALF_PX)
+    def _on_label(local: LocalPixels, dimension: Dimension, size: Point2) -> bool:
+        return local.within(dimension.middle, size[0] / 2, size[1] / 2)
+
+    def _on_lock(self, local: LocalPixels, dimension: Dimension) -> bool:
+        """Vrai si le curseur est sur le cadenas de l'étiquette de ``dimension``."""
+        gap = local.offset(dimension.middle)  # étiquette moins curseur
+        start, end = self.lock_span(dimension.text)
+        return gap is not None and start <= -gap[0] <= end
+
+    def release_axis(self, axis: int) -> bool:
+        """Cadenas ouvert : la coordonnée ``axis`` (0 : u, 1 : v) du point actif n'est plus fixée.
+        Vrai si le contour a été réécrit."""
+        name = point_name(self.active, axis)
+        return self.propose(self.cut, [other for other in self.fixed if other != name])
 
     def move(self, screen: Screen, pixel: Point2) -> bool:
         """Curseur déplacé : le point saisi suit, aimanté au millimètre, aux bords, au milieu et
@@ -232,6 +299,9 @@ class ContourEditor:
             target = (at[0] + drag.grab[0], at[1] + drag.grab[1])
             others = [p for rank, p in enumerate(self.points()) if rank != drag.index]
             where = snapped(target, self.extents, screen.mm(SNAP_PX), others)
+            kept = self.points()[drag.index]
+            held = [point_name(drag.index, axis) in self.fixed for axis in (0, 1)]
+            where = (kept[0] if held[0] else where[0], kept[1] if held[1] else where[1])
             self.propose(moved_point(self.cut, self.size, drag.index, where))
         return True
 
@@ -245,7 +315,7 @@ class ContourEditor:
         drag, self._drag = self._drag, None
         if drag is None:
             return False
-        self.propose(drag.origin)
+        self.propose(drag.origin, drag.fixed)
         return True
 
     def double_click(self, screen: Screen, pixel: Point2) -> bool:
@@ -264,7 +334,8 @@ class ContourEditor:
             if gap is None or math.dist(gap, to_foot) <= GRAB_PX:
                 return False
         where = (round(foot[0], 2), round(foot[1], 2))
-        if self.propose(inserted_point(self.cut, self.size, edge, where)):
+        inserted = inserted_point(self.cut, self.size, edge, where)
+        if self.propose(inserted, points_inserted(self.fixed, edge + 1)):
             self.active = edge + 1
             self.changed()
         return True
@@ -273,7 +344,8 @@ class ContourEditor:
         """Suppr : le point actif est retiré (refusé s'il n'en resterait que deux). Vrai si le
         contour a changé."""
         try:
-            return self.propose(removed_point(self.cut, self.active))
+            removed = removed_point(self.cut, self.active)
+            return self.propose(removed, points_removed(self.fixed, self.active))
         except MachiningError as error:
             self.message = self._explain(error)
             self.changed()

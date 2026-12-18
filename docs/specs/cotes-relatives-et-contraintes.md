@@ -1,0 +1,288 @@
+# Cotes en pourcentage ou en fraction, et usinage entièrement contraint
+
+- Statut : **validée** : maquette A choisie par jv le 2026-12-18 (questions du § 6 acceptées avec elle)
+- Date : 2026-12-18
+- Issue : #317 (suite de #292, PR #300)
+- ADR : un nouvel ADR ([0088](../adr/0088-cotes-fixees-d-un-usinage.md)) si le choix A ou B est retenu (une propriété ajoutée, § 5)
+- ADR liés : [0009](../adr/0009-suivi-par-expressions-natives.md),
+  [0083](../adr/0083-usinages-d-une-piece.md)
+
+## 1. Demande
+
+jv (2026-12-17) : « je veux pouvoir définir les cotes en % ou fraction. Vérifie aussi si le dessin
+est complètement contraint ou pas. »
+
+jv (2026-12-18) : « Si possible reprends les contraintes de FreeCAD, développe le moins possible. »
+
+D'où la règle de cette spec : **ne rien inventer que FreeCAD fait déjà**. Une cote relative est une
+**expression FreeCAD** (ADR 0009) ; l'état « contraint » se lit et s'affiche **comme dans le
+Sketcher** (message, couleur verte réglée dans les préférences de FreeCAD) ; une découpe par
+esquisse reprend l'état du Sketcher lui-même.
+
+## 2. Cotes en pourcentage ou en fraction
+
+### 2.1 Saisie
+
+Dans un champ de cote du panneau Percer / Découper **ou** dans le champ posé sur une étiquette de
+la vue 3D, on tape au choix :
+
+| Saisie | Lu comme |
+|---|---|
+| `120`, `120 mm`, `12 cm` | millimètres (comme aujourd'hui) |
+| `50 %`, `33,3%` | pourcentage |
+| `1/2`, `2/3`, `1 / 3` | fraction (entiers, dénominateur de 1 à 100) |
+
+Une valeur relative hors de 0 à 100 % (fraction hors de 0 à 1) est refusée avec un message,
+comme une cote trop grande.
+
+### 2.2 Ce que l'atelier enregistre : une expression FreeCAD
+
+La saisie relative n'écrit pas un nombre : elle pose sur la propriété une **expression native**
+qui suit la pièce. Exemple, « 1/3 » dans la position sur u (longueur) d'une découpe de l'étagère
+`Part003` :
+
+```
+UOffset = Part003.Length * 1 / 3
+```
+
+Conséquences, sans code de plus :
+
+- la cote **reste relative** : si l'étagère passe de 600 à 900 mm, la découpe passe de 200 à 300 ;
+- l'expression se voit et se modifie dans l'éditeur de propriétés, l'icône ƒx du champ s'allume ;
+- taper ensuite un nombre en mm retire l'expression (règle de l'ADR 0009 déjà en place) ;
+- graphe inchangé : l'usinage lit déjà sa brute (`Part`), pas de cycle.
+
+Pourcentage : `Part003.Length * 0.5` ; fraction : `Part003.Length * 1 / 3`. L'atelier relit
+l'expression pour l'afficher : la forme `<pièce>.<cote> * a / b` s'affiche « a/b », la forme
+`<pièce>.<cote> * x` s'affiche « x × 100 % » ; toute autre expression s'affiche en mm avec ƒx.
+
+### 2.3 Pourcentage de quoi
+
+**De la longueur de la face sur l'axe de la cote**, mesurée depuis la référence choisie (début,
+milieu, fin), pour la cote **telle qu'elle est affichée** :
+
+- position « du début » 1/3 : l'endroit coté est au tiers de la longueur depuis le début ;
+- position « de la fin » 25 % : au quart de la longueur depuis la fin ;
+- coté **depuis le centre** de la forme (réglage par défaut de PR #300) : c'est le centre qui est
+  au tiers ; « 50 % » centre donc la forme ;
+- coté **depuis le bord** de la forme : c'est le bord qui est au tiers, et **ce bord devient le point
+  posé** sur la position (§ 2.5) : le décalage stocké est la part telle quelle, sans constante
+  (`Part003.Length * 1 / 3`) ; si la taille de la forme change ensuite, c'est ce bord qui garde sa
+  place (première version de cette règle, remplacée le 2026-12-18 : la demi-étendue s'ajoutait en
+  mm, `Part003.Length * 1 / 3 + 80 mm`, et le centre gardait sa place).
+- référence « milieu » : la fraction se compte depuis le début ; la référence passe à « du début »
+  (une fraction depuis le milieu n'a pas de sens pour un menuisier).
+
+Règle simple pour l'utilisateur : **la fraction vaut pour la cote où on l'a tapée**.
+
+Cotes concernées : les positions sur u et v, la longueur et la largeur de la forme (rectangle,
+oblong, triangle : pourcentage de la longueur ou de la largeur de la face). Pas les diamètres,
+rayons, angles ni profondeurs (une fraction n'y a pas de sens clair) : la saisie y est refusée.
+
+### 2.4 Limites (pour développer le moins possible)
+
+- Cote **référencée à une autre pièce** (§ 5 bis de la spec des découpes) : pas de pourcentage de
+  l'intervalle de la référence dans ce lot (il faudrait une expression sur une valeur calculée par
+  l'atelier). La saisie relative y est refusée avec un message ; à rouvrir si jv en a besoin.
+- Points du **contour** modifiable (famille Contour) : mm seulement dans ce lot.
+- Pas d'expression sur un **ensemble** dans ce lot (la pièce usinée seulement).
+
+### 2.5 Une cote tapée sur un bord garde ce bord
+
+Retour de jv (2026-12-18) : « je dessine un rectangle de 100 de large, je définis la cote à droite
+à 300, puis je modifie la largeur du dessin à 120 : le côté droit reste à 300 ».
+
+La position (`UOffset`/`VOffset`, référence début/milieu/fin) place le point `ShapeAnchor` de la
+forme (par défaut le centre de sa boîte ; valeurs existantes `u-`, `u+`, `v-`, `v+`, coins `u-v-`…,
+aucune propriété de plus). Quand une cote de position est **tapée** sur une étiquette de la vue 3D (valeur, % ou
+fraction) :
+
+| Mode « Coter depuis le centre » | Point posé sur l'axe de la cote | Décalage stocké |
+|---|---|---|
+| décoché (depuis le bord) | le bord de la forme du côté de l'étiquette : gauche/début `u-`, droite/fin `u+`, bas `v-`, haut `v+` ; combiné avec l'autre axe en coin (`u+v-`…) | la valeur tapée telle quelle (référence début pour gauche/bas, fin pour droite/haut) |
+| coché (depuis le centre) | le centre de la boîte sur cet axe | la valeur tapée |
+
+L'autre axe garde son point et sa place. Conséquences :
+
+- un changement de taille (étiquette de taille, poignée, champ du panneau, propriété) **garde le bord
+  défini** ; l'expression relative n'a plus de constante (`Part.Length * 1 / 3`) ;
+- les cotes de la vue 3D mesurent le **centre de la boîte** (et non plus le point posé) quand la case
+  est cochée, la poignée de déplacement est au centre de la boîte (`ShapeBox.middle`) ;
+- poignées de taille : tirer le côté **opposé** au bord fixé ne le déplace pas (la poignée reste
+  libre même si la position est fixée) ; tirer le **bord fixé** déplace le point posé : il est
+  grisé si la position est fixée (règle des cotes fixées, § 3.1) ;
+- **pas de nouvel ancrage**, l'ancien décalage (avec constante) reste, pour un perçage (pas de
+  `ShapeAnchor`), une forme **tournée** (le bord de sa boîte n'est pas un point de la forme) et une
+  forme dont l'origine (`origin`) n'est ni au bord ni au milieu de sa boîte (triangle de biais, polygone par points) ;
+  une série répartie entre ses marges se place par ses marges ;
+- la saisie dans le **champ du panneau** reste le décalage du point posé : il n'en change pas
+  l'ancrage (le champ dit déjà ce qu'il mesure) ;
+- une forme ramenée au milieu de sa face (changement de face) repasse au centre.
+
+## 3. Usinage entièrement contraint
+
+### 3.1 Ce que veut dire « libre »
+
+Dans le Sketcher, un élément est libre tant qu'aucune contrainte ne fixe sa position : on peut le
+tirer à la souris. Ici, toutes les cotes ont toujours une valeur ; l'équivalent est :
+
+- une cote est **fixée** quand elle vient d'une valeur **tapée** (panneau ou étiquette), d'une
+  expression (dont % et fraction), d'une référence à une autre pièce ou d'un préréglage choisi
+  dans une liste (diamètre de charnière…) : un **cadenas fermé** la marque ;
+- une cote est **libre** sinon : valeur posée par défaut à la création, glissement de la forme ou
+  d'une poignée de taille (étiquette d'origine, sans marque).
+
+**Une cote fixée l'est aussi pour la souris** (demande de jv du 2026-12-18, § 6) : elle ne change
+jamais au glissement. La forme ne glisse que sur ses axes libres (position u fixée : elle ne glisse
+que sur v ; les deux fixées : la poignée de déplacement est grisée et non tirable) ; une poignée de
+taille dont la longueur ou la largeur est fixée, la poignée de rotation d'un angle fixé et un point
+du contour dont la coordonnée est fixée sont grisés de la même façon (axe libre seul pour un point).
+Une poignée de côté n'est grisée par la **position** que si tirer ce côté déplace le point posé : pour une
+forme posée par un bord (§ 2.5), le côté opposé au bord fixé reste libre.
+Un clic sur le **cadenas** (étiquette 3D ou panneau) libère la cote : elle quitte la liste ; une
+expression qui la pilote (dont % et fraction) est retirée, la valeur du moment reste ; une référence
+à une autre pièce reste (message « Cote liée à *pièce* : détacher la référence pour la libérer »).
+Un clic sur la valeur de l'étiquette ouvre toujours la saisie.
+
+Un usinage neuf n'a rien de fixé. L'angle 0° jamais tapé ne compte pas (ni libre ni fixé : pas de
+cadenas, la rotation reste possible) ; tourné à la souris il est libre, tapé il est fixé.
+
+Par famille :
+
+| Famille | Cotes comptées |
+|---|---|
+| Perçage, série de perçages | position u, v (et pas de la série s'il a été tiré) |
+| Formes de la liste | position u, v ; tailles de la forme ; angle |
+| Découpe par esquisse | **état du Sketcher lui-même** (propriété `FullyConstrained` de l'esquisse) ; rien à compter |
+| Contour (points à la souris) | chaque point : u et v ; libre par défaut et au glissement, fixé si sa cote a été tapée |
+| Empreinte | toujours contrainte (la forme vient de l'autre pièce) |
+
+### 3.2 Où l'indicateur s'affiche (maquette A recommandée)
+
+- **Panneau** : une ligne en tête, avec les mots du Sketcher : « Entièrement contraint » (vert) ou
+  « Sous-contraint : *n* cotes libres » ; clic sur le lien : les cotes libres clignotent dans la
+  vue.
+- **Vue 3D** : cotes fixées avec un petit **cadenas fermé** à gauche de la valeur (dessin de la
+  maquette C, celui des poignées grisées de l'ADR 0068) ; cotes libres avec l'étiquette d'origine (couleur de l'axe, § 6, point 5) ; la forme
+  prend la **couleur « entièrement contraint » du Sketcher** (lue dans les préférences de FreeCAD,
+  vert par défaut) quand tout est fixé.
+- **Panneau** : un petit cadenas (bouton plat, infobulle « Cote fixée : cliquer pour la libérer »)
+  à droite du champ de chaque cote fixée.
+- Rien dans Structure ni dans la liste de débit (à ajouter plus tard si jv le demande).
+
+### 3.3 Stockage
+
+Une propriété de plus sur l'usinage : `FixedDimensions` (`App::PropertyStringList`, lecture seule,
+groupe « Usinage ») : noms des cotes fixées (`UOffset`, `ShapeWidth`, `ShapePoints[3].u`…).
+Une saisie, un préréglage, une expression ou une référence l'y ajoute ; le cadenas l'en retire.
+`PartMachining.Version` passe à 6 ; à la migration la liste est vide : toutes les cotes des
+usinages déjà faits sont libres (ils restent déplaçables à la souris). D'où un
+[ADR 0088](../adr/0088-cotes-fixees-d-un-usinage.md) court.
+
+Le calcul de la pièce n'en dépend pas : c'est une information, jamais une erreur ni un blocage.
+
+### 3.4 Forme tournée : ses cotes de taille restent
+
+Retour de jv (2026-12-18) : dès que la forme était tournée, les cotes de longueur et de largeur
+disparaissaient de la vue 3D. Elles restent : ce sont celles de la forme **avant** sa rotation (la
+valeur de `ShapeLength` et `ShapeWidth`), dessinées **le long de ses côtés tournés** (lignes de cote
+parallèles au haut et au côté droit de la forme, écartées d'eux comme pour une forme droite, traits de
+rappel jusqu'aux bouts du côté). Leurs étiquettes se cliquent et se tapent (mm, %, fraction ; la cote
+tapée est fixée). La boîte orange et les cotes de position restent celles de la boîte de la forme
+tournée. **Pas de poignée de côté** tant que la forme est tournée (les faire tourner n'est pas fait :
+tirer un côté tourné sans déplacer l'autre demande un geste dans le repère de la forme, à reprendre
+si jv le demande) ; la taille se règle par la cote tapée ou dans le panneau.
+
+## 4. Maquettes
+
+Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PNG) :
+
+- **A ★ — Comme FreeCAD** : saisie « 1/3 » → expression native (ƒx bleue, rappel « = 1/3 de la
+  longueur » sous le champ) ; message et couleur du Sketcher. Le moins de code, rien de nouveau à
+  apprendre.
+- **B — Fraction en clair, libres en orange** : le champ montre « 1/3 » et « = 200 » ; cotes libres
+  en orange avec le mot « libre », bandeau ⚠, marque dans Structure. Plus lisible, mais un
+  affichage propre à l'atelier.
+- **C — Unité au choix et cadenas** : liste mm / % / fraction et cadenas par cote ; une cote
+  verrouillée ne bouge plus à la souris (comme « bloquer » du Sketcher). Le plus explicite, mais
+  deux réglages de plus par cote et une règle nouvelle.
+
+## 5. Lots
+
+1. **C-a** : lecture de `50 %` / `1/3` (core pur, testé), écriture et relecture de l'expression,
+   affichage dans le champ et sur l'étiquette 3D.
+2. **C-b** : `FixedDimensions` (ADR 0088, migration v6), mise à jour par la saisie, souris bloquée
+   sur les cotes fixées, libération par le cadenas.
+3. **C-c** : indicateur du panneau et couleurs de la vue ; état du Sketcher pour l'esquisse.
+
+Chaque lot : tests unitaires, intégration FreeCAD 26.3, revue complète (testeur ∥ sécurité →
+reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
+
+## 6. Choix de jv (2026-12-18)
+
+1. Maquette **A** (« comme FreeCAD »).
+2. « Libre » = posée à la souris, jamais tapée (§ 3.1), présenté avec la maquette.
+3. % d'une cote référencée et des points du contour reportés (§ 2.4), présenté avec la maquette.
+4. Demande du 2026-12-18 à 20 h 37 : « ajoute un petit cadenas si la cote est fixée, elle est
+   également fixée pour les déplacements à la souris ». D'où l'inversion du stockage (liste des
+   cotes **fixées**, § 3.3), le cadenas des étiquettes 3D et du panneau, et la souris bloquée sur
+   une cote fixée (§ 3.1).
+5. Retour de jv après essai (2026-12-18, 21 h) : « les couleurs d'origine » des étiquettes 3D (PR #300 :
+   partie colorée à la couleur de l'axe, grise pour une cote calculée ou figée). Le style des cotes
+   libres (gris, bord en pointillé, `BadgeState.FREE`) est retiré : une cote libre garde l'étiquette
+   d'origine. Restent l'indicateur du panneau, la couleur « entièrement contraint » du Sketcher sur
+   la forme, le clignotement (état `HOVER`) et le cadenas des cotes fixées (dessin à venir : jv
+   choisit une maquette). Les poignées grisées sont celles des cotes **fixées** (§ 3.1), pas des libres.
+6. Retour de jv après essai (2026-12-18, 21 h) : une cote tapée sur un bord garde ce bord (§ 2.5) : le
+   bord de l'étiquette devient le point posé, le décalage est la valeur tapée, sans constante.
+7. Retour de jv après essai (2026-12-18, 21 h) : une forme tournée garde ses cotes de longueur et de
+   largeur (§ 3.4).
+
+## 7. Choix du développeur
+
+Choix techniques faits à l'implémentation (lots C-a, C-b et C-c), toujours dans l'esprit « reprendre
+FreeCAD, développer le moins possible » :
+
+- **Modules publics** `core/machining/relative.py` (lecture, expression, plan des valeurs) et
+  `core/machining/constraint.py` (cotes fixées et libres) : la façade `core/machining/__init__.py` est pleine
+  (400 lignes) et les modules `_*` restent privés.
+- **Expression** posée par `setExpression` dans la transaction existante, avec le `Name` interne de
+  la brute ; un nombre en mm retire l'expression (règle d'écriture de `write_values`, y compris
+  pour les gestes).
+- **Champ du panneau** : filtre d'évènements sur le `QLineEdit` interne du `QuantitySpinBox` (Entrée
+  et perte du focus) ; la saisie en mm et l'aperçu en direct ne changent pas.
+- **Liste des cotes fixées** portée par le dictionnaire de valeurs du panneau (clé
+  `FixedDimensions`) et écrite par `api.set_machining(..., fixed=…)` / `set_contour(..., fixed=…)`,
+  dans la même transaction que la forme ; `api.release_machining_dimension` libère une cote.
+- **Création** : rien n'est fixé, les valeurs par défaut sont libres et déplaçables à la souris.
+- **Cadenas de l'étiquette** : état `BadgeState.FIXED` (cadenas à gauche de la valeur, dessin
+  `_lock` de `gui/drag/badges.py` partagé avec les poignées grisées) ; sa zone de clic se mesure
+  comme la largeur de l'étiquette (`badge_place.padlock_span_px`). Les étiquettes de cote du point
+  actif du contour deviennent des étiquettes de ce type (les longueurs des côtés restent du texte).
+- **Poignée de côté** grisée quand la taille **ou** la position de son axe est fixée (tirer un côté
+  déplace le centre) ; infobulle au survol (`gui/shape_state.py`).
+- **Cadenas du panneau** : `QToolButton` plat nommé `lock_<propriété>` (`lock_UOffset`…),
+  à droite du champ, visible seulement pour une cote fixée ; il est réaffiché à chaque recharge du
+  formulaire (`show_fixed`).
+- **Plusieurs pièces** : le cadenas libère la cote sur chaque usinage du panneau ; une référence
+  d'une des pièces refuse l'ensemble du geste pour cette pièce (message de la pièce liée).
+- **Diamètre** d'un perçage non compté (le tableau § 3.1 ne compte que la position) ; marges d'une
+  série non comptées.
+- **Esquisse** : `FullyConstrained` existe sur `SketchObject` (`App::PropertyBool`, mise à jour à
+  chaque résolution) ; propriété absente ou usinage sans esquisse : aucune alerte.
+- **Indicateur (C-c)** : `gui/task_panels/constraint_line.py`, un `QLabel` en tête du formulaire
+  (texte riche, lien `free`). Le clic fait **clignoter** les cotes libres (3 allumages de 250 ms,
+  `FaceHandles.flash`, minuterie Qt) : étiquette libre d'origine, orange/halo quand elle est allumée (état `HOVER` existant, rien de nouveau à peindre ;
+  l'état `BadgeState.FREE` et le pointillé ont été retirés, § 6, point 5). L'info-bulle
+  liste toujours les cotes libres.
+- **Couleur du Sketcher** : clé `FullyConstrainedColor` de `User parameter:BaseApp/Preferences/View`
+  (`GetUnsigned`, RGBA sur 32 bits, vert 0, 255, 0 par défaut dans `ViewProviderSketch`), lue à
+  chaque dessin ; illisible ou hors bornes : vert. Elle colore la boîte de la forme et le tracé du
+  contour quand plus rien n'est libre.
+- **État lu dans le document** par les poignées (`ShapeEditor.state`, `api.machining_constraint`) :
+  une expression ou une référence posée fixe la cote sans attendre un nouveau geste. Plusieurs
+  pièces : la ligne additionne leurs cotes libres, la vue montre la forme de la première.
+- **Contour** : une coordonnée tapée dans le panneau est fixée ; le point glisse sur l'axe libre
+  seulement (deux coordonnées fixées : poignée grise, non tirable) ; un point ajouté ou glissé est
+  libre. Un point dont u et v sont fixés a la poignée grise ; ceux qui ont une cote libre
+  clignotent en orange.
