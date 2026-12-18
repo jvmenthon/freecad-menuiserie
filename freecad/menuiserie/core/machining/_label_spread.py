@@ -6,7 +6,7 @@ Chaque étiquette part du milieu de sa ligne de cote ; si elle touche une étiqu
 une poignée, elle glisse le long de sa ligne (« la cote doit être dans l'axe », jv), un demi-pas à
 la fois de part et d'autre, sans sortir de la vue (``bounds``, en pixels), et garde la première
 place libre. Sans place libre, elle se pose au-delà d'un bout de sa ligne (celui qui touche le
-moins, dans la vue si possible).
+moins, dans la vue si possible), puis passe devant les autres pour une nouvelle pose.
 """
 
 from __future__ import annotations
@@ -105,20 +105,41 @@ def _inside(rect: Rect, bounds: Rect | None) -> bool:
     )
 
 
+def _hits(at: Point2, size: Point2, placed: Sequence[Rect]) -> int:
+    rect = _rect(at, size)
+    return sum(_touches(rect, other) for other in placed)
+
+
 def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> Point2:
     """Première place libre dans la vue ; sinon celle qui touche le moins, sur la ligne ou au-delà
     d'un de ses bouts (au-delà d'abord à égalité : la ligne reste lisible)."""
-
-    def hits(at: Point2) -> int:
-        return sum(_touches(_rect(at, slot.size), other) for other in placed)
-
     shown = [at for at in _candidates(slot) if _inside(_rect(at, slot.size), bounds)]
     for at in shown:
-        if hits(at) == 0:
+        if _hits(at, slot.size, placed) == 0:
             return at
     beyond = [at for at in _beyond_ends(slot) if _inside(_rect(at, slot.size), bounds)]
     options = beyond + shown  # min garde le premier à égalité : au-delà d'abord
-    return min(options, key=hits) if options else slot.at
+    return min(options, key=lambda at: _hits(at, slot.size, placed)) if options else slot.at
+
+
+def _spread_in_order(
+    slots: Sequence[LabelSlot], handles: list[Rect], bounds: Rect | None
+) -> tuple[dict[Hashable, Point2], list[Hashable]]:
+    """Places des étiquettes posées dans l'ordre de ``slots``, et les clés de celles qui n'ont
+    pas trouvé de place libre."""
+    placed = list(handles)
+    result: dict[Hashable, Point2] = {}
+    crowded: list[Hashable] = []
+    for slot in slots:
+        if not all(math.isfinite(value) for value in (*slot.at, *slot.along, *slot.size)):
+            result[slot.key] = slot.at
+            continue
+        best = _best_place(slot, placed, bounds)
+        if _hits(best, slot.size, placed):
+            crowded.append(slot.key)
+        placed.append(_rect(best, slot.size))
+        result[slot.key] = best
+    return result, crowded
 
 
 def spread_labels(
@@ -128,21 +149,34 @@ def spread_labels(
 ) -> dict[Hashable, Point2]:
     """Pixel du centre de chaque étiquette, dans l'ordre de ``slots`` (les premières gardent leur
     place) ; ``obstacles`` : poignées (pixel, demi-côté) que les étiquettes évitent ; ``bounds`` :
-    la vue (gauche, bas, droite, haut), que les places essayées ne quittent pas."""
-    placed: list[Rect] = [
+    la vue (gauche, bas, droite, haut), que les places essayées ne quittent pas.
+
+    Une étiquette restée sans place libre passe devant les autres et la pose recommence (retour
+    de jv du 2026-12-18 : la cote de largeur, posée d'abord au-dessus de la forme, cachait la
+    cote du haut, qui n'a pas d'autre place sur sa ligne) ; la pose qui laisse le moins
+    d'étiquettes sans place libre est gardée."""
+    handles: list[Rect] = [
         _rect(at, (2 * half, 2 * half))
         for at, half in obstacles
         if all(math.isfinite(value) for value in (*at, half))
     ]
-    result: dict[Hashable, Point2] = {}
-    for slot in slots:
-        if not all(math.isfinite(value) for value in (*slot.at, *slot.along, *slot.size)):
-            result[slot.key] = slot.at
-            continue
-        best = _best_place(slot, placed, bounds)
-        placed.append(_rect(best, slot.size))
-        result[slot.key] = best
-    return result
+    order = list(slots)
+    best, crowded = _spread_in_order(order, handles, bounds)
+    fewest = len(crowded)
+    tried = {tuple(slot.key for slot in order)}
+    for _round in range(len(order)):
+        if not crowded:
+            break
+        first = next(slot for slot in order if slot.key == crowded[0])
+        order = [first, *(slot for slot in order if slot is not first)]
+        keys = tuple(slot.key for slot in order)
+        if keys in tried:
+            break
+        tried.add(keys)
+        result, crowded = _spread_in_order(order, handles, bounds)
+        if len(crowded) < fewest:
+            best, fewest = result, len(crowded)
+    return best
 
 
 def spread_dimensions(
