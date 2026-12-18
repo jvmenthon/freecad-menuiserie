@@ -62,6 +62,9 @@ class FakeExtras:
     def other_objects(self) -> Sequence[str]:
         return ["Sk", "Box"]
 
+    def machinings(self, _piece: str) -> Sequence[str]:
+        return []
+
     def workshop_objects(self) -> Sequence[str]:
         return []
 

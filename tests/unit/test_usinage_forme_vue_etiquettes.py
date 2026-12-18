@@ -200,3 +200,52 @@ def test_au_dela_du_bout_reste_dans_la_vue() -> None:
     murs = [((float(x), 0.0), 30.0) for x in range(-400, 401, 40)]
     vue = (-1000.0, -50.0, 60.0, 50.0)  # le bout de droite sortirait de la vue
     assert spread_labels([LIGNE], murs, vue)["a"][0] < 0
+
+
+# --- étiquette sans place sur sa ligne : elle passe devant (jv, 2026-12-18) ------------------
+
+
+class VueDeJv:
+    """Vue de la capture de jv du 2026-12-18 : 1,44 pixel par mm, y vers le bas."""
+
+    scale = 1.44
+
+    def to_screen(self, at: tuple[float, float]) -> tuple[float, float]:
+        return at[0] * self.scale - 130.0, 432.0 - at[1] * self.scale
+
+    def to_plane(self, pixel: tuple[float, float]) -> tuple[float, float] | None:
+        return (pixel[0] + 130.0) / self.scale, (432.0 - pixel[1]) / self.scale
+
+    def mm(self, pixels: float) -> float:
+        return pixels / self.scale
+
+
+def test_cote_du_haut_plus_cachee_par_la_cote_de_largeur() -> None:
+    """Capture de jv : forme 160 x 50 agrandie, la cote de largeur couvrait la cote du haut."""
+    edit = ShapeEditor(
+        petite_lumiere(ShapeLength=160.0, ShapeWidth=50.0, UOffset=-30.0), SIZE, lambda _v: None
+    )
+    edit.label_size = lambda _key, _text: (55.0, 26.0)
+    edit.view_bounds = lambda: (0.0, 0.0, 922.0, 582.0)
+    vue = VueDeJv()
+    layout = edit.layout(vue)
+    assert layout is not None
+    pixels = {key: vue.to_screen(dimension.label) for key, dimension in layout.dims}
+    for first, second in itertools.combinations(pixels.values(), 2):
+        assert abs(first[0] - second[0]) >= 55.0 or abs(first[1] - second[1]) >= 26.0
+
+
+def test_etiquette_sans_place_passe_devant_et_la_premiere_glisse() -> None:
+    haute = LabelSlot("haut", (0.0, 0.0), (0.0, 40.0), LABEL)  # ligne courte, bloquée
+    large = LabelSlot("large", (0.0, 0.0), (400.0, 0.0), LABEL)  # ligne longue
+    murs = [((0.0, y), 12.0) for y in (-36.0, 36.0)]  # poignées aux deux bouts de la courte
+    placed = spread_labels([large, haute], murs, (-300.0, -40.0, 300.0, 40.0))
+    assert placed["haut"] == (0.0, 0.0)  # au milieu de sa ligne, seule place libre
+    assert placed["large"][1] == 0.0 and _disjoint(placed["large"], placed["haut"])
+
+
+def test_sans_place_nulle_part_la_pose_dans_l_ordre_reste() -> None:
+    murs = [((float(x), 0.0), 30.0) for x in range(-400, 401, 40)]
+    autre = LabelSlot("b", (0.0, 0.0), (100.0, 0.0), LABEL)
+    placed = spread_labels([LIGNE, autre], murs)
+    assert set(placed) == {"a", "b"}
