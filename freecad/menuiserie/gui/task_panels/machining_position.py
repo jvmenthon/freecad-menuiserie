@@ -30,6 +30,7 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
     Hooks,
     axis_words,
     quantity,
+    relative_label,
 )
 from freecad.menuiserie.gui.task_panels.machining_reference import (
     ReferenceControl,
@@ -108,9 +109,12 @@ class PositionBox:
         grid.addWidget(self.face, 0, 0, 1, 3)
         self.rows: dict[str, tuple[Widget, Widget, Widget]] = {}
         self.controls: dict[str, ReferenceControl] = {}
+        self.relatives: dict[str, QtGui.QLabel] = {}  # « = 1/3 de la longueur » sous chaque cote
         self.bindings: list[Any] = []
         for index, axis in enumerate(("U", "V")):
-            line = 1 + 3 * index  # libellé (avec ⌖ ou ✕), légende de la référence, cote
+            line = (
+                1 + 4 * index
+            )  # libellé (avec ⌖ ou ✕), légende de la référence, cote, légende relative
             caption = QtGui.QLabel(axis_words("Z+")[axis])
             reference = QtGui.QComboBox()
             reference.setObjectName(f"reference_{axis}")
@@ -132,6 +136,8 @@ class PositionBox:
                 self.controls[axis] = control
             grid.addWidget(reference, line + 2, 0)
             grid.addWidget(offset, line + 2, 1, 1, 2)
+            self.relatives[axis] = relative_label()
+            grid.addWidget(self.relatives[axis], line + 3, 1, 1, 2)
             self.rows[axis] = (caption, reference, offset)
 
     def read(self) -> dict[str, Any]:
@@ -159,8 +165,17 @@ class PositionBox:
                 widget.setVisible(used)
             if axis in self.controls:
                 self.controls[axis].set_available(used)
+            self.relatives[axis].setVisible(used and bool(self.relatives[axis].text()))
         self.box.setVisible(used_u or used_v)
         self.face.setVisible(True)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légende « = 1/3 de la longueur » sous chaque cote relative (``captions`` : propriété →
+        texte, vide : effacée)."""
+        for axis, label in self.relatives.items():
+            text = captions.get(f"{axis}Offset", "")
+            label.setText(text)
+            label.setVisible(bool(text) and not self.rows[axis][2].isHidden())
 
     def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
         """Légende « = <pièce> : début / milieu / fin (+ décalage) » des positions référencées

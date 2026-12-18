@@ -22,7 +22,6 @@ from PySide import QtCore
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
-    Cutout,
     Drilling,
     Face,
     Mode,
@@ -56,19 +55,19 @@ from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
 from freecad.menuiserie.gui.task_panels.machining_position import piece_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
+from freecad.menuiserie.gui.task_panels.machining_relative import (
+    RelativeSupport,
+    relative_input,
+)
 from freecad.menuiserie.gui.task_panels.machining_shape import make_shape_tool
 from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
     SketchActions,
     document_sketches,
 )
+from freecad.menuiserie.gui.task_panels.machining_write import write_machinings
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
-__all__ = [
-    "CREATE_TRANSACTIONS",
-    "MachiningTaskPanel",
-    "show_panel",
-    "start_editing",
-]
+__all__ = ["CREATE_TRANSACTIONS", "MachiningTaskPanel", "show_panel", "start_editing"]
 
 CREATE_TRANSACTIONS: Final = {Mode.DRILL: DRILL_TITLE, Mode.CUT: CUT_TITLE}
 _PICK_HINT: Final = QT_TRANSLATE_NOOP(
@@ -79,7 +78,6 @@ _PICK_HINT: Final = QT_TRANSLATE_NOOP(
 _NOT_PICKED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Ce n'est ni une pièce de bois ni un ensemble : cliquez-en un autre."
 )
-_GAP_TOLERANCE: Final = 1e-9
 
 
 class MachiningTaskPanel(TransactionTaskPanel):
@@ -105,6 +103,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._camera_face: Face | None = None  # face vers laquelle la caméra a été tournée
         self._picker: ReferencePicker | None = None
         self._picking: Slot | None = None  # emplacement qui attend un clic dans la vue 3D
+        self._relative = RelativeSupport(self)  # cotes en pourcentage ou en fraction
         if machining is None:
             initial = default_values(mode)
             self._create(parts, initial)
@@ -119,6 +118,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self.form: Widget = self.view.widget
         self._show_references()
         self._show_sketch()
+        self._show_relative()
         self._shape = make_shape_tool(
             self.machinings(),
             initial,
@@ -127,6 +127,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
             layout=self.form.layout(),
             after=self.view.position.box,
         )
+        if self._shape is not None:
+            self._shape.editor.relative = self._relative.hooks
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -165,6 +167,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         binding = Gui.ExpressionBinding(widget)
         binding.bind(found[0], prop)
         binding.setAutoApply(True)
+        # le champ lit aussi « 1/3 » et « 50 % » (un seul filtre par champ)
+        relative_input(widget, prop, self._relative.typed)
         return binding
 
     def transparent_objects(self) -> list[DocumentObject]:
@@ -181,7 +185,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         if self._shape is not None:
             values = self._shape.on_new_face(values, self._applied, self.view.load)
         try:
-            self._write(values)
+            write_machinings(self.machinings(), values, self._applied)
         except (TypeError, ValueError) as error:
             self._failed = True
             self.view.show_message(str(error))
@@ -196,27 +200,8 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self.view.show_message("")
         set_ok_enabled(self.form, True)
         self._show_sketch()
+        self._show_relative()
         self.sync_styles()  # une pièce usinée a pu apparaître au recalcul
-
-    def _write(self, values: dict[str, Any]) -> None:
-        """``values`` écrites dans chaque usinage du panneau, par l'API."""
-        with translated_errors():
-            description: Drilling | Cutout | SketchCut = description_of(values)
-        for obj in self.machinings():
-            api.set_machining(obj, description, transaction=False)
-            self._write_gaps(obj, values)
-
-    @staticmethod
-    def _write_gaps(obj: DocumentObject, values: dict[str, Any]) -> None:
-        """Jeu des tailles référencées de ``obj`` : celui saisi (le champ d'une taille référencée
-        règle le jeu)."""
-        for slot in (Slot.LENGTH, Slot.WIDTH):
-            reference = api.machining_reference(obj, slot)
-            gap = float(values[slot.gap_property])
-            if reference is not None and abs(reference.gap - gap) > _GAP_TOLERANCE:
-                api.set_machining_reference(
-                    obj, slot, reference.target, reference.face, gap, transaction=False
-                )
 
     # --- Références -----------------------------------------------------------------------
 
@@ -287,6 +272,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         set_ok_enabled(self.form, True)
         self._show_references(self._applied)
         self._show_sketch()
+        self._show_relative()
         self.sync_styles()
 
     # --- Esquisse (découpe libre, lot U-f) -------------------------------------------------
@@ -345,6 +331,20 @@ class MachiningTaskPanel(TransactionTaskPanel):
                 reference = api.machining_reference(found[0], slot)
                 views[slot] = ReferenceView(piece_text(reference), slot in lost)
         self.view.set_references(views, values)
+
+    def _show_relative(self) -> None:
+        """Légendes « = 1/3 de la longueur » des cotes relatives."""
+        self.view.show_relative(self._relative.captions())
+
+    def apply_values(self, values: dict[str, Any]) -> None:
+        """Valeurs écrites comme une saisie (``RelativeHost``)."""
+        self._from_view(values)
+
+    def reload_values(self) -> None:
+        """Valeurs relues du document après une expression (``RelativeHost``)."""
+        self._after_reference()
+        if self._shape is not None and self._applied is not None:
+            self._shape.reset(self._applied)
 
     def _from_view(self, values: dict[str, Any]) -> None:
         """Geste dans la vue 3D écrit comme une saisie ; ``ValueError`` s'il est refusé."""

@@ -62,8 +62,20 @@ class FakeObject:
                 value = quantity(value)
             self.__dict__[name] = value
         self.__dict__.update(
-            {"PropertiesList": [*merged, "Part"], "Part": part, "Label": "Usinage", "Shape": None}
+            {
+                "PropertiesList": [*merged, "Part"],
+                "Part": part,
+                "Label": "Usinage",
+                "Shape": None,
+                "ExpressionEngine": [],  # (chemin, texte) des expressions posées
+            }
         )
+
+    def setExpression(self, path: str, text: str | None) -> None:  # pylint: disable=invalid-name
+        """Pose ou retire (``None``) l'expression de ``path`` ; la trace garde l'appel."""
+        self.__dict__["written"].append(f"setExpression:{path}")
+        kept = [item for item in self.__dict__["ExpressionEngine"] if item[0].lstrip(".") != path]
+        self.__dict__["ExpressionEngine"] = kept if text is None else [*kept, (path, text)]
 
     def __getattr__(self, name: str) -> Any:
         raise AttributeError(name)  # seulement pour typer l'accès aux propriétés
@@ -138,6 +150,46 @@ def test_ecriture_seulement_de_ce_qui_change(workbench: SimpleNamespace) -> None
     workbench.part_machining.write_values(obj, values_from_description(wanted))
     assert sorted(obj.__dict__["written"]) == ["UOffset", "UReference"]
     assert obj.UOffset == 40.0
+
+
+def expressed(**values: Any) -> FakeObject:
+    """Usinage dont ``UOffset`` est piloté par une part de sa brute."""
+    obj = FakeObject(board(), UReference="start", UOffset=200.0, **values)
+    obj.__dict__["ExpressionEngine"] = [(".UOffset", "P1.Length * 1 / 3")]
+    return obj
+
+
+def start_at(offset: float, diameter: float = 8.0) -> dict[str, Any]:
+    wanted = Drilling(u=Anchored(Anchor.START, offset), params=HoleParams(diameter=diameter))
+    return values_from_description(wanted)
+
+
+def test_une_valeur_qui_change_retire_l_expression(workbench: SimpleNamespace) -> None:
+    """Un nombre tapé ou tiré à la souris fixe la cote : l'expression (« 1/3 ») est retirée."""
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(120.0))
+    assert obj.ExpressionEngine == [] and obj.UOffset == 120.0
+    assert "setExpression:UOffset" in obj.__dict__["written"]
+
+
+def test_une_valeur_inchangee_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0))
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+    assert "setExpression:UOffset" not in obj.__dict__["written"]
+
+
+def test_un_ecart_d_arrondi_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0000001))  # champ du panneau
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+
+
+def test_une_autre_cote_changee_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0, diameter=10.0))
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+    assert obj.Diameter == 10.0
 
 
 def test_ecriture_des_sommets_en_vecteurs(workbench: SimpleNamespace) -> None:

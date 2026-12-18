@@ -270,7 +270,7 @@ class MachiningForm:
             self.depth.write(float(shown["Depth"]))
             self._series.setVisible(bool(self._series_fields))
             self._system32.setVisible(self.mode is Mode.DRILL)
-            self._update_margins()
+            self._series_rows.update_margins()
         finally:
             self._busy = False
 
@@ -295,22 +295,18 @@ class MachiningForm:
         self._views = dict(views)
         self.load(self._safe_values() if values is None else values)
 
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →
+        texte), sous leur champ."""
+        self._dimension_rows.show_relative(captions)
+        self.position.show_relative(captions)
+
     def show_picking(self, slot: Slot | None) -> None:
         """⌖ de ``slot`` enfoncé pendant que la vue 3D attend un clic (aucun : ``None``)."""
         controls = [*self.position.controls.values()]
         controls += [r.control for r in self._dimension_rows.rows.values() if r.control is not None]
         for control in controls:
             control.show_picking(control.slot is slot)
-
-    def _update_margins(self) -> None:
-        """Les marges ne servent que si les éléments sont répartis (pas nul)."""
-        for axis in ("U", "V"):
-            step = self._series_rows.rows.get(f"Step{axis}")
-            spread = step is None or float(step.read()) == 0.0
-            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
-                row = self._series_rows.rows.get(name)
-                if row is not None:
-                    row.editor.setEnabled(spread)
 
     def show_message(self, text: str) -> None:
         """Refus ou avertissement affiché sous le formulaire (vide : masqué)."""
@@ -339,7 +335,7 @@ class MachiningForm:
             self.load(values)
         else:
             self._values = values
-            self._update_margins()
+            self._series_rows.update_margins()
             self.position.show_references(self._views, values)
             self._dimension_rows.show_references(self._views, values)
         self._on_change(values)

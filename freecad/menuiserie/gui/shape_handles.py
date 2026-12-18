@@ -14,7 +14,8 @@ d'évènements de l'application : glisser le centre, un côté ou la poignée de
 degré), Échap.
 
 Un clic sur une cote ouvre un **champ de saisie dans la vue**, posé sur la cote : Entrée applique
-la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm »), Échap ou la perte du focus ferme.
+la valeur (unités de FreeCAD acceptées, « 25 mm », « 1 cm » ; une part aussi, « 1/3 », « 50 % »),
+Échap ou la perte du focus ferme.
 """
 
 from __future__ import annotations
@@ -284,7 +285,7 @@ class ShapeHandles(FaceHandles):
         x, y = qt_point(viewport, port.to_screen(middle), view)  # inverse du clic
         self._close_field()
         field = ValueField(viewport, lambda text: self._typed(key, text))
-        field.setText(f"{value:g}")
+        field.setText(self.editor.relative_text(key) or f"{value:g}")
         field.move(round(x) - 48, round(y) - 12)
         field.show()
         field.selectAll()
@@ -301,9 +302,10 @@ class ShapeHandles(FaceHandles):
 
     def _typed(self, key: DimKey, text: str) -> None:
         try:
-            value = parse_length(text)
-            if value is not None:
-                self.editor.type_value(key, value)
+            if not self.editor.type_text(key, text):  # « 1/3 », « 50 % » : une part
+                value = parse_length(text)
+                if value is not None:
+                    self.editor.type_value(key, value)
         finally:
             self._close_field()
 

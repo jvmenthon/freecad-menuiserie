@@ -107,6 +107,7 @@ class FieldRow:
         self.hint = QtGui.QLabel()
         self.hint.setEnabled(False)
         self.hint.setWordWrap(True)
+        self.relative = relative_label()  # « = 1/3 de la longueur », sous le champ
         self.control = (
             ReferenceControl(self.slot, field.prop, *hooks)
             if self.slot is not None and hooks is not None
@@ -217,6 +218,7 @@ class FieldRow:
             self.label,
             self.editor,
             self.hint,
+            self.relative,
             *(() if self.control is None else self.control.widgets()),
         )
 
@@ -243,7 +245,9 @@ class FieldRow:
             layout.addWidget(self.hint, line, 1, 1, 2)
             self.hint.setVisible(True)
             line += 1
-        return line
+        layout.addWidget(self.relative, line, 1, 1, 2)  # masquée tant qu'elle est vide
+        self.relative.setVisible(bool(self.relative.text()))
+        return line + 1
 
     def read(self) -> Any:
         """Valeur saisie : nombre, booléen, texte d'un choix, liste de sommets ou de coins."""
@@ -278,6 +282,16 @@ class FieldRow:
         else:
             for code, checked in corner_flags({"Corners": value}).items():
                 self._corners[code].setChecked(checked)
+
+
+def relative_label() -> QtGui.QLabel:
+    """Petite ligne grise sous un champ de cote relative (« = 1/3 de la longueur »), vide et
+    masquée par défaut."""
+    label = QtGui.QLabel()
+    label.setEnabled(False)
+    label.setWordWrap(True)
+    label.setVisible(False)
+    return label
 
 
 def _caption(field: Field, words: Words) -> str:
@@ -341,6 +355,24 @@ class FieldRows:
             row = self.rows.get(field.prop)
             if row is not None and row.key in values:
                 row.write(values[row.key])
+
+    def update_margins(self) -> None:
+        """Les marges d'une série ne servent que si les éléments sont répartis (pas nul)."""
+        for axis in ("U", "V"):
+            step = self.rows.get(f"Step{axis}")
+            spread = step is None or float(step.read()) == 0.0
+            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
+                row = self.rows.get(name)
+                if row is not None:
+                    row.editor.setEnabled(spread)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légende « = 1/3 de la longueur » de chaque ligne dont la cote est relative (``captions``
+        : propriété → texte) ; vide : effacée. Une ligne masquée garde son texte."""
+        for prop, row in self.rows.items():
+            text = captions.get(prop, "")
+            row.relative.setText(text)
+            row.relative.setVisible(bool(text) and not row.editor.isHidden())
 
     def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
         """Légendes des tailles référencées (``views``, jeu lu dans ``values``) ; les lignes

@@ -52,6 +52,7 @@ from freecad.menuiserie.core.machining import (
     Footprint,
     Slot,
 )
+from freecad.menuiserie.core.machining.relative import Relative, RelativePlan, RelativeRead
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machined_lookup import machined_part_of
@@ -86,11 +87,20 @@ from freecad.menuiserie.features.part_machining_refs import (
     reference_of,
     set_reference,
 )
+from freecad.menuiserie.features.part_machining_relative import (
+    clear_relative,
+    pose_relative,
+    relative_of,
+    set_relative,
+)
 
 __all__ = [
     "MachiningReference",
+    "apply_machining_relative",
     "clear_machining_reference",
+    "clear_machining_relative",
     "machining_reference",
+    "machining_relative",
     "machinings_of",
     "make_cutout",
     "make_described",
@@ -100,6 +110,7 @@ __all__ = [
     "set_footprint",
     "set_machining",
     "set_machining_reference",
+    "set_machining_relative",
     "show_machining",
     "through_parts",
 ]
@@ -289,6 +300,50 @@ def clear_machining_reference(
     l'emplacement est libre. Même transaction que :func:`set_machining_reference`."""
     with undoable(machining.Document, _REFERENCE_TRANSACTION, own=transaction):
         clear_reference(machining, slot)
+
+
+def set_machining_relative(
+    machining: DocumentObject, prop: str, relative: Relative | str, *, transaction: bool = True
+) -> None:
+    """Donne la cote ``prop`` de ``machining`` en part de sa pièce brute (spécification « Cotes
+    relatives et contraintes » § 2) : ``relative`` est une :class:`Relative` ou le texte tapé
+    (``"1/3"``, ``"50 %"``). Cotes permises : ``UOffset`` et ``VOffset`` (la référence « centre »
+    devient « début »), ``ShapeLength`` et ``ShapeWidth``. La valeur du moment est écrite puis une
+    expression native est posée (``UOffset = <brute>.Length * 1 / 3``) : la cote suit la pièce.
+    Écrire ensuite un nombre dans la propriété retire l'expression.
+
+    ``ValueError`` traduite, avant toute écriture, pour une autre cote (diamètre, rayon, angle,
+    profondeur, point du contour), une cote qui suit une autre pièce (détachez-la d'abord), un
+    texte qui n'est pas relatif, une part hors de 0 à 100 % (dénominateur de 1 à 100) ou un usinage
+    impossible. Même transaction que :func:`set_machining`."""
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
+        pose_relative(machining, prop, relative)
+
+
+def apply_machining_relative(
+    machining: DocumentObject, plan: RelativePlan, *, transaction: bool = True
+) -> None:
+    """Pose l'expression d'un plan de cote relative (``core.machining.relative_plan``) dont les
+    valeurs numériques sont déjà écrites : pour un panneau qui écrit lui-même ses valeurs. Mêmes
+    refus que :func:`set_machining_relative` pour une cote qui suit une autre pièce."""
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
+        set_relative(machining, plan)
+
+
+def clear_machining_relative(
+    machining: DocumentObject, prop: str, *, transaction: bool = True
+) -> None:
+    """Retire l'expression relative de la cote ``prop`` : elle garde sa valeur du moment en mm. Sans
+    effet si elle n'est pas relative ; une formule de l'utilisateur n'est jamais touchée."""
+    with undoable(machining.Document, MODIFY_TITLE, own=transaction):
+        clear_relative(machining, prop)
+
+
+def machining_relative(machining: DocumentObject, prop: str) -> RelativeRead | None:
+    """Part de la pièce brute qui pilote la cote ``prop`` de ``machining`` (``.relative.text`` :
+    « 1/3 », « 50 % » ; ``.dimension`` : ``Length``, ``Width`` ou ``Thickness`` ; ``.constant`` :
+    mm ajoutés) ; ``None`` si la cote n'est pas relative."""
+    return relative_of(machining, prop)
 
 
 def remove_machining(machining: DocumentObject, *, transaction: bool = True) -> None:

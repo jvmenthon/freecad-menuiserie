@@ -35,6 +35,7 @@ from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
 from freecad.menuiserie.core.machining._errors import (
     NOT_FINITE,
+    RELATIVE_UNSUPPORTED,
     TYPED_ANGLE,
     TYPED_NEGATIVE,
     MachiningError,
@@ -60,11 +61,23 @@ from freecad.menuiserie.core.machining._shape_layout import (
     dim_value,
     shape_layout,
 )
+from freecad.menuiserie.core.machining._shape_relative import (
+    POSITION_PROPS,
+    property_of,
+    relative_text,
+    with_relative_texts,
+)
 from freecad.menuiserie.core.machining._shape_rotation import (
     MAX_ROTATION_DEG,
     dragged_angle,
     grab_offset,
     with_rotation,
+)
+from freecad.menuiserie.core.machining.relative import (
+    Relative,
+    RelativeHooks,
+    read_relative,
+    relative_plan,
 )
 
 __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _shape_layout
@@ -107,6 +120,7 @@ class ShapeEditor:
         self.view_bounds: Callable[[], Rect | None] = lambda: None
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
+        self.relative = RelativeHooks()  # cotes relatives du document
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
         self._shown: tuple[Values, bool, ShapeLayout] | None = None
@@ -155,9 +169,16 @@ class ShapeEditor:
             return None
         bounds = None if screen is None else self.view_bounds()
         layout = shape_layout(box, self.values, self._from_center, screen, self.label_size, bounds)
+        layout = with_relative_texts(
+            layout, box, self.values, self._from_center, self.relative.read
+        )
         if screen is not None:
             self._shown = (dict(self.values), self._from_center, layout)
         return layout
+
+    def relative_text(self, key: DimKey) -> str:
+        """« 1/3 » ou « 50 % » pour l'étiquette de la cote ``key`` ; vide : des mm."""
+        return relative_text(key, self.box(), self.values, self._from_center, self.relative.read)
 
     def _last_shown(self) -> ShapeLayout | None:
         """Disposition calculée pour l'écran si la forme n'a pas changé depuis."""
@@ -197,6 +218,12 @@ class ShapeEditor:
         self.changed()
         return False
 
+    def _refuse_text(self, text: str) -> bool:
+        """Refus dont le message ``text`` est déjà traduit ; rend toujours faux."""
+        self.message = text
+        self.changed()
+        return False
+
     def _typed_angle(self, box: ShapeBox, value: float) -> bool:
         """Angle tapé : refusé avec un message hors des bornes du champ Rotation du panneau."""
         if box.rotation is None:  # forme qui ne tourne pas : pas de cote d'angle
@@ -205,7 +232,50 @@ class ShapeEditor:
             return self._refuse(MachiningError(TYPED_ANGLE, {"limit": f"{MAX_ROTATION_DEG:g}"}))
         return self.propose(with_rotation(self.values, value))
 
+    def type_text(self, key: DimKey, text: str) -> bool:
+        """``text`` tapé dans la cote ``key``, s'il s'écrit en pourcentage ou en fraction
+        (« 50 % », « 1/3 ») : appliqué par :meth:`type_relative`, ou refusé avec un message
+        (« 1/0 », « 150 % »). Rend faux si ``text`` n'est pas relatif (une longueur)."""
+        try:
+            relative = read_relative(text)
+        except MachiningError as error:
+            self._refuse(error)
+            return True
+        if relative is None:
+            return False
+        self.type_relative(key, relative)
+        return True
+
+    def type_relative(self, key: DimKey, relative: Relative) -> bool:
+        """Cote ``key`` tapée en part de la pièce : valeurs proposées, puis expression posée sur
+        la propriété par ``relative.write``. Refusée avec un message pour un diamètre, un angle, une
+        cote qui suit une autre pièce ou une série répartie. Vrai si la forme a changé."""
+        prop = property_of(key, self.box())
+        if prop is None:
+            return self._refuse(MachiningError(RELATIVE_UNSUPPORTED, {}))
+        message = self.relative.refusal(prop)
+        if message:
+            return self._refuse_text(message)
+        at_end = key.at_end if key in POSITION_PROPS else None
+        try:
+            plan = relative_plan(self.values, self.size, prop, relative, at_end, self._from_center)
+        except MachiningError as error:
+            return self._refuse(error)
+        if not self.propose(plan.values):
+            return False
+        self.relative.write(prop, plan)
+        self.changed()  # étiquettes redessinées avec l'expression posée
+        return True
+
     def type_value(self, key: DimKey, value: float) -> bool:
+        """Cote ``key`` tapée en mm (:meth:`_type_number`) ; son expression relative est retirée."""
+        typed = self._type_number(key, value)
+        prop = property_of(key, self.box())
+        if typed and prop is not None:
+            self.relative.write(prop, None)
+        return typed
+
+    def _type_number(self, key: DimKey, value: float) -> bool:
         """Cote ``key`` tapée : la taille de la forme (son point de pose reste), ou sa position,
         mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé ;
         une valeur non finie ou négative est refusée avec un message."""
