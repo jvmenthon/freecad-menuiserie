@@ -37,6 +37,7 @@ from freecad.menuiserie.core.machining import (
     with_family,
     with_shape,
 )
+from freecad.menuiserie.core.machining.constraint import fixed_by_typing
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
@@ -325,7 +326,7 @@ class MachiningForm:
         except ValueError as error:
             self.show_message(str(error))
             return
-        self._follow(values)
+        self._follow(fixed_by_typing(values, self._values))
 
     def _follow(self, values: dict[str, Any]) -> None:
         """Valeurs saisies : le formulaire est rechargé si ses champs changent, puis annoncées."""
@@ -373,7 +374,7 @@ class MachiningForm:
         rendues (retour de jv du 2026-12-10 : le système 32 ne s'annulait pas)."""
         if self._system32.isChecked():
             self._before_system32 = self._safe_values()
-            values = system32_values(self._before_system32)
+            values = fixed_by_typing(system32_values(self._before_system32), self._values)
         elif self._before_system32 is not None:
             values, self._before_system32 = self._before_system32, None
         else:

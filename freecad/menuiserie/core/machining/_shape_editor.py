@@ -23,7 +23,6 @@ Un geste refusé par le calcul ou par le document garde la dernière forme valid
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final
@@ -33,13 +32,6 @@ from freecad.menuiserie.core.machining._contour_edit import SNAP_PX
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, Screen
 from freecad.menuiserie.core.machining._cutout_params import Cutout
 from freecad.menuiserie.core.machining._drilling import Drilling
-from freecad.menuiserie.core.machining._errors import (
-    NOT_FINITE,
-    RELATIVE_UNSUPPORTED,
-    TYPED_ANGLE,
-    TYPED_NEGATIVE,
-    MachiningError,
-)
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._label_spread import Rect, default_label_size
@@ -47,7 +39,6 @@ from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining._shape_box import (
     MIN_SIZE_MM,
     ShapeBox,
-    anchored,
     centre_targets,
     resized,
     shape_bounds,
@@ -55,30 +46,22 @@ from freecad.menuiserie.core.machining._shape_box import (
     snap,
     with_centre,
 )
+from freecad.menuiserie.core.machining._shape_free import drag_marks, updated_free
 from freecad.menuiserie.core.machining._shape_layout import (
     DimKey,
     ShapeLayout,
     dim_value,
     shape_layout,
 )
-from freecad.menuiserie.core.machining._shape_relative import (
-    POSITION_PROPS,
-    property_of,
-    relative_text,
-    with_relative_texts,
-)
+from freecad.menuiserie.core.machining._shape_relative import relative_text, with_relative_texts
 from freecad.menuiserie.core.machining._shape_rotation import (
-    MAX_ROTATION_DEG,
     dragged_angle,
     grab_offset,
     with_rotation,
 )
-from freecad.menuiserie.core.machining.relative import (
-    Relative,
-    RelativeHooks,
-    read_relative,
-    relative_plan,
-)
+from freecad.menuiserie.core.machining._shape_typing import ShapeTyping
+from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
+from freecad.menuiserie.core.machining.relative import Relative, RelativeHooks
 
 __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _shape_layout
 
@@ -93,6 +76,7 @@ class _Drag:
     origin: Values  # valeurs au début du geste, rétablies par Échap
     grab: Point2  # écart entre le centre et le curseur à la saisie (mm)
     turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
+    marks: tuple[str, ...] = ()  # cotes que le geste rend libres
 
 
 class ShapeEditor:
@@ -121,6 +105,8 @@ class ShapeEditor:
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
         self.relative = RelativeHooks()  # cotes relatives du document
+        self.typed: tuple[str, ...] = ()  # cotes saisies pendant la proposition en cours
+        self._typing = ShapeTyping(self)
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
         self._shown: tuple[Values, bool, ShapeLayout] | None = None
@@ -198,6 +184,10 @@ class ShapeEditor:
     def propose(self, values: Values) -> bool:
         """``values`` remplacent celles de la forme si le calcul et le document les acceptent ;
         sinon le message dit pourquoi. Vrai si elles ont changé."""
+        marks = () if self._drag is None else self._drag.marks
+        stored = values.get(FREE_PROPERTY, ())
+        free = updated_free(stored, self.values, values, marks, self.typed)
+        values = {**values, FREE_PROPERTY: free}  # cotes tirées à la souris, saisies (lot C-b)
         try:
             description = description_of(values)
             if isinstance(description, Drilling | Cutout):
@@ -205,104 +195,35 @@ class ShapeEditor:
             self._applying = True
             self._apply(values)
         except (ValueError, ArithmeticError) as error:  # MachiningError est une ValueError
-            return self._refuse(error)
+            return self.refuse(error)
         finally:
             self._applying = False
         self.values, self.message = dict(values), ""
         self.changed()
         return True
 
-    def _refuse(self, error: Exception) -> bool:
+    def refuse(self, error: Exception) -> bool:
         """Refus ``error`` : son message est gardé et annoncé ; rend toujours faux."""
-        self.message = self._explain(error)
-        self.changed()
-        return False
+        return self.refuse_text(self._explain(error))
 
-    def _refuse_text(self, text: str) -> bool:
+    def refuse_text(self, text: str) -> bool:
         """Refus dont le message ``text`` est déjà traduit ; rend toujours faux."""
         self.message = text
         self.changed()
         return False
 
-    def _typed_angle(self, box: ShapeBox, value: float) -> bool:
-        """Angle tapé : refusé avec un message hors des bornes du champ Rotation du panneau."""
-        if box.rotation is None:  # forme qui ne tourne pas : pas de cote d'angle
-            return False
-        if abs(value) > MAX_ROTATION_DEG:
-            return self._refuse(MachiningError(TYPED_ANGLE, {"limit": f"{MAX_ROTATION_DEG:g}"}))
-        return self.propose(with_rotation(self.values, value))
-
     def type_text(self, key: DimKey, text: str) -> bool:
-        """``text`` tapé dans la cote ``key``, s'il s'écrit en pourcentage ou en fraction
-        (« 50 % », « 1/3 ») : appliqué par :meth:`type_relative`, ou refusé avec un message
-        (« 1/0 », « 150 % »). Rend faux si ``text`` n'est pas relatif (une longueur)."""
-        try:
-            relative = read_relative(text)
-        except MachiningError as error:
-            self._refuse(error)
-            return True
-        if relative is None:
-            return False
-        self.type_relative(key, relative)
-        return True
+        """``text`` tapé dans la cote ``key`` : vrai s'il s'écrit en part (« 1/3 »), appliqué ou
+        refusé (:meth:`ShapeTyping.text`) ; faux : c'est une longueur à lire."""
+        return self._typing.text(key, text)
 
     def type_relative(self, key: DimKey, relative: Relative) -> bool:
-        """Cote ``key`` tapée en part de la pièce : valeurs proposées, puis expression posée sur
-        la propriété par ``relative.write``. Refusée avec un message pour un diamètre, un angle, une
-        cote qui suit une autre pièce ou une série répartie. Vrai si la forme a changé."""
-        prop = property_of(key, self.box())
-        if prop is None:
-            return self._refuse(MachiningError(RELATIVE_UNSUPPORTED, {}))
-        message = self.relative.refusal(prop)
-        if message:
-            return self._refuse_text(message)
-        at_end = key.at_end if key in POSITION_PROPS else None
-        try:
-            plan = relative_plan(self.values, self.size, prop, relative, at_end, self._from_center)
-        except MachiningError as error:
-            return self._refuse(error)
-        if not self.propose(plan.values):
-            return False
-        self.relative.write(prop, plan)
-        self.changed()  # étiquettes redessinées avec l'expression posée
-        return True
+        """Cote ``key`` tapée en part de la pièce (:meth:`ShapeTyping.relative`)."""
+        return self._typing.relative(key, relative)
 
     def type_value(self, key: DimKey, value: float) -> bool:
-        """Cote ``key`` tapée en mm (:meth:`_type_number`) ; son expression relative est retirée."""
-        typed = self._type_number(key, value)
-        prop = property_of(key, self.box())
-        if typed and prop is not None:
-            self.relative.write(prop, None)
-        return typed
-
-    def _type_number(self, key: DimKey, value: float) -> bool:
-        """Cote ``key`` tapée : la taille de la forme (son point de pose reste), ou sa position,
-        mesurée désormais depuis le bord de la pièce de cette cote. Vrai si la forme a changé ;
-        une valeur non finie ou négative est refusée avec un message."""
-        box = self.box()
-        if box is None:
-            return False
-        if not math.isfinite(value):
-            return self._refuse(MachiningError(NOT_FINITE, {}))
-        if key is DimKey.ANGLE:  # bornes du champ Rotation du panneau
-            return self._typed_angle(box, value)
-        if value < 0:
-            return self._refuse(MachiningError(TYPED_NEGATIVE, {}))
-        if key in (DimKey.SIZE_U, DimKey.SIZE_V):
-            return bool(box.sizes) and self.propose(
-                resized(self.values, box, key.axis, value, "centre")
-            )
-        return self._type_position(box, key, value)
-
-    def _type_position(self, box: ShapeBox, key: DimKey, value: float) -> bool:
-        """Cote de position ``key`` tapée (``value`` ≥ 0) : le point de pose en découle."""
-        axis = key.axis
-        point = box.extents[axis] - value if key.at_end else value
-        if not self._from_center:  # la cote va jusqu'au bord de la forme, pas à son centre
-            point -= (box.high if key.at_end else box.low)[axis]
-        if key.at_end:  # série répartie : la cote de fin va au dernier élément
-            point -= box.span[axis]
-        return self.propose(anchored(self.values, box, axis, point, key.at_end))
+        """Cote ``key`` tapée en mm (:meth:`ShapeTyping.value`) : elle n'est plus libre."""
+        return self._typing.value(key, value)
 
     # --- Gestes -----------------------------------------------------------------------------
 
@@ -347,7 +268,9 @@ class ShapeEditor:
                 turn = 0.0
                 if target is DimKey.ANGLE and at is not None:
                     turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
-                self._drag = _Drag(target, dict(self.values), grab, turn)
+                self._drag = _Drag(
+                    target, dict(self.values), grab, turn, drag_marks(target, self.box())
+                )
                 return self._drag
         return None
 

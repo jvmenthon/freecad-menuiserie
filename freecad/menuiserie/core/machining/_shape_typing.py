@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Saisie au clavier d'une cote de la forme dans la vue 3D : un nombre en mm, un angle, une part
+(« 1/3 », « 50 % », lot C-a de l'issue #317). Module privé, pur, séparé de
+:class:`~._shape_editor.ShapeEditor` (le contrôleur des gestes) qu'il pilote : il ne touche que
+ses valeurs publiques et ses refus. Une cote tapée n'est plus libre (lot C-b) : ``editor.typed``
+nomme la cote le temps de la proposition."""
+
+from __future__ import annotations
+
+import math
+from typing import TYPE_CHECKING
+
+from freecad.menuiserie.core.machining._errors import (
+    NOT_FINITE,
+    RELATIVE_UNSUPPORTED,
+    TYPED_ANGLE,
+    TYPED_NEGATIVE,
+    MachiningError,
+)
+from freecad.menuiserie.core.machining._shape_box import ShapeBox, anchored, resized
+from freecad.menuiserie.core.machining._shape_free import typed_names
+from freecad.menuiserie.core.machining._shape_layout import DimKey
+from freecad.menuiserie.core.machining._shape_relative import POSITION_PROPS, property_of
+from freecad.menuiserie.core.machining._shape_rotation import MAX_ROTATION_DEG, with_rotation
+from freecad.menuiserie.core.machining.relative import Relative, read_relative, relative_plan
+
+if TYPE_CHECKING:
+    from freecad.menuiserie.core.machining._shape_editor import ShapeEditor
+
+__all__ = ["ShapeTyping"]
+
+
+class ShapeTyping:
+    """Cotes tapées pour le contrôleur ``editor`` : chaque méthode rend vrai si la forme a changé,
+    faux avec le message du refus dans ``editor.message``."""
+
+    def __init__(self, editor: ShapeEditor) -> None:
+        self._editor = editor
+
+    def text(self, key: DimKey, text: str) -> bool:
+        """``text`` tapé dans la cote ``key``, s'il s'écrit en pourcentage ou en fraction
+        (« 50 % », « 1/3 ») : appliqué par :meth:`relative`, ou refusé avec un message
+        (« 1/0 », « 150 % »). Rend faux si ``text`` n'est pas relatif (une longueur)."""
+        try:
+            part = read_relative(text)
+        except MachiningError as error:
+            self._editor.refuse(error)
+            return True
+        if part is None:
+            return False
+        self.relative(key, part)
+        return True
+
+    def relative(self, key: DimKey, part: Relative) -> bool:
+        """Cote ``key`` tapée en part de la pièce : valeurs proposées, puis expression posée sur
+        la propriété par ``editor.relative.write``. Refusée avec un message pour un diamètre, un
+        angle, une cote qui suit une autre pièce ou une série répartie."""
+        editor = self._editor
+        prop = property_of(key, editor.box())
+        if prop is None:
+            return editor.refuse(MachiningError(RELATIVE_UNSUPPORTED, {}))
+        message = editor.relative.refusal(prop)
+        if message:
+            return editor.refuse_text(message)
+        at_end = key.at_end if key in POSITION_PROPS else None
+        try:
+            plan = relative_plan(editor.values, editor.size, prop, part, at_end, editor.from_center)
+        except MachiningError as error:
+            return editor.refuse(error)
+        if not self._propose(key, plan.values):
+            return False
+        editor.relative.write(prop, plan)
+        editor.changed()  # étiquettes redessinées avec l'expression posée
+        return True
+
+    def value(self, key: DimKey, value: float) -> bool:
+        """Cote ``key`` tapée en mm : la taille de la forme (son point de pose reste), ou sa
+        position, mesurée désormais depuis le bord de la pièce de cette cote ; l'expression
+        relative de la propriété est retirée. Une valeur non finie ou négative est refusée."""
+        editor = self._editor
+        typed = self._number(key, value)
+        prop = property_of(key, editor.box())
+        if typed and prop is not None:
+            editor.relative.write(prop, None)
+        return typed
+
+    def _propose(self, key: DimKey, values: dict[str, object]) -> bool:
+        """``values`` proposées : la cote ``key`` tapée n'est plus libre."""
+        editor = self._editor
+        editor.typed = typed_names(key, editor.box())
+        try:
+            return editor.propose(values)
+        finally:
+            editor.typed = ()
+
+    def _number(self, key: DimKey, value: float) -> bool:
+        editor, box = self._editor, self._editor.box()
+        if box is None:
+            return False
+        if not math.isfinite(value):
+            return editor.refuse(MachiningError(NOT_FINITE, {}))
+        if key is DimKey.ANGLE:  # bornes du champ Rotation du panneau
+            return self._angle(box, value)
+        if value < 0:
+            return editor.refuse(MachiningError(TYPED_NEGATIVE, {}))
+        if key in (DimKey.SIZE_U, DimKey.SIZE_V):
+            return bool(box.sizes) and self._propose(
+                key, resized(editor.values, box, key.axis, value, "centre")
+            )
+        return self._position(box, key, value)
+
+    def _angle(self, box: ShapeBox, value: float) -> bool:
+        """Angle tapé : refusé avec un message hors des bornes du champ Rotation du panneau."""
+        if box.rotation is None:  # forme qui ne tourne pas : pas de cote d'angle
+            return False
+        if abs(value) > MAX_ROTATION_DEG:
+            limit = {"limit": f"{MAX_ROTATION_DEG:g}"}
+            return self._editor.refuse(MachiningError(TYPED_ANGLE, limit))
+        return self._propose(DimKey.ANGLE, with_rotation(self._editor.values, value))
+
+    def _position(self, box: ShapeBox, key: DimKey, value: float) -> bool:
+        """Cote de position ``key`` tapée (``value`` ≥ 0) : le point de pose en découle."""
+        axis = key.axis
+        point = box.extents[axis] - value if key.at_end else value
+        if not self._editor.from_center:  # la cote va jusqu'au bord de la forme, pas au centre
+            point -= (box.high if key.at_end else box.low)[axis]
+        if key.at_end:  # série répartie : la cote de fin va au dernier élément
+            point -= box.span[axis]
+        return self._propose(key, anchored(self._editor.values, box, axis, point, key.at_end))

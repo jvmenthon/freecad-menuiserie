@@ -160,3 +160,26 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
 1. Maquette **A** (« comme FreeCAD »).
 2. « Libre » = posée à la souris, jamais tapée (§ 3.1), présenté avec la maquette.
 3. % d'une cote référencée et des points du contour reportés (§ 2.4), présenté avec la maquette.
+
+## 7. Choix du développeur
+
+Choix techniques faits à l'implémentation (lots C-a et C-b), toujours dans l'esprit « reprendre
+FreeCAD, développer le moins possible » :
+
+- **Modules publics** `core/machining/relative.py` (lecture, expression, plan des valeurs) et
+  `core/machining/constraint.py` (cotes libres) : la façade `core/machining/__init__.py` est pleine
+  (400 lignes) et les modules `_*` restent privés.
+- **Expression** posée par `setExpression` dans la transaction existante, avec le `Name` interne de
+  la brute ; un nombre en mm retire l'expression (règle d'écriture de `write_values`, y compris
+  pour les gestes).
+- **Champ du panneau** : filtre d'évènements sur le `QLineEdit` interne du `QuantitySpinBox` (Entrée
+  et perte du focus) ; la saisie en mm et l'aperçu en direct ne changent pas.
+- **Liste des cotes libres** portée par le dictionnaire de valeurs du panneau (clé
+  `FreeDimensions`) et écrite par `api.set_machining(..., free=…)` / `set_contour(..., free=…)`,
+  dans la même transaction que la forme.
+- **Pas de création au point cliqué** : la création actuelle est centrée, donc rien à marquer à ce
+  moment ; la première cote libre vient du premier glissement.
+- **Diamètre** d'un perçage non compté (le tableau § 3.1 ne compte que la position) ; marges d'une
+  série non comptées.
+- **Esquisse** : `FullyConstrained` existe sur `SketchObject` (`App::PropertyBool`, mise à jour à
+  chaque résolution) ; propriété absente ou usinage sans esquisse : aucune alerte.

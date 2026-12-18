@@ -15,7 +15,7 @@ impossible (côtés qui se recoupent, point hors de la brute) est refusé, le me
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -40,6 +40,12 @@ from freecad.menuiserie.core.machining._contour_edit import (
 from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
+from freecad.menuiserie.core.machining.constraint import (
+    merged_free,
+    point_name,
+    points_inserted,
+    points_removed,
+)
 
 __all__ = [
     "EDGE_PX",
@@ -87,6 +93,7 @@ class ContourLayout:
 class _Drag:
     index: int
     origin: ContourCut  # contour au début du geste, rétabli par Échap
+    free: tuple[str, ...]  # cotes libres au début du geste, rétablies par Échap
     grab: Point2  # écart entre le point et le curseur à la saisie (mm)
 
 
@@ -122,6 +129,7 @@ class ContourEditor:
         explain: Callable[[Exception], str] = str,
     ) -> None:
         self.cut, self.size, self.active = cut, size, 0
+        self.free: tuple[str, ...] = ()  # cotes libres (points posés ou glissés à la souris)
         self.message = ""  # dernier refus, vide si le dernier geste a réussi
         self.changed: Callable[[], None] = lambda: None
         self.focus: Callable[[int], None] = lambda _axis: None
@@ -163,13 +171,18 @@ class ContourEditor:
 
     # --- Écriture ---------------------------------------------------------------------------
 
-    def propose(self, cut: ContourCut) -> bool:
+    def propose(self, cut: ContourCut, free: Iterable[str] | None = None) -> bool:
         """``cut`` remplace le contour s'il est possible et accepté par le document ; sinon le
-        message dit pourquoi et le contour reste. Vrai si le contour a changé."""
+        message dit pourquoi et le contour reste. ``free`` : nouvelles cotes libres (inchangées
+        si absent). Vrai si le contour a changé."""
+        before = self.free
+        if free is not None:
+            self.free = tuple(dict.fromkeys(free))
         try:
             check_contour(cut, self.size)
             self._apply(cut)
         except ValueError as error:  # MachiningError en est une : refus du calcul ou du document
+            self.free = before
             self.message = self._explain(error)
             self.changed()
             return False
@@ -197,7 +210,7 @@ class ContourEditor:
             point = self.points()[index]
             grab = (0.0, 0.0) if at is None else (point[0] - at[0], point[1] - at[1])
             self.active = index
-            self._drag = _Drag(index, self.cut, grab)
+            self._drag = _Drag(index, self.cut, self.free, grab)
             self.changed()
             return True
         return self._press_label(local)
@@ -232,7 +245,9 @@ class ContourEditor:
             target = (at[0] + drag.grab[0], at[1] + drag.grab[1])
             others = [p for rank, p in enumerate(self.points()) if rank != drag.index]
             where = snapped(target, self.extents, screen.mm(SNAP_PX), others)
-            self.propose(moved_point(self.cut, self.size, drag.index, where))
+            moved = moved_point(self.cut, self.size, drag.index, where)
+            marks = (point_name(drag.index, 0), point_name(drag.index, 1))
+            self.propose(moved, merged_free(self.free, marks) if moved != self.cut else None)
         return True
 
     def release(self) -> bool:
@@ -245,7 +260,7 @@ class ContourEditor:
         drag, self._drag = self._drag, None
         if drag is None:
             return False
-        self.propose(drag.origin)
+        self.propose(drag.origin, drag.free)
         return True
 
     def double_click(self, screen: Screen, pixel: Point2) -> bool:
@@ -264,7 +279,8 @@ class ContourEditor:
             if gap is None or math.dist(gap, to_foot) <= GRAB_PX:
                 return False
         where = (round(foot[0], 2), round(foot[1], 2))
-        if self.propose(inserted_point(self.cut, self.size, edge, where)):
+        inserted = inserted_point(self.cut, self.size, edge, where)
+        if self.propose(inserted, points_inserted(self.free, edge + 1)):
             self.active = edge + 1
             self.changed()
         return True
@@ -273,7 +289,8 @@ class ContourEditor:
         """Suppr : le point actif est retiré (refusé s'il n'en resterait que deux). Vrai si le
         contour a changé."""
         try:
-            return self.propose(removed_point(self.cut, self.active))
+            removed = removed_point(self.cut, self.active)
+            return self.propose(removed, points_removed(self.free, self.active))
         except MachiningError as error:
             self.message = self._explain(error)
             self.changed()

@@ -9,6 +9,7 @@ parement ou le contre-parement ; la matière hors du contour est enlevée, born�
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Final
 
 from freecad.menuiserie._api.machining import make_described, set_machining
@@ -57,14 +58,19 @@ def make_contour(
 
 
 def set_contour(
-    machining: DocumentObject, contour: ContourCut, *, transaction: bool = True
+    machining: DocumentObject,
+    contour: ContourCut,
+    *,
+    free: Iterable[str] | None = None,
+    transaction: bool = True,
 ) -> None:
     """Remplace le contour de l'usinage ``machining`` par ``contour`` et recalcule le document.
     Mêmes refus que :func:`make_contour` ; ``TypeError`` si ``machining`` n'est pas un contour.
-    Même transaction que :func:`~freecad.menuiserie.api.set_machining`."""
+    ``free`` : points tirés à la souris (``ShapePoints[3].u``…), comme pour
+    :func:`~freecad.menuiserie.api.set_machining` qui donne aussi la transaction."""
     if not is_contour(machining):
         raise TypeError(translated(_NOT_A_CONTOUR, {"label": machining.Label}))
-    set_machining(machining, contour, transaction=transaction)
+    set_machining(machining, contour, free=free, transaction=transaction)
 
 
 def machining_contour(machining: DocumentObject) -> ContourCut | None:

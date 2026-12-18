@@ -20,6 +20,7 @@ from freecad.menuiserie.core.machining._shapes import ShapeKind, shape_section
 __all__ = [
     "AXIS_PREFIX",
     "MIN_SIZE_MM",
+    "SIZE_PROPERTIES_BY_KIND",
     "ShapeBox",
     "anchored",
     "centre_targets",
@@ -43,6 +44,8 @@ _SIZE_PROPERTIES: Final = {
     ShapeKind.TRIANGLE: ("ShapeLength", "ShapeWidth"),
     ShapeKind.ROUND: ("ShapeDiameter", "ShapeDiameter"),
 }
+# Propriétés de taille d'une forme par genre (``constraint`` : cotes que la souris règle).
+SIZE_PROPERTIES_BY_KIND: Final = _SIZE_PROPERTIES
 _FAMILIES_WITH_SHAPE: Final = (CutoutFamily.OPENING, CutoutFamily.EDGE_CUT)
 
 

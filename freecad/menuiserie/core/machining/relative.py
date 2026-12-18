@@ -35,6 +35,7 @@ from freecad.menuiserie.core.machining._errors import (
 )
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, shape_box
+from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
 
 __all__ = [
     "BLANK_DIMENSIONS",
@@ -209,6 +210,11 @@ def relative_label(read: RelativeRead | None, expected: float) -> str:
     return read.relative.text
 
 
+def _fixed(values: Values, prop: str) -> Values:
+    """``FreeDimensions`` sans ``prop`` : une part tapée fixe la cote (lot C-b)."""
+    return {FREE_PROPERTY: [name for name in values.get(FREE_PROPERTY, ()) if name != prop]}
+
+
 @dataclass(frozen=True)
 class RelativePlan:
     """Ce que change une saisie relative : ``values`` (valeurs numériques du moment) et
@@ -248,7 +254,7 @@ def relative_plan(
     if prop in SIZE_PROPERTIES:
         if box is None or not box.sizes or box.sizes[axis] != prop:
             raise MachiningError(RELATIVE_UNSUPPORTED, {})
-        new = {**values, prop: round(extent * relative.ratio, 6)}
+        new = {**values, prop: round(extent * relative.ratio, 6), **_fixed(values, prop)}
         return RelativePlan(new, prop, dimension, relative)
     if box is not None and box.spread(axis):
         raise MachiningError(RELATIVE_UNSUPPORTED, {})
@@ -264,6 +270,7 @@ def relative_plan(
         **values,
         f"{AXIS_PREFIX[axis]}Reference": reference.value,
         prop: round(extent * relative.ratio + constant, 6),
+        **_fixed(values, prop),
     }
     return RelativePlan(new, prop, dimension, relative, round(constant, 6))
 

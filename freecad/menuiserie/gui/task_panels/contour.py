@@ -25,11 +25,13 @@ from freecad.menuiserie.core.machining import (
     with_radius,
     with_reference,
 )
+from freecad.menuiserie.core.machining.constraint import point_name
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import explain
 from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
+from freecad.menuiserie.features.part_machining_free import stored_free
 from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.contour_handles import ContourHandles
@@ -59,6 +61,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         self._name = machining.Name
         cut = api.machining_contour(machining) or ContourCut()
         self.editor = ContourEditor(cut, part_size(host), self._write, explain)
+        self.editor.free = tuple(stored_free(machining)) if machining is not None else ()
         self._host = host
         self.handles = ContourHandles(self.editor, host)
         self.view = ContourForm(str(host.Label), self.on_values)
@@ -78,7 +81,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         """Contour écrit dans l'usinage (aperçu) ; ``ValueError`` (document) si refusé."""
         obj = self.machining()
         if obj is not None and not self.closed:
-            api.set_contour(obj, cut, transaction=False)
+            api.set_contour(obj, cut, free=self.editor.free, transaction=False)
             self.sync_styles()  # une pièce usinée a pu apparaître au recalcul
 
     # --- Champs et poignées -----------------------------------------------------------------
@@ -100,18 +103,20 @@ class ContourTaskPanel(TransactionTaskPanel):
         editor, size = self.editor, self.editor.size
         index, point = editor.active, editor.cut.points[editor.active]
         u_ref, u_offset, v_ref, v_offset, radius = self.view.read()
-        cut = editor.cut
+        cut, typed = editor.cut, []
         for axis, (reference, offset, current) in enumerate(
             ((u_ref, u_offset, point.u), (v_ref, v_offset, point.v))
         ):
             if reference is not current.reference:
                 cut = with_reference(cut, size, index, axis, reference)
+                typed.append(point_name(index, axis))
             elif abs(offset - current.offset) > _EPSILON:
                 cut = with_offset(cut, index, axis, offset)
+                typed.append(point_name(index, axis))
         if abs(radius - point.radius) > _EPSILON:
             cut = with_radius(cut, index, radius)
         if cut != editor.cut:
-            editor.propose(cut)
+            editor.propose(cut, [name for name in editor.free if name not in typed])
         else:  # retour à la forme valide affichée : le refus précédent n'a plus lieu d'être
             editor.dismiss_message()
 

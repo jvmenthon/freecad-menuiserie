@@ -10,6 +10,7 @@ from typing import Any, Final
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.machining import Slot, description_of
+from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
 from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
 from freecad.menuiserie.features.i18n import translated_errors
 from freecad.menuiserie.features.part_machining import read_values
@@ -55,6 +56,7 @@ def write_machinings(
         descriptions = [
             description_of(_own_values(obj, values, previous or {})) for obj in machinings
         ]
+    free = values.get(FREE_PROPERTY)  # cotes tirées à la souris (lot C-b), gardées si absentes
     for obj, description in zip(machinings, descriptions, strict=True):
-        api.set_machining(obj, description, transaction=False)
+        api.set_machining(obj, description, free=free, transaction=False)
         _write_gaps(obj, values)
