@@ -15,6 +15,7 @@ from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.machining import is_drilling_family, is_footprint_family
 from freecad.menuiserie.core.structure.hardware import is_hardware_kind
 from freecad.menuiserie.core.structure.icons import (
+    CUTOUT_SUBTYPE,
     DISTANCE_SUBTYPE,
     DRILL_SUBTYPE,
     FOOTPRINT_SUBTYPE,
@@ -94,6 +95,7 @@ class DocumentStructure:
         self._repetitions = repetitions if repetitions is not None else repetition_reader(doc)
         self._by_name = {obj.Name: obj for obj in doc.Objects}
         self._children: dict[str, list[DocumentObject]] = {}
+        self._machining_owner: dict[str, str] = {}  # usinage -> première pièce qui le montre
 
     def root_furnitures(self) -> Sequence[str]:
         """Ensembles qui ne sont membres d'aucun autre, dans l'ordre du document ; un cycle de
@@ -188,10 +190,11 @@ class DocumentStructure:
         return [obj.Name for obj in foreign_objects(self._doc)]
 
     def machinings(self, piece: str) -> Sequence[str]:
-        """Usinages de la pièce usinée ``piece`` (sa propriété ``Machinings``), dans l'ordre.
-        Seuls comptent les usinages de l'atelier de ce document, une fois chacun : un fichier
-        abîmé (objet supprimé, d'un autre atelier ou d'un autre document) ne range rien de plus
-        sous la pièce et ne casse pas l'arbre."""
+        """Usinages de la pièce usinée ``piece`` (pièce ou copie de répétition : sa propriété
+        ``Machinings``), dans l'ordre. Seuls comptent les usinages de l'atelier de ce document,
+        une fois chacun et sous une seule pièce (la première qui les demande) : un fichier abîmé
+        (objet supprimé, d'un autre atelier ou d'un autre document, usinage listé par deux
+        pièces) ne range rien de plus et ne casse pas l'arbre."""
         obj = self._by_name.get(piece)
         try:
             found = list(getattr(obj, "Machinings", None) or ()) if obj is not None else []
@@ -200,7 +203,9 @@ class DocumentStructure:
         names: dict[str, None] = {}
         for item in found:
             name = _own_machining(item, self._by_name)
-            if name is not None and name != piece:
+            if name in (None, piece):
+                continue
+            if self._machining_owner.setdefault(name, piece) == piece:
                 names[name] = None
         return list(names)
 
@@ -232,10 +237,10 @@ def _own_machining(item: object, by_name: dict[str, DocumentObject]) -> str | No
 
 
 def _machining_subtype(family: str) -> str:
-    """Type d'icône d'un usinage de famille ``family`` (vide : découpe, l'icône du genre)."""
+    """Type d'icône d'un usinage de famille ``family`` : perçage, empreinte ou découpe."""
     if is_footprint_family(family):
         return FOOTPRINT_SUBTYPE
-    return DRILL_SUBTYPE if is_drilling_family(family) else ""
+    return DRILL_SUBTYPE if is_drilling_family(family) else CUTOUT_SUBTYPE
 
 
 def _is_hardware(obj: DocumentObject) -> bool:

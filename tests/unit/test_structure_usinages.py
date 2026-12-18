@@ -11,6 +11,7 @@ import pytest
 from freecad.menuiserie.core.structure.actions import DRAGGABLE_KINDS, NO_DROP_KINDS
 from freecad.menuiserie.core.structure.highlight import scope_of
 from freecad.menuiserie.core.structure.icons import (
+    CUTOUT_SUBTYPE,
     DRILL_SUBTYPE,
     FOOTPRINT_SUBTYPE,
     icon_name,
@@ -75,6 +76,7 @@ def test_usinages_plus_dans_les_autres_objets_de_l_atelier() -> None:
 def test_icone_de_la_commande_de_chaque_usinage() -> None:
     assert icon_name(NodeKind.MACHINING, DRILL_SUBTYPE) == "Menuiserie_Drill.svg"
     assert icon_name(NodeKind.MACHINING, FOOTPRINT_SUBTYPE) == "Menuiserie_Footprint.svg"
+    assert icon_name(NodeKind.MACHINING, CUTOUT_SUBTYPE) == "Menuiserie_Cutout.svg"
     assert icon_name(NodeKind.MACHINING) == "Menuiserie_Cutout.svg"
 
 
@@ -142,8 +144,11 @@ def test_fichier_abime_seuls_les_usinages_de_l_atelier_sous_la_piece(world: Worl
     homonym = machining("M2")  # même nom qu'un objet du document, mais pas lui
     piece = Obj("MP", "Part::FeaturePython")
     piece.props["Machinings"] = [None, Supprime(), box, homonym, drilling, drilling, piece]
-    doc: Any = Doc(piece, drilling, box, machining("M2"))
+    other = Obj("MP2", "Part::FeaturePython", Machinings=[drilling])  # le même perçage
+    doc: Any = Doc(piece, other, drilling, box, machining("M2"))
     source = DocumentStructure(doc, repetition_reader_vide())
+    assert source.machinings("MP") == ["M1"]
+    assert source.machinings("MP2") == []  # montré une seule fois, sous la première pièce
     assert source.machinings("MP") == ["M1"]
     assert source.machinings("Absent") == []
     del world

@@ -118,16 +118,21 @@ def _hits(at: Point2, size: Point2, placed: Sequence[Rect]) -> int:
     return sum(_touches(rect, other) for other in placed)
 
 
-def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> Point2:
+def _best_place(slot: LabelSlot, placed: list[Rect], bounds: Rect | None) -> tuple[Point2, int]:
     """Première place libre dans la vue ; sinon celle qui touche le moins, sur la ligne ou au-delà
-    d'un de ses bouts (au-delà d'abord à égalité : la ligne reste lisible)."""
+    d'un de ses bouts (au-delà d'abord à égalité : la ligne reste lisible). Rend aussi le nombre
+    de rectangles que l'étiquette y touche."""
     shown = [at for at in _candidates(slot) if _inside(_rect(at, slot.size), bounds)]
     for at in shown:
         if _hits(at, slot.size, placed) == 0:
-            return at
+            return at, 0
     beyond = [at for at in _beyond_ends(slot) if _inside(_rect(at, slot.size), bounds)]
     options = beyond + shown  # min garde le premier à égalité : au-delà d'abord
-    return min(options, key=lambda at: _hits(at, slot.size, placed)) if options else slot.at
+    if not options:
+        return slot.at, _hits(slot.at, slot.size, placed)
+    scored = [(_hits(at, slot.size, placed), index, at) for index, at in enumerate(options)]
+    hits, _index, best = min(scored)
+    return best, hits
 
 
 def _spread_in_order(
@@ -142,8 +147,8 @@ def _spread_in_order(
         if not all(math.isfinite(value) for value in (*slot.at, *slot.along, *slot.size)):
             result[slot.key] = slot.at
             continue
-        best = _best_place(slot, placed, bounds)
-        if _hits(best, slot.size, placed):
+        best, hits = _best_place(slot, placed, bounds)
+        if hits:
             crowded.append(slot.key)
         placed.append(_rect(best, slot.size))
         result[slot.key] = best

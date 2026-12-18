@@ -34,7 +34,7 @@ def test_percage_et_decoupe_sous_la_piece_usinee(document: Any, board: Callable[
     assert [child.key for child in piece.children] == [drilling.Name, cutout.Name]
     assert [child.kind for child in piece.children] == [NodeKind.MACHINING] * 2
     assert piece.children[0].subtype == icons.DRILL_SUBTYPE
-    assert piece.children[1].subtype == ""
+    assert piece.children[1].subtype == icons.CUTOUT_SUBTYPE
     assert not any(node.kind is NodeKind.LEFTOVERS for node in roots)
     assert [node.key for node in nodes].count(drilling.Name) == 1
 

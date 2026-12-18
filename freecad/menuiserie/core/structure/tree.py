@@ -140,7 +140,8 @@ class StructureExtras(Protocol):
         """Objets d'autres ateliers à montrer sous « Autres objets »."""
 
     def machinings(self, piece: str) -> Sequence[str]:
-        """Usinages (perçages, découpes, empreintes) de la pièce ``piece``, montrés sous elle."""
+        """Usinages (perçages, découpes, empreintes) de la pièce ``piece`` (pièce ou copie de
+        répétition), montrés sous elle ; un usinage n'est rendu que pour une seule pièce."""
 
     def workshop_objects(self) -> Sequence[str]:
         """Clés de ligne de **tous** les objets de l'atelier du document (la pièce usinée à la
