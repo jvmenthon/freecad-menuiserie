@@ -1,6 +1,6 @@
 # Cotes en pourcentage ou en fraction, et usinage entièrement contraint
 
-- Statut : **proposée** ; 3 maquettes, A recommandée, choix de jv attendu
+- Statut : **validée** : maquette A choisie par jv le 2026-12-18 (questions du § 6 acceptées avec elle)
 - Date : 2026-12-18
 - Issue : #317 (suite de #292, PR #300)
 - ADR : un nouvel ADR (0088) si le choix A ou B est retenu (une propriété ajoutée, § 5)
@@ -66,7 +66,10 @@ milieu, fin), pour la cote **telle qu'elle est affichée** :
 - coté **depuis le centre** de la forme (réglage par défaut de PR #300) : c'est le centre qui est
   au tiers ; « 50 % » centre donc la forme ;
 - coté **depuis le bord** de la forme : c'est le bord qui est au tiers ; l'expression ajoute la
-  demi-taille (`Part003.Length * 1 / 3 + ShapeLength / 2`), toujours native.
+  demi-étendue actuelle de la forme en mm (`Part003.Length * 1 / 3 + 80 mm`) : la fraction suit
+  la pièce ; si la taille de la forme change ensuite, c'est le centre qui garde sa place.
+- référence « milieu » : la fraction se compte depuis le début ; la référence passe à « du début »
+  (une fraction depuis le milieu n'a pas de sens pour un menuisier).
 
 Règle simple pour l'utilisateur : **la fraction vaut pour la cote où on l'a tapée**.
 
@@ -152,8 +155,8 @@ Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PN
 Chaque lot : tests unitaires, intégration FreeCAD 26.3, revue complète (testeur ∥ sécurité →
 reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
 
-## 6. Questions à jv
+## 6. Choix de jv (2026-12-18)
 
-1. Maquette : A (recommandée), B ou C ?
-2. D'accord pour que « libre » veuille dire « posée à la souris, jamais tapée » (§ 3.1) ?
-3. D'accord pour reporter le % d'une cote référencée et des points du contour (§ 2.4) ?
+1. Maquette **A** (« comme FreeCAD »).
+2. « Libre » = posée à la souris, jamais tapée (§ 3.1), présenté avec la maquette.
+3. % d'une cote référencée et des points du contour reportés (§ 2.4), présenté avec la maquette.
