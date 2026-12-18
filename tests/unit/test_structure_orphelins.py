@@ -80,6 +80,9 @@ class AllObjects:
     def other_objects(self) -> Sequence[str]:
         return []
 
+    def machinings(self, _piece: str) -> Sequence[str]:
+        return []
+
     def workshop_objects(self) -> Sequence[str]:
         return self._keys
 
