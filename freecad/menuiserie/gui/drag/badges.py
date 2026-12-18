@@ -101,10 +101,15 @@ def _halo(painter: QtGui.QPainter, body: QtCore.QRectF, glow: QtGui.QColor, scal
 
 
 def _body(
-    painter: QtGui.QPainter, body: QtCore.QRectF, name_w: float, color: QtGui.QColor, hot: bool
+    painter: QtGui.QPainter,
+    body: QtCore.QRectF,
+    name_w: float,
+    color: QtGui.QColor,
+    hot: bool,
+    dashed: bool = False,
 ) -> None:
-    """Ombre portée, pastille blanche bordée de ``color``, puis partie du nom (largeur
-    ``name_w``) remplie de ``color``."""
+    """Ombre portée, pastille blanche bordée de ``color`` (en pointillé si ``dashed``), puis
+    partie du nom (largeur ``name_w``) remplie de ``color``."""
     radius = body.height() / 2
     scale = body.height() / BADGE_H_PX
     painter.setPen(QtCore.Qt.NoPen)
@@ -119,7 +124,10 @@ def _body(
     painter.setBrush(color)
     painter.drawPath(name.intersected(clip))
     painter.setBrush(QtCore.Qt.NoBrush)
-    painter.setPen(QtGui.QPen(color, (HOT_EDGE_PX if hot else EDGE_PX) * scale))
+    edge = QtGui.QPen(color, (HOT_EDGE_PX if hot else EDGE_PX) * scale)
+    if dashed:
+        edge.setStyle(QtCore.Qt.DashLine)
+    painter.setPen(edge)
     painter.drawRoundedRect(body, radius, radius)
 
 
@@ -166,7 +174,8 @@ def _paint(name: str, text: str, state: BadgeState, axis: int, scale: float) -> 
         QtGui.QImage.Format_ARGB32_Premultiplied,
     )
     image.fill(QtCore.Qt.transparent)
-    color = _axis_color(axis, locked)
+    free = state is BadgeState.FREE
+    color = _axis_color(axis, locked or free)
     painter = QtGui.QPainter(image)
     try:
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
@@ -175,7 +184,7 @@ def _paint(name: str, text: str, state: BadgeState, axis: int, scale: float) -> 
         painter.setPen(QtCore.Qt.NoPen)
         if hot:
             _halo(painter, body, color, scale)
-        _body(painter, body, name_w, color, hot)
+        _body(painter, body, name_w, color, hot, free)
         _texts(painter, body, name_w, name, text, locked)
     finally:
         painter.end()

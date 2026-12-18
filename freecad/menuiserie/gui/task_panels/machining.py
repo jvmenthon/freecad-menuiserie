@@ -51,6 +51,7 @@ from freecad.menuiserie.gui.task_panels.base import (
     Widget,
     set_ok_enabled,
 )
+from freecad.menuiserie.gui.task_panels.machining_constraint import ConstraintSupport
 from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
 from freecad.menuiserie.gui.task_panels.machining_position import piece_text
@@ -116,6 +117,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         sketch_hooks = None if self._sketching is None else self._sketching.hooks()
         self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks, sketch_hooks)
         self.form: Widget = self.view.widget
+        self._constraint = ConstraintSupport(self)  # ligne « Entièrement contraint »
         self._show_references()
         self._show_sketch()
         self._show_relative()
@@ -129,6 +131,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         )
         if self._shape is not None:
             self._shape.editor.relative = self._relative.hooks
+            self._constraint.attach(self._shape)
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -335,6 +338,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
     def _show_relative(self) -> None:
         """Légendes « = 1/3 de la longueur » des cotes relatives."""
         self.view.show_relative(self._relative.captions())
+        self._constraint.show()
 
     def apply_values(self, values: dict[str, Any]) -> None:
         """Valeurs écrites comme une saisie (``RelativeHost``)."""

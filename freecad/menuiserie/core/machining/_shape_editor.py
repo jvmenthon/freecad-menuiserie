@@ -46,7 +46,7 @@ from freecad.menuiserie.core.machining._shape_box import (
     snap,
     with_centre,
 )
-from freecad.menuiserie.core.machining._shape_free import drag_marks, updated_free
+from freecad.menuiserie.core.machining._shape_free import drag_marks, typed_names, updated_free
 from freecad.menuiserie.core.machining._shape_layout import (
     DimKey,
     ShapeLayout,
@@ -60,7 +60,7 @@ from freecad.menuiserie.core.machining._shape_rotation import (
     with_rotation,
 )
 from freecad.menuiserie.core.machining._shape_typing import ShapeTyping
-from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
+from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY, Constraint, constraint_of
 from freecad.menuiserie.core.machining.relative import Relative, RelativeHooks
 
 __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _shape_layout
@@ -105,6 +105,7 @@ class ShapeEditor:
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
         self.relative = RelativeHooks()  # cotes relatives du document
+        self.state: Callable[[], Constraint] | None = None  # état lu dans le document (lot C-c)
         self.typed: tuple[str, ...] = ()  # cotes saisies pendant la proposition en cours
         self._typing = ShapeTyping(self)
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
@@ -123,6 +124,18 @@ class ShapeEditor:
     def dragging(self) -> bool:
         """Vrai pendant un glissement."""
         return self._drag is not None
+
+    def constraint(self) -> Constraint:
+        """État de la forme : celui du document si le panneau le fournit (expressions et
+        références comprises), sinon calculé d'après les valeurs."""
+        if self.state is not None:
+            return self.state()
+        return constraint_of(self.values, self.values.get(FREE_PROPERTY, ()))
+
+    def free_keys(self) -> frozenset[DimKey]:
+        """Étiquettes de cote dont la cote est libre (posée à la souris, jamais fixée)."""
+        box, free = self.box(), set(self.constraint().free)
+        return frozenset(key for key in DimKey if free & set(typed_names(key, box)))
 
     def box(self) -> ShapeBox | None:
         """Boîte de la forme, ``None`` si l'usinage n'en a pas."""

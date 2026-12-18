@@ -22,6 +22,7 @@ texte Coin3D qui n'est pas un widget.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Final
 
 from PySide import QtCore, QtGui
@@ -34,7 +35,8 @@ from freecad.menuiserie.core.machining import (
     Dimension,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
-from freecad.menuiserie.gui.drag.drawing import Dots, Drawing, Label, Stroke
+from freecad.menuiserie.gui.constraint_style import fully_constrained_color
+from freecad.menuiserie.gui.drag.drawing import Color, Dots, Drawing, Label, Stroke
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ContourHandles", "FacePort", "contour_drawing"]
@@ -59,30 +61,53 @@ Event = Any
 _RELEASE: Final = QtCore.QEvent.MouseButtonRelease
 
 
-def _label(dimension: Dimension, port: FacePort) -> Label:
-    return Label(DIMENSION_COLOR, dimension.text, port.to_global(dimension.middle))
+def _label(dimension: Dimension, port: FacePort, color: Color = DIMENSION_COLOR) -> Label:
+    return Label(color, dimension.text, port.to_global(dimension.middle))
 
 
-def contour_drawing(layout: ContourLayout, port: FacePort) -> Drawing:
+@dataclass(frozen=True)
+class Shown:
+    """État des cotes dans la vue (lot C-c de l'issue #317) : cotes libres (rang du point, axe),
+    clignotement, et couleur du tracé (celle du Sketcher quand tout est fixé)."""
+
+    free: frozenset[tuple[int, int]] = frozenset()
+    lit: bool = False
+    outline: Color = OUTLINE_COLOR
+
+
+def _free_color(lit: bool) -> Color:
+    """Gris d'une cote libre, orange quand elle clignote."""
+    return ACTIVE_COLOR if lit else GUIDE_COLOR
+
+
+def contour_drawing(layout: ContourLayout, port: FacePort, shown: Shown | None = None) -> Drawing:
     """Dessin de ``layout`` : tracé du contour, poignées carrées (bleues, le point actif orange),
-    lignes de cote du point actif (grises) et toutes les cotes en texte."""
-    glob = port.to_global
+    lignes de cote du point actif (grises) et toutes les cotes en texte. ``shown`` : cotes
+    libres (en gris, ou orange quand elles clignotent) ; leurs points ont la poignée grise."""
+    glob, shown = port.to_global, shown or Shown()
+    loose = {rank for rank, _axis in shown.free}
+    labels = [_label(dim, port) for dim in layout.edges]
+    for axis, dim in enumerate(layout.point_dims):
+        free = (layout.active, axis) in shown.free
+        labels.append(_label(dim, port, _free_color(shown.lit) if free else DIMENSION_COLOR))
     outline = tuple(glob(point) for point in (*layout.outline, layout.outline[0]))
     guides = tuple((glob(dim.start), glob(dim.end)) for dim in layout.point_dims)
     ordinary = [glob(p) for rank, p in enumerate(layout.points) if rank != layout.active]
+    free_dots = [glob(p) for rank, p in enumerate(layout.points) if rank in loose]
     active = glob(layout.points[layout.active])
     size = HANDLE_PX
     return Drawing(
         strokes=(
             Stroke(GUIDE_COLOR, GUIDE_WIDTH, guides),
-            Stroke(OUTLINE_COLOR, OUTLINE_WIDTH, (outline,)),
+            Stroke(shown.outline, OUTLINE_WIDTH, (outline,)),
         ),
         dots=(
             Dots(HANDLE_COLOR, size + 3, tuple(ordinary)),
+            Dots(_free_color(shown.lit), size + 3, tuple(free_dots)),
             Dots(HANDLE_FILL, size - 3, tuple(ordinary)),
             Dots(ACTIVE_COLOR, size + 3, (active,)),
         ),
-        labels=tuple(_label(dim, port) for dim in (*layout.edges, *layout.point_dims)),
+        labels=tuple(labels),
     )
 
 
@@ -106,7 +131,10 @@ class ContourHandles(FaceHandles):
 
     def drawing(self, port: FacePort) -> Drawing:
         """Contour, poignées et cotes d'après l'état du contrôleur."""
-        return contour_drawing(self.editor.layout(), port)
+        editor = self.editor
+        color = fully_constrained_color() if editor.constraint().fully else OUTLINE_COLOR
+        shown = Shown(editor.free_axes(), self.lit, color)
+        return contour_drawing(editor.layout(), port, shown)
 
     def cancel(self) -> None:
         """Glissement en cours annulé."""

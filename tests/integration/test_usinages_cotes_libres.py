@@ -13,10 +13,12 @@ import pytest
 
 from tests.etat_objets import objet_casse
 from tests.integration.test_usinages_empreinte import post_at
+from tests.integration.test_usinages_esquisse import rectangle_sketch
 
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
+Part = pytest.importorskip("Part")
 api = pytest.importorskip("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
@@ -96,3 +98,24 @@ def test_l_empreinte_est_toujours_contrainte(document: Any, board: Any) -> None:
     blank, post = board(document), post_at(document, 100.0)
     footprint = api.make_footprint(blank, [post])
     assert api.machining_constraint(footprint).fully
+
+
+def test_decoupe_par_esquisse_suit_l_etat_du_sketcher(document: Any, board: Any) -> None:
+    blank = board(document)
+    sketch = rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)  # cotée de part en part
+    cut = api.make_sketch_cut(blank, sketch)
+    assert sketch.FullyConstrained is True
+    assert api.machining_constraint(cut).fully
+    volume = api.machined_part_of(blank).Shape.Volume
+    sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(10, 5, 0)))  # libre
+    document.recompute()
+    state = api.machining_constraint(cut)
+    assert sketch.FullyConstrained is False
+    assert state.sketch_loose and not state.fully and state.count == 0
+    assert api.machined_part_of(blank).Shape.Volume == pytest.approx(volume)  # information seule
+
+
+def test_couleur_entierement_contraint_du_sketcher_lisible() -> None:
+    style = pytest.importorskip("freecad.menuiserie.gui.constraint_style")
+    assert len(style.fully_constrained_color()) == 3
+    assert all(0.0 <= part <= 1.0 for part in style.fully_constrained_color())

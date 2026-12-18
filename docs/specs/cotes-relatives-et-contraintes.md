@@ -163,7 +163,7 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
 
 ## 7. Choix du développeur
 
-Choix techniques faits à l'implémentation (lots C-a et C-b), toujours dans l'esprit « reprendre
+Choix techniques faits à l'implémentation (lots C-a, C-b et C-c), toujours dans l'esprit « reprendre
 FreeCAD, développer le moins possible » :
 
 - **Modules publics** `core/machining/relative.py` (lecture, expression, plan des valeurs) et
@@ -183,3 +183,18 @@ FreeCAD, développer le moins possible » :
   série non comptées.
 - **Esquisse** : `FullyConstrained` existe sur `SketchObject` (`App::PropertyBool`, mise à jour à
   chaque résolution) ; propriété absente ou usinage sans esquisse : aucune alerte.
+- **Indicateur (C-c)** : `gui/task_panels/constraint_line.py`, un `QLabel` en tête du formulaire
+  (texte riche, lien `free`). Le clic fait **clignoter** les cotes libres (3 allumages de 250 ms,
+  `FaceHandles.flash`, minuterie Qt) : étiquette libre grise en pointillé (état `BadgeState.FREE`),
+  orange/halo quand elle est allumée (état `HOVER` existant, rien de nouveau à peindre). L'info-bulle
+  liste toujours les cotes libres.
+- **Couleur du Sketcher** : clé `FullyConstrainedColor` de `User parameter:BaseApp/Preferences/View`
+  (`GetUnsigned`, RGBA sur 32 bits, vert 0, 255, 0 par défaut dans `ViewProviderSketch`), lue à
+  chaque dessin ; illisible ou hors bornes : vert. Elle colore la boîte de la forme et le tracé du
+  contour quand plus rien n'est libre.
+- **État lu dans le document** par les poignées (`ShapeEditor.state`, `api.machining_constraint`) :
+  une expression ou une référence posée fixe la cote sans attendre un nouveau geste. Plusieurs
+  pièces : la ligne additionne leurs cotes libres, la vue montre la forme de la première.
+- **Contour** : seuls les points tirés sont libres ; leurs poignées sont grises, et la cote libre du
+  point actif est en gris dans la vue (texte seul : les cotes du contour ne sont pas des
+  étiquettes).

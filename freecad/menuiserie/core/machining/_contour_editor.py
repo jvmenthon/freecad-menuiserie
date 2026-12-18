@@ -21,6 +21,7 @@ from typing import Final, Protocol
 
 from freecad.menuiserie.core._extrusion import Arc, Point2, Segment
 from freecad.menuiserie.core.machining._contour_cut import (
+    CONTOUR_FAMILY,
     ContourCut,
     check_contour,
     contour_extents,
@@ -41,6 +42,8 @@ from freecad.menuiserie.core.machining._errors import MachiningError
 from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining.constraint import (
+    Constraint,
+    constraint_of,
     merged_free,
     point_name,
     points_inserted,
@@ -147,6 +150,17 @@ class ContourEditor:
     def extents(self) -> tuple[float, float]:
         """Étendues (u, v) de la face du contour."""
         return contour_extents(self.size, self.cut.face)
+
+    def constraint(self) -> Constraint:
+        """État du contour : ses points tirés à la souris et jamais tapés sont libres."""
+        values = {"Family": CONTOUR_FAMILY, "ShapePoints": self.cut.points}
+        return constraint_of(values, self.free)
+
+    def free_axes(self) -> frozenset[tuple[int, int]]:
+        """Cotes libres, en (rang du point, axe) : 0 pour u, 1 pour v."""
+        prefix = "ShapePoints["
+        found = (name[len(prefix) :].split("].") for name in self.constraint().free)
+        return frozenset((int(rank), "uv".index(axis)) for rank, axis in found)
 
     def points(self) -> tuple[Point2, ...]:
         """Positions (u, v) des points, en mm."""

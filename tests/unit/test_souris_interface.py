@@ -566,7 +566,8 @@ def test_cote_en_millimetres(value: float, text: str) -> None:
 
 
 def test_etat_d_une_etiquette_grisee() -> None:
-    assert [s.locked for s in BadgeState] == [False, False, True, True]
+    # normale, survolée, figée, figée survolée, libre (grise en pointillé, jamais cadenassée)
+    assert [s.locked for s in BadgeState] == [False, False, True, True, False]
 
 
 # --- Étiquettes de cote : cas limites (revue testeur, ADR 0068 maquette K) --------------------

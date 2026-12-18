@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+from dataclasses import dataclass
 from typing import Any, Final
 
 from PySide import QtCore
@@ -38,12 +39,14 @@ from freecad.menuiserie.core.machining import (
     ShapeLayout,
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.constraint_style import fully_constrained_color
 from freecad.menuiserie.gui.dimension_field import ValueField, parse_length
 from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px
 from freecad.menuiserie.gui.drag.drawing import (
     AXIS_COLORS,
     Badge,
     BadgeState,
+    Color,
     Dots,
     Drawing,
     Solid,
@@ -66,14 +69,16 @@ BOX_WIDTH: Final = 2.0
 CENTRE_PX: Final = HANDLE_PX + 7
 
 
-def _badge(key: DimKey, dimension: Dimension, port: FacePort, name: str) -> Badge:
+def _badge(
+    key: DimKey, dimension: Dimension, port: FacePort, name: str, state: BadgeState
+) -> Badge:
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
-    lisible, à la couleur de l'axe de la pièce qu'elle mesure."""
+    lisible, à la couleur de l'axe de la pièce qu'elle mesure (grise en pointillé si libre)."""
     where = port.to_global(dimension.label)
     u_axis, v_axis = port.axes
     # l'angle tourne autour de la normale à la face : il en prend la couleur
     axis = 3 - u_axis - v_axis if key is DimKey.ANGLE else port.axes[key.axis]
-    return Badge(where, name, dimension.text, BadgeState.NORMAL, axis, port.scale())
+    return Badge(where, name, dimension.text, state, axis, port.scale())
 
 
 def _badge_name(key: DimKey, round_shape: bool) -> str:
@@ -186,10 +191,27 @@ def _dimension_strokes(layout: ShapeLayout, port: FacePort) -> tuple[Stroke, ...
     )
 
 
-def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
+def _badge_state(key: DimKey, shown: Shown) -> BadgeState:
+    """Cote libre : grise en pointillé, ou éclairée quand elle clignote (lot C-c)."""
+    if key not in shown.free:
+        return BadgeState.NORMAL
+    return BadgeState.HOVER if shown.lit else BadgeState.FREE
+
+
+@dataclass(frozen=True)
+class Shown:
+    """Ce que la vue montre de l'état de la forme : cotes libres (clés des étiquettes), clignotement
+    et couleur de la boîte (celle du Sketcher quand tout est fixé, lot C-c de l'issue #317)."""
+
+    free: frozenset[DimKey] = frozenset()
+    lit: bool = False
+    box_color: Color = BOX_COLOR
+
+
+def shape_drawing(layout: ShapeLayout, port: FacePort, shown: Shown | None = None) -> Drawing:
     """Dessin de ``layout`` : boîte de la forme, cotes (:func:`_dimension_strokes`), textes des
-    cotes, poignée du centre et des côtés, tige de rotation."""
-    glob = port.to_global
+    cotes, poignée du centre et des côtés, tige de rotation. ``shown`` : cotes libres."""
+    glob, shown = port.to_global, shown or Shown()
     (u0, v0), (u1, v1) = layout.box
     outline = tuple(glob(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)))
     sides = tuple(glob(point) for _key, point in layout.sides)
@@ -198,7 +220,7 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
     return Drawing(
         strokes=(
             *_dimension_strokes(layout, port),
-            Stroke(BOX_COLOR, BOX_WIDTH, (outline,)),
+            Stroke(shown.box_color, BOX_WIDTH, (outline,)),
             Stroke(ROTATION_COLOR, BOX_WIDTH, stems),
         ),
         dots=(
@@ -211,7 +233,8 @@ def shape_drawing(layout: ShapeLayout, port: FacePort) -> Drawing:
         ),
         solids=_dimension_heads(layout, port),
         badges=tuple(
-            _badge(key, dim, port, _badge_name(key, layout.diameter)) for key, dim in layout.dims
+            _badge(key, dim, port, _badge_name(key, layout.diameter), _badge_state(key, shown))
+            for key, dim in layout.dims
         ),
     )
 
@@ -260,7 +283,13 @@ class ShapeHandles(FaceHandles):
     def drawing(self, port: FacePort) -> Drawing:
         """Forme, poignées et cotes d'après le contrôleur (rien sans forme)."""
         layout = self.editor.layout(port)
-        return Drawing() if layout is None else shape_drawing(layout, port)
+        return Drawing() if layout is None else shape_drawing(layout, port, self._shown())
+
+    def _shown(self) -> Shown:
+        """Cotes libres de la forme (clés de leurs étiquettes) et couleur de la boîte."""
+        editor = self.editor
+        color = fully_constrained_color() if editor.constraint().fully else BOX_COLOR
+        return Shown(editor.free_keys(), self.lit, color)
 
     def cancel(self) -> None:
         """Glissement en cours annulé."""

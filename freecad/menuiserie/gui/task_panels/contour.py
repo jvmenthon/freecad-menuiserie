@@ -37,6 +37,7 @@ from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
+from freecad.menuiserie.gui.task_panels.constraint_line import ConstraintLine
 from freecad.menuiserie.gui.task_panels.contour_form import ContourForm
 
 __all__ = ["CREATE_TRANSACTION", "ContourTaskPanel", "show_panel", "start_editing"]
@@ -66,6 +67,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         self.handles = ContourHandles(self.editor, host)
         self.view = ContourForm(str(host.Label), self.on_values)
         self.form = self.view.widget
+        self._line = ConstraintLine(self.form.layout(), self.handles.flash)
         self.editor.changed = self._changed
         self.editor.focus = self.view.focus_offset
         self._changed()
@@ -93,6 +95,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         editor = self.editor
         self.view.show_point(editor.active + 1, editor.cut.points[editor.active])
         self.view.show_message(editor.message)
+        self._line.show(editor.constraint())
         self.handles.refresh()
 
     def on_values(self) -> None:
