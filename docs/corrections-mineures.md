@@ -262,3 +262,9 @@ de répétitions m5) sont corrigés.
 | sr1 | mineur | `gui/drag/frames.py`, `gui/drag/overlay.py` (`_Probe.warned`) | Registre des rendus en dictionnaires de module et drapeau de classe : état global. | Classe `FrameRegistry`, une instance partagée par `Overlay` et `ViewPort` ; drapeau rangé dans le registre. |
 | sr2 | mineur | `gui/drag/overlay.py` (`_Probe`) | Une sonde par incrustation, appelée à chaque parcours de rendu. | Une sonde par vue, partagée par les incrustations de la même racine. |
 | sr3 | mineur | `core/machining/_label_spread.py:162-166` | Placement des étiquettes encore en pixels par `to_screen` (juste à 1,5 px près sur le PC de jv grâce à la sonde de rendu). | Écartement lu par `LocalPixels` si un écart réapparaît. |
+
+## Revue des usinages dans « Structure » (suite de la PR #300), 2026-12-18
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| su1 | mineur (antérieur) | `features/structure_source.py` (`renamed_object`, pièces) | Pièce usinée dont la brute a été supprimée : elle et ses usinages tombent à plat sous « Autres objets de l'atelier », alors que le commentaire de `renamed_object` promet une ligne toujours affichée. | Montrer la pièce usinée sans brute comme une pièce (ses usinages dessous), ou corriger le commentaire. |

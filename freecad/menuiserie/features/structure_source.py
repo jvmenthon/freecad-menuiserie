@@ -188,10 +188,21 @@ class DocumentStructure:
         return [obj.Name for obj in foreign_objects(self._doc)]
 
     def machinings(self, piece: str) -> Sequence[str]:
-        """Usinages de la pièce usinée ``piece`` (sa propriété ``Machinings``), dans l'ordre."""
+        """Usinages de la pièce usinée ``piece`` (sa propriété ``Machinings``), dans l'ordre.
+        Seuls comptent les usinages de l'atelier de ce document, une fois chacun : un fichier
+        abîmé (objet supprimé, d'un autre atelier ou d'un autre document) ne range rien de plus
+        sous la pièce et ne casse pas l'arbre."""
         obj = self._by_name.get(piece)
-        found = getattr(obj, "Machinings", None) if obj is not None else None
-        return [machining.Name for machining in found or () if machining.Name in self._by_name]
+        try:
+            found = list(getattr(obj, "Machinings", None) or ()) if obj is not None else []
+        except (ReferenceError, TypeError):
+            return []
+        names: dict[str, None] = {}
+        for item in found:
+            name = _own_machining(item, self._by_name)
+            if name is not None and name != piece:
+                names[name] = None
+        return list(names)
 
     def workshop_objects(self) -> Sequence[str]:
         """Clés de ligne de tous les objets de l'atelier (``is_workshop_object``)."""
@@ -206,6 +217,18 @@ class DocumentStructure:
         if furniture not in self._children:
             self._children[furniture] = furniture_children(self._by_name[furniture])
         return self._children[furniture]
+
+
+def _own_machining(item: object, by_name: dict[str, DocumentObject]) -> str | None:
+    """Nom de ``item`` si c'est un usinage de l'atelier de ce document (``by_name``), sinon
+    ``None`` (``None``, objet supprimé, d'un autre atelier ou d'un autre document)."""
+    try:
+        name = getattr(item, "Name", None)
+        if not isinstance(name, str) or by_name.get(name) is not item:
+            return None
+        return name if is_part_machining(item) else None
+    except ReferenceError:
+        return None
 
 
 def _machining_subtype(family: str) -> str:

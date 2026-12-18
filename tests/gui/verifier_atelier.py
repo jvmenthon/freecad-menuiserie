@@ -100,6 +100,7 @@ from tests.gui.verifications_structure_selection import VERIFICATIONS_STRUCTURE_
 from tests.gui.verifications_structure_souris import VERIFICATIONS_STRUCTURE_SOURIS
 from tests.gui.verifications_structure_suppression import VERIFICATIONS_STRUCTURE_SUPPRESSION
 from tests.gui.verifications_structure_tache import VERIFICATIONS_STRUCTURE_TACHE
+from tests.gui.verifications_structure_usinages import VERIFICATIONS_STRUCTURE_USINAGES
 from tests.gui.verifications_transparence_assemblage import VERIFICATIONS_TRANSPARENCE_ASSEMBLAGE
 from tests.gui.verifications_usinage_deplacement import VERIFICATIONS_USINAGE_DEPLACEMENT
 
@@ -1330,6 +1331,7 @@ VERIFICATIONS: tuple[Callable[[], list[str]], ...] = (
     *VERIFICATIONS_STRUCTURE_SUPPRESSION,
     *VERIFICATIONS_STRUCTURE_ALERTES,
     *VERIFICATIONS_STRUCTURE_LOT4,
+    *VERIFICATIONS_STRUCTURE_USINAGES,
     *VERIFICATIONS_STRUCTURE_REPETITION,
     *VERIFICATIONS_DISSOCIER_CONFIRMATION,
     *VERIFICATIONS_STRUCTURE_SELECTION,

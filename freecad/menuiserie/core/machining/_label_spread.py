@@ -20,12 +20,20 @@ from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.machining._contour_edit import Dimension
 from freecad.menuiserie.core.machining._contour_editor import GRAB_PX, LABEL_HALF_PX, Screen
 
-__all__ = ["LabelSlot", "Rect", "default_label_size", "spread_dimensions", "spread_labels"]
+__all__ = [
+    "MAX_RESPREAD",
+    "LabelSlot",
+    "Rect",
+    "default_label_size",
+    "spread_dimensions",
+    "spread_labels",
+]
 
 Key = TypeVar("Key", bound=Hashable)
 
 GAP_PX: Final = 4.0  # écart minimal entre deux étiquettes, ou une étiquette et une poignée
 MAX_STEPS: Final = 8  # pas essayés de chaque côté
+MAX_RESPREAD: Final = 16  # nouvelles poses au plus quand une étiquette reste sans place libre
 _SHORT_PX: Final = 1e-6
 
 Rect = tuple[float, float, float, float]  # gauche, bas, droite, haut
@@ -142,19 +150,34 @@ def _spread_in_order(
     return result, crowded
 
 
+def _crowded_first(
+    order: list[LabelSlot], crowded: list[Hashable], tried: set[tuple[Hashable, ...]]
+) -> list[LabelSlot] | None:
+    """``order`` avec la première étiquette sans place libre passée devant, dans un ordre pas
+    encore essayé ; ``None`` s'il n'y en a pas."""
+    for key in crowded:
+        first = next(slot for slot in order if slot.key == key)
+        moved = [first, *(slot for slot in order if slot is not first)]
+        if tuple(slot.key for slot in moved) not in tried:
+            return moved
+    return None
+
+
 def spread_labels(
     slots: Sequence[LabelSlot],
     obstacles: Sequence[tuple[Point2, float]] = (),
     bounds: Rect | None = None,
 ) -> dict[Hashable, Point2]:
-    """Pixel du centre de chaque étiquette, dans l'ordre de ``slots`` (les premières gardent leur
-    place) ; ``obstacles`` : poignées (pixel, demi-côté) que les étiquettes évitent ; ``bounds`` :
-    la vue (gauche, bas, droite, haut), que les places essayées ne quittent pas.
+    """Pixel du centre de chaque étiquette, posée dans l'ordre de ``slots`` (les premières gardent
+    leur place tant que toutes en trouvent une) ; ``obstacles`` : poignées (pixel, demi-côté)
+    que les étiquettes évitent ; ``bounds`` : la vue (gauche, bas, droite, haut), que les places
+    essayées ne quittent pas.
 
     Une étiquette restée sans place libre passe devant les autres et la pose recommence (retour
     de jv du 2026-12-18 : la cote de largeur, posée d'abord au-dessus de la forme, cachait la
     cote du haut, qui n'a pas d'autre place sur sa ligne) ; la pose qui laisse le moins
-    d'étiquettes sans place libre est gardée."""
+    d'étiquettes sans place libre est gardée, la première à égalité. Au plus
+    :data:`MAX_RESPREAD` nouvelles poses, chacune dans un ordre pas encore essayé."""
     handles: list[Rect] = [
         _rect(at, (2 * half, 2 * half))
         for at, half in obstacles
@@ -164,15 +187,12 @@ def spread_labels(
     best, crowded = _spread_in_order(order, handles, bounds)
     fewest = len(crowded)
     tried = {tuple(slot.key for slot in order)}
-    for _round in range(len(order)):
-        if not crowded:
+    for _round in range(min(len(order), MAX_RESPREAD)):
+        moved = _crowded_first(order, crowded, tried)
+        if moved is None:
             break
-        first = next(slot for slot in order if slot.key == crowded[0])
-        order = [first, *(slot for slot in order if slot is not first)]
-        keys = tuple(slot.key for slot in order)
-        if keys in tried:
-            break
-        tried.add(keys)
+        order = moved
+        tried.add(tuple(slot.key for slot in order))
         result, crowded = _spread_in_order(order, handles, bounds)
         if len(crowded) < fewest:
             best, fewest = result, len(crowded)
