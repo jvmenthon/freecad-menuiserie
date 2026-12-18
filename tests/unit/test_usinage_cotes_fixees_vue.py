@@ -152,14 +152,15 @@ def test_etiquettes_des_cotes_fixees_et_libres(handles: Any) -> None:
     states = states_of(handles, edit)
     fixed = {DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U}
     assert {key for key, state in states.items() if state is handles.BadgeState.FIXED} == fixed
-    free = {key for key, state in states.items() if state is handles.BadgeState.FREE}
+    states.pop(DimKey.ANGLE)  # l'angle 0° jamais tapé ne compte pas
+    free = {key for key, state in states.items() if state is handles.BadgeState.NORMAL}
     assert free == {DimKey.TOP, DimKey.BOTTOM, DimKey.SIZE_V}
 
 
 def test_un_usinage_neuf_n_a_que_des_cotes_libres(handles: Any) -> None:
     states = states_of(handles, editor())
     states.pop(DimKey.ANGLE)  # l'angle 0° jamais tapé ne compte pas : ni libre ni fixé
-    assert set(states.values()) == {handles.BadgeState.FREE}
+    assert set(states.values()) == {handles.BadgeState.NORMAL}
 
 
 def test_cote_libre_allumee_pendant_le_clignotement(handles: Any) -> None:
@@ -245,7 +246,7 @@ def test_points_fixes_du_contour(contour_module: Any) -> None:
     drawing = contour_module.contour_drawing(layout, Port(), shown)
     states = [badge.state for badge in drawing.badges]  # cotes u et v du point actif (0)
     handles = contour_module.BadgeState
-    assert states == [handles.FIXED, handles.FREE]
+    assert states == [handles.FIXED, handles.NORMAL]
     grey = [dots for dots in drawing.dots if dots.color == contour_module.LOCKED_COLOR]
     assert len(grey[0].points) == 1  # le point 2 : u et v fixés
     lit = contour_module.contour_drawing(

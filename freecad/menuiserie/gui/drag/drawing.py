@@ -122,7 +122,6 @@ class BadgeState(Enum):
     HOVER = "hover"
     LOCKED = "locked"
     LOCKED_HOVER = "locked-hover"
-    FREE = "free"  # cote que la souris change encore : grise, bordure en pointillé (#317)
     FIXED = "fixed"  # cote fixée : cadenas fermé à gauche de la valeur, la souris n'y touche pas
 
     @property

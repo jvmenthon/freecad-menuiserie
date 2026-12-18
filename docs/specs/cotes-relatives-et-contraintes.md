@@ -96,7 +96,7 @@ tirer à la souris. Ici, toutes les cotes ont toujours une valeur ; l'équivalen
   expression (dont % et fraction), d'une référence à une autre pièce ou d'un préréglage choisi
   dans une liste (diamètre de charnière…) : un **cadenas fermé** la marque ;
 - une cote est **libre** sinon : valeur posée par défaut à la création, glissement de la forme ou
-  d'une poignée de taille (étiquette grise en pointillé).
+  d'une poignée de taille (étiquette d'origine, sans marque).
 
 **Une cote fixée l'est aussi pour la souris** (demande de jv du 2026-12-18, § 6) : elle ne change
 jamais au glissement. La forme ne glisse que sur ses axes libres (position u fixée : elle ne glisse
@@ -127,7 +127,7 @@ Par famille :
   « Sous-contraint : *n* cotes libres » ; clic sur le lien : les cotes libres clignotent dans la
   vue.
 - **Vue 3D** : cotes fixées avec un petit **cadenas fermé** à gauche de la valeur (dessin de la
-  maquette C, celui des poignées grisées de l'ADR 0068) ; cotes libres en gris pointillé ; la forme
+  maquette C, celui des poignées grisées de l'ADR 0068) ; cotes libres avec l'étiquette d'origine (couleur de l'axe, § 6, point 5) ; la forme
   prend la **couleur « entièrement contraint » du Sketcher** (lue dans les préférences de FreeCAD,
   vert par défaut) quand tout est fixé.
 - **Panneau** : un petit cadenas (bouton plat, infobulle « Cote fixée : cliquer pour la libérer »)
@@ -179,6 +179,12 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
    également fixée pour les déplacements à la souris ». D'où l'inversion du stockage (liste des
    cotes **fixées**, § 3.3), le cadenas des étiquettes 3D et du panneau, et la souris bloquée sur
    une cote fixée (§ 3.1).
+5. Retour de jv après essai (2026-12-18, 21 h) : « les couleurs d'origine » des étiquettes 3D (PR #300 :
+   partie colorée à la couleur de l'axe, grise pour une cote calculée ou figée). Le style des cotes
+   libres (gris, bord en pointillé, `BadgeState.FREE`) est retiré : une cote libre garde l'étiquette
+   d'origine. Restent l'indicateur du panneau, la couleur « entièrement contraint » du Sketcher sur
+   la forme, le clignotement (état `HOVER`) et le cadenas des cotes fixées (dessin à venir : jv
+   choisit une maquette). Les poignées grisées sont celles des cotes **fixées** (§ 3.1), pas des libres.
 
 ## 7. Choix du développeur
 
@@ -214,8 +220,8 @@ FreeCAD, développer le moins possible » :
   chaque résolution) ; propriété absente ou usinage sans esquisse : aucune alerte.
 - **Indicateur (C-c)** : `gui/task_panels/constraint_line.py`, un `QLabel` en tête du formulaire
   (texte riche, lien `free`). Le clic fait **clignoter** les cotes libres (3 allumages de 250 ms,
-  `FaceHandles.flash`, minuterie Qt) : étiquette libre grise en pointillé (état `BadgeState.FREE`),
-  orange/halo quand elle est allumée (état `HOVER` existant, rien de nouveau à peindre). L'info-bulle
+  `FaceHandles.flash`, minuterie Qt) : étiquette libre d'origine, orange/halo quand elle est allumée (état `HOVER` existant, rien de nouveau à peindre ;
+  l'état `BadgeState.FREE` et le pointillé ont été retirés, § 6, point 5). L'info-bulle
   liste toujours les cotes libres.
 - **Couleur du Sketcher** : clé `FullyConstrainedColor` de `User parameter:BaseApp/Preferences/View`
   (`GetUnsigned`, RGBA sur 32 bits, vert 0, 255, 0 par défaut dans `ViewProviderSketch`), lue à

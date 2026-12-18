@@ -52,13 +52,11 @@ class Shown:
 
 
 def badge_state(key: DimKey, shown: Shown) -> BadgeState:
-    """Cote fixée : cadenas fermé ; libre : grise en pointillé, ou éclairée quand elle clignote
+    """Cote fixée : cadenas fermé ; libre : étiquette d'origine, éclairée quand elle clignote
     (lot C-c)."""
     if key in shown.fixed:
         return BadgeState.FIXED
-    if key not in shown.free:
-        return BadgeState.NORMAL
-    return BadgeState.HOVER if shown.lit else BadgeState.FREE
+    return BadgeState.HOVER if shown.lit and key in shown.free else BadgeState.NORMAL
 
 
 def show_lock_tip(locked: Enum | None, shown: bool) -> bool:

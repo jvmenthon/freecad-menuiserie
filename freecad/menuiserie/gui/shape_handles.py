@@ -72,7 +72,7 @@ def _badge(
     key: DimKey, dimension: Dimension, port: FacePort, name: str, state: BadgeState
 ) -> Badge:
     """Étiquette ``name`` d'une cote, peinte comme celles des poignées de pièce (ADR 0068) :
-    lisible, à la couleur de l'axe de la pièce qu'elle mesure (grise en pointillé si libre)."""
+    lisible, à la couleur de l'axe de la pièce qu'elle mesure (cadenas si fixée)."""
     where = port.to_global(dimension.label)
     u_axis, v_axis = port.axes
     # l'angle tourne autour de la normale à la face : il en prend la couleur
