@@ -52,7 +52,6 @@ from freecad.menuiserie.core.machining import (
     Footprint,
     Slot,
 )
-from freecad.menuiserie.core.machining.constraint import Constraint
 from freecad.menuiserie.core.machining.relative import Relative, RelativePlan, RelativeRead
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
@@ -74,16 +73,13 @@ from freecad.menuiserie.features.part_machining_create import (
 from freecad.menuiserie.features.part_machining_create import (
     remove_machining as _remove_machining,
 )
+from freecad.menuiserie.features.part_machining_fixed import write_fixed
 from freecad.menuiserie.features.part_machining_footprint import (
     FOOTPRINT_LABEL,
     check_through_parts,
     set_through_parts,
     suggested_face,
     through_parts_of,
-)
-from freecad.menuiserie.features.part_machining_free import (
-    constraint_of_machining,
-    write_free,
 )
 from freecad.menuiserie.features.part_machining_refs import (
     MachiningReference,
@@ -104,7 +100,6 @@ __all__ = [
     "apply_machining_relative",
     "clear_machining_reference",
     "clear_machining_relative",
-    "machining_constraint",
     "machining_reference",
     "machining_relative",
     "machinings_of",
@@ -259,29 +254,19 @@ def set_machining(
     machining: DocumentObject,
     description: Description,
     *,
-    free: Iterable[str] | None = None,
+    fixed: Iterable[str] | None = None,
     transaction: bool = True,
 ) -> None:
     """Remplace la description (perçage ou découpe) de l'usinage ``machining`` et recalcule le
     document. Mêmes refus et même transaction que :func:`make_drilling` (« Modifier l'usinage »),
-    avant toute écriture. ``free`` : noms des cotes laissées libres (``FreeDimensions``, voir
+    avant toute écriture. ``fixed`` : noms des cotes fixées (``FixedDimensions``, voir
     :func:`machining_constraint`), gardées telles quelles si ``None`` ; un appel de script n'en
-    donne jamais, le panneau y met les cotes tirées à la souris."""
+    donne jamais, le panneau y met les cotes tapées."""
     check_update(machining, description)  # refus avant d'ouvrir la transaction
     with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         update_machining(machining, description)
-        if free is not None:
-            write_free(machining, free)
-
-
-def machining_constraint(machining: DocumentObject) -> Constraint:
-    """État de l'usinage ``machining`` (spécification « Cotes relatives et contraintes » § 3) :
-    ``.fully`` (« Entièrement contraint »), ``.count`` et ``.free`` (cotes libres : ``UOffset``,
-    ``ShapeLength``, ``ShapePoints[3].u``…, c'est-à-dire posées à la souris et jamais fixées par une
-    valeur tapée, une expression, une référence ou un préréglage), ``.sketch_loose`` (esquisse du
-    Sketcher sous-contrainte). Un usinage de script est entièrement contraint ; une empreinte l'est
-    toujours. Information seule : le calcul de la pièce n'en dépend jamais."""
-    return constraint_of_machining(machining)
+        if fixed is not None:
+            write_fixed(machining, fixed)
 
 
 def machining_reference(machining: DocumentObject, slot: Slot) -> MachiningReference | None:

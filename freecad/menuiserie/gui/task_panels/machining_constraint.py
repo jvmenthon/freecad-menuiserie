@@ -8,7 +8,7 @@ références comprises (``api.machining_constraint``)."""
 from __future__ import annotations
 
 import weakref
-from typing import Protocol
+from typing import Any, Protocol
 
 from freecad.menuiserie import api
 from freecad.menuiserie.core.machining.constraint import Constraint
@@ -24,9 +24,13 @@ class ConstraintHost(Protocol):
     """Ce que :class:`ConstraintSupport` demande au panneau."""
 
     form: Widget  # le formulaire : son agencement reçoit la ligne en tête
+    view: Any  # MachiningForm : show_fixed(), show_message()
 
     def machinings(self) -> list[DocumentObject]:
         """Usinages du panneau qui existent encore."""
+
+    def reload_values(self) -> None:
+        """Valeurs relues du document, formulaire, légendes et vue 3D remis à jour."""
 
 
 class ConstraintSupport:
@@ -48,8 +52,23 @@ class ConstraintSupport:
         return api.machining_constraint(found[0]) if found else Constraint()
 
     def show(self) -> None:
-        """Ligne remise d'après l'état de tous les usinages du panneau."""
-        self.line.show(summed(api.machining_constraint(m) for m in self._host.machinings()))
+        """Ligne et cadenas du panneau remis d'après l'état de tous les usinages du panneau."""
+        state = summed(api.machining_constraint(m) for m in self._host.machinings())
+        self.line.show(state)
+        self._host.view.show_fixed(state.fixed)
+
+    def release(self, names: tuple[str, ...] | str) -> str:
+        """Cotes ``names`` libérées dans tous les usinages du panneau (cadenas ouvert, dans la
+        transaction du panneau) : valeurs relues ensuite ; rend le message d'un refus (cote liée à
+        une autre pièce), vide si tout est libéré."""
+        wanted = (names,) if isinstance(names, str) else names
+        try:
+            for machining in self._host.machinings():
+                api.release_machining_dimension(machining, wanted, transaction=False)
+        except ValueError as error:
+            return str(error)
+        self._host.reload_values()
+        return ""
 
     def flash(self) -> None:
         """Les cotes libres clignotent dans la vue 3D (sans effet sans poignées)."""

@@ -112,8 +112,8 @@ def test_le_panneau_ecrit_par_l_api_sans_ouvrir_sa_transaction() -> None:
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "set_machining"
     ]
-    assert calls == [("api.set_machining", ["free", "transaction"])]
-    text = (PANELS / "machining.py").read_text(encoding="utf-8")
+    assert calls == [("api.set_machining", ["fixed", "transaction"])]
+    text = (PANELS / "machining_write.py").read_text(encoding="utf-8")
     assert "api.make_drilling" in text and "api.make_cutout" in text
     assert "transaction=False" in text
 

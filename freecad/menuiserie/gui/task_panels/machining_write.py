@@ -9,13 +9,13 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from freecad.menuiserie import api
-from freecad.menuiserie.core.machining import Slot, description_of
-from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
+from freecad.menuiserie.core.machining import Drilling, SketchCut, Slot, description_of
+from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY
 from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
 from freecad.menuiserie.features.i18n import translated_errors
 from freecad.menuiserie.features.part_machining import read_values
 
-__all__ = ["write_machinings"]
+__all__ = ["create_machinings", "write_machinings"]
 
 _GAP_TOLERANCE: Final = 1e-9
 
@@ -56,7 +56,27 @@ def write_machinings(
         descriptions = [
             description_of(_own_values(obj, values, previous or {})) for obj in machinings
         ]
-    free = values.get(FREE_PROPERTY)  # cotes tirées à la souris (lot C-b), gardées si absentes
+    fixed = values.get(FIXED_PROPERTY)  # cotes fixées (lot C-b), gardées si absentes
     for obj, description in zip(machinings, descriptions, strict=True):
-        api.set_machining(obj, description, free=free, transaction=False)
+        api.set_machining(obj, description, fixed=fixed, transaction=False)
         _write_gaps(obj, values)
+
+
+def create_machinings(parts: Sequence[DocumentObject], values: dict[str, Any]) -> list[str]:
+    """Un usinage par pièce de ``parts``, aux valeurs de départ ``values``, dans la transaction de
+    la commande ; rend leurs noms. Un refus (``TypeError``, ``ValueError``) se propage et abandonne
+    la transaction."""
+    with translated_errors():
+        description = description_of(values)
+    names = []
+    for part in parts:
+        if isinstance(description, Drilling):
+            created = api.make_drilling(part, description, transaction=False)
+        elif isinstance(description, SketchCut):
+            created = api.make_sketch_cut(
+                part, depth=description.depth, face=description.face, transaction=False
+            )
+        else:
+            created = api.make_cutout(part, description, transaction=False)
+        names.append(created.Name)
+    return names

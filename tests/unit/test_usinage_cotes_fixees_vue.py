@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Indicateur et vue 3D des cotes libres (lot C-c de l'issue #317, maquette A) : ligne d'état du
-panneau, étiquettes grises des cotes libres, boîte de la forme à la couleur « entièrement
-contraint » du Sketcher (préférence de FreeCAD, vert par défaut), clignotement."""
+"""Indicateur et vue 3D des cotes fixées et libres (lot C-c de l'issue #317, maquettes A et C) :
+ligne d'état du panneau, cadenas des cotes fixées, étiquettes grises des cotes libres, poignées
+grisées, boîte de la forme à la couleur « entièrement contraint » du Sketcher (préférence de
+FreeCAD, vert par défaut), clignotement."""
 
 from __future__ import annotations
 
@@ -17,12 +18,12 @@ from freecad.menuiserie.core.machining import (
     DimKey,
     ShapeEditor,
 )
-from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY, Constraint
+from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY, Constraint, point_name
 from tests.unit.aides_freecad import SHAPE_STUBS, Qt, imported_with_stubs, shape_handles_module
 from tests.unit.aides_vue_forme import Dessus
 from tests.unit.test_usinage_contour_edition import SIZE as CONTOUR_SIZE
 from tests.unit.test_usinage_contour_edition import TopView, pentagon
-from tests.unit.test_usinage_cotes_libres import SIZE, opening
+from tests.unit.test_usinage_cotes_fixees import SIZE, opening
 from tests.unit.test_usinage_forme_cotes_fleches import Port
 
 GREEN = (0.0, 1.0, 0.0)
@@ -65,13 +66,13 @@ def contour_module() -> Iterator[Any]:
 
 def test_texte_de_la_ligne(line: Any) -> None:
     assert line.line_html(Constraint()) == "Entièrement contraint"
-    assert line.line_html(Constraint(("UOffset",))) == (
+    assert line.line_html(Constraint(("UOffset",), ("VOffset",))) == (
         '<a href="free">Sous-contraint : 1 cote libre</a>'
     )
     assert line.line_html(Constraint(("UOffset", "VOffset"))) == (
         '<a href="free">Sous-contraint : 2 cotes libres</a>'
     )
-    assert "esquisse" in line.line_html(Constraint((), True))
+    assert "esquisse" in line.line_html(Constraint((), (), True))
 
 
 def test_noms_lisibles_des_cotes(line: Any) -> None:
@@ -82,9 +83,10 @@ def test_noms_lisibles_des_cotes(line: Any) -> None:
 
 
 def test_etat_de_plusieurs_usinages_sans_doublon(line: Any) -> None:
-    states = [Constraint(("UOffset",)), Constraint(("UOffset", "VOffset")), Constraint()]
+    states = [Constraint(("UOffset",)), Constraint(("UOffset", "VOffset"), ("ShapeWidth",))]
     assert line.summed(states).free == ("UOffset", "VOffset")
-    assert line.summed([Constraint(), Constraint((), True)]).sketch_loose
+    assert line.summed(states).fixed == ("ShapeWidth",)
+    assert line.summed([Constraint(), Constraint((), (), True)]).sketch_loose
     assert line.summed([]).fully
 
 
@@ -135,77 +137,128 @@ def editor(values: dict[str, Any] | None = None) -> ShapeEditor:
     return ShapeEditor(values or opening(), SIZE, lambda _values: None)
 
 
-def test_etiquettes_des_cotes_libres(handles: Any) -> None:
-    edit = editor(opening(**{FREE_PROPERTY: ["UOffset", "ShapeLength"]}))
-    assert edit.free_keys() == {DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U}
+def states_of(handles: Any, edit: ShapeEditor, lit: bool = False) -> dict[DimKey, Any]:
     layout = edit.layout(Dessus())
     assert layout is not None
-    shown = handles.Shown(edit.free_keys())
-    states = {
-        key: handles.BadgeState.FREE if key in shown.free else handles.BadgeState.NORMAL
-        for key, _dim in layout.dims
-    }
+    shown = handles.Shown(edit.free_keys(), edit.fixed_keys(), edit.locked_handles(), lit)
     drawing = handles.shape_drawing(layout, Port(), shown)
-    by_key = {
+    return {
         key: badge.state for (key, _dim), badge in zip(layout.dims, drawing.badges, strict=True)
     }
-    assert by_key == states and handles.BadgeState.FREE in by_key.values()
+
+
+def test_etiquettes_des_cotes_fixees_et_libres(handles: Any) -> None:
+    edit = editor(opening(**{FIXED_PROPERTY: ["UOffset", "ShapeLength"]}))
+    states = states_of(handles, edit)
+    fixed = {DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U}
+    assert {key for key, state in states.items() if state is handles.BadgeState.FIXED} == fixed
+    free = {key for key, state in states.items() if state is handles.BadgeState.FREE}
+    assert free == {DimKey.TOP, DimKey.BOTTOM, DimKey.SIZE_V}
+
+
+def test_un_usinage_neuf_n_a_que_des_cotes_libres(handles: Any) -> None:
+    states = states_of(handles, editor())
+    states.pop(DimKey.ANGLE)  # l'angle 0° jamais tapé ne compte pas : ni libre ni fixé
+    assert set(states.values()) == {handles.BadgeState.FREE}
 
 
 def test_cote_libre_allumee_pendant_le_clignotement(handles: Any) -> None:
-    edit = editor(opening(**{FREE_PROPERTY: ["ShapeLength"]}))
+    edit = editor(opening(**{FIXED_PROPERTY: ["ShapeLength"]}))
+    lit = states_of(handles, edit, True)
+    assert lit[DimKey.SIZE_V] is handles.BadgeState.HOVER
+    assert lit[DimKey.SIZE_U] is handles.BadgeState.FIXED  # un cadenas ne clignote pas
+
+
+def test_poignees_grisees_dans_le_dessin(handles: Any) -> None:
+    edit = editor(opening(**{FIXED_PROPERTY: ["ShapeLength", "UOffset", "VOffset"]}))
     layout = edit.layout(Dessus())
     assert layout is not None
-    lit = handles.shape_drawing(layout, Port(), handles.Shown(edit.free_keys(), True))
-    assert handles.BadgeState.HOVER in {badge.state for badge in lit.badges}
-    assert handles.BadgeState.FREE not in {badge.state for badge in lit.badges}
+    drawing = handles.shape_drawing(
+        layout, Port(), handles.Shown(edit.free_keys(), edit.fixed_keys(), edit.locked_handles())
+    )
+    grey = handles.LOCKED_COLOR
+    held = [dots for dots in drawing.dots if dots.color == grey]
+    assert [len(dots.points) for dots in held] == [1, 4]  # centre, puis les quatre côtés
 
 
-def test_sans_cote_libre_le_dessin_reste_orange(handles: Any) -> None:
+def test_sans_cote_fixee_aucune_poignee_grisee(handles: Any) -> None:
     edit = editor()
     layout = edit.layout(Dessus())
     assert layout is not None
-    drawing = handles.shape_drawing(layout, Port())
-    assert {badge.state for badge in drawing.badges} == {handles.BadgeState.NORMAL}
-    assert drawing.strokes[-2].color == handles.BOX_COLOR
+    drawing = handles.shape_drawing(
+        layout, Port(), handles.Shown(edit.free_keys(), edit.fixed_keys(), edit.locked_handles())
+    )
+    assert all(not dots.points for dots in drawing.dots if dots.color == handles.LOCKED_COLOR)
 
 
-def test_boite_a_la_couleur_du_sketcher_quand_tout_est_fixe(handles: Any) -> None:
+def test_boite_orange_sans_cote_fixee_puis_couleur_du_sketcher(handles: Any) -> None:
     edit = editor()
     layout = edit.layout(Dessus())
     assert layout is not None
+    assert handles.shape_drawing(layout, Port()).strokes[-2].color == handles.BOX_COLOR
     drawing = handles.shape_drawing(layout, Port(), handles.Shown(box_color=GREEN))
     assert drawing.strokes[-2].color == GREEN
 
 
 def test_l_etat_du_document_remplace_le_calcul(handles: Any) -> None:
-    edit = editor(opening(**{FREE_PROPERTY: ["UOffset"]}))
-    assert edit.constraint().free == ("UOffset",)
-    edit.state = lambda: Constraint()  # une expression pilote la cote : elle n'est plus libre
-    assert edit.constraint().fully and edit.free_keys() == frozenset()
+    edit = editor(opening(**{FIXED_PROPERTY: ["UOffset"]}))
+    assert edit.constraint().fixed == ("UOffset",)
+    edit.state = lambda: Constraint(("UOffset",), ())  # l'expression a été retirée
+    assert edit.fixed_keys() == frozenset() and DimKey.LEFT in edit.free_keys()
+
+
+def test_largeur_et_zone_du_cadenas_des_etiquettes(handles: Any) -> None:
+    edit = editor(opening(**{FIXED_PROPERTY: ["UOffset"]}))
+    layout = edit.layout(Dessus())
+    assert layout is not None
+
+    class FacePort(Port):
+        @staticmethod
+        def to_screen(at: tuple[float, float]) -> tuple[float, float]:
+            return at
+
+        @staticmethod
+        def to_plane(pixel: tuple[float, float]) -> tuple[float, float]:
+            return pixel
+
+    port = FacePort()
+    shape = handles.ShapeHandles(edit, MagicMock(), SIZE)
+    shape._port = port  # pylint: disable=protected-access
+    shape.drawing(port)
+    plain = shape._label_size(DimKey.TOP, "50")  # pylint: disable=protected-access
+    wide = shape._label_size(DimKey.LEFT, "50")  # pylint: disable=protected-access
+    assert wide[0] == plain[0] + 16.0
+    start, end = shape._lock_span(DimKey.LEFT, "50")  # pylint: disable=protected-access
+    assert end - start == 16.0 and -wide[0] / 2 < start < end < wide[0] / 2
 
 
 # --- dessin du contour ------------------------------------------------------------------------
 
 
-def test_points_libres_du_contour(contour_module: Any) -> None:
+def test_points_fixes_du_contour(contour_module: Any) -> None:
     edit = ContourEditor(pentagon(), CONTOUR_SIZE, lambda _cut: None)
-    edit.free = ("ShapePoints[0].u", "ShapePoints[2].v")
-    assert edit.free_axes() == {(0, 0), (2, 1)}
+    edit.fixed = (point_name(0, 0), point_name(2, 1), point_name(2, 0))
+    assert edit.fixed_axes() == {(0, 0), (2, 1), (2, 0)} and edit.free_axes() >= {(0, 1)}
     assert not edit.constraint().fully
     layout = edit.layout()
-    grey = contour_module.Shown(edit.free_axes())
-    drawing = contour_module.contour_drawing(layout, Port(), grey)
-    colors = [label.color for label in drawing.labels]
-    assert colors.count(contour_module.GUIDE_COLOR) == 1  # le point actif (0) : sa cote u
+    shown = contour_module.Shown(edit.free_axes(), edit.fixed_axes())
+    drawing = contour_module.contour_drawing(layout, Port(), shown)
+    states = [badge.state for badge in drawing.badges]  # cotes u et v du point actif (0)
+    handles = contour_module.BadgeState
+    assert states == [handles.FIXED, handles.FREE]
+    grey = [dots for dots in drawing.dots if dots.color == contour_module.LOCKED_COLOR]
+    assert len(grey[0].points) == 1  # le point 2 : u et v fixés
     lit = contour_module.contour_drawing(
-        layout, Port(), contour_module.Shown(edit.free_axes(), True)
+        layout, Port(), contour_module.Shown(edit.free_axes(), edit.fixed_axes(), True)
     )
-    assert [label.color for label in lit.labels].count(contour_module.ACTIVE_COLOR) == 1
+    assert [badge.state for badge in lit.badges] == [handles.FIXED, handles.HOVER]
 
 
 def test_contour_entierement_contraint_a_la_couleur_du_sketcher(contour_module: Any) -> None:
     edit = ContourEditor(pentagon(), CONTOUR_SIZE, lambda _cut: None)
+    edit.fixed = tuple(
+        name for rank in range(5) for name in (point_name(rank, 0), point_name(rank, 1))
+    )
     assert edit.constraint().fully and edit.free_axes() == frozenset()
     drawing = contour_module.contour_drawing(
         edit.layout(), Port(), contour_module.Shown(outline=GREEN)
@@ -218,8 +271,10 @@ def test_geste_libre_puis_tout_fixe() -> None:
     edit.press(vue, vue.to_screen((600.0, 0.0)))
     edit.move(vue, vue.to_screen((560.0, 30.0)))
     edit.release()
-    assert not edit.constraint().fully and edit.constraint().count == 2
-    edit.free = ()
+    assert not edit.constraint().fully and edit.constraint().count == 10
+    edit.fixed = tuple(
+        name for rank in range(5) for name in (point_name(rank, 0), point_name(rank, 1))
+    )
     assert edit.constraint().fully
 
 

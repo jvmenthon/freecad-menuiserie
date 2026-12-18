@@ -25,13 +25,13 @@ from freecad.menuiserie.core.machining import (
     with_radius,
     with_reference,
 )
-from freecad.menuiserie.core.machining.constraint import point_name
+from freecad.menuiserie.core.machining.constraint import merged_fixed, point_name
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import explain
 from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
+from freecad.menuiserie.features.part_machining_fixed import stored_fixed
 from freecad.menuiserie.features.part_machining_frames import part_size
-from freecad.menuiserie.features.part_machining_free import stored_free
 from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.contour_handles import ContourHandles
@@ -62,10 +62,10 @@ class ContourTaskPanel(TransactionTaskPanel):
         self._name = machining.Name
         cut = api.machining_contour(machining) or ContourCut()
         self.editor = ContourEditor(cut, part_size(host), self._write, explain)
-        self.editor.free = tuple(stored_free(machining)) if machining is not None else ()
+        self.editor.fixed = tuple(stored_fixed(machining))
         self._host = host
         self.handles = ContourHandles(self.editor, host)
-        self.view = ContourForm(str(host.Label), self.on_values)
+        self.view = ContourForm(str(host.Label), self.on_values, self.release_axis)
         self.form = self.view.widget
         self._line = ConstraintLine(self.form.layout(), self.handles.flash)
         self.editor.changed = self._changed
@@ -83,7 +83,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         """Contour écrit dans l'usinage (aperçu) ; ``ValueError`` (document) si refusé."""
         obj = self.machining()
         if obj is not None and not self.closed:
-            api.set_contour(obj, cut, free=self.editor.free, transaction=False)
+            api.set_contour(obj, cut, fixed=self.editor.fixed, transaction=False)
             self.sync_styles()  # une pièce usinée a pu apparaître au recalcul
 
     # --- Champs et poignées -----------------------------------------------------------------
@@ -96,7 +96,13 @@ class ContourTaskPanel(TransactionTaskPanel):
         self.view.show_point(editor.active + 1, editor.cut.points[editor.active])
         self.view.show_message(editor.message)
         self._line.show(editor.constraint())
+        self.view.show_locks({axis for rank, axis in editor.fixed_axes() if rank == editor.active})
         self.handles.refresh()
+
+    def release_axis(self, name: str) -> None:
+        """Cadenas d'un champ du point actif cliqué (``U`` ou ``V``) : la cote est libérée."""
+        if not self.closed:
+            self.editor.release_axis("UV".index(name))
 
     def on_values(self) -> None:
         """Champ saisi : écrit dans le point actif (aperçu) ; un refus s'affiche et les champs
@@ -119,7 +125,7 @@ class ContourTaskPanel(TransactionTaskPanel):
         if abs(radius - point.radius) > _EPSILON:
             cut = with_radius(cut, index, radius)
         if cut != editor.cut:
-            editor.propose(cut, [name for name in editor.free if name not in typed])
+            editor.propose(cut, merged_fixed(editor.fixed, typed))
         else:  # retour à la forme valide affichée : le refus précédent n'a plus lieu d'être
             editor.dismiss_message()
 

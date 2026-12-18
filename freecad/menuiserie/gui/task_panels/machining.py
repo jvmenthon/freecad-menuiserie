@@ -22,18 +22,15 @@ from PySide import QtCore
 from freecad.menuiserie import api
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
-    Drilling,
     Face,
     Mode,
-    SketchCut,
     Slot,
     default_values,
-    description_of,
 )
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_view import shown_object
-from freecad.menuiserie.features.i18n import translated, translated_errors
+from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_drilling, read_values
 from freecad.menuiserie.features.part_machining_refs import (
@@ -56,16 +53,13 @@ from freecad.menuiserie.gui.task_panels.machining_form import MachiningForm
 from freecad.menuiserie.gui.task_panels.machining_pick import Picked, ReferencePicker
 from freecad.menuiserie.gui.task_panels.machining_position import piece_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
-from freecad.menuiserie.gui.task_panels.machining_relative import (
-    RelativeSupport,
-    relative_input,
-)
+from freecad.menuiserie.gui.task_panels.machining_relative import RelativeSupport, relative_input
 from freecad.menuiserie.gui.task_panels.machining_shape import make_shape_tool
 from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
     SketchActions,
     document_sketches,
 )
-from freecad.menuiserie.gui.task_panels.machining_write import write_machinings
+from freecad.menuiserie.gui.task_panels.machining_write import create_machinings, write_machinings
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["CREATE_TRANSACTIONS", "MachiningTaskPanel", "show_panel", "start_editing"]
@@ -107,12 +101,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._relative = RelativeSupport(self)  # cotes en pourcentage ou en fraction
         if machining is None:
             initial = default_values(mode)
-            self._create(parts, initial)
+            self._names = create_machinings(parts, initial)
         else:
             initial = read_values(machining)
             self._names = [machining.Name]
         self._applied = initial
-        hooks = (self.pick_reference, self.detach_reference)
+        hooks = (self.pick_reference, self.detach_reference, self.release_dimension)
         self._sketching = self._sketch_actions() if mode is Mode.CUT else None
         sketch_hooks = None if self._sketching is None else self._sketching.hooks()
         self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks, sketch_hooks)
@@ -131,6 +125,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         )
         if self._shape is not None:
             self._shape.editor.relative = self._relative.hooks
+            self._shape.editor.unlock = self._constraint.release
             self._constraint.attach(self._shape)
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
@@ -144,22 +139,6 @@ class MachiningTaskPanel(TransactionTaskPanel):
         """Usinages du panneau qui existent encore dans le document."""
         found = (self.doc.getObject(name) for name in self._names)
         return [obj for obj in found if obj is not None]
-
-    def _create(self, parts: Sequence[DocumentObject], values: dict[str, Any]) -> None:
-        """Un usinage par pièce, aux valeurs de départ, dans la transaction de la commande ; un
-        refus (``TypeError``, ``ValueError``) se propage et abandonne la transaction."""
-        with translated_errors():
-            description = description_of(values)
-        for part in parts:
-            if isinstance(description, Drilling):
-                created = api.make_drilling(part, description, transaction=False)
-            elif isinstance(description, SketchCut):
-                created = api.make_sketch_cut(
-                    part, depth=description.depth, face=description.face, transaction=False
-                )
-            else:
-                created = api.make_cutout(part, description, transaction=False)
-            self._names.append(created.Name)
 
     def _bind(self, widget: Widget, prop: str) -> Any:
         """Liaison d'expression du champ ``widget`` à la propriété ``prop`` de l'usinage de la
@@ -260,8 +239,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
 
     def _not_picked(self) -> None:
         """Clic sur autre chose qu'une pièce ou un ensemble : la désignation continue."""
-        if not self.closed:
-            self.view.show_message(translated(_NOT_PICKED))
+        self._refuse(translated(_NOT_PICKED))
 
     def _after_reference(self) -> None:
         """Références changées : valeurs relues de l'usinage de la première pièce, formulaire et
@@ -339,6 +317,11 @@ class MachiningTaskPanel(TransactionTaskPanel):
         """Légendes « = 1/3 de la longueur » des cotes relatives."""
         self.view.show_relative(self._relative.captions())
         self._constraint.show()
+
+    def release_dimension(self, name: str) -> None:
+        """Cadenas cliqué : la cote est libérée, un refus s'affiche."""
+        if not self.closed:
+            self.view.show_message(self._constraint.release(name))
 
     def apply_values(self, values: dict[str, Any]) -> None:
         """Valeurs écrites comme une saisie (``RelativeHost``)."""

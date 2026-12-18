@@ -7,6 +7,9 @@ l'interface :class:`~freecad.menuiserie.core.machining.Screen` (pixel ↔ plan d
 pour le contour. Il travaille sur le **dictionnaire des valeurs du panneau** (celui de
 ``_form_values``) et rend des valeurs modifiées au rappel ``apply`` :
 
+- une cote **fixée** (cadenas, ADR 0088) ne change jamais à la souris : le centre ne glisse que
+  sur ses axes libres, une poignée de taille ou de rotation dont la cote est fixée n'est pas
+  saisie (la vue la grise) ;
 - une poignée au centre (le point de pose de la forme) la **déplace**, aimantée au millimètre,
   aux bords et au milieu de la pièce ;
 - une poignée au milieu de chaque côté de sa boîte **change sa taille**, le côté opposé restant
@@ -46,7 +49,13 @@ from freecad.menuiserie.core.machining._shape_box import (
     snap,
     with_centre,
 )
-from freecad.menuiserie.core.machining._shape_free import drag_marks, typed_names, updated_free
+from freecad.menuiserie.core.machining._shape_fixed import (
+    LockedHandle,
+    drag_names,
+    handle_kind,
+    is_locked,
+    typed_names,
+)
 from freecad.menuiserie.core.machining._shape_layout import (
     DimKey,
     ShapeLayout,
@@ -60,7 +69,12 @@ from freecad.menuiserie.core.machining._shape_rotation import (
     with_rotation,
 )
 from freecad.menuiserie.core.machining._shape_typing import ShapeTyping
-from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY, Constraint, constraint_of
+from freecad.menuiserie.core.machining.constraint import (
+    FIXED_PROPERTY,
+    Constraint,
+    constraint_of,
+    merged_fixed,
+)
 from freecad.menuiserie.core.machining.relative import Relative, RelativeHooks
 
 __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _shape_layout
@@ -76,7 +90,7 @@ class _Drag:
     origin: Values  # valeurs au début du geste, rétablies par Échap
     grab: Point2  # écart entre le centre et le curseur à la saisie (mm)
     turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
-    marks: tuple[str, ...] = ()  # cotes que le geste rend libres
+    fixed: frozenset[str] = frozenset()  # cotes fixées au début du geste : la souris n'y touche pas
 
 
 class ShapeEditor:
@@ -107,6 +121,10 @@ class ShapeEditor:
         self.relative = RelativeHooks()  # cotes relatives du document
         self.state: Callable[[], Constraint] | None = None  # état lu dans le document (lot C-c)
         self.typed: tuple[str, ...] = ()  # cotes saisies pendant la proposition en cours
+        # début et fin (pixels, depuis le centre de l'étiquette) du cadenas d'une cote fixée
+        self.lock_span: Callable[[DimKey, str], tuple[float, float]] = lambda _key, _text: (0, 0)
+        # cotes libérées par le cadenas : rend le message d'un refus (vide : libérées)
+        self.unlock: Callable[[tuple[str, ...]], str] = lambda names: self._typing.unlock(names)
         self._typing = ShapeTyping(self)
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
@@ -130,12 +148,32 @@ class ShapeEditor:
         références comprises), sinon calculé d'après les valeurs."""
         if self.state is not None:
             return self.state()
-        return constraint_of(self.values, self.values.get(FREE_PROPERTY, ()))
+        return constraint_of(self.values, self.values.get(FIXED_PROPERTY, ()))
 
     def free_keys(self) -> frozenset[DimKey]:
-        """Étiquettes de cote dont la cote est libre (posée à la souris, jamais fixée)."""
-        box, free = self.box(), set(self.constraint().free)
-        return frozenset(key for key in DimKey if free & set(typed_names(key, box)))
+        """Étiquettes de cote dont la cote est libre (la souris la change)."""
+        return self._keys_of(self.constraint().free)
+
+    def fixed_keys(self) -> frozenset[DimKey]:
+        """Étiquettes de cote dont la cote est fixée (cadenas fermé)."""
+        return self._keys_of(self.constraint().fixed)
+
+    def _keys_of(self, names: tuple[str, ...]) -> frozenset[DimKey]:
+        box, wanted = self.box(), set(names)
+        return frozenset(
+            key for key in DimKey if (own := typed_names(key, box)) and wanted.issuperset(own)
+        )
+
+    def locked_handles(self) -> frozenset[DimKey | None]:
+        """Poignées qui ne se tirent pas (grisées dans la vue) : ``None`` le centre, la clé d'un
+        côté, ``ANGLE`` la rotation."""
+        box, fixed = self.box(), set(self.constraint().fixed)
+        layout = self.layout()
+        if box is None or layout is None:
+            return frozenset()
+        keys = [None, *(key for key, _point in layout.sides)]
+        keys += [] if layout.stem is None else [DimKey.ANGLE]
+        return frozenset(key for key in keys if is_locked(key, box, fixed))
 
     def box(self) -> ShapeBox | None:
         """Boîte de la forme, ``None`` si l'usinage n'en a pas."""
@@ -197,10 +235,8 @@ class ShapeEditor:
     def propose(self, values: Values) -> bool:
         """``values`` remplacent celles de la forme si le calcul et le document les acceptent ;
         sinon le message dit pourquoi. Vrai si elles ont changé."""
-        marks = () if self._drag is None else self._drag.marks
-        stored = values.get(FREE_PROPERTY, ())
-        free = updated_free(stored, self.values, values, marks, self.typed)
-        values = {**values, FREE_PROPERTY: free}  # cotes tirées à la souris, saisies (lot C-b)
+        fixed = merged_fixed(values.get(FIXED_PROPERTY, ()), self.typed)
+        values = {**values, FIXED_PROPERTY: fixed}  # cotes saisies : fixées (lot C-b)
         try:
             description = description_of(values)
             if isinstance(description, Drilling | Cutout):
@@ -235,7 +271,7 @@ class ShapeEditor:
         return self._typing.relative(key, relative)
 
     def type_value(self, key: DimKey, value: float) -> bool:
-        """Cote ``key`` tapée en mm (:meth:`ShapeTyping.value`) : elle n'est plus libre."""
+        """Cote ``key`` tapée en mm (:meth:`ShapeTyping.value`) : elle est fixée."""
         return self._typing.value(key, value)
 
     # --- Gestes -----------------------------------------------------------------------------
@@ -255,8 +291,15 @@ class ShapeEditor:
         key = self._label_at(layout, local)
         if key is None:
             return False
-        self.edit(key, self.value(key))
+        if key in self.fixed_keys() and self._typing.on_lock(layout, local, key):
+            self.release_dimension(key)  # le cadenas libère la cote ; ailleurs, la saisie
+        else:
+            self.edit(key, self.value(key))
         return True
+
+    def release_dimension(self, key: DimKey) -> bool:
+        """Cadenas de la cote ``key`` ouvert (:meth:`ShapeTyping.release`)."""
+        return self._typing.release(key)
 
     def _label_at(self, layout: ShapeLayout, local: LocalPixels) -> DimKey | None:
         """Cote dont l'étiquette est sous le curseur (la plus proche de lui), s'il y en a une."""
@@ -268,22 +311,39 @@ class ShapeEditor:
                 hits.append((local.distance(dimension.label), key))
         return min(hits, key=lambda hit: hit[0])[1] if hits else None
 
-    def _grabbed(self, layout: ShapeLayout, local: LocalPixels) -> _Drag | None:
-        """Glissement commencé si le curseur est dans le cercle d'une poignée (``GRAB_PX``)."""
+    @staticmethod
+    def _handles(layout: ShapeLayout) -> list[tuple[DimKey | None, Point2]]:
+        """Poignées de la forme : le centre, les côtés, le bout de la tige de rotation."""
         targets: list[tuple[DimKey | None, Point2]] = [(None, layout.centre), *layout.sides]
         if layout.stem is not None:
             targets.append((DimKey.ANGLE, layout.stem[1]))
-        for target, point in targets:
-            if local.distance(point) <= GRAB_PX:
+        return targets
+
+    def locked_at(self, screen: Screen, pixel: Point2) -> LockedHandle | None:
+        """Famille de la poignée grisée sous le curseur, ``None`` s'il n'y en a pas (pour
+        l'infobulle qui dit pourquoi elle ne se tire pas)."""
+        layout = self.shown_layout(screen)
+        if layout is None:
+            return None
+        locked, local = self.locked_handles(), LocalPixels(screen, pixel)
+        for target, point in self._handles(layout):
+            if target in locked and local.distance(point) <= GRAB_PX:
+                return handle_kind(target)
+        return None
+
+    def _grabbed(self, layout: ShapeLayout, local: LocalPixels) -> _Drag | None:
+        """Glissement commencé si le curseur est dans le cercle d'une poignée libre (``GRAB_PX``) ;
+        une poignée dont la cote est fixée n'est pas saisie."""
+        box, fixed = self.box(), frozenset(self.constraint().fixed)
+        for target, point in self._handles(layout):
+            if local.distance(point) <= GRAB_PX and not is_locked(target, box, fixed):
                 at = local.at
                 centre = layout.centre
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 turn = 0.0
                 if target is DimKey.ANGLE and at is not None:
                     turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
-                self._drag = _Drag(
-                    target, dict(self.values), grab, turn, drag_marks(target, self.box())
-                )
+                self._drag = _Drag(target, dict(self.values), grab, turn, fixed)
                 return self._drag
         return None
 
@@ -308,8 +368,11 @@ class ShapeEditor:
                 snap(at[axis] + drag.grab[axis], centre_targets(box, axis), box, axis, tolerance)
                 for axis in (0, 1)
             ]
-            moved = with_centre(self.values, box, 0, target[0])
-            self.propose(with_centre(moved, box, 1, target[1]))
+            moved = self.values
+            for axis in (0, 1):  # un axe dont la position est fixée ne bouge pas
+                if drag_names(None, box)[axis] not in drag.fixed:
+                    moved = with_centre(moved, box, axis, target[axis])
+            self.propose(moved)
             return True
         axis, at_end = drag.key.axis, drag.key.at_end
         extent = box.extents[axis]

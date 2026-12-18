@@ -13,9 +13,10 @@ from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import ShapeKind
 
-__all__ = ["ICON_SIZE", "SKETCH", "shape_icon"]
+__all__ = ["ICON_SIZE", "SKETCH", "place_thumb", "shape_icon"]
 
 ICON_SIZE: Final = 32
+COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 SKETCH: Final = "sketch"  # vignette du lot à venir : esquisse (U-f)
 _EDGE: Final = "#2a5f8f"
 _FILL: Final = "#cfe3f5"
@@ -98,3 +99,13 @@ def shape_icon(kind: str) -> QtGui.QIcon:
     painter.drawPath(path)
     painter.end()
     return QtGui.QIcon(pixmap)
+
+
+def place_thumb(grid: QtGui.QGridLayout, button: QtGui.QWidget, index: int, shaped: int) -> None:
+    """Vignette ``index`` dans la grille : les formes sur ``COLUMNS`` colonnes, puis les vignettes
+    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
+    if index < shaped:
+        grid.addWidget(button, index // COLUMNS, index % COLUMNS)
+        return
+    half = COLUMNS // 2
+    grid.addWidget(button, -(-shaped // COLUMNS), (index - shaped) * half, 1, half)

@@ -11,7 +11,7 @@ champs et prévient le panneau (``on_change``). Noms d'objets Qt pour les vérif
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Final
 
 from PySide import QtGui
@@ -23,6 +23,7 @@ from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.gui.task_panels.base import connect, weak_callback
 from freecad.menuiserie.gui.task_panels.error_label import error_label
 from freecad.menuiserie.gui.task_panels.machining_fields import quantity
+from freecad.menuiserie.gui.task_panels.machining_widgets import LockButton, UnlockCallback
 
 __all__ = ["FORM_NAME", "TITLE", "ContourForm", "Reading"]
 
@@ -56,7 +57,9 @@ Reading = tuple[Anchor, float, Anchor, float, float]  # références, décalages
 class ContourForm:
     """Widgets du panneau. ``on_change`` est rappelé à chaque saisie finie d'un champ."""
 
-    def __init__(self, label: str, on_change: Callable[[], None]) -> None:
+    def __init__(
+        self, label: str, on_change: Callable[[], None], on_unlock: UnlockCallback | None = None
+    ) -> None:
         self._changed = weak_callback(on_change)
         self._busy = False
         self.widget = QtGui.QWidget()
@@ -72,6 +75,7 @@ class ContourForm:
         grid.setColumnStretch(2, 1)
         self.references: list[QtGui.QComboBox] = []
         self.offsets: list[QtGui.QWidget] = []
+        self.locks: list[LockButton] = []  # cadenas des cotes fixées du point actif
         for row, caption in enumerate((_ALONG_U, _ALONG_V)):
             axis = "UV"[row]
             reference = QtGui.QComboBox()
@@ -85,6 +89,8 @@ class ContourForm:
             grid.addWidget(QtGui.QLabel(translated(caption)), row, 0)
             grid.addWidget(reference, row, 1)
             grid.addWidget(offset, row, 2)
+            self.locks.append(LockButton(axis, on_unlock))
+            grid.addWidget(self.locks[row].widget, row, 3)
             self.references.append(reference)
             self.offsets.append(offset)
         self.radius = quantity("radius", "mm", 0.0, MAX_SIZE_MM)
@@ -120,6 +126,12 @@ class ContourForm:
             self.radius.setProperty("rawValue", point.radius)
         finally:
             self._busy = False
+
+    def show_locks(self, fixed: Collection[int]) -> None:
+        """Cadenas montrés à droite des cotes fixées du point actif (``fixed`` : 0 pour u, 1 pour
+        v)."""
+        for axis, lock in enumerate(self.locks):
+            lock.widget.setVisible(axis in fixed)
 
     def read(self) -> Reading:
         """Références, décalages (mm) et rayon (mm) saisis."""

@@ -9,6 +9,7 @@ Noms d'objets Qt pour les vérifications d'interface : ``face``, ``reference_U``
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, Final
 
 from PySide import QtGui
@@ -37,6 +38,7 @@ from freecad.menuiserie.gui.task_panels.machining_reference import (
     ReferenceView,
     reference_caption,
 )
+from freecad.menuiserie.gui.task_panels.machining_widgets import LockButton
 
 if TYPE_CHECKING:
     from freecad.menuiserie.features.part_machining_refs import MachiningReference
@@ -111,6 +113,8 @@ class PositionBox:
         self.controls: dict[str, ReferenceControl] = {}
         self.relatives: dict[str, QtGui.QLabel] = {}  # « = 1/3 de la longueur » sous chaque cote
         self.bindings: list[Any] = []
+        self.locks: dict[str, LockButton] = {}  # cadenas des cotes fixées, par axe (U, V)
+        self.fixed: set[str] = set()
         for index, axis in enumerate(("U", "V")):
             line = (
                 1 + 4 * index
@@ -129,13 +133,15 @@ class PositionBox:
                 self.bindings.append(bind(offset, f"{axis}Offset"))
             grid.addWidget(caption, line, 0, 1, 2)
             if hooks is not None:
-                control = ReferenceControl(Slot(axis), axis, *hooks)
+                control = ReferenceControl(Slot(axis), axis, *hooks[:2])
                 grid.addWidget(control.pick, line, 2)
                 grid.addWidget(control.detach, line, 2)
                 grid.addWidget(control.caption, line + 1, 0, 1, 3)
                 self.controls[axis] = control
             grid.addWidget(reference, line + 2, 0)
             grid.addWidget(offset, line + 2, 1, 1, 2)
+            self.locks[axis] = LockButton(f"{axis}Offset", None if hooks is None else hooks[2])
+            grid.addWidget(self.locks[axis].widget, line + 2, 3)
             self.relatives[axis] = relative_label()
             grid.addWidget(self.relatives[axis], line + 3, 1, 1, 2)
             self.rows[axis] = (caption, reference, offset)
@@ -166,8 +172,16 @@ class PositionBox:
             if axis in self.controls:
                 self.controls[axis].set_available(used)
             self.relatives[axis].setVisible(used and bool(self.relatives[axis].text()))
+            lock = self.locks[axis]
+            lock.widget.setVisible(used and lock.prop in self.fixed)
         self.box.setVisible(used_u or used_v)
         self.face.setVisible(True)
+
+    def show_fixed(self, names: Collection[str]) -> None:
+        """Cadenas des positions fixées (``names``) montrés à droite de leur cote."""
+        self.fixed = set(names)
+        for axis, lock in self.locks.items():
+            lock.widget.setVisible(lock.prop in self.fixed and not self.rows[axis][2].isHidden())
 
     def show_relative(self, captions: dict[str, str]) -> None:
         """Légende « = 1/3 de la longueur » sous chaque cote relative (``captions`` : propriété →

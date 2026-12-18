@@ -336,9 +336,9 @@ def test_schema_de_l_usinage_couvre_toutes_les_valeurs_par_defaut(
     assert set(names) == {*PROPERTY_DEFAULTS, *links, *extra}
     by_name = {spec.name: spec for spec in schema.PROPERTIES}
     assert by_name["Version"].default == 6
-    free = by_name["FreeDimensions"]  # lot C-b : cotes libres, lecture seule, groupe des usinages
-    assert (free.type_id, free.group, free.mode) == ("App::PropertyStringList", "Usinage", 1)
-    assert PROPERTY_DEFAULTS["FreeDimensions"] == []
+    fixed = by_name["FixedDimensions"]  # lot C-b : cotes fixées, lecture seule, groupe des usinages
+    assert (fixed.type_id, fixed.group, fixed.mode) == ("App::PropertyStringList", "Usinage", 1)
+    assert PROPERTY_DEFAULTS["FixedDimensions"] == []  # liste vide : toutes les cotes sont libres
     assert by_name["ThroughParts"].type_id == "App::PropertyLinkListGlobal"
     assert by_name["FootprintGap"].type_id == "App::PropertyDistance"
     assert by_name["FootprintGap"].default == 0.5

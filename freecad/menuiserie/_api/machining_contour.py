@@ -61,16 +61,16 @@ def set_contour(
     machining: DocumentObject,
     contour: ContourCut,
     *,
-    free: Iterable[str] | None = None,
+    fixed: Iterable[str] | None = None,
     transaction: bool = True,
 ) -> None:
     """Remplace le contour de l'usinage ``machining`` par ``contour`` et recalcule le document.
     Mêmes refus que :func:`make_contour` ; ``TypeError`` si ``machining`` n'est pas un contour.
-    ``free`` : points tirés à la souris (``ShapePoints[3].u``…), comme pour
+    ``fixed`` : cotes fixées (``ShapePoints[3].u``…), comme pour
     :func:`~freecad.menuiserie.api.set_machining` qui donne aussi la transaction."""
     if not is_contour(machining):
         raise TypeError(translated(_NOT_A_CONTOUR, {"label": machining.Label}))
-    set_machining(machining, contour, free=free, transaction=transaction)
+    set_machining(machining, contour, fixed=fixed, transaction=transaction)
 
 
 def machining_contour(machining: DocumentObject) -> ContourCut | None:

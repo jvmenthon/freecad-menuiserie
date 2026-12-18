@@ -35,7 +35,7 @@ from freecad.menuiserie.core.machining._errors import (
 )
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, shape_box
-from freecad.menuiserie.core.machining.constraint import FREE_PROPERTY
+from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY, merged_fixed
 
 __all__ = [
     "BLANK_DIMENSIONS",
@@ -211,8 +211,8 @@ def relative_label(read: RelativeRead | None, expected: float) -> str:
 
 
 def _fixed(values: Values, prop: str) -> Values:
-    """``FreeDimensions`` sans ``prop`` : une part tapée fixe la cote (lot C-b)."""
-    return {FREE_PROPERTY: [name for name in values.get(FREE_PROPERTY, ()) if name != prop]}
+    """``FixedDimensions`` avec ``prop`` : une part tapée fixe la cote (lot C-b)."""
+    return {FIXED_PROPERTY: merged_fixed(values.get(FIXED_PROPERTY, ()), [prop])}
 
 
 @dataclass(frozen=True)

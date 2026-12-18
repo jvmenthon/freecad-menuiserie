@@ -3,7 +3,7 @@
 - Statut : **validée** : maquette A choisie par jv le 2026-12-18 (questions du § 6 acceptées avec elle)
 - Date : 2026-12-18
 - Issue : #317 (suite de #292, PR #300)
-- ADR : un nouvel ADR (0088) si le choix A ou B est retenu (une propriété ajoutée, § 5)
+- ADR : un nouvel ADR ([0088](../adr/0088-cotes-fixees-d-un-usinage.md)) si le choix A ou B est retenu (une propriété ajoutée, § 5)
 - ADR liés : [0009](../adr/0009-suivi-par-expressions-natives.md),
   [0083](../adr/0083-usinages-d-une-piece.md)
 
@@ -94,12 +94,22 @@ tirer à la souris. Ici, toutes les cotes ont toujours une valeur ; l'équivalen
 
 - une cote est **fixée** quand elle vient d'une valeur **tapée** (panneau ou étiquette), d'une
   expression (dont % et fraction), d'une référence à une autre pièce ou d'un préréglage choisi
-  dans une liste (diamètre de charnière…) ;
-- une cote est **libre** quand elle ne vient que de la souris : point cliqué à la création,
-  glissement de la forme ou d'une poignée de taille.
+  dans une liste (diamètre de charnière…) : un **cadenas fermé** la marque ;
+- une cote est **libre** sinon : valeur posée par défaut à la création, glissement de la forme ou
+  d'une poignée de taille (étiquette grise en pointillé).
 
-L'angle à 0° compte comme fixé (comme une contrainte horizontale du Sketcher) ; tourné à la souris,
-il devient libre jusqu'à ce qu'on le tape.
+**Une cote fixée l'est aussi pour la souris** (demande de jv du 2026-12-18, § 6) : elle ne change
+jamais au glissement. La forme ne glisse que sur ses axes libres (position u fixée : elle ne glisse
+que sur v ; les deux fixées : la poignée de déplacement est grisée et non tirable) ; une poignée de
+taille dont la longueur ou la largeur est fixée, la poignée de rotation d'un angle fixé et un point
+du contour dont la coordonnée est fixée sont grisés de la même façon (axe libre seul pour un point).
+Un clic sur le **cadenas** (étiquette 3D ou panneau) libère la cote : elle quitte la liste ; une
+expression qui la pilote (dont % et fraction) est retirée, la valeur du moment reste ; une référence
+à une autre pièce reste (message « Cote liée à *pièce* : détacher la référence pour la libérer »).
+Un clic sur la valeur de l'étiquette ouvre toujours la saisie.
+
+Un usinage neuf n'a rien de fixé. L'angle 0° jamais tapé ne compte pas (ni libre ni fixé : pas de
+cadenas, la rotation reste possible) ; tourné à la souris il est libre, tapé il est fixé.
 
 Par famille :
 
@@ -108,7 +118,7 @@ Par famille :
 | Perçage, série de perçages | position u, v (et pas de la série s'il a été tiré) |
 | Formes de la liste | position u, v ; tailles de la forme ; angle |
 | Découpe par esquisse | **état du Sketcher lui-même** (propriété `FullyConstrained` de l'esquisse) ; rien à compter |
-| Contour (points à la souris) | chaque point : u et v ; libre s'il a été tiré, fixé si sa cote a été tapée |
+| Contour (points à la souris) | chaque point : u et v ; libre par défaut et au glissement, fixé si sa cote a été tapée |
 | Empreinte | toujours contrainte (la forme vient de l'autre pièce) |
 
 ### 3.2 Où l'indicateur s'affiche (maquette A recommandée)
@@ -116,18 +126,22 @@ Par famille :
 - **Panneau** : une ligne en tête, avec les mots du Sketcher : « Entièrement contraint » (vert) ou
   « Sous-contraint : *n* cotes libres » ; clic sur le lien : les cotes libres clignotent dans la
   vue.
-- **Vue 3D** : cotes libres en gris pointillé ; la forme prend la **couleur « entièrement
-  contraint » du Sketcher** (lue dans les préférences de FreeCAD, vert par défaut) quand tout est
-  fixé.
+- **Vue 3D** : cotes fixées avec un petit **cadenas fermé** à gauche de la valeur (dessin de la
+  maquette C, celui des poignées grisées de l'ADR 0068) ; cotes libres en gris pointillé ; la forme
+  prend la **couleur « entièrement contraint » du Sketcher** (lue dans les préférences de FreeCAD,
+  vert par défaut) quand tout est fixé.
+- **Panneau** : un petit cadenas (bouton plat, infobulle « Cote fixée : cliquer pour la libérer »)
+  à droite du champ de chaque cote fixée.
 - Rien dans Structure ni dans la liste de débit (à ajouter plus tard si jv le demande).
 
 ### 3.3 Stockage
 
-Une propriété de plus sur l'usinage : `FreeDimensions` (`App::PropertyStringList`, lecture seule,
-groupe « Usinage ») : noms des cotes libres (`UOffset`, `ShapeWidth`, `ShapePoints[3].u`…).
-La souris y ajoute la cote qu'elle change ; une saisie, une expression ou une référence l'en
-retire. `PartMachining.Version` passe à 6 ; à la migration la liste est vide (les usinages déjà
-faits comptent comme contraints : pas de fausse alerte). D'où un ADR 0088 court.
+Une propriété de plus sur l'usinage : `FixedDimensions` (`App::PropertyStringList`, lecture seule,
+groupe « Usinage ») : noms des cotes fixées (`UOffset`, `ShapeWidth`, `ShapePoints[3].u`…).
+Une saisie, un préréglage, une expression ou une référence l'y ajoute ; le cadenas l'en retire.
+`PartMachining.Version` passe à 6 ; à la migration la liste est vide : toutes les cotes des
+usinages déjà faits sont libres (ils restent déplaçables à la souris). D'où un
+[ADR 0088](../adr/0088-cotes-fixees-d-un-usinage.md) court.
 
 Le calcul de la pièce n'en dépend pas : c'est une information, jamais une erreur ni un blocage.
 
@@ -149,7 +163,8 @@ Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PN
 
 1. **C-a** : lecture de `50 %` / `1/3` (core pur, testé), écriture et relecture de l'expression,
    affichage dans le champ et sur l'étiquette 3D.
-2. **C-b** : `FreeDimensions` (ADR 0088, migration v6), mise à jour par la souris et la saisie.
+2. **C-b** : `FixedDimensions` (ADR 0088, migration v6), mise à jour par la saisie, souris bloquée
+   sur les cotes fixées, libération par le cadenas.
 3. **C-c** : indicateur du panneau et couleurs de la vue ; état du Sketcher pour l'esquisse.
 
 Chaque lot : tests unitaires, intégration FreeCAD 26.3, revue complète (testeur ∥ sécurité →
@@ -160,6 +175,10 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
 1. Maquette **A** (« comme FreeCAD »).
 2. « Libre » = posée à la souris, jamais tapée (§ 3.1), présenté avec la maquette.
 3. % d'une cote référencée et des points du contour reportés (§ 2.4), présenté avec la maquette.
+4. Demande du 2026-12-18 à 20 h 37 : « ajoute un petit cadenas si la cote est fixée, elle est
+   également fixée pour les déplacements à la souris ». D'où l'inversion du stockage (liste des
+   cotes **fixées**, § 3.3), le cadenas des étiquettes 3D et du panneau, et la souris bloquée sur
+   une cote fixée (§ 3.1).
 
 ## 7. Choix du développeur
 
@@ -167,18 +186,28 @@ Choix techniques faits à l'implémentation (lots C-a, C-b et C-c), toujours dan
 FreeCAD, développer le moins possible » :
 
 - **Modules publics** `core/machining/relative.py` (lecture, expression, plan des valeurs) et
-  `core/machining/constraint.py` (cotes libres) : la façade `core/machining/__init__.py` est pleine
+  `core/machining/constraint.py` (cotes fixées et libres) : la façade `core/machining/__init__.py` est pleine
   (400 lignes) et les modules `_*` restent privés.
 - **Expression** posée par `setExpression` dans la transaction existante, avec le `Name` interne de
   la brute ; un nombre en mm retire l'expression (règle d'écriture de `write_values`, y compris
   pour les gestes).
 - **Champ du panneau** : filtre d'évènements sur le `QLineEdit` interne du `QuantitySpinBox` (Entrée
   et perte du focus) ; la saisie en mm et l'aperçu en direct ne changent pas.
-- **Liste des cotes libres** portée par le dictionnaire de valeurs du panneau (clé
-  `FreeDimensions`) et écrite par `api.set_machining(..., free=…)` / `set_contour(..., free=…)`,
-  dans la même transaction que la forme.
-- **Pas de création au point cliqué** : la création actuelle est centrée, donc rien à marquer à ce
-  moment ; la première cote libre vient du premier glissement.
+- **Liste des cotes fixées** portée par le dictionnaire de valeurs du panneau (clé
+  `FixedDimensions`) et écrite par `api.set_machining(..., fixed=…)` / `set_contour(..., fixed=…)`,
+  dans la même transaction que la forme ; `api.release_machining_dimension` libère une cote.
+- **Création** : rien n'est fixé, les valeurs par défaut sont libres et déplaçables à la souris.
+- **Cadenas de l'étiquette** : état `BadgeState.FIXED` (cadenas à gauche de la valeur, dessin
+  `_lock` de `gui/drag/badges.py` partagé avec les poignées grisées) ; sa zone de clic se mesure
+  comme la largeur de l'étiquette (`badge_place.padlock_span_px`). Les étiquettes de cote du point
+  actif du contour deviennent des étiquettes de ce type (les longueurs des côtés restent du texte).
+- **Poignée de côté** grisée quand la taille **ou** la position de son axe est fixée (tirer un côté
+  déplace le centre) ; infobulle au survol (`gui/shape_state.py`).
+- **Cadenas du panneau** : `QToolButton` plat nommé `lock_<propriété>` (`lock_UOffset`…),
+  à droite du champ, visible seulement pour une cote fixée ; il est réaffiché à chaque recharge du
+  formulaire (`show_fixed`).
+- **Plusieurs pièces** : le cadenas libère la cote sur chaque usinage du panneau ; une référence
+  d'une des pièces refuse l'ensemble du geste pour cette pièce (message de la pièce liée).
 - **Diamètre** d'un perçage non compté (le tableau § 3.1 ne compte que la position) ; marges d'une
   série non comptées.
 - **Esquisse** : `FullyConstrained` existe sur `SketchObject` (`App::PropertyBool`, mise à jour à
@@ -195,6 +224,7 @@ FreeCAD, développer le moins possible » :
 - **État lu dans le document** par les poignées (`ShapeEditor.state`, `api.machining_constraint`) :
   une expression ou une référence posée fixe la cote sans attendre un nouveau geste. Plusieurs
   pièces : la ligne additionne leurs cotes libres, la vue montre la forme de la première.
-- **Contour** : seuls les points tirés sont libres ; leurs poignées sont grises, et la cote libre du
-  point actif est en gris dans la vue (texte seul : les cotes du contour ne sont pas des
-  étiquettes).
+- **Contour** : une coordonnée tapée dans le panneau est fixée ; le point glisse sur l'axe libre
+  seulement (deux coordonnées fixées : poignée grise, non tirable) ; un point ajouté ou glissé est
+  libre. Un point dont u et v sont fixés a la poignée grise ; ceux qui ont une cote libre
+  clignotent en orange.

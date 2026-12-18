@@ -29,10 +29,11 @@ _ONE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sous-contraint : {count} cote lib
 _MANY: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sous-contraint : {count} cotes libres")
 _SKETCH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Sous-contraint : esquisse à contraindre")
 _TIP_LIST: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Cotes libres (posées à la souris) : {names}. Cliquer : les voir dans la vue 3D."
+    "Menuiserie",
+    "Cotes libres (la souris les change) : {names}. Cliquer : les voir dans la vue 3D.",
 )
 _TIP_FULLY: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Toutes les cotes sont fixées : tapées, en expression ou référencées."
+    "Menuiserie", "Toutes les cotes sont fixées (cadenas) : tapées, en expression ou référencées."
 )
 _NAMES: Final = {
     "UOffset": QT_TRANSLATE_NOOP("Menuiserie", "position sur la longueur"),
@@ -60,7 +61,8 @@ def summed(states: Iterable[Constraint]) -> Constraint:
     """État de plusieurs usinages (un par pièce) : leurs cotes libres, sans doublon."""
     found = list(states)
     free = tuple(dict.fromkeys(name for state in found for name in state.free))
-    return Constraint(free, any(state.sketch_loose for state in found))
+    fixed = tuple(dict.fromkeys(name for state in found for name in state.fixed))
+    return Constraint(free, fixed, any(state.sketch_loose for state in found))
 
 
 def line_html(state: Constraint) -> str:

@@ -12,7 +12,7 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import Any, Final
 
 from PySide import QtCore, QtGui
@@ -52,7 +52,12 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_sketch import SketchBox, SketchHooks
-from freecad.menuiserie.gui.task_panels.machining_thumbs import ICON_SIZE, SKETCH, shape_icon
+from freecad.menuiserie.gui.task_panels.machining_thumbs import (
+    ICON_SIZE,
+    SKETCH,
+    place_thumb,
+    shape_icon,
+)
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
@@ -78,18 +83,7 @@ _LEGEND: Final = QT_TRANSLATE_NOOP(
     "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
     "(Alt + clic : l'ensemble de la pièce) ; ✕ détache.",
 )
-_COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 _THUMB_HEIGHT: Final = ICON_SIZE + 22
-
-
-def _place_thumb(grid: QtGui.QGridLayout, button: Widget, index: int, shaped: int) -> None:
-    """Vignette ``index`` dans la grille : les formes sur ``_COLUMNS`` colonnes, puis les vignettes
-    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
-    if index < shaped:
-        grid.addWidget(button, index // _COLUMNS, index % _COLUMNS)
-        return
-    half = _COLUMNS // 2
-    grid.addWidget(button, -(-shaped // _COLUMNS), (index - shaped) * half, 1, half)
 
 
 class MachiningForm:
@@ -183,7 +177,7 @@ class MachiningForm:
                 group.addButton(button)
                 self._shape_buttons[kind] = button
                 connect(button, "clicked()", weak_callback(self._shape_chosen))
-            _place_thumb(grid, button, index, len(SHAPE_CHOICES))
+            place_thumb(grid, button, index, len(SHAPE_CHOICES))
         layout.addWidget(box)
         return box
 
@@ -295,6 +289,11 @@ class MachiningForm:
         montrer (le jeu d'une taille référencée remplace sa cote), celles du formulaire sinon."""
         self._views = dict(views)
         self.load(self._safe_values() if values is None else values)
+
+    def show_fixed(self, names: Collection[str]) -> None:
+        """Cadenas des cotes fixées (``names``) montrés à droite de leur champ."""
+        self._dimension_rows.show_fixed(names)
+        self.position.show_fixed(names)
 
     def show_relative(self, captions: dict[str, str]) -> None:
         """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →

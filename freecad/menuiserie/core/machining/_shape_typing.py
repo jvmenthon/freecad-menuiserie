@@ -2,8 +2,8 @@
 """Saisie au clavier d'une cote de la forme dans la vue 3D : un nombre en mm, un angle, une part
 (« 1/3 », « 50 % », lot C-a de l'issue #317). Module privé, pur, séparé de
 :class:`~._shape_editor.ShapeEditor` (le contrôleur des gestes) qu'il pilote : il ne touche que
-ses valeurs publiques et ses refus. Une cote tapée n'est plus libre (lot C-b) : ``editor.typed``
-nomme la cote le temps de la proposition."""
+ses valeurs publiques et ses refus. Une cote tapée est fixée (lot C-b) : ``editor.typed`` nomme
+la cote le temps de la proposition ; le cadenas d'une étiquette la libère."""
 
 from __future__ import annotations
 
@@ -17,11 +17,13 @@ from freecad.menuiserie.core.machining._errors import (
     TYPED_NEGATIVE,
     MachiningError,
 )
+from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining._shape_box import ShapeBox, anchored, resized
-from freecad.menuiserie.core.machining._shape_free import typed_names
-from freecad.menuiserie.core.machining._shape_layout import DimKey
+from freecad.menuiserie.core.machining._shape_fixed import typed_names
+from freecad.menuiserie.core.machining._shape_layout import DimKey, ShapeLayout
 from freecad.menuiserie.core.machining._shape_relative import POSITION_PROPS, property_of
 from freecad.menuiserie.core.machining._shape_rotation import MAX_ROTATION_DEG, with_rotation
+from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY
 from freecad.menuiserie.core.machining.relative import Relative, read_relative, relative_plan
 
 if TYPE_CHECKING:
@@ -84,8 +86,34 @@ class ShapeTyping:
             editor.relative.write(prop, None)
         return typed
 
+    def on_lock(self, layout: ShapeLayout, local: LocalPixels, key: DimKey) -> bool:
+        """Vrai si le curseur est sur le cadenas de l'étiquette ``key`` d'une cote fixée."""
+        dimension = dict(layout.dims)[key]
+        gap = local.offset(dimension.label)  # étiquette moins curseur
+        start, end = self._editor.lock_span(key, dimension.text)
+        return gap is not None and start <= -gap[0] <= end
+
+    def release(self, key: DimKey) -> bool:
+        """Cadenas de la cote ``key`` ouvert : elle quitte la liste des cotes fixées (le rappel
+        ``editor.unlock`` pose la liste et retire l'expression) ; vrai si elle est libérée, faux
+        avec le message du refus."""
+        editor = self._editor
+        message = editor.unlock(typed_names(key, editor.box()))
+        if message:
+            return editor.refuse_text(message)
+        editor.message = ""
+        editor.changed()
+        return True
+
+    def unlock(self, names: tuple[str, ...]) -> str:
+        """Libération sans document : ``names`` retirées de ``FixedDimensions`` des valeurs ;
+        rend le message d'un refus."""
+        editor, gone = self._editor, set(names)
+        kept = [name for name in editor.values.get(FIXED_PROPERTY, ()) if name not in gone]
+        return "" if editor.propose({**editor.values, FIXED_PROPERTY: kept}) else editor.message
+
     def _propose(self, key: DimKey, values: dict[str, object]) -> bool:
-        """``values`` proposées : la cote ``key`` tapée n'est plus libre."""
+        """``values`` proposées : la cote ``key`` tapée est fixée."""
         editor = self._editor
         editor.typed = typed_names(key, editor.box())
         try:

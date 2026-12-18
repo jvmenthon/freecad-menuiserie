@@ -36,7 +36,17 @@ from freecad.menuiserie.core.machining import (
 )
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.gui.constraint_style import fully_constrained_color
-from freecad.menuiserie.gui.drag.drawing import Color, Dots, Drawing, Label, Stroke
+from freecad.menuiserie.gui.drag.badge_place import BADGE_H_PX, badge_width_px, padlock_span_px
+from freecad.menuiserie.gui.drag.drawing import (
+    LOCKED_COLOR,
+    Badge,
+    BadgeState,
+    Color,
+    Dots,
+    Drawing,
+    Label,
+    Stroke,
+)
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
 
 __all__ = ["ContourHandles", "FacePort", "contour_drawing"]
@@ -67,33 +77,58 @@ def _label(dimension: Dimension, port: FacePort, color: Color = DIMENSION_COLOR)
 
 @dataclass(frozen=True)
 class Shown:
-    """État des cotes dans la vue (lot C-c de l'issue #317) : cotes libres (rang du point, axe),
-    clignotement, et couleur du tracé (celle du Sketcher quand tout est fixé)."""
+    """État des cotes dans la vue (lot C-c de l'issue #317) : cotes libres et fixées (rang du
+    point, axe), clignotement, et couleur du tracé (celle du Sketcher quand tout est fixé)."""
 
     free: frozenset[tuple[int, int]] = frozenset()
+    fixed: frozenset[tuple[int, int]] = frozenset()
     lit: bool = False
     outline: Color = OUTLINE_COLOR
 
 
-def _free_color(lit: bool) -> Color:
-    """Gris d'une cote libre, orange quand elle clignote."""
-    return ACTIVE_COLOR if lit else GUIDE_COLOR
+def _badge(dimension: Dimension, port: FacePort, axis: int, state: BadgeState) -> Badge:
+    """Étiquette de la cote du point actif sur ``axis`` (0 : u, 1 : v), peinte comme celles de
+    la forme : cadenas fermé si la cote est fixée, grise en pointillé si elle est libre."""
+    return Badge(
+        port.to_global(dimension.middle), "", dimension.text, state, port.axes[axis], port.scale()
+    )
+
+
+def _badge_state(held: bool, free: bool, shown: Shown) -> BadgeState:
+    """Fixée : cadenas ; libre : grise en pointillé, éclairée quand elle clignote."""
+    if held:
+        return BadgeState.FIXED
+    if not free:
+        return BadgeState.NORMAL
+    return BadgeState.HOVER if shown.lit else BadgeState.FREE
 
 
 def contour_drawing(layout: ContourLayout, port: FacePort, shown: Shown | None = None) -> Drawing:
     """Dessin de ``layout`` : tracé du contour, poignées carrées (bleues, le point actif orange),
-    lignes de cote du point actif (grises) et toutes les cotes en texte. ``shown`` : cotes
-    libres (en gris, ou orange quand elles clignotent) ; leurs points ont la poignée grise."""
+    lignes de cote du point actif (grises), longueurs des côtés en texte et étiquettes des cotes
+    du point actif. ``shown`` : cotes fixées (cadenas fermé ; un point dont u et v sont fixés a la
+    poignée grise, non tirable) et libres (étiquette grise en pointillé ; leurs points
+    clignotent en orange)."""
     glob, shown = port.to_global, shown or Shown()
     loose = {rank for rank, _axis in shown.free}
+    held_points = {rank for rank, axis in shown.fixed if (rank, 1 - axis) in shown.fixed}
     labels = [_label(dim, port) for dim in layout.edges]
-    for axis, dim in enumerate(layout.point_dims):
-        free = (layout.active, axis) in shown.free
-        labels.append(_label(dim, port, _free_color(shown.lit) if free else DIMENSION_COLOR))
+    badges = tuple(
+        _badge(
+            dim,
+            port,
+            axis,
+            _badge_state(
+                (layout.active, axis) in shown.fixed, (layout.active, axis) in shown.free, shown
+            ),
+        )
+        for axis, dim in enumerate(layout.point_dims)
+    )
     outline = tuple(glob(point) for point in (*layout.outline, layout.outline[0]))
     guides = tuple((glob(dim.start), glob(dim.end)) for dim in layout.point_dims)
     ordinary = [glob(p) for rank, p in enumerate(layout.points) if rank != layout.active]
-    free_dots = [glob(p) for rank, p in enumerate(layout.points) if rank in loose]
+    held = [glob(p) for rank, p in enumerate(layout.points) if rank in held_points]
+    blinking = [glob(p) for rank, p in enumerate(layout.points) if rank in loose and shown.lit]
     active = glob(layout.points[layout.active])
     size = HANDLE_PX
     return Drawing(
@@ -103,11 +138,13 @@ def contour_drawing(layout: ContourLayout, port: FacePort, shown: Shown | None =
         ),
         dots=(
             Dots(HANDLE_COLOR, size + 3, tuple(ordinary)),
-            Dots(_free_color(shown.lit), size + 3, tuple(free_dots)),
+            Dots(LOCKED_COLOR, size + 3, tuple(held)),
+            Dots(ACTIVE_COLOR, size + 3, tuple(blinking)),
             Dots(HANDLE_FILL, size - 3, tuple(ordinary)),
             Dots(ACTIVE_COLOR, size + 3, (active,)),
         ),
         labels=tuple(labels),
+        badges=badges,
     )
 
 
@@ -124,6 +161,21 @@ class ContourHandles(FaceHandles):
     def __init__(self, editor: ContourEditor, host: DocumentObject) -> None:
         super().__init__(host, NODE_NAME)
         self.editor = editor
+        editor.label_size = self._label_size
+        editor.lock_span = self._lock_span
+
+    def _scale(self) -> float:
+        return 1.0 if self._port is None else self._port.scale()
+
+    def _label_size(self, text: str, padlock: bool) -> Point2:
+        """Taille à l'écran (pixels) de l'étiquette d'une cote du point actif."""
+        _name, width = badge_width_px("", text, False, padlock)
+        return width * self._scale(), BADGE_H_PX * self._scale()
+
+    def _lock_span(self, text: str) -> tuple[float, float]:
+        """Début et fin (pixels, depuis le centre de l'étiquette) de son cadenas."""
+        start, end = padlock_span_px("", text)
+        return start * self._scale(), end * self._scale()
 
     def port(self, view: Any) -> FacePort:
         """Plan de la face du contour dans ``view``."""
@@ -133,7 +185,7 @@ class ContourHandles(FaceHandles):
         """Contour, poignées et cotes d'après l'état du contrôleur."""
         editor = self.editor
         color = fully_constrained_color() if editor.constraint().fully else OUTLINE_COLOR
-        shown = Shown(editor.free_axes(), self.lit, color)
+        shown = Shown(editor.free_axes(), editor.fixed_axes(), self.lit, color)
         return contour_drawing(editor.layout(), port, shown)
 
     def cancel(self) -> None:

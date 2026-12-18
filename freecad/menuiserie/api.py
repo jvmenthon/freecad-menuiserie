@@ -134,7 +134,6 @@ from freecad.menuiserie._api.machining import (
     apply_machining_relative,
     clear_machining_reference,
     clear_machining_relative,
-    machining_constraint,
     machining_reference,
     machining_relative,
     machinings_of,
@@ -153,6 +152,10 @@ from freecad.menuiserie._api.machining_contour import (
     machining_contour,
     make_contour,
     set_contour,
+)
+from freecad.menuiserie._api.machining_fixed import (
+    machining_constraint,
+    release_machining_dimension,
 )
 from freecad.menuiserie._api.machining_sketch import (
     clear_machining_sketch,
@@ -360,6 +363,7 @@ __all__ = [
     "new_sketch_on_face",
     "number_marks",
     "rebind_furniture",
+    "release_machining_dimension",
     "remove_edge_profile",
     "remove_from_furniture",
     "remove_machined_part",
