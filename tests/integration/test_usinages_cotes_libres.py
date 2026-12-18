@@ -18,7 +18,6 @@ from tests.integration.test_usinages_esquisse import rectangle_sketch
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
-Part = pytest.importorskip("Part")
 api = pytest.importorskip("freecad.menuiserie.api")
 
 Reopen = Callable[[Any], Any]
@@ -107,7 +106,7 @@ def test_decoupe_par_esquisse_suit_l_etat_du_sketcher(document: Any, board: Any)
     assert sketch.FullyConstrained is True
     assert api.machining_constraint(cut).fully
     volume = api.machined_part_of(blank).Shape.Volume
-    sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(10, 5, 0)))  # libre
+    sketch.delConstraint(sketch.ConstraintCount - 1)  # une cote de moins : même dessin, libre
     document.recompute()
     state = api.machining_constraint(cut)
     assert sketch.FullyConstrained is False
