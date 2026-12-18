@@ -12,8 +12,14 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 
 from freecad.menuiserie.core.joints import JointKind
+from freecad.menuiserie.core.machining import is_drilling_family, is_footprint_family
 from freecad.menuiserie.core.structure.hardware import is_hardware_kind
-from freecad.menuiserie.core.structure.icons import DISTANCE_SUBTYPE, SHAPED_SUBTYPE
+from freecad.menuiserie.core.structure.icons import (
+    DISTANCE_SUBTYPE,
+    DRILL_SUBTYPE,
+    FOOTPRINT_SUBTYPE,
+    SHAPED_SUBTYPE,
+)
 from freecad.menuiserie.core.structure.roots import with_cycle_entries
 from freecad.menuiserie.core.structure.tree import (
     HARDWARE_TITLE,
@@ -33,6 +39,7 @@ from freecad.menuiserie.features.furniture_view import furniture_children, shown
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import blank_of, is_machined_part
+from freecad.menuiserie.features.part_machining import is_part_machining
 from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
 from freecad.menuiserie.features.shaped_sources import is_workshop_object
 from freecad.menuiserie.features.structure_foreign import foreign_objects
@@ -136,12 +143,15 @@ class DocumentStructure:
         ]
 
     def subtype(self, key: str) -> str:
-        """Type précis de ``key`` pour l'icône : type d'assemblage, « distance » ou « shaped »."""
+        """Type précis de ``key`` pour l'icône : type d'assemblage, « distance », « shaped »,
+        ou celui d'un usinage (perçage, empreinte)."""
         obj = self._by_name[key]
         if (kind := _joint_kind(obj)) is not None:
             return str(kind.value)
         if is_distance(obj):
             return DISTANCE_SUBTYPE
+        if is_part_machining(obj):
+            return _machining_subtype(str(getattr(obj, "Family", "")))
         return SHAPED_SUBTYPE if is_shaped_part(renamed_object(obj)) else ""
 
     def all_furnitures(self) -> Sequence[str]:
@@ -177,6 +187,12 @@ class DocumentStructure:
         """Objets d'autres ateliers (voir ``structure_foreign``)."""
         return [obj.Name for obj in foreign_objects(self._doc)]
 
+    def machinings(self, piece: str) -> Sequence[str]:
+        """Usinages de la pièce usinée ``piece`` (sa propriété ``Machinings``), dans l'ordre."""
+        obj = self._by_name.get(piece)
+        found = getattr(obj, "Machinings", None) if obj is not None else None
+        return [machining.Name for machining in found or () if machining.Name in self._by_name]
+
     def workshop_objects(self) -> Sequence[str]:
         """Clés de ligne de tous les objets de l'atelier (``is_workshop_object``)."""
         return [row_key_of(obj) for obj in self._doc.Objects if is_workshop_object(obj)]
@@ -190,6 +206,13 @@ class DocumentStructure:
         if furniture not in self._children:
             self._children[furniture] = furniture_children(self._by_name[furniture])
         return self._children[furniture]
+
+
+def _machining_subtype(family: str) -> str:
+    """Type d'icône d'un usinage de famille ``family`` (vide : découpe, l'icône du genre)."""
+    if is_footprint_family(family):
+        return FOOTPRINT_SUBTYPE
+    return DRILL_SUBTYPE if is_drilling_family(family) else ""
 
 
 def _is_hardware(obj: DocumentObject) -> bool:

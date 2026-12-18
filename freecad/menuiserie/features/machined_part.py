@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Pièce usinée : pièce brute (pièce de bois ou pièce en bois) après ses assemblages (ADR 0006).
 
-Forme = forme de base de la brute (sa boîte, ou sa forme dessinée) plus ajouts, moins enlèvements
-des assemblages, placée au ``Placement`` de la brute. La brute est masquée sous sa pièce usinée.
+Forme = forme de base de la brute (sa boîte, ou sa forme dessinée) moins bande, profils et chants
+coupés, plus ajouts, moins enlèvements des assemblages, moins usinages de la pièce seule (ADR 0083),
+placée au ``Placement`` de la brute. La brute est masquée sous sa pièce usinée.
 Contrat de persistance (ADR 0003) : le chemin de ce module, le nom de la classe ``MachinedPart``
 et les noms des propriétés sont écrits dans les documents ; ils ne changent jamais.
 """
@@ -20,22 +21,29 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.blank_shape import blank_shape
 from freecad.menuiserie.features.freecad_types import (
-    READ_ONLY,
     DocumentObject,
     SyncingProxy,
     placement_expression,
-    proxy_is,
     restoring_or_undoing,
 )
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_cache import cached_machined_shape, machining_key
 from freecad.menuiserie.features.machined_links import globalize_joints
+from freecad.menuiserie.features.machined_lookup import (
+    NOT_A_PART,
+    blank_of,
+    blank_or_self,
+    is_machined_part,
+    machined_part_of,
+)
+from freecad.menuiserie.features.machined_part_schema import MODEL_VERSION, PROPERTIES
 from freecad.menuiserie.features.machined_plans import (
     JointFailedError,
     Machining,
     finishes_of,
     machining_of,
+    split_machinings_of,
 )
 from freecad.menuiserie.features.part_labels import make_label_unique
 from freecad.menuiserie.features.part_names import (
@@ -47,14 +55,16 @@ from freecad.menuiserie.features.part_names import (
     unique_label_after_copy,
     warn_mark_bound,
 )
-from freecad.menuiserie.features.schema import PropertySpec, version_spec
 from freecad.menuiserie.features.shaped_part import is_timber
+from freecad.menuiserie.features.solids import ExtraTools
 
 __all__ = [
     "MachinedPart",
     "blank_of",
+    "blank_or_self",
     "create_machined_part",
     "ensure_machined_part",
+    "has_tools",
     "is_machined_part",
     "machined_part_of",
     "removal_refusal",
@@ -65,16 +75,11 @@ __all__ = [
 ]
 
 OBJECT_NAME: Final = "MachinedPart"
-MODEL_VERSION: Final = 2  # 2 : ajout de Finishes (profils d'arête, ADR 0029)
 NOUN: Final = QT_TRANSLATE_NOOP("Menuiserie", "Pièce usinée")
 
 _MACHINED_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "{label} (usinée)")
 _NO_BLANK: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Pièce usinée sans pièce de bois brute : sa pièce a été supprimée."
-)
-_NOT_A_PART: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie",
-    "« {label} » n'est ni une pièce de bois, ni une pièce en bois, ni une pièce usinée.",
 )
 _PLACEMENT_BOUND: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
@@ -83,49 +88,8 @@ _PLACEMENT_BOUND: Final = QT_TRANSLATE_NOOP(
 )
 _STILL_JOINED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "La pièce usinée « {label} » porte encore des assemblages ou des finitions : supprimez-les "
-    "d'abord.",
-)
-
-PROPERTIES: Final = (
-    PropertySpec(
-        "Base",
-        "App::PropertyLink",
-        "Pièce",
-        QT_TRANSLATE_NOOP(
-            "App::Property",
-            "Pièce de bois brute (cotes, matériau, fil) dont cette pièce est usinée.",
-        ),
-        mode=READ_ONLY,
-    ),
-    PropertySpec(
-        "Joints",
-        "App::PropertyLinkListGlobal",
-        "Pièce",
-        QT_TRANSLATE_NOOP(
-            "App::Property",
-            "Assemblages qui usinent cette pièce (tenons, mortaises, rainures, perçages).",
-        ),
-        mode=READ_ONLY,
-    ),
-    PropertySpec(
-        "Finishes",
-        "App::PropertyLinkList",
-        "Pièce",
-        QT_TRANSLATE_NOOP(
-            "App::Property",
-            "Finitions qui usinent cette pièce (profils d'arête).",
-        ),
-        mode=READ_ONLY,
-    ),
-    version_spec(
-        QT_TRANSLATE_NOOP(
-            "App::Property",
-            "Version du modèle de données de la pièce usinée, utilisée pour migrer les anciens "
-            "fichiers.",
-        ),
-        MODEL_VERSION,
-    ),
+    "La pièce usinée « {label} » porte encore des assemblages, des finitions ou des usinages : "
+    "supprimez-les d'abord.",
 )
 
 
@@ -141,7 +105,7 @@ class MachinedPart(SyncingProxy):
     l'utilisateur, et ``_syncing`` le libellé écrit par la brute (J6b) d'un renommage.
     """
 
-    TYPE: ClassVar[str] = "Menuiserie::MachinedPart"
+    TYPE: ClassVar[str] = "Menuiserie::MachinedPart"  # = machined_lookup.MACHINED_TYPE (testé)
     VERSION: ClassVar[int] = MODEL_VERSION
 
     def __init__(self, obj: DocumentObject) -> None:
@@ -231,8 +195,9 @@ class MachinedPart(SyncingProxy):
 
     def execute(self, obj: DocumentObject) -> None:
         """Forme = brute moins parties retirées et profils d'arête, plus ajouts, moins
-        enlèvements de ses assemblages, au ``Placement`` de la brute. ``ValueError`` traduite si
-        la brute ou un assemblage est invalide."""
+        enlèvements de ses assemblages, moins ses usinages, au ``Placement`` de la brute.
+        ``ValueError`` traduite si la brute, un assemblage ou la liste des usinages est
+        invalide ; un usinage impossible est ignoré (il se signale lui-même)."""
         blank = _checked_blank(obj)
         try:
             machining = machining_of(obj, blank)
@@ -244,7 +209,7 @@ class MachinedPart(SyncingProxy):
                 with self._executing():
                     obj.Placement = blank.Placement
                 return
-        self._show(obj, blank, machining, profiles)
+        self._show(obj, blank, machining, _extra(obj, blank, machining, profiles))
 
     def preview(self, obj: DocumentObject) -> None:
         """Aperçu d'un geste : brute à ses cotes du moment, usinée par ses seuls assemblages qui
@@ -254,19 +219,21 @@ class MachinedPart(SyncingProxy):
             profiles = finishes_of(obj, blank)
         except JointFailedError:  # profil impossible à ces cotes : repris au relâchement
             profiles = []
-        self._show(obj, blank, machining_of(obj, blank, holding_only=True), profiles)
+        machining = machining_of(obj, blank, holding_only=True)
+        self._show(obj, blank, machining, _extra(obj, blank, machining, profiles))
 
     def _show(
         self,
         obj: DocumentObject,
         blank: DocumentObject,
         machining: Machining,
-        profiles: Sequence[Extrusion],
+        extra: ExtraTools,
     ) -> None:
         with translated_errors():
             base = blank_shape(blank)
-        key = machining_key(blank, *machining, profiles)
-        shape = cached_machined_shape(base, key, *machining, profiles)
+        additions, cuts = machining[0], machining[1]
+        key = machining_key(blank, additions, cuts, extra)
+        shape = cached_machined_shape(base, key, additions, cuts, extra)
         # Hors recalcul (aperçu), la forme affectée impose son placement : celui de la brute est
         # donc posé après, sous le drapeau qui évite de le reporter sur la brute (Q4).
         with self._executing():
@@ -306,43 +273,22 @@ def sync_machined_label(blank: DocumentObject) -> None:
             machined.Label = label
 
 
+def _extra(
+    obj: DocumentObject, blank: DocumentObject, machining: Machining, profiles: Sequence[Extrusion]
+) -> ExtraTools:
+    """Parties retirées, profils d'arête, usinages et empreintes de la pièce usinée ``obj``."""
+    _additions, _cuts, trims = machining
+    tools, footprints = split_machinings_of(obj, blank)
+    return ExtraTools(trims, profiles, tools, footprints)
+
+
 def _checked_blank(obj: DocumentObject) -> DocumentObject:
     blank = getattr(obj, "Base", None)
     if blank is None:
         raise ValueError(translated(_NO_BLANK))
     if not is_timber(blank):
-        raise ValueError(translated(_NOT_A_PART, {"label": quoted_value(blank.Label)}))
+        raise ValueError(translated(NOT_A_PART, {"label": quoted_value(blank.Label)}))
     return blank
-
-
-def is_machined_part(obj: object) -> bool:
-    """Vrai si ``obj`` est une pièce usinée de l'atelier (faux pour un objet supprimé)."""
-    return proxy_is(obj, MachinedPart)
-
-
-def blank_of(obj: DocumentObject) -> DocumentObject:
-    """Brute d'une pièce : la pièce de bois elle-même, ou la ``Base`` d'une pièce usinée.
-    ``TypeError`` traduite pour tout autre objet."""
-    if is_timber(obj):
-        return obj
-    if is_machined_part(obj) and is_timber(obj.Base):
-        return obj.Base
-    raise TypeError(translated(_NOT_A_PART, {"label": quoted_value(getattr(obj, "Label", obj))}))
-
-
-def blank_or_self(obj: DocumentObject) -> DocumentObject:
-    """La ``Base`` de ``obj`` si c'est une pièce usinée qui en a une, sinon ``obj`` lui-même ;
-    jamais d'erreur (sélection de l'interface : tout objet)."""
-    base = getattr(obj, "Base", None) if is_machined_part(obj) else None
-    return obj if base is None else base
-
-
-def machined_part_of(blank: DocumentObject) -> DocumentObject | None:
-    """Pièce usinée de la brute ``blank`` (d'après ``blank.InList``), ``None`` s'il n'y en a pas."""
-    for parent in blank.InList:
-        if is_machined_part(parent) and parent.Base == blank:
-            return parent
-    return None
 
 
 def timber_blanks_around(part: DocumentObject) -> list[DocumentObject]:
@@ -377,7 +323,7 @@ def remove_machined_part(machined: DocumentObject) -> None:
     """Supprime une pièce usinée sans assemblage et réaffiche sa brute ; ``ValueError``
     traduite s'il lui reste des assemblages, ``TypeError`` si ce n'est pas une pièce usinée."""
     if not is_machined_part(machined):
-        raise TypeError(translated(_NOT_A_PART, {"label": quoted_value(machined.Label)}))
+        raise TypeError(translated(NOT_A_PART, {"label": quoted_value(machined.Label)}))
     refusal = removal_refusal(machined)
     if refusal is not None:
         raise ValueError(refusal)
@@ -392,9 +338,15 @@ def show_blank(blank: DocumentObject | None) -> None:
         blank.Visibility = True
 
 
+def has_tools(machined: DocumentObject) -> bool:
+    """Vrai si la pièce usinée ``machined`` porte encore un assemblage, un profil d'arête ou un
+    usinage ; faux : elle redevient une simple brute (sa pièce usinée est retirée)."""
+    return bool(machined.Joints or machined.Finishes or machined.Machinings)
+
+
 def removal_refusal(machined: DocumentObject) -> str | None:
     """Message traduit si la pièce usinée ``machined`` porte encore des assemblages (sa
     suppression est alors refusée), ``None`` sinon."""
-    if not machined.Joints and not machined.Finishes:
+    if not has_tools(machined):
         return None
     return translated(_STILL_JOINED, {"label": quoted_value(machined.Label)})

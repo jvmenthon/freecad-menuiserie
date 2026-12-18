@@ -34,6 +34,7 @@ __all__ = [
     "add_missing_properties",
     "apply_editor_modes",
     "remove_mistyped_properties",
+    "restore_choices",
     "restore_schema",
     "restored_version",
     "set_editor_mode",
@@ -235,3 +236,14 @@ def restore_schema(
     if version < current:
         obj.Version = current
     apply_editor_modes(obj, specs)
+
+
+def restore_choices(obj: DocumentObject, choices: Mapping[str, list[str]]) -> None:
+    """Énumérations de ``obj`` dont la liste enregistrée n'est plus celle de ``choices`` (valeurs
+    ajoutées par une version plus récente de l'atelier) : liste réécrite, valeur gardée si elle
+    existe encore, première valeur sinon."""
+    for name, wanted in choices.items():
+        if name in obj.PropertiesList and obj.getEnumerationsOfProperty(name) != wanted:
+            current = getattr(obj, name)
+            setattr(obj, name, wanted)
+            setattr(obj, name, current if current in wanted else wanted[0])

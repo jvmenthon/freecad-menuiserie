@@ -61,6 +61,7 @@ from freecad.menuiserie.core.drawing._title import (
     placeholder_keys,
     title_block_texts,
 )
+from freecad.menuiserie.core.drawing._tooling import tooling_line
 
 __all__ = [
     "CHAR_WIDTH_RATIO",
@@ -109,4 +110,5 @@ __all__ = [
     "template_svg",
     "text_width_mm",
     "title_block_texts",
+    "tooling_line",
 ]

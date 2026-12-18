@@ -22,6 +22,7 @@ from freecad.menuiserie.core._validation import (
     to_finite_float,
 )
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
+from freecad.menuiserie.core.machining import ToolingKind
 from freecad.menuiserie.core.materials import MaterialKind, normalized_rough_thicknesses
 from freecad.menuiserie.core.part_model import (
     Allowances,
@@ -79,6 +80,7 @@ _FIELDS: Final[Mapping[str, str]] = MappingProxyType(
         "rough_thicknesses": QT_TRANSLATE_NOOP("Menuiserie", "épaisseurs de brut"),
         "shape": QT_TRANSLATE_NOOP("Menuiserie", "empreinte de forme"),
         "bevels": QT_TRANSLATE_NOOP("Menuiserie", "coupes en biais"),
+        "machinings": QT_TRANSLATE_NOOP("Menuiserie", "usinages"),
     }
 )
 
@@ -97,6 +99,21 @@ class BevelCut:
             if number is None:
                 raise _refuse(_BAD_BEVEL, "bevels", getattr(self, name))
             object.__setattr__(self, name, number)
+
+
+@dataclass(frozen=True)
+class MachiningCount:
+    """Nombre d'usinages d'un genre sur une pièce (perçages et découpes de l'objet « Usinage »,
+    ADR 0083), pour le résumé de la liste de débit. Le débit reste celui de la brute : deux
+    pièces de mêmes cotes mais d'usinages différents ne sont pas regroupées."""
+
+    kind: ToolingKind
+    count: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, ToolingKind):
+            raise _refuse(_BAD_TYPE, "machinings", self.kind)
+        _require_count(self.count, "machinings")
 
 
 class InvalidCutEntryError(TemplatedError):
@@ -146,11 +163,14 @@ class CutEntry:
     rough_thicknesses: tuple[float, ...] = ()
     shape: ShapeSignature | None = None
     bevels: tuple[BevelCut, ...] = ()
+    machinings: tuple[MachiningCount, ...] = ()
 
     def __post_init__(self) -> None:
         _require_instance(self.record, PartRecord, "record")
         for bevel in self.bevels:
             _require_instance(bevel, BevelCut, "bevels")
+        for machining in self.machinings:
+            _require_instance(machining, MachiningCount, "machinings")
         if self.shape is not None:
             _require_instance(self.shape, ShapeSignature, "shape")
         _require_instance(self.additions, Allowances, "additions")
@@ -280,6 +300,7 @@ class CutLine:
     over_standard: bool = False
     shape: ShapeSignature | None = None
     bevels: tuple[BevelCut, ...] = ()
+    machinings: tuple[MachiningCount, ...] = ()
 
     @property
     def display_mark(self) -> str:

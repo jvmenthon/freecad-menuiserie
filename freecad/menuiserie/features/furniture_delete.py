@@ -39,6 +39,7 @@ from freecad.menuiserie.features.furniture_entry import relocate
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.joints.base import is_joint
 from freecad.menuiserie.features.machined_part import machined_part_of
+from freecad.menuiserie.features.part_machining import is_part_machining
 from freecad.menuiserie.features.repeat import copies_of, is_copy, is_repeat, sources_of
 from freecad.menuiserie.features.repeat_members import descendants_of
 from freecad.menuiserie.features.shaped_part import is_timber
@@ -81,11 +82,12 @@ def _remove(doc: Document, names: Sequence[str]) -> None:
 
 
 def _around(pieces: Sequence[DocumentObject]) -> tuple[list[DocumentObject], ...]:
-    """Pièces usinées, profils d'arête et assemblages qui citent les ``pieces`` (brutes)."""
+    """Pièces usinées, profils d'arête (et usinages de la pièce seule) et assemblages qui citent
+    les ``pieces`` (brutes)."""
     machined = [found for obj in pieces if (found := machined_part_of(obj)) is not None]
     users = [parent for obj in (*pieces, *machined) for parent in obj.InList]
-    profiles = [obj for obj in users if is_edge_profile(obj)]
-    profiles += [item for obj in machined for item in obj.Finishes]
+    profiles = [obj for obj in users if is_edge_profile(obj) or is_part_machining(obj)]
+    profiles += [item for obj in machined for item in (*obj.Finishes, *obj.Machinings)]
     joints = [obj for obj in users if is_joint(obj)]
     joints += [item for obj in machined for item in obj.Joints]
     return machined, profiles, joints
@@ -124,7 +126,7 @@ class _Contents:
     l'ordre de suppression (ceux qui dépendent des autres d'abord)."""
 
     names: frozenset[str]  # ensembles et pièces (brutes)
-    profiles: list[str]
+    profiles: list[str]  # profils d'arête et usinages de la pièce seule
     joints: list[str]
     machined: list[str]
     furnitures: list[str]  # les plus hauts d'abord : leurs pièces sont ensuite sans liaison

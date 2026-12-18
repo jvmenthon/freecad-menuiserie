@@ -69,6 +69,51 @@ pourquoi elle manquait. jv a demandé (2026-11-24) :
 6. Les poignées grisées n'apparaissent que là où les poignées apparaissent (panneau de la pièce
    ouvert) ; hors panneau, rien ne change.
 
+**Retours de jv du 2026-12-10 (cotes de la forme d'un usinage dans la vue 3D, ADR 0083)** : les
+étiquettes de ce style y servent aussi de cotes. Leur ligne, leurs flèches, leurs traits de rappel
+et le trait vers une étiquette écartée de sa ligne prennent la couleur de l'axe de la pièce
+qu'elles mesurent, comme l'étiquette ; la cote depuis le bord de laquelle une position se mesure
+est plus épaisse. Les étiquettes qui se touchent à l'écran s'écartent (de leur ligne, puis le long
+d'elle) ; un clic vise l'étiquette là où elle a été dessinée.
+
+**Retours de jv du 2026-12-14** : pointes de cote pleines et fines (maquette A, 6 × 4 points
+d'écran, plus petites que les anciennes pointes ouvertes). Les pixels d'un clic sont lus à
+l'échelle du rendu de la vue (`gui/view_pixels.py` : `getSize` rapporté à la taille du widget),
+car sous Windows le widget de la vue peut annoncer une échelle de 100 % quand l'écran est à 150 % ;
+les étiquettes et les pointes suivent la même échelle.
+
+**Retour de jv du 2026-12-15** (« trouve une solution plus fiable ») : même avec cette échelle,
+des clics sur les étiquettes restaient sans effet sous Windows. Les poignées avaient alors cessé
+de convertir le clic elles-mêmes : `gui/coin_pointer.py` écoutait les mouvements de la souris
+déjà convertis par FreeCAD en évènements Coin et les appariait au point Qt du même mouvement ;
+`core/pixel_fit.py` en tirait la conversion. Ces deux modules ont été retirés le 2026-12-17
+(voir plus bas) : ils donnaient le même pixel que `view_pixels`.
+
+**Traces de jv du 2026-12-16** : la conversion du clic était juste (pixel appris = ancien
+calcul) ; c'était la position des étiquettes qui ne l'était pas. Sous Windows avec FreeCAD 26.3,
+`getPointOnScreen` projette avec une taille de vue qui n'est pas celle de l'image dessinée
+(étiquettes dessinées environ 1,3 fois plus loin du milieu en hauteur). L'incrustation porte
+donc une sonde (`SoCallback`, `gui/drag/overlay.py`) qui relit à chaque rendu la matrice et la
+zone d'affichage de Coin (`core/render_frame.py`, registre `gui/drag/frames.py`) ;
+`ViewPort.project` et `ViewPort.ray` s'en servent (cotes, poignées des faces et flèches des
+pièces), `getPointOnScreen` et `getPoint` restent le repli avant le premier rendu sondé.
+
+**Traces de jv du 2026-12-17** : cotes haute, basse et de taille encore manquées, alors que le
+glissement des poignées suit fidèlement la souris. Les clics des usinages (étiquettes, cercles
+des poignées, points du contour) ne projettent donc plus rien vers l'écran : ils lisent, comme
+le glissement, le point de la face sous le curseur (`to_plane`) en trois pixels voisins et en
+déduisent l'écart en pixels de chaque cible (`core/machining/_local_pixels.py`). Vérifié sur le
+PC de jv (FreeCAD 26.3, écran à 150 %) en cliquant au centre de chaque étiquette relevé dans
+l'image : les sept ouvrent leur saisie ; `getPointOnScreen` s'écartait de 45 à 65 pixels en
+hauteur dès que la vue est plus haute que large. Le placement des étiquettes reste en pixels
+projetés (sonde de rendu, juste à 1,5 pixel près).
+
+**Allègement du 2026-12-17** (demande de jv) : la conversion apprise du clic (`gui/coin_pointer.py`,
+`core/pixel_fit.py`) est retirée. Les traces de jv ont montré qu'elle donnait toujours le même
+pixel que le calcul de `gui/view_pixels.py`, qui redevient la seule conversion du clic
+(`FaceHandles.pixel`). Restent : `view_pixels` (point Qt ↔ pixel de FreeCAD), la sonde de rendu
+(projection juste de la vue) et `LocalPixels` (écarts du clic lus par le plan).
+
 ## Conséquences
 
 - On voit d'un coup d'œil quelle cote chaque poignée change, et ce qui est bloqué avec la raison.

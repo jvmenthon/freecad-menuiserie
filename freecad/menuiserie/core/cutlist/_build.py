@@ -64,6 +64,7 @@ def group_key(entry: CutEntry) -> GroupKey:
         _rounded(*entry.rough_thicknesses),
         None if shape is None else (shape.volume, shape.area, shape.faces),
         tuple(sorted((b.cut_angle, b.blade_tilt) for b in entry.bevels)),
+        tuple(sorted((m.kind.value, m.count) for m in entry.machinings)),
     )
 
 
@@ -114,6 +115,7 @@ def _make_line(entries: Sequence[CutEntry]) -> CutLine:
         over_standard=first.over_standard,
         shape=first.shape,
         bevels=first.bevels,
+        machinings=first.machinings,
     )
 
 

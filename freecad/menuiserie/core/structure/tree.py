@@ -46,6 +46,7 @@ class NodeKind(Enum):
 
     FURNITURE = "furniture"
     PIECE = "piece"
+    MACHINING = "machining"  # perçage, découpe ou empreinte, sous sa pièce
     JOINTS = "joints"  # nœud replié « Assemblages (N) »
     JOINT = "joint"  # assemblage taillé dans le bois ou Distance
     HARDWARE = "hardware"  # nœud replié « Quincaillerie (N) »
@@ -138,6 +139,9 @@ class StructureExtras(Protocol):
     def other_objects(self) -> Sequence[str]:
         """Objets d'autres ateliers à montrer sous « Autres objets »."""
 
+    def machinings(self, piece: str) -> Sequence[str]:
+        """Usinages (perçages, découpes, empreintes) de la pièce ``piece``, montrés sous elle."""
+
     def workshop_objects(self) -> Sequence[str]:
         """Clés de ligne de **tous** les objets de l'atelier du document (la pièce usinée à la
         place de sa brute) : ceux que l'arbre ne montre pas vont sous « Autres objets de
@@ -224,7 +228,20 @@ class _Builder:
         return StructureNode(kind, self._source.label(key), key, self._source.subtype(key))
 
     def _piece(self, key: str) -> StructureNode:
-        return self._leaf(NodeKind.PIECE, key)
+        """Ligne d'une pièce, repliée sur ses usinages (demande de jv du 2026-12-18)."""
+        machinings = self._extras.machinings(key) if self._extras is not None else ()
+        if not machinings:
+            return self._leaf(NodeKind.PIECE, key)
+        children = tuple(self._leaf(NodeKind.MACHINING, machining) for machining in machinings)
+        source = self._source
+        return StructureNode(
+            NodeKind.PIECE,
+            source.label(key),
+            key,
+            source.subtype(key),
+            children=children,
+            expanded=False,
+        )
 
     def _furniture(self, key: str) -> StructureNode:
         """Nœud de l'ensemble ``key`` : sous-ensembles, pièces, répétitions, puis les

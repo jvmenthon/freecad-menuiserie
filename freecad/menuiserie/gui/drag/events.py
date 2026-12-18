@@ -28,9 +28,10 @@ from freecad.menuiserie.features.std_part_watch import (
     remove_left_furnitures,
     std_part_deleted,
 )
-from freecad.menuiserie.gui.double_click import is_viewport_3d, view_point, viewports_3d
+from freecad.menuiserie.gui.double_click import is_viewport_3d, viewports_3d
 from freecad.menuiserie.gui.drag.badges import clear_badge_cache
 from freecad.menuiserie.gui.drag.session import DragSession
+from freecad.menuiserie.gui.view_pixels import local_point, view_point
 
 __all__ = ["current_session", "install", "installed", "uninstall"]
 
@@ -149,8 +150,7 @@ class _DragFilter(QtCore.QObject):  # type: ignore[misc]
 
     def _mouse(self, kind: QtCore.QEvent.Type, viewport: QtGui.QWidget, event: Any) -> bool:
         session = self._session
-        position = event.position() if hasattr(event, "position") else event.pos()  # Qt 6, Qt 5
-        point = view_point(viewport, position.x(), position.y())
+        point = view_point(viewport, *local_point(event))
         modifiers = event.modifiers()
         shift = bool(modifiers & QtCore.Qt.ShiftModifier)
         copy = bool(modifiers & QtCore.Qt.ControlModifier)

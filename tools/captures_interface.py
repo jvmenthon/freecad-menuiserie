@@ -9,7 +9,13 @@ document (``feuille-de-debit.png``, commande « Liste de débit » lancée sans 
 panneau « Fermer le caisson » ouvert sur une planche de 600 x 400 x 18 mm, aperçu visible
 (``panneau-fermer-le-caisson.png`` et ``vue-fermer-le-caisson.png``), et le panneau « Réparer les
 assemblages » d'un caisson dont la tablette dessinée a été allongée de 10 mm
-(``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance).
+(``panneau-reparer-les-assemblages.png``, aperçu en direct, pièces touchées en surbrillance), et
+les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 mm) et « Découper »
+(``panneau-decouper.png`` : triangle de 160 x 80 mm à 100 mm du début) ouverts sur une planche
+de 600 x 400 x 18 mm, aperçu visible, et le panneau « Empreinte » (``panneau-empreinte.png`` : un
+montant de 45 x 45 mm qui traverse une étagère de 600 x 400 x 18 mm, trou de 46 x 46 mm) et le
+panneau « Contour » (``panneau-contour.png`` : étagère au coin coupé en biseau, poignées carrées et
+cotes dans la vue 3D, point actif en orange).
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -39,6 +45,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -336,6 +343,153 @@ def capturer_reparer_les_assemblages(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def regler_le_triangle(formulaire, qt_widgets) -> None:
+    """Forme « Triangle » de 160 x 80 mm posée à 100 mm du début de u (elle reste entièrement sur
+    la planche : le centre de sa boîte est la position, un triangle à 0 mm du début serait coupé
+    par le bord en une encoche rectangulaire) ; v reste centré. La position est appliquée en
+    dernier : changer la référence relit tous les champs."""
+    formulaire.findChild(qt_widgets.QToolButton, "shape_triangle").click()
+    for propriete, valeur in (("ShapeLength", 160.0), ("ShapeWidth", 80.0)):
+        formulaire.findChild(qt_widgets.QWidget, f"field_{propriete}").setProperty(
+            "rawValue", valeur
+        )
+    formulaire.findChild(qt_widgets.QWidget, "offset_U").setProperty("rawValue", 100.0)
+    formulaire.findChild(qt_widgets.QComboBox, "reference_U").setCurrentIndex(0)
+
+
+def capturer_percer_et_decouper(dossier: Path) -> None:
+    """Document « Usinages » : une planche de 600 x 400 x 18 mm sélectionnée, « Percer » lancée
+    avec le préréglage système 32 (``panneau-percer.png``), puis « Découper » avec un triangle de
+    160 x 80 mm à 100 mm du début (``panneau-decouper.png``) ; fenêtre complète avec le panneau et
+    l'aperçu. Chaque panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+
+    doc = App.newDocument("Usinages")
+    planche = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Plateau", doc=doc)
+    planche.Label = "Plateau"
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    for commande, fichier in (
+        ("Menuiserie_Drill", "panneau-percer.png"),
+        ("Menuiserie_Cutout", "panneau-decouper.png"),
+    ):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(planche)
+        Gui.updateGui()
+        Gui.Command.get(commande).run()
+        Gui.updateGui()
+        volet = volet_des_taches(fenetre)
+        formulaire = volet.findChild(QtWidgets.QWidget, "MachiningTaskPanel")
+        if commande == "Menuiserie_Drill":
+            formulaire.findChild(QtWidgets.QPushButton, "system32").click()
+        else:
+            regler_le_triangle(formulaire, QtWidgets)
+        Gui.updateGui()
+        vue.fitAll()
+        fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / fichier))
+        Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
+def capturer_empreinte(dossier: Path) -> None:
+    """Document « Empreinte » : une étagère de 600 x 400 x 18 mm et un montant de 45 x 45 x 700 mm
+    qui la traverse ; les deux pièces sélectionnées, « Empreinte » lancée (``panneau-empreinte.png``
+    : les trois étapes, jeu de 0,5 mm, débouchant, trou de 46 x 46 mm visible) ; fenêtre complète
+    avec le panneau et l'aperçu. Le panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+
+    doc = App.newDocument("Empreinte")
+    etagere = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Etagere", doc=doc)
+    etagere.Label = "Étagère 2"
+    montant = api.make_wood_part(45.0, 45.0, 700.0, "chene", mark="Montant", doc=doc)
+    montant.Label = "Montant gauche"
+    montant.Placement.Base = App.Vector(277.5, 177.5, -300.0)
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(etagere)
+    Gui.Selection.addSelection(montant)
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_Footprint").run()
+    Gui.updateGui()
+    volet = volet_des_taches(fenetre)
+    if volet.findChild(QtWidgets.QWidget, "FootprintTaskPanel") is None:
+        raise RuntimeError("panneau « Empreinte » non ouvert")
+    Gui.updateGui()
+    vue.fitAll()
+    fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / "panneau-empreinte.png"))
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
+def capturer_contour(dossier: Path) -> None:
+    """Document « Contour » : une étagère de 600 x 400 x 18 mm dont le coin (fin, fin) est coupé en
+    biseau de 100 x 100 mm ; « Contour » lancée (``panneau-contour.png`` : panneau « Contour —
+    Étagère 2 » sur le point actif, poignées carrées, cotes de chaque côté et du point actif dans la
+    vue 3D) ; fenêtre complète avec le panneau. Le panneau est refermé par « Annuler »."""
+    from PySide import QtWidgets
+
+    from freecad.menuiserie import api
+    from freecad.menuiserie.gui import task_control
+    from freecad.menuiserie.gui.task_panels import active
+
+    doc = App.newDocument("Contour")
+    etagere = api.make_wood_part(600.0, 400.0, 18.0, "chene", mark="Etagere", doc=doc)
+    etagere.Label = "Étagère 2"
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(etagere)
+    Gui.updateGui()
+    Gui.Command.get("Menuiserie_Contour").run()
+    Gui.updateGui()
+    volet = volet_des_taches(fenetre)
+    if volet.findChild(QtWidgets.QWidget, "ContourTaskPanel") is None:
+        raise RuntimeError("panneau « Contour » non ouvert")
+    panneau = active.current(task_control.panel_key(doc))
+    if panneau is None:
+        raise RuntimeError("panneau « Contour » non inscrit pour le document")
+    if not panneau.handles.shown():
+        raise RuntimeError(
+            f"poignées du contour absentes de la vue 3D (vue active : {type(Gui.activeView())})"
+        )
+    editeur = panneau.editor
+    depart = api.ContourPoint(
+        api.Anchored(api.Anchor.START, 0.0), api.Anchored(api.Anchor.START, 0.0)
+    )
+    fin = api.Anchored(api.Anchor.END, 0.0)
+    biseau = api.ContourCut(
+        (
+            depart,
+            api.ContourPoint(fin, depart.v),
+            api.ContourPoint(fin, api.Anchored(api.Anchor.END, 100.0)),
+            api.ContourPoint(api.Anchored(api.Anchor.END, 100.0), fin),
+            api.ContourPoint(depart.u, fin),
+        )
+    )
+    if not editeur.propose(biseau):
+        raise RuntimeError(editeur.message)
+    editeur.select(3)  # le point actif (orange) et ses cotes
+    Gui.updateGui()
+    vue.fitAll()
+    fenetre_complete(fenetre, vue, devant=volet).save(str(dossier / "panneau-contour.png"))
+    Gui.Control.activeTaskDialog().reject()
+    Gui.Selection.clearSelection()
+
+
 def construire_gros_plan() -> None:
     """Document « Texture » : deux planches quadrillées, fil en long puis en travers."""
     from freecad.menuiserie import api
@@ -579,22 +733,38 @@ def main() -> None:
     dossier = Path(os.environ.get("CAPTURES", "captures")).resolve()
     dossier.mkdir(parents=True, exist_ok=True)
     # Blocage (boîte modale, boucle sans fin) : traces Python de tous les fils écrites dans
-    # ERREUR (affiché par le workflow) avant son délai de 600 s, puis sortie.
+    # ERREUR (affiché par le workflow) avant son délai de 900 s, puis sortie.
     blocage = (dossier / "ERREUR").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
-    faulthandler.dump_traceback_later(540, exit=True, file=blocage)
+    faulthandler.dump_traceback_later(840, exit=True, file=blocage)
+    durees = (dossier / "DUREES").open("w", encoding="utf-8")  # pylint: disable=consider-using-with
+    debut = time.monotonic()
+
+    def etape(action: Any, *arguments: Any) -> None:
+        """``action`` jouée, sa durée notée dans DUREES (affiché par le workflow)."""
+        avant = time.monotonic()
+        action(*arguments)
+        maintenant = time.monotonic()
+        durees.write(
+            f"{action.__name__} : {maintenant - avant:.0f} s ({maintenant - debut:.0f} s)\n"
+        )
+        durees.flush()
+
     try:
         Gui.activateWorkbench("MenuiserieWorkbench")
         with bibliotheque_de_captures():
-            construire()
-            capturer(dossier)
+            etape(construire)
+            etape(capturer, dossier)
             try:  # avant « Fermer le caisson », qui ouvre son propre document
-                capturer_les_plans(dossier)
+                etape(capturer_les_plans, dossier)
             except Exception:  # les captures de l'interface restent utiles sans les plans
                 (dossier / "ERREUR-PLANS").write_text(traceback.format_exc(), encoding="utf-8")
-            capturer_fermer_le_caisson(dossier)
-            capturer_reparer_les_assemblages(dossier)
-            construire_gros_plan()
-            capturer_gros_plan(dossier)
+            etape(capturer_fermer_le_caisson, dossier)
+            etape(capturer_reparer_les_assemblages, dossier)
+            etape(capturer_percer_et_decouper, dossier)
+            etape(capturer_empreinte, dossier)
+            etape(capturer_contour, dossier)
+            etape(construire_gros_plan)
+            etape(capturer_gros_plan, dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")
     except Exception:
         (dossier / "ERREUR").write_text(traceback.format_exc(), encoding="utf-8")

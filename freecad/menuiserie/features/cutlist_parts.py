@@ -18,10 +18,12 @@ from freecad.menuiserie.core.cutlist import (
     CutEntry,
     Hardware,
     HardwareKind,
+    MachiningCount,
 )
 from freecad.menuiserie.core.geometry import CONTACT_TOLERANCE_MM, Box
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 from freecad.menuiserie.core.joints import Bevel, JointKind, JointPlan
+from freecad.menuiserie.core.machining import ToolingKind, element_count, tooling_kind
 from freecad.menuiserie.core.notice import Notice
 from freecad.menuiserie.core.part_model import Allowances, Dimensions, GrainDirection, PartRecord
 from freecad.menuiserie.core.text import quoted_value
@@ -32,6 +34,7 @@ from freecad.menuiserie.features.joints.base import is_joint, plan_for, resolved
 from freecad.menuiserie.features.joints.feasible import joint_problem
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.machined_part import machined_part_of
+from freecad.menuiserie.features.part_machining_create import described_machinings
 from freecad.menuiserie.features.shaped_part import is_shaped_part, signature_of
 from freecad.menuiserie.features.wood_part import dimensions_of
 from freecad.menuiserie.features.wood_part_record import (
@@ -50,6 +53,7 @@ __all__ = [
     "is_hardware_joint",
     "local_shape",
     "machined_extent",
+    "machining_counts_of",
 ]
 
 UNKNOWN_MATERIAL_PREFIX: Final = "? "
@@ -170,12 +174,31 @@ def entry_of(blank: DocumentObject, quantity: int, notices: list[Notice]) -> Cut
         rough = _rough_thicknesses(record)
         shape = signature_of(blank) if is_shaped_part(blank) else None
         return CutEntry(
-            record, quantity, additions, label, str(blank.Name), rough, shape, bevels_of(blank)
+            record,
+            quantity,
+            additions,
+            label,
+            str(blank.Name),
+            rough,
+            shape,
+            bevels_of(blank),
+            machining_counts_of(blank),
         )
     except (ValueError, AttributeError, TypeError) as error:
         reason = _reason(error) if isinstance(error, ValueError) else type(error).__name__
         notices.append(notice(CollectNoticeKind.IGNORED_PART, blank, reason=reason))
         return None
+
+
+def machining_counts_of(blank: DocumentObject) -> tuple[MachiningCount, ...]:
+    """Nombre d'usinages de ``blank`` par genre (perçages et découpes de l'objet « Usinage »,
+    ADR 0083), dans l'ordre des genres ; vide sans usinage. Un usinage impossible n'est pas
+    compté. Le débit reste celui de la brute : ce n'est qu'un résumé."""
+    totals: dict[ToolingKind, int] = {}
+    for _, description in described_machinings(blank):
+        kind = tooling_kind(description)
+        totals[kind] = totals.get(kind, 0) + element_count(description)
+    return tuple(MachiningCount(kind, totals[kind]) for kind in ToolingKind if totals.get(kind))
 
 
 # --- Ajouts des assemblages (D4) ---------------------------------------------------------

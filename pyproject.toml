@@ -72,6 +72,7 @@ module = [
     "FreeCAD",
     "FreeCADGui",
     "Part",
+    "Sketcher",
     "TechDraw",
     "TechDrawGui",
     "PySide",

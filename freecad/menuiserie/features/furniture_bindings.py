@@ -56,7 +56,7 @@ from freecad.menuiserie.features.i18n import (
     translated_errors,
 )
 from freecad.menuiserie.features.joints.base import is_joint
-from freecad.menuiserie.features.machined_part import machined_part_of
+from freecad.menuiserie.features.machined_lookup import machined_part_of
 from freecad.menuiserie.features.repeat import copy_thicknesses, is_copy, member_flags
 from freecad.menuiserie.features.shaped_part import is_shaped_part, is_timber
 from freecad.menuiserie.features.solids import rigid_transform

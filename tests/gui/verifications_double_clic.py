@@ -14,7 +14,7 @@ from typing import Any
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.gui import double_click
+from freecad.menuiserie.gui import double_click, view_pixels
 from tests.gui.verifications_assemblages import selectionner
 from tests.gui.verifications_debit import (
     LISTE,
@@ -79,9 +79,9 @@ def _double_clic_dans_la_vue(doc: Any) -> list[str]:
     view.fitAll()
     x, y = (int(v) for v in view.getPointOnScreen(piece.Shape.BoundBox.Center))
     qx, qy = x, viewport.height() - 1 - y  # rapport de pixels 1 hors écran
-    info = view.getObjectInfo(double_click.view_point(viewport, qx, qy)) or {}
+    info = view.getObjectInfo(view_pixels.view_point(viewport, qx, qy)) or {}
     problemes = [
-        *ecarts("conversion du point", double_click.view_point(viewport, qx, qy), (x, y)),
+        *ecarts("conversion du point", view_pixels.view_point(viewport, qx, qy), (x, y)),
         *ecarts("pièce sous le point", info.get("Object"), piece.Name),
         *ecarts("vide : rien", double_click.open_at(view, (1, 1)), False),
         *ecarts("filtre posé", double_click.installed(), True),
