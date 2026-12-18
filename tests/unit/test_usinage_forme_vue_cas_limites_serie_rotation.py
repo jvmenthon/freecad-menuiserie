@@ -137,7 +137,7 @@ def test_triangle_et_oblong_tournent_et_gardent_leur_tige(shape: str) -> None:
     assert written[-1]["ShapeRotation"] == 90.0
     turned = edit.layout(vue)
     assert turned is not None and turned.stem is not None and not turned.sides
-    assert not edit.type_value(DimKey.SIZE_U, 50.0)  # taille non modifiable une fois tournée
+    assert edit.type_value(DimKey.SIZE_U, 50.0)  # la cote de taille se tape, sans poignée
 
 
 @pytest.mark.parametrize("tape", [360.0, -360.0, 0.0, 180.0, -180.0])

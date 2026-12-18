@@ -159,8 +159,10 @@ def test_rond_et_trou() -> None:
 def test_forme_tournee_sans_poignees_de_cote() -> None:
     edit, _written = editeur(lumiere(ShapeRotation=30.0))
     layout = edit.layout()
-    assert layout is not None and layout.sides == ()
-    assert not edit.type_value(DimKey.SIZE_U, 120.0)
+    assert layout is not None and layout.sides == ()  # pas de poignée de taille une fois tournée
+    assert edit.type_value(
+        DimKey.SIZE_U, 120.0
+    )  # mais la cote se tape (retour de jv du 2026-12-18)
 
 
 def test_refus_garde_la_forme_et_le_message() -> None:

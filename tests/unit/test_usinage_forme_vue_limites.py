@@ -294,13 +294,16 @@ def test_reset_remplace_les_valeurs() -> None:
     assert edit.value(DimKey.LEFT) == 300.0 and calls == [1]
 
 
-def test_forme_tournee_sans_cote_de_taille_dans_la_vue() -> None:
-    """Revue testeur : une taille qui ne se règle que dans le panneau n'ouvre pas de saisie."""
+def test_forme_tournee_garde_ses_cotes_de_taille_dans_la_vue() -> None:
+    """Retour de jv du 2026-12-18 : une forme tournée garde ses cotes de longueur et de largeur
+    (la valeur de ShapeLength et ShapeWidth), qui se tapent ; pas de poignée de côté."""
     edit, written = editeur(lumiere(ShapeRotation=30.0, VOffset=100.0))
     layout = edit.layout(Dessus())
-    assert layout is not None
-    assert {DimKey.SIZE_U, DimKey.SIZE_V}.isdisjoint(dict(layout.dims))
-    assert not edit.type_value(DimKey.SIZE_V, 30.0) and written == []
+    assert layout is not None and layout.sides == ()
+    dims = dict(layout.dims)
+    assert (dims[DimKey.SIZE_U].text, dims[DimKey.SIZE_V].text) == ("100", "50")
+    assert edit.type_value(DimKey.SIZE_V, 30.0) and written[-1]["ShapeWidth"] == 30.0
+    assert written[-1]["ShapeLength"] == 100.0 and written[-1]["ShapeRotation"] == 30.0
     assert edit.type_value(DimKey.LEFT, 100.0) and written  # la position reste réglable
 
 

@@ -181,6 +181,18 @@ usinages déjà faits sont libres (ils restent déplaçables à la souris). D'o�
 
 Le calcul de la pièce n'en dépend pas : c'est une information, jamais une erreur ni un blocage.
 
+### 3.4 Forme tournée : ses cotes de taille restent
+
+Retour de jv (2026-12-18) : dès que la forme était tournée, les cotes de longueur et de largeur
+disparaissaient de la vue 3D. Elles restent : ce sont celles de la forme **avant** sa rotation (la
+valeur de `ShapeLength` et `ShapeWidth`), dessinées **le long de ses côtés tournés** (lignes de cote
+parallèles au haut et au côté droit de la forme, écartées d'eux comme pour une forme droite, traits de
+rappel jusqu'aux bouts du côté). Leurs étiquettes se cliquent et se tapent (mm, %, fraction ; la cote
+tapée est fixée). La boîte orange et les cotes de position restent celles de la boîte de la forme
+tournée. **Pas de poignée de côté** tant que la forme est tournée (les faire tourner n'est pas fait :
+tirer un côté tourné sans déplacer l'autre demande un geste dans le repère de la forme, à reprendre
+si jv le demande) ; la taille se règle par la cote tapée ou dans le panneau.
+
 ## 4. Maquettes
 
 Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PNG) :

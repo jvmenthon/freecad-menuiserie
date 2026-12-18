@@ -279,11 +279,9 @@ def test_refus_des_cotes_qui_ne_se_donnent_pas_en_part(prop: str) -> None:
     assert "pourcentage" in raised.value.template
 
 
-def test_refus_du_diametre_d_un_rond_et_d_une_forme_tournee() -> None:
+def test_refus_du_diametre_d_un_rond_et_d_un_percage() -> None:
     with pytest.raises(MachiningError):
         relative_plan(lumiere(ShapeKind="round"), SIZE, "ShapeLength", third())
-    with pytest.raises(MachiningError):
-        relative_plan(lumiere(ShapeRotation=30.0), SIZE, "ShapeLength", third())
     with pytest.raises(MachiningError):
         relative_plan(default_values(Mode.DRILL), SIZE, "ShapeLength", third())
 

@@ -297,3 +297,19 @@ def test_clignotement_allume_puis_eteint(handles: Any, monkeypatch: pytest.Monke
     assert face.lit
     calls.pop(0)()  # extinction finale : plus de minuterie
     assert not face.lit and not calls
+
+
+def test_forme_tournee_traits_de_rappel_jusqu_aux_cotes_de_taille(handles: Any) -> None:
+    """Une forme tournée : les traits de rappel vont des bouts de ses côtés à ceux des lignes de
+    cote (retour de jv du 2026-12-18), pas de la boîte de la face."""
+    edit = editor(opening(ShapeRotation=90.0))
+    layout = edit.layout(Dessus())
+    assert layout is not None and {key for key, _a, _b in layout.feet} == {
+        DimKey.SIZE_U,
+        DimKey.SIZE_V,
+    }
+    drawing = handles.shape_drawing(layout, Port(), handles.Shown())
+    lines = [line for stroke in drawing.strokes for line in stroke.lines]
+    dims = dict(layout.dims)
+    for key, foot_start, foot_end in layout.feet:
+        assert (foot_start, dims[key].start) in lines and (foot_end, dims[key].end) in lines

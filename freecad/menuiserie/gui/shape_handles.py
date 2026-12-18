@@ -143,7 +143,10 @@ def _dimension_lines(
         ]
     _low, (u1, v1) = layout.box
     over = port.mm(ARROW_PX * 0.5 * scale)
-    if key is DimKey.SIZE_U:
+    feet = {found: (start, end) for found, start, end in layout.feet}  # forme tournée
+    if key in feet:  # traits de rappel jusqu'aux bouts du côté mesuré, pas de l'axe de la face
+        lines += [(foot, end) for foot, end in zip(feet[key], (dim.start, dim.end), strict=True)]
+    elif key is DimKey.SIZE_U:
         lines += [((u, v1), (u, dim.start[1] + over)) for u in (dim.start[0], dim.end[0])]
     elif key is DimKey.SIZE_V:
         lines += [((u1, v), (dim.start[0] + over, v)) for v in (dim.start[1], dim.end[1])]

@@ -6,6 +6,7 @@ pur (pixels et millimètres), utilisé par :class:`~._shape_editor.ShapeEditor`.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -76,6 +77,8 @@ class ShapeLayout:
     references: frozenset[DimKey]
     stem: tuple[Point2, Point2] | None = None
     diameter: bool = False  # rond ou trou : une seule cote de taille, son diamètre
+    # forme tournée : bouts, sur la forme, de chaque cote de taille (traits de rappel de la ligne)
+    feet: tuple[tuple[DimKey, Point2, Point2], ...] = ()
 
 
 def dim_value(box: ShapeBox, key: DimKey, from_center: bool) -> float:
@@ -83,7 +86,7 @@ def dim_value(box: ShapeBox, key: DimKey, from_center: bool) -> float:
     if key is DimKey.ANGLE:
         return box.rotation or 0.0
     if key in (DimKey.SIZE_U, DimKey.SIZE_V):
-        return box.size(key.axis)
+        return box.own(key.axis)
     axis = key.axis
     point = (
         box.point(axis, key.at_end) + box.mid(axis) if from_center else box.edge(axis, key.at_end)
@@ -121,14 +124,48 @@ def _position_dims(
     v0, v1 = box.edge(1, False), box.edge(1, True)
     ends = ((cu, box.point(0, True) + box.mid(0)), (cv, box.point(1, True) + box.mid(1)))
     inner = ends if from_center else ((u0, u1), (v0, v1))
+    sizes = {
+        DimKey.SIZE_U: ((u0, v1 + gap), (u1, v1 + gap)),
+        DimKey.SIZE_V: ((u1 + gap, v0), (u1 + gap, v1)),
+    }
     return {
         DimKey.LEFT: ((0.0, cv), (inner[0][0], cv)),
         DimKey.RIGHT: ((inner[0][1], cv), (eu, cv)),
         DimKey.BOTTOM: ((cu, 0.0), (cu, inner[1][0])),
         DimKey.TOP: ((cu, inner[1][1]), (cu, ev)),
-        DimKey.SIZE_U: ((u0, v1 + gap), (u1, v1 + gap)),
-        DimKey.SIZE_V: ((u1 + gap, v0), (u1 + gap, v1)),
+        **(sizes if box.plain is None else _turned_sizes(box, box.plain, gap)),
     }
+
+
+def _turned_sizes(
+    box: ShapeBox, plain: tuple[Point2, Point2], gap: float
+) -> dict[DimKey, tuple[Point2, Point2]]:
+    """Lignes de cote de la longueur et de la largeur d'une forme tournée : parallèles à ses côtés
+    tournés (le haut et la droite de la forme avant rotation, de boîte ``plain``), écartées d'eux de
+    ``gap``."""
+    (x0, y0), (x1, y1) = plain
+    cos, sin = (
+        math.cos(math.radians(box.rotation or 0.0)),
+        math.sin(math.radians(box.rotation or 0.0)),
+    )
+
+    def place(x: float, y: float, away: Point2) -> Point2:
+        """Point (``x``, ``y``) de la forme avant rotation, tourné, écarté vers ``away``."""
+        return (
+            box.centre[0] + cos * x - sin * y + gap * away[0],
+            box.centre[1] + sin * x + cos * y + gap * away[1],
+        )
+
+    up, right = (-sin, cos), (cos, sin)  # haut et droite de la forme, après rotation
+    return {
+        DimKey.SIZE_U: (place(x0, y1, up), place(x1, y1, up)),
+        DimKey.SIZE_V: (place(x1, y0, right), place(x1, y1, right)),
+    }
+
+
+def _feet(box: ShapeBox, plain: tuple[Point2, Point2]) -> tuple[tuple[DimKey, Point2, Point2], ...]:
+    """Bouts, sur la forme tournée, des côtés que mesurent ses cotes de taille."""
+    return tuple((key, *ends) for key, ends in _turned_sizes(box, plain, 0.0).items())
 
 
 def shape_layout(
@@ -159,7 +196,7 @@ def shape_layout(
         text = angle_text(box.rotation or 0.0)
         dims = (*dims, (DimKey.ANGLE, Dimension(text, label[1], label[1])))
     sides: tuple[tuple[DimKey, Point2], ...] = ()
-    if box.sizes:
+    if box.sizes and not box.turned:  # pas de poignée de taille sur une forme tournée
         sides = (
             (DimKey.LEFT, (u0, cv)),
             (DimKey.RIGHT, (u1, cv)),
@@ -171,8 +208,9 @@ def shape_layout(
         ordered = sorted(dims, key=lambda item: _LABEL_RANK[item[0]])
         dims = spread_dimensions(ordered, screen, label_size, handles, bounds)
     diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
+    feet = () if box.plain is None else _feet(box, box.plain)
     return ShapeLayout(
-        ((u0, v0), (u1, v1)), box.middle, sides, dims, references(values), turn, diameter
+        ((u0, v0), (u1, v1)), box.middle, sides, dims, references(values), turn, diameter, feet
     )
 
 

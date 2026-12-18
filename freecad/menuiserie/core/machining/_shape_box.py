@@ -60,7 +60,9 @@ class ShapeBox:
     ``centre`` est le point de pose du premier élément et ``span`` l'écart jusqu'au dernier (0
     ailleurs) : la boîte couvre alors toute la série et se place par ses marges. ``rotation`` :
     angle de la forme (``None`` : elle ne tourne pas à la souris, perçage, rond) et ``radius``
-    la distance de son point de pose au plus loin de sa boîte sans rotation."""
+    la distance de son point de pose au plus loin de sa boîte sans rotation. ``plain`` : boîte de la
+    forme **avant** sa rotation (``None`` si elle n'est pas tournée) : ses cotes de taille se
+    mesurent le long de ses côtés tournés, ``low`` et ``high`` sont ceux de la forme tournée."""
 
     centre: Point2
     low: Point2
@@ -71,6 +73,7 @@ class ShapeBox:
     rotation: float | None = None
     radius: float = 0.0
     spreads: tuple[bool, bool] = (False, False)
+    plain: tuple[Point2, Point2] | None = None
 
     def spread(self, axis: int) -> bool:
         """Vrai si la série est répartie entre deux marges sur ``axis`` (même si ses marges se
@@ -88,6 +91,19 @@ class ShapeBox:
     def size(self, axis: int) -> float:
         """Taille de la boîte sur ``axis``."""
         return self.high[axis] - self.low[axis]
+
+    @property
+    def turned(self) -> bool:
+        """Vrai si la forme est tournée : pas de poignée de taille (ses côtés ne suivent plus les
+        axes de la face), mais ses cotes de longueur et de largeur se voient et se tapent."""
+        return self.plain is not None
+
+    def own(self, axis: int) -> float:
+        """Taille de la forme sur son propre axe ``axis`` (0 : longueur, 1 : largeur), avant sa
+        rotation : celle de la boîte tant qu'elle n'est pas tournée."""
+        if self.plain is None:
+            return self.size(axis)
+        return self.plain[1][axis] - self.plain[0][axis]
 
     def mid(self, axis: int) -> float:
         """Écart du centre de la boîte au point de pose sur ``axis`` : 0 quand la forme est posée
@@ -117,8 +133,7 @@ def shape_bounds(description: Drilling | Cutout) -> tuple[Point2, Point2, tuple[
     if description.family not in _FAMILIES_WITH_SHAPE:
         return None
     low, high = shape_section(description.shape, description.params).bounds()
-    turned = abs(description.params.rotation) > 1e-9
-    sizes = () if turned else _SIZE_PROPERTIES.get(description.shape, ())
+    sizes = _SIZE_PROPERTIES.get(description.shape, ())  # une forme tournée garde ses cotes
     return (low[0], low[1]), (high[0], high[1]), sizes
 
 
@@ -143,7 +158,7 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
             for axis, found in enumerate(placed)
         )
         span = tuple(0.0 if found is None else found[1] for found in placed)
-        rotation, radius = _turning(description)
+        rotation, radius, plain = _turning(description)
     except (ValueError, KeyError):  # MachiningError est une ValueError
         return None
     return ShapeBox(
@@ -156,17 +171,23 @@ def shape_box(values: Values, size: PartSize) -> ShapeBox | None:
         rotation,
         radius,
         (placed[0] is not None, placed[1] is not None),
+        plain if bounds[2] else None,
     )
 
 
-def _turning(description: Drilling | Cutout) -> tuple[float | None, float]:
-    """Angle d'une forme qui tourne à la souris et distance de son point de pose au plus loin de
-    sa boîte sans rotation ; ``(None, 0)`` pour un perçage ou un rond."""
+def _turning(
+    description: Drilling | Cutout,
+) -> tuple[float | None, float, tuple[Point2, Point2] | None]:
+    """Angle d'une forme qui tourne à la souris, distance de son point de pose au plus loin de sa
+    boîte sans rotation et cette boîte (seulement si la forme est tournée) ; ``(None, 0, None)``
+    pour un perçage ou un rond."""
     if isinstance(description, Drilling) or description.shape is ShapeKind.ROUND:
-        return None, 0.0
+        return None, 0.0, None
     params = description.params
     low, high = shape_section(description.shape, replace(params, rotation=0.0)).bounds()
-    return params.rotation, max(abs(low[0]), abs(low[1]), abs(high[0]), abs(high[1]))
+    radius = max(abs(low[0]), abs(low[1]), abs(high[0]), abs(high[1]))
+    turned = abs(params.rotation) > _SAME_MM
+    return params.rotation, radius, ((low[0], low[1]), (high[0], high[1])) if turned else None
 
 
 def _spread_on(
@@ -217,9 +238,10 @@ def anchored(values: Values, box: ShapeBox, axis: int, centre: float, at_end: bo
 
 def resized(values: Values, box: ShapeBox, axis: int, new_size: float, keep: str) -> Values:
     """``values`` dont la forme mesure ``new_size`` sur ``axis`` ; ``keep`` : bord gardé en place
-    (``"low"``, ``"high"``) ou ``"centre"``. Les autres cotes de la forme suivent leur
-    proportion ; une forme ronde grandit sur les deux axes autour de son point de pose."""
-    factor = max(new_size, MIN_SIZE_MM) / box.size(axis)
+    (``"low"``, ``"high"``) ou ``"centre"`` ; ``new_size`` est la cote de la forme sur son propre
+    axe (avant sa rotation). Les autres cotes de la forme suivent leur proportion ; une forme ronde
+    grandit sur les deux axes autour de son point de pose."""
+    factor = max(new_size, MIN_SIZE_MM) / box.own(axis)
     prop = box.sizes[axis]
     resized = {**values, prop: round(float(values[prop]) * factor, 6)}
     if keep == "centre" or box.spread(axis):  # série répartie : ses marges restent
@@ -255,7 +277,7 @@ def fitted_on_face(values: Values, size: PartSize) -> Values:
 def _shrunk(values: Values, box: ShapeBox, axis: int, new_size: float) -> Values:
     """``values`` dont la boîte mesure ``new_size`` sur ``axis``, autour du point de pose : la
     cote de l'axe, ou toutes les cotes d'une forme tournée (sa boîte suit leur proportion)."""
-    if box.sizes:
+    if box.sizes and not box.turned:
         return resized(values, box, axis, new_size, "centre")
     kind = values.get("ShapeKind")
     if box.rotation is None or kind not in {shape.value for shape in _SIZE_PROPERTIES}:
