@@ -17,6 +17,7 @@ from freecad.menuiserie.core.machining import (
     ShapeEditor,
     default_values,
 )
+from freecad.menuiserie.core.machining._shape_box import shape_box
 from freecad.menuiserie.core.machining.relative import (
     Relative,
     RelativeHooks,
@@ -218,14 +219,39 @@ def test_les_extremes_sont_permis(text: str, expected: float) -> None:
     assert relative_plan(lumiere(), SIZE, "UOffset", relative).values["UOffset"] == expected
 
 
-def test_depuis_le_bord_de_la_forme_on_ajoute_la_demi_etendue() -> None:
-    """La forme fait 100 x 50 : bord à 1/3 = centre à 1/3 + 50 mm depuis le début."""
+def test_depuis_le_bord_de_la_forme_le_bord_devient_le_point_pose() -> None:
+    """Retour de jv du 2026-12-18 : le bord à 1/3 est le point posé, sans constante."""
     plan = relative_plan(lumiere(), SIZE, "UOffset", third(), at_end=False, from_center=False)
-    assert plan.values["UOffset"] == 250.0 and plan.constant == 50.0
-    assert plan.values["UReference"] == "start"
+    assert plan.values["UOffset"] == 200.0 and plan.constant == 0.0
+    assert plan.values["UReference"] == "start" and plan.values["ShapeAnchor"] == "u-"
     plan = relative_plan(lumiere(), SIZE, "VOffset", third(), at_end=True, from_center=False)
-    assert plan.values["VOffset"] == pytest.approx(400 / 3 + 25.0, abs=1e-5)
-    assert plan.values["VReference"] == "end" and plan.constant == 25.0
+    assert plan.values["VOffset"] == pytest.approx(400 / 3, abs=1e-5) and plan.constant == 0.0
+    assert plan.values["VReference"] == "end" and plan.values["ShapeAnchor"] == "v+"
+
+
+def test_les_deux_axes_depuis_le_bord_donnent_un_coin() -> None:
+    first = relative_plan(lumiere(), SIZE, "UOffset", third(), at_end=True, from_center=False)
+    plan = relative_plan(first.values, SIZE, "VOffset", third(), at_end=False, from_center=False)
+    assert plan.values["ShapeAnchor"] == "u+v-"
+
+
+def test_depuis_le_bord_d_une_forme_tournee_la_constante_reste() -> None:
+    """Le bord de la boîte d'une forme tournée n'est pas un de ses points : pas d'ancrage."""
+    values = lumiere(ShapeRotation=90.0)
+    plan = relative_plan(values, SIZE, "UOffset", third(), at_end=False, from_center=False)
+    assert plan.values["ShapeAnchor"] == "center" and plan.constant == 25.0
+    assert plan.values["UOffset"] == 225.0
+
+
+def test_depuis_le_bord_d_un_percage_la_constante_reste() -> None:
+    drill = default_values(Mode.DRILL)
+    box = shape_box(drill, SIZE)
+    assert box is not None and box.low[0] < 0.0
+    plan = relative_plan(drill, SIZE, "UOffset", third(), at_end=False, from_center=False)
+    assert (
+        plan.constant == pytest.approx(-box.low[0])
+        and plan.values["ShapeAnchor"] == drill["ShapeAnchor"]
+    )
 
 
 def test_depuis_le_centre_de_la_forme_rien_n_est_ajoute() -> None:
@@ -314,13 +340,14 @@ def test_depuis_le_bord_l_etiquette_dit_la_part_tant_que_la_forme_garde_sa_taill
     edit, document = editeur()
     edit.set_from_center(False)
     assert edit.type_text(DimKey.LEFT, "1/3")
-    assert document.expressions["UOffset"].constant == 50.0 and edit.values["UOffset"] == 250.0
+    assert document.expressions["UOffset"].constant == 0.0 and edit.values["UOffset"] == 200.0
+    assert edit.values["ShapeAnchor"] == "u-"
     assert edit.relative_text(DimKey.LEFT) == "1/3"
     edit.set_from_center(True)  # depuis le centre l'étiquette mesure autre chose
     assert edit.relative_text(DimKey.LEFT) == ""
     edit.set_from_center(False)
-    assert edit.type_text(DimKey.SIZE_U, "50 %")  # la forme grandit : la constante est périmée
-    assert edit.relative_text(DimKey.LEFT) == ""
+    assert edit.type_text(DimKey.SIZE_U, "50 %")  # la forme grandit : le bord garde sa part
+    assert edit.relative_text(DimKey.LEFT) == "1/3" and edit.values["UOffset"] == 200.0
     assert edit.relative_text(DimKey.SIZE_U) == "50 %"
 
 

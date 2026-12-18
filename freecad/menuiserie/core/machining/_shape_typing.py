@@ -18,6 +18,7 @@ from freecad.menuiserie.core.machining._errors import (
     MachiningError,
 )
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
+from freecad.menuiserie.core.machining._shape_anchor import side_anchor, with_anchor
 from freecad.menuiserie.core.machining._shape_box import ShapeBox, anchored, resized
 from freecad.menuiserie.core.machining._shape_fixed import typed_names
 from freecad.menuiserie.core.machining._shape_layout import DimKey, ShapeLayout
@@ -147,11 +148,17 @@ class ShapeTyping:
         return self._propose(DimKey.ANGLE, with_rotation(self._editor.values, value))
 
     def _position(self, box: ShapeBox, key: DimKey, value: float) -> bool:
-        """Cote de position ``key`` tapée (``value`` ≥ 0) : le point de pose en découle."""
-        axis = key.axis
+        """Cote de position ``key`` tapée (``value`` ≥ 0) : depuis le bord, le bord de la forme du
+        côté de la cote devient le point posé et ``value`` le décalage stocké, tel quel (la taille
+        de la forme peut changer sans le déplacer) ; depuis le centre, c'est le centre."""
+        editor, axis = self._editor, key.axis
         point = box.extents[axis] - value if key.at_end else value
-        if not self._editor.from_center:  # la cote va jusqu'au bord de la forme, pas au centre
-            point -= (box.high if key.at_end else box.low)[axis]
+        anchor = None
+        if not box.spread(axis):  # le bord (ou le centre) tapé devient le point posé
+            anchor = side_anchor(editor.values, axis, key.at_end, editor.from_center)
+        if anchor is None:  # sinon le décalage de l'ancrage en place suit l'écart au point tapé
+            point -= box.reach(axis, key.at_end, editor.from_center)
         if key.at_end:  # série répartie : la cote de fin va au dernier élément
             point -= box.span[axis]
-        return self._propose(key, anchored(self._editor.values, box, axis, point, key.at_end))
+        values = with_anchor(editor.values, anchor)
+        return self._propose(key, anchored(values, box, axis, point, key.at_end))

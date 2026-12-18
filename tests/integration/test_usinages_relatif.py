@@ -274,3 +274,32 @@ def test_la_part_survit_a_la_reouverture(document: Any, board: Any, rouvrir: Reo
     reopened.Length = 1200.0
     doc.recompute()
     assert restored.UOffset.Value == pytest.approx(400.0) and not_broken(doc)
+
+
+def test_une_part_tapee_sur_un_bord_garde_ce_bord(document: Any, board: Any) -> None:
+    """Retour de jv du 2026-12-18 : le bord tapé devient le point posé, sans constante, et un
+    changement de taille ne le déplace pas."""
+    from freecad.menuiserie.core.machining import description_of
+    from freecad.menuiserie.core.machining.relative import read_relative, relative_plan
+    from freecad.menuiserie.features.part_machining import read_values
+    from freecad.menuiserie.features.part_machining_frames import part_size
+
+    blank = board(document)
+    cutout = api.make_cutout(blank, api.Cutout())
+    part = read_relative("1/3")
+    assert part is not None
+    plan = relative_plan(
+        read_values(cutout), part_size(blank), "UOffset", part, at_end=True, from_center=False
+    )
+    api.set_machining(cutout, description_of(plan.values))
+    api.apply_machining_relative(cutout, plan)
+    assert expression(cutout, "UOffset") == f"{blank.Name}.Length * 1 / 3"
+    assert cutout.ShapeAnchor == "u+" and cutout.UReference == "end"
+    edge = LENGTH - LENGTH / 3  # bord droit de la forme, mesuré depuis le début
+    assert not machined_of(blank).Shape.isInside(App.Vector(edge - 1.0, 100.0, 11.0), 1e-6, True)
+    cutout.ShapeLength = 200.0  # la forme grandit vers le début : son bord droit reste en place
+    document.recompute()
+    assert not machined_of(blank).Shape.isInside(App.Vector(edge - 1.0, 100.0, 11.0), 1e-6, True)
+    assert machined_of(blank).Shape.isInside(App.Vector(edge + 1.0, 100.0, 11.0), 1e-6, True)
+    assert not machined_of(blank).Shape.isInside(App.Vector(edge - 199.0, 100.0, 11.0), 1e-6, True)
+    assert not_broken(document)

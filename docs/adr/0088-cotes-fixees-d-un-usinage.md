@@ -47,6 +47,18 @@ anciens usinages à la souris (liste vide = tout fixé) : le stockage est donc i
    les références, l'esquisse et la libération (`features/part_machining_fixed.py`).
 9. Le calcul de la pièce n'en dépend jamais : information seule, jamais une erreur.
 
+## Complément du 2026-12-18 : une cote tapée sur un bord garde ce bord
+
+Aucun changement de stockage (aucune propriété de plus). Retour de jv après essai : une cote de
+position tapée sur une étiquette de la vue 3D, en mode « depuis le bord », pose sur l'axe le **bord
+de la forme** du côté de l'étiquette (valeurs existantes de `ShapeAnchor` : `u-`, `u+`, `v-`, `v+` ou
+coin) et le décalage stocké est la valeur tapée ; en mode « depuis le centre », l'axe repasse au
+centre. Un changement de taille garde ainsi le bord défini et l'expression relative n'a plus de
+constante (`Part.Length * 1 / 3`). Conséquence pour la décision 3 : une poignée de côté n'est grisée
+par la position fixée que si tirer ce côté déplace le point posé (le côté opposé au bord fixé reste
+libre). Perçage, forme tournée et origine ni au bord ni au milieu de la boîte : pas de nouvel
+ancrage (décalage et constante d'avant). Détails : spécification § 2.5.
+
 ## Conséquences
 
 - Une propriété et une version de plus ; aucun changement de calcul ni de forme.

@@ -34,7 +34,8 @@ from freecad.menuiserie.core.machining._errors import (
     mm_text,
 )
 from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
-from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, shape_box
+from freecad.menuiserie.core.machining._shape_anchor import side_anchor, with_anchor
+from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, ShapeBox, shape_box
 from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY, merged_fixed
 
 __all__ = [
@@ -242,8 +243,10 @@ def relative_plan(
 
     Position : ``at_end`` ``None`` (champ du panneau) garde la référence (« du milieu » passe à
     « du début »), sinon la cote est mesurée depuis la fin (``True``) ou le début ; la part vaut
-    pour la cote telle qu'elle est affichée : si elle va au bord de la forme
-    (``from_center`` faux, étiquette de la vue 3D), la demi-étendue de la forme s'ajoute en mm."""
+    pour la cote telle qu'elle est affichée. Étiquette de la vue 3D depuis le bord
+    (``from_center`` faux) : le bord de la forme du côté de la cote devient le point posé
+    (``ShapeAnchor``) et le décalage est la part telle quelle, sans constante (retour de jv du
+    2026-12-18) ; depuis le centre, le centre redevient le point posé."""
     axis = POSITION_PROPERTIES.get(prop, SIZE_PROPERTIES.get(prop))
     if axis is None:
         raise MachiningError(RELATIVE_UNSUPPORTED, {})
@@ -259,8 +262,8 @@ def relative_plan(
     if box is not None and box.spread(axis):
         raise MachiningError(RELATIVE_UNSUPPORTED, {})
     constant = 0.0
-    if box is not None and at_end is not None and not from_center:
-        constant = box.high[axis] if at_end else -box.low[axis]
+    if box is not None and at_end is not None:
+        values, constant = _edge(values, box, axis, at_end, from_center)
     reference = Anchor(values[f"{AXIS_PREFIX[axis]}Reference"])
     if at_end is not None:
         reference = Anchor.END if at_end else Anchor.START
@@ -273,6 +276,19 @@ def relative_plan(
         **_fixed(values, prop),
     }
     return RelativePlan(new, prop, dimension, relative, round(constant, 6))
+
+
+def _edge(
+    values: Values, box: ShapeBox, axis: int, at_end: bool, from_center: bool
+) -> tuple[Values, float]:
+    """``values`` dont le point posé est le bord (ou le centre) de la forme mesuré par la cote, et
+    la constante de l'expression : 0, la cote vaut alors le décalage stocké. Sans nouvel ancrage
+    (perçage, forme tournée), l'écart du point posé à ce point reste en constante."""
+    anchor = side_anchor(values, axis, at_end, from_center)
+    if anchor is not None:
+        return with_anchor(values, anchor), 0.0
+    reach = box.reach(axis, at_end, from_center)
+    return values, reach if at_end else -reach
 
 
 def _no_relative(_prop: str) -> RelativeRead | None:

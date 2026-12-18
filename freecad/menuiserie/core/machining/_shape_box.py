@@ -15,6 +15,7 @@ from freecad.menuiserie.core.machining._faces import Face, PartSize, face_frame
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._holes import HoleFamily, hole_family
 from freecad.menuiserie.core.machining._series import Series, spread
+from freecad.menuiserie.core.machining._shape_anchor import centred
 from freecad.menuiserie.core.machining._shapes import ShapeKind, shape_section
 
 __all__ = [
@@ -25,6 +26,7 @@ __all__ = [
     "anchored",
     "centre_targets",
     "fitted_on_face",
+    "moved_centre",
     "resized",
     "shape_bounds",
     "shape_box",
@@ -34,6 +36,7 @@ __all__ = [
 
 Values = dict[str, Any]
 MIN_SIZE_MM: Final = 1.0
+_SAME_MM: Final = 1e-9  # écart en deçà duquel deux positions sont la même
 _MIN_MARGIN_MM: Final = 0.001  # une marge nulle serait automatique : la série glissée la garde
 AXIS_PREFIX: Final = ("U", "V")  # préfixe des propriétés de position et de série par axe
 
@@ -85,6 +88,24 @@ class ShapeBox:
     def size(self, axis: int) -> float:
         """Taille de la boîte sur ``axis``."""
         return self.high[axis] - self.low[axis]
+
+    def mid(self, axis: int) -> float:
+        """Écart du centre de la boîte au point de pose sur ``axis`` : 0 quand la forme est posée
+        par son centre, la demi-taille (au signe près) quand elle l'est par un de ses bords."""
+        value = (self.low[axis] + self.high[axis]) / 2
+        return 0.0 if abs(value) < _SAME_MM else value
+
+    def reach(self, axis: int, at_end: bool, from_center: bool) -> float:
+        """Écart signé du point de pose au point que mesure une cote de position de ``axis`` : le
+        centre de la boîte (``from_center``) ou son bord du côté de la cote."""
+        if from_center:
+            return self.mid(axis)
+        return self.high[axis] if at_end else self.low[axis]
+
+    @property
+    def middle(self) -> Point2:
+        """Centre de la boîte de la forme (le point de pose si elle est posée par son centre)."""
+        return self.centre[0] + self.mid(0), self.centre[1] + self.mid(1)
 
 
 def shape_bounds(description: Drilling | Cutout) -> tuple[Point2, Point2, tuple[str, ...]] | None:
@@ -227,6 +248,7 @@ def fitted_on_face(values: Values, size: PartSize) -> Values:
         if not box.spread(axis) and not 0.0 <= box.centre[axis] <= box.extents[axis]:
             prefix = AXIS_PREFIX[axis]
             values = {**values, f"{prefix}Reference": Anchor.CENTER.value, f"{prefix}Offset": 0.0}
+            values = centred(values, axis)  # posée par son centre : au milieu de la face
     return values
 
 
@@ -244,10 +266,23 @@ def _shrunk(values: Values, box: ShapeBox, axis: int, new_size: float) -> Values
 
 
 def centre_targets(box: ShapeBox, axis: int) -> tuple[float, ...]:
-    """Centres (du premier élément d'une série répartie) qui aimantent : forme ou série au
+    """Points de pose (du premier élément d'une série répartie) qui aimantent : forme ou série au
     milieu de la pièce, contre le bord du début ou de la fin."""
     extent, span = box.extents[axis], box.span[axis]
-    return ((extent - span) / 2, -box.low[axis], extent - box.high[axis] - span)
+    return ((extent - span) / 2 - box.mid(axis), -box.low[axis], extent - box.high[axis] - span)
+
+
+def moved_centre(
+    values: Values, box: ShapeBox, centre: Point2, tolerance: float, held: tuple[bool, bool]
+) -> Values:
+    """``values`` dont la forme est déplacée pour que le centre de sa boîte soit en ``centre``
+    (aimanté à ``tolerance`` mm près), sauf sur un axe de ``held`` (position fixée)."""
+    moved = values
+    for axis in (0, 1):
+        if not held[axis]:
+            at = snap(centre[axis] - box.mid(axis), centre_targets(box, axis), box, axis, tolerance)
+            moved = with_centre(moved, box, axis, at)
+    return moved
 
 
 def snap(

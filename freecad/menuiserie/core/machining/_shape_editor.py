@@ -42,12 +42,11 @@ from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining._shape_box import (
     MIN_SIZE_MM,
     ShapeBox,
-    centre_targets,
+    moved_centre,
     resized,
     shape_bounds,
     shape_box,
     snap,
-    with_centre,
 )
 from freecad.menuiserie.core.machining._shape_fixed import (
     LockedHandle,
@@ -343,7 +342,10 @@ class ShapeEditor:
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 turn = 0.0
                 if target is DimKey.ANGLE and at is not None:
-                    turn = grab_offset(centre, at, self.value(DimKey.ANGLE))
+                    pivot = (
+                        box.centre if box is not None else centre
+                    )  # tourne autour du point de pose
+                    turn = grab_offset(pivot, at, self.value(DimKey.ANGLE))
                 self._drag = _Drag(target, dict(self.values), grab, turn, fixed)
                 return self._drag
         return None
@@ -365,15 +367,9 @@ class ShapeEditor:
             return True
         tolerance = screen.mm(SNAP_PX)
         if drag.key is None:  # centre aimanté au milieu, bords de la forme aux bords de la pièce
-            target = [
-                snap(at[axis] + drag.grab[axis], centre_targets(box, axis), box, axis, tolerance)
-                for axis in (0, 1)
-            ]
-            moved = self.values
-            for axis in (0, 1):  # un axe dont la position est fixée ne bouge pas
-                if drag_names(None, box)[axis] not in drag.fixed:
-                    moved = with_centre(moved, box, axis, target[axis])
-            self.propose(moved)
+            held = tuple(name in drag.fixed for name in drag_names(None, box))
+            where = (at[0] + drag.grab[0], at[1] + drag.grab[1])
+            self.propose(moved_centre(self.values, box, where, tolerance, (held[0], held[1])))
             return True
         axis, at_end = drag.key.axis, drag.key.at_end
         extent = box.extents[axis]

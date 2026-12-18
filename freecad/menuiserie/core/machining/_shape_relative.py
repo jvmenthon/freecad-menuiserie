@@ -50,8 +50,8 @@ def relative_text(
     if key in POSITION_PROPS:
         if key not in references(values) or box.spread(key.axis):
             return ""
-        if not from_center:
-            expected = box.high[key.axis] if key.at_end else -box.low[key.axis]
+        reach = box.reach(key.axis, key.at_end, from_center)
+        expected = reach if key.at_end else -reach
     return relative_label(read(prop), expected)
 
 

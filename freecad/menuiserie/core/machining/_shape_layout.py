@@ -85,7 +85,9 @@ def dim_value(box: ShapeBox, key: DimKey, from_center: bool) -> float:
     if key in (DimKey.SIZE_U, DimKey.SIZE_V):
         return box.size(key.axis)
     axis = key.axis
-    point = box.point(axis, key.at_end) if from_center else box.edge(axis, key.at_end)
+    point = (
+        box.point(axis, key.at_end) + box.mid(axis) if from_center else box.edge(axis, key.at_end)
+    )
     return box.extents[axis] - point if key.at_end else point
 
 
@@ -114,10 +116,10 @@ def _position_dims(
     box: ShapeBox, from_center: bool, gap: float
 ) -> dict[DimKey, tuple[Point2, Point2]]:
     """Bouts de la ligne de chaque cote, les cotes de taille écartées de la forme de ``gap``."""
-    (cu, cv), (eu, ev) = box.centre, box.extents
+    (cu, cv), (eu, ev) = box.middle, box.extents
     u0, u1 = box.edge(0, False), box.edge(0, True)
     v0, v1 = box.edge(1, False), box.edge(1, True)
-    ends = ((cu, box.point(0, True)), (cv, box.point(1, True)))
+    ends = ((cu, box.point(0, True) + box.mid(0)), (cv, box.point(1, True) + box.mid(1)))
     inner = ends if from_center else ((u0, u1), (v0, v1))
     return {
         DimKey.LEFT: ((0.0, cv), (inner[0][0], cv)),
@@ -142,7 +144,7 @@ def shape_layout(
     unes des autres (``label_size`` : leur taille en pixels) et gardées dans la vue ``bounds``
     (pixels) quand il y a un écran."""
     gap = 0.0 if screen is None else screen.mm(SIZE_GAP_PX)
-    (cu, cv) = box.centre
+    (cu, cv) = box.middle
     u0, u1 = box.edge(0, False), box.edge(0, True)
     v0, v1 = box.edge(1, False), box.edge(1, True)
     dims = tuple(  # tailles absentes si elles se règlent dans le panneau seulement
@@ -165,12 +167,12 @@ def shape_layout(
             (DimKey.TOP, (cu, v1)),
         )
     if screen is not None:  # étiquettes écartées : tailles et angle d'abord, puis positions
-        handles = [box.centre, *(point for _key, point in sides), *(turn or ())]
+        handles = [box.middle, *(point for _key, point in sides), *(turn or ())]
         ordered = sorted(dims, key=lambda item: _LABEL_RANK[item[0]])
         dims = spread_dimensions(ordered, screen, label_size, handles, bounds)
     diameter = len(box.sizes) == 2 and len(set(box.sizes)) == 1
     return ShapeLayout(
-        ((u0, v0), (u1, v1)), box.centre, sides, dims, references(values), turn, diameter
+        ((u0, v0), (u1, v1)), box.middle, sides, dims, references(values), turn, diameter
     )
 
 

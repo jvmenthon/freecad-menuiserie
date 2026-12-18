@@ -65,9 +65,11 @@ milieu, fin), pour la cote **telle qu'elle est affichée** :
 - position « de la fin » 25 % : au quart de la longueur depuis la fin ;
 - coté **depuis le centre** de la forme (réglage par défaut de PR #300) : c'est le centre qui est
   au tiers ; « 50 % » centre donc la forme ;
-- coté **depuis le bord** de la forme : c'est le bord qui est au tiers ; l'expression ajoute la
-  demi-étendue actuelle de la forme en mm (`Part003.Length * 1 / 3 + 80 mm`) : la fraction suit
-  la pièce ; si la taille de la forme change ensuite, c'est le centre qui garde sa place.
+- coté **depuis le bord** de la forme : c'est le bord qui est au tiers, et **ce bord devient le point
+  posé** sur la position (§ 2.5) : le décalage stocké est la part telle quelle, sans constante
+  (`Part003.Length * 1 / 3`) ; si la taille de la forme change ensuite, c'est ce bord qui garde sa
+  place (première version de cette règle, remplacée le 2026-12-18 : la demi-étendue s'ajoutait en
+  mm, `Part003.Length * 1 / 3 + 80 mm`, et le centre gardait sa place).
 - référence « milieu » : la fraction se compte depuis le début ; la référence passe à « du début »
   (une fraction depuis le milieu n'a pas de sens pour un menuisier).
 
@@ -84,6 +86,38 @@ rayons, angles ni profondeurs (une fraction n'y a pas de sens clair) : la saisie
   l'atelier). La saisie relative y est refusée avec un message ; à rouvrir si jv en a besoin.
 - Points du **contour** modifiable (famille Contour) : mm seulement dans ce lot.
 - Pas d'expression sur un **ensemble** dans ce lot (la pièce usinée seulement).
+
+### 2.5 Une cote tapée sur un bord garde ce bord
+
+Retour de jv (2026-12-18) : « je dessine un rectangle de 100 de large, je définis la cote à droite
+à 300, puis je modifie la largeur du dessin à 120 : le côté droit reste à 300 ».
+
+La position (`UOffset`/`VOffset`, référence début/milieu/fin) place le point `ShapeAnchor` de la
+forme (par défaut le centre de sa boîte ; valeurs existantes `u-`, `u+`, `v-`, `v+`, coins `u-v-`…,
+aucune propriété de plus). Quand une cote de position est **tapée** sur une étiquette de la vue 3D (valeur, % ou
+fraction) :
+
+| Mode « Coter depuis le centre » | Point posé sur l'axe de la cote | Décalage stocké |
+|---|---|---|
+| décoché (depuis le bord) | le bord de la forme du côté de l'étiquette : gauche/début `u-`, droite/fin `u+`, bas `v-`, haut `v+` ; combiné avec l'autre axe en coin (`u+v-`…) | la valeur tapée telle quelle (référence début pour gauche/bas, fin pour droite/haut) |
+| coché (depuis le centre) | le centre de la boîte sur cet axe | la valeur tapée |
+
+L'autre axe garde son point et sa place. Conséquences :
+
+- un changement de taille (étiquette de taille, poignée, champ du panneau, propriété) **garde le bord
+  défini** ; l'expression relative n'a plus de constante (`Part.Length * 1 / 3`) ;
+- les cotes de la vue 3D mesurent le **centre de la boîte** (et non plus le point posé) quand la case
+  est cochée, la poignée de déplacement est au centre de la boîte (`ShapeBox.middle`) ;
+- poignées de taille : tirer le côté **opposé** au bord fixé ne le déplace pas (la poignée reste
+  libre même si la position est fixée) ; tirer le **bord fixé** déplace le point posé : il est
+  grisé si la position est fixée (règle des cotes fixées, § 3.1) ;
+- **pas de nouvel ancrage**, l'ancien décalage (avec constante) reste, pour un perçage (pas de
+  `ShapeAnchor`), une forme **tournée** (le bord de sa boîte n'est pas un point de la forme) et une
+  forme dont l'origine (`origin`) n'est ni au bord ni au milieu de sa boîte (triangle de biais, polygone par points) ;
+  une série répartie entre ses marges se place par ses marges ;
+- la saisie dans le **champ du panneau** reste le décalage du point posé : il n'en change pas
+  l'ancrage (le champ dit déjà ce qu'il mesure) ;
+- une forme ramenée au milieu de sa face (changement de face) repasse au centre.
 
 ## 3. Usinage entièrement contraint
 
@@ -103,6 +137,8 @@ jamais au glissement. La forme ne glisse que sur ses axes libres (position u fix
 que sur v ; les deux fixées : la poignée de déplacement est grisée et non tirable) ; une poignée de
 taille dont la longueur ou la largeur est fixée, la poignée de rotation d'un angle fixé et un point
 du contour dont la coordonnée est fixée sont grisés de la même façon (axe libre seul pour un point).
+Une poignée de côté n'est grisée par la **position** que si tirer ce côté déplace le point posé : pour une
+forme posée par un bord (§ 2.5), le côté opposé au bord fixé reste libre.
 Un clic sur le **cadenas** (étiquette 3D ou panneau) libère la cote : elle quitte la liste ; une
 expression qui la pilote (dont % et fraction) est retirée, la valeur du moment reste ; une référence
 à une autre pièce reste (message « Cote liée à *pièce* : détacher la référence pour la libérer »).
@@ -185,6 +221,10 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
    d'origine. Restent l'indicateur du panneau, la couleur « entièrement contraint » du Sketcher sur
    la forme, le clignotement (état `HOVER`) et le cadenas des cotes fixées (dessin à venir : jv
    choisit une maquette). Les poignées grisées sont celles des cotes **fixées** (§ 3.1), pas des libres.
+6. Retour de jv après essai (2026-12-18, 21 h) : une cote tapée sur un bord garde ce bord (§ 2.5) : le
+   bord de l'étiquette devient le point posé, le décalage est la valeur tapée, sans constante.
+7. Retour de jv après essai (2026-12-18, 21 h) : une forme tournée garde ses cotes de longueur et de
+   largeur (§ 3.4).
 
 ## 7. Choix du développeur
 

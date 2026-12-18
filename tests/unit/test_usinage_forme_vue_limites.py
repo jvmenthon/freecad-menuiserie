@@ -255,11 +255,12 @@ def test_redimensionner_garde_le_bord_fixe_pour_chaque_reference(reference: str)
 def test_case_decochee_cotes_de_droite_et_du_bas() -> None:
     edit, written = editeur()
     edit.set_from_center(False)
-    assert edit.type_value(DimKey.RIGHT, 30.0)  # bord droit à 570, centre à 520
-    assert written[-1]["UReference"] == "end" and written[-1]["UOffset"] == 80.0
+    assert edit.type_value(DimKey.RIGHT, 30.0)  # bord droit à 570, c'est le point posé
+    assert written[-1]["UReference"] == "end" and written[-1]["UOffset"] == 30.0
     assert edit.value(DimKey.RIGHT) == 30.0
-    assert edit.type_value(DimKey.BOTTOM, 40.0)  # bord bas à 40, centre à 65
-    assert written[-1]["VReference"] == "start" and written[-1]["VOffset"] == 65.0
+    assert edit.type_value(DimKey.BOTTOM, 40.0)  # bord bas à 40
+    assert written[-1]["VReference"] == "start" and written[-1]["VOffset"] == 40.0
+    assert written[-1]["ShapeAnchor"] == "u+v-"
     assert edit.value(DimKey.BOTTOM) == 40.0
 
 

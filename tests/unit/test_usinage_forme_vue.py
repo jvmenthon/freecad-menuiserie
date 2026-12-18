@@ -133,9 +133,11 @@ def test_cote_tapee_depuis_le_bord_de_la_forme() -> None:
     edit, written = editeur()
     edit.set_from_center(False)
     assert edit.type_value(DimKey.LEFT, 30.0)
-    assert written[-1]["UOffset"] == 80.0  # bord gauche à 30, centre à 80
+    # le bord gauche devient le point posé : décalage = valeur tapée (retour de jv du 2026-12-18)
+    assert written[-1]["UOffset"] == 30.0 and written[-1]["ShapeAnchor"] == "u-"
     assert edit.type_value(DimKey.TOP, 20.0)
-    assert written[-1]["VReference"] == "end" and written[-1]["VOffset"] == 45.0
+    assert written[-1]["VReference"] == "end" and written[-1]["VOffset"] == 20.0
+    assert written[-1]["ShapeAnchor"] == "u-v+"
 
 
 def test_taille_tapee_garde_le_centre() -> None:
