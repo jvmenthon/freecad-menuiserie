@@ -259,6 +259,21 @@ d'une autre couleur » ; double-cliquer une autre ligne pendant une tâche règl
   et la compare au seul double-clic (jamais à un clic de ligne) : lecture seule, la transaction et Ctrl+Z ne sont pas touchés, un
   recalcul n'est pas une modification.
 
+## Usinages sous leur pièce (demande de jv du 2026-12-18)
+
+Les usinages (perçages, découpes, empreintes : objets `PartMachining`, ADR 0083) sont rangés
+sous la ligne de leur pièce, comme dans l'arbre natif, au lieu d'aller sous « Autres objets de
+l'atelier ». La ligne de la pièce (ou de la copie de répétition qui les porte) est alors
+**repliée**, pour garder l'arbre court. Chaque usinage a l'icône de sa commande (Percer,
+Découper, Empreinte). Une ligne d'usinage ne se glisse pas et ne reçoit pas de dépôt ; elle se
+sélectionne, s'ouvre (double-clic : son panneau) et se supprime comme dans l'arbre natif. Sa
+sélection ne met rien en évidence dans la vue : l'usinage n'a pas de forme propre (la ligne de la
+pièce montre la pièce usinée).
+
+Seuls les usinages de l'atelier appartenant au document sont lus dans `Machinings`, une fois
+chacun : un fichier abîmé (objet supprimé, d'un autre atelier, homonyme d'un autre document) ne
+range rien de plus sous la pièce et ne fait pas échouer l'arbre (revue sécurité du 2026-12-18).
+
 ## Lots proposés
 
 1. Panneau « Structure » en lecture seule (ensembles, pièces, « Assemblages (N) ») et commande

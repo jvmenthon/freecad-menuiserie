@@ -25,6 +25,7 @@ from typing import Final
 from freecad.menuiserie.core.assembly_scope import CREATE_NOTHING, CREATE_STAYS, GOES_TO, STAYS_IN
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.structure.decision import Decision, Move, Note, refuse
+from freecad.menuiserie.core.structure.kinds import DRAGGABLE_KINDS, NO_DROP_KINDS
 from freecad.menuiserie.core.structure.move_facts import MoveFacts, top_level
 from freecad.menuiserie.core.structure.plan import Part, plan_parts
 from freecad.menuiserie.core.structure.rename import MAX_NAME_LENGTH, cleaned_name, decide_rename
@@ -53,23 +54,6 @@ __all__ = [
     "split_delete",
     "top_level",
 ]
-
-# Lignes qu'on glisse : les pièces et les ensembles (pas les assemblages).
-DRAGGABLE_KINDS: Final = frozenset({NodeKind.PIECE, NodeKind.FURNITURE})
-# Lignes qui ne reçoivent jamais de dépôt (une répétition gère ses copies, les autres objets
-# ne se touchent pas) : y glisser une pièce est refusé, pas interprété comme « hors ensemble ».
-NO_DROP_KINDS: Final = frozenset(
-    {
-        NodeKind.REPEAT,
-        NodeKind.COPY,
-        NodeKind.CUTLIST,
-        NodeKind.MACHINING,
-        NodeKind.OTHERS,
-        NodeKind.OTHER,
-        NodeKind.LEFTOVERS,
-        NodeKind.LEFTOVER,
-    }
-)
 
 BUSY: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Terminez d'abord le panneau de tâche ouvert (OK ou Annuler)."
