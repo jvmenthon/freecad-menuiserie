@@ -60,6 +60,7 @@ from freecad.menuiserie.core.machining._shape_layout import (
     DimKey,
     ShapeLayout,
     dim_value,
+    no_lock_span,
     shape_layout,
 )
 from freecad.menuiserie.core.machining._shape_relative import relative_text, with_relative_texts
@@ -122,10 +123,10 @@ class ShapeEditor:
         self.state: Callable[[], Constraint] | None = None  # état lu dans le document (lot C-c)
         self.typed: tuple[str, ...] = ()  # cotes saisies pendant la proposition en cours
         # début et fin (pixels, depuis le centre de l'étiquette) du cadenas d'une cote fixée
-        self.lock_span: Callable[[DimKey, str], tuple[float, float]] = lambda _key, _text: (0, 0)
-        # cotes libérées par le cadenas : rend le message d'un refus (vide : libérées)
-        self.unlock: Callable[[tuple[str, ...]], str] = lambda names: self._typing.unlock(names)
+        self.lock_span: Callable[[DimKey, str], tuple[float, float]] = no_lock_span
         self._typing = ShapeTyping(self)
+        # cotes libérées par le cadenas : rend le message d'un refus (vide : libérées)
+        self.unlock: Callable[[tuple[str, ...]], str] = self._typing.unlock
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
         self._shown: tuple[Values, bool, ShapeLayout] | None = None

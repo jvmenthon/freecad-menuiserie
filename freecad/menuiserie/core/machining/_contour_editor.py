@@ -100,6 +100,11 @@ class _Drag:
     grab: Point2  # écart entre le point et le curseur à la saisie (mm)
 
 
+def _no_lock_span(_text: str) -> tuple[float, float]:
+    """Cadenas inconnu (contrôleur sans vue) : aucune zone."""
+    return (0.0, 0.0)
+
+
 def default_size(_text: str, _padlock: bool) -> Point2:
     """Taille d'étiquette par défaut (pixels), sans vue qui la mesure."""
     return 2 * LABEL_HALF_PX[0], 2 * LABEL_HALF_PX[1]
@@ -144,7 +149,7 @@ class ContourEditor:
         # taille à l'écran (pixels) de l'étiquette d'un texte (avec cadenas ou non), puis début et
         # fin du cadenas depuis son centre
         self.label_size: Callable[[str, bool], Point2] = default_size
-        self.lock_span: Callable[[str], tuple[float, float]] = lambda _text: (0.0, 0.0)
+        self.lock_span: Callable[[str], tuple[float, float]] = _no_lock_span
         self._apply, self._explain = apply, explain
         self._drag: _Drag | None = None
 

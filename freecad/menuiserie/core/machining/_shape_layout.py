@@ -19,7 +19,7 @@ from freecad.menuiserie.core.machining._label_spread import Rect, spread_dimensi
 from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, ShapeBox
 from freecad.menuiserie.core.machining._shape_rotation import STEM_PX, angle_text, stem
 
-__all__ = ["DimKey", "ShapeLayout", "dim_value", "shape_layout"]
+__all__ = ["DimKey", "ShapeLayout", "dim_value", "no_lock_span", "shape_layout"]
 
 Values = dict[str, Any]
 LabelSize = Callable[["DimKey", str], Point2]
@@ -172,3 +172,8 @@ def shape_layout(
     return ShapeLayout(
         ((u0, v0), (u1, v1)), box.centre, sides, dims, references(values), turn, diameter
     )
+
+
+def no_lock_span(_key: DimKey, _text: str) -> tuple[float, float]:
+    """Cadenas inconnu (contrôleur sans vue) : aucune zone."""
+    return (0.0, 0.0)
