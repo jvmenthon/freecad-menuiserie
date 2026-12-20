@@ -7,22 +7,17 @@ import math
 
 import pytest
 
-from freecad.menuiserie.core.geometry import Cylinder, JointError, PlacedBlock
+from freecad.menuiserie.core.geometry import JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.feet import NOT_HORIZONTAL, TOO_SMALL, FootParams
 from freecad.menuiserie.core.tolerances import TILT_TOLERANCE
-from tests.unit.aides_assemblages import block, placed, rotation_z
+from tests.unit.aides_assemblages import block, only_cylinders, placed, rotation_z
 from tests.unit.aides_biais import product, rotation_x
 
 FOOT = strategy_for(JointKind.FOOT)
 WOOD = FootParams(foot_material="wood")
 SIZE = (600.0, 500.0, 19.0)
 CORNERS = [(50.0, 50.0), (50.0, 450.0), (550.0, 50.0), (550.0, 450.0)]
-
-
-def cylinders(solids: tuple[object, ...]) -> list[Cylinder]:
-    assert all(isinstance(solid, Cylinder) for solid in solids)
-    return [solid for solid in solids if isinstance(solid, Cylinder)]
 
 
 def centers(panel: PlacedBlock, params: FootParams | None = None) -> list[tuple[float, float]]:
@@ -93,8 +88,8 @@ def flipped() -> PlacedBlock:
 def test_panneau_retourne_le_dessous_est_la_face_z_positive() -> None:
     panel = flipped()
     plan = FOOT.plan(panel, panel, WOOD)
-    bases = cylinders(plan.inserts)[::2]  # une embase puis une tige par pied
-    stems = cylinders(plan.host_cuts)
+    bases = only_cylinders(plan.inserts)[::2]  # une embase puis une tige par pied
+    stems = only_cylinders(plan.host_cuts)
     assert len(stems) == 4
     for base, stem in zip(bases, stems, strict=True):
         assert (base.axis.value, base.base.z, base.height) == ("+Z", 19.0, 15.0)  # sous la face
@@ -105,9 +100,9 @@ def test_panneau_retourne_le_dessous_est_la_face_z_positive() -> None:
 def test_panneau_non_retourne_le_dessous_est_la_face_z_negative() -> None:
     panel = block(SIZE)
     plan = FOOT.plan(panel, panel, WOOD)
-    for base in cylinders(plan.inserts)[::2]:
+    for base in only_cylinders(plan.inserts)[::2]:
         assert (base.axis.value, base.base.z) == ("-Z", 0.0)
-    for stem in cylinders(plan.host_cuts):
+    for stem in only_cylinders(plan.host_cuts):
         assert (stem.axis.value, stem.base.z) == ("+Z", 0.0)
 
 
@@ -118,15 +113,15 @@ def test_panneau_tourne_autour_de_z_garde_les_pieds_dans_son_repere(degrees: flo
     panel = placed(SIZE, rotation_z(degrees), (100.0, 200.0, 0.0))
     assert centers(panel) == CORNERS
     plan = FOOT.plan(panel, panel, WOOD)
-    assert {(s.axis.value, s.base.z) for s in cylinders(plan.host_cuts)} == {("+Z", 0.0)}
+    assert {(s.axis.value, s.base.z) for s in only_cylinders(plan.host_cuts)} == {("+Z", 0.0)}
 
 
 def test_panneau_retourne_et_tourne_de_90_degres() -> None:
     rotation = product(rotation_z(90.0), rotation_x(180.0))
     panel = placed(SIZE, rotation, (500.0, 0.0, 19.0))
     plan = FOOT.plan(panel, panel, WOOD)
-    assert {(s.axis.value, s.base.z) for s in cylinders(plan.host_cuts)} == {("-Z", 19.0)}
-    assert sorted((s.base.x, s.base.y) for s in cylinders(plan.host_cuts)) == CORNERS
+    assert {(s.axis.value, s.base.z) for s in only_cylinders(plan.host_cuts)} == {("-Z", 19.0)}
+    assert sorted((s.base.x, s.base.y) for s in only_cylinders(plan.host_cuts)) == CORNERS
 
 
 # --- Tolérance d'inclinaison --------------------------------------------------------------------

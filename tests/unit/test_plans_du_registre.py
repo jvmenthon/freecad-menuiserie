@@ -31,6 +31,7 @@ from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from freecad.menuiserie.core.vectors import cross
 from tests.unit.aides_assemblages import (
     block,
+    board,
     dovetail_corner,
     miter_corner,
     placed,
@@ -38,7 +39,7 @@ from tests.unit.aides_assemblages import (
     rotation_y,
     stile,
 )
-from tests.unit.test_assemblages import board, side_and_back
+from tests.unit.test_assemblages import side_and_back
 
 GROUPS = ("host_cuts", "host_additions", "guest_cuts", "guest_additions", "guest_trims", "inserts")
 Pair = tuple[PlacedBlock, PlacedBlock]

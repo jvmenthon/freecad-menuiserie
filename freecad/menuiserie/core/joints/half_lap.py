@@ -41,11 +41,16 @@ from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 from freecad.menuiserie.core.tolerances import PARALLEL_TOLERANCE
 
-__all__ = ["HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
+__all__ = ["HALF_LAP_TOO_OBLIQUE", "HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
 
 THICKNESS_AXIS: Final = 2  # épaisseur : axe Z local de chaque pièce
 _IDENTITY: Final = RigidTransform.identity()
 
+_ANGLE_SLACK_DEG: Final = 1e-6  # même marge que le contact en biais (core/_oblique_contact)
+HALF_LAP_TOO_OBLIQUE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Mi-bois : les deux pièces se croisent à {angle}° de l'équerre ; {maximum}° au plus.",
+)
 NOT_CROSSING: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Mi-bois : dessinez les deux pièces qui se croisent ; elles doivent se chevaucher, ou se "
@@ -149,13 +154,6 @@ def _lap(host: PlacedBlock, guest: PlacedBlock) -> _Lap:
     if not (parallel and flush):
         raise JointError(NOT_FLUSH, {})
     return _Lap(relation.common, guest_box, to_host)
-
-
-_ANGLE_SLACK_DEG: Final = 1e-6  # même marge que le contact en biais (core/_oblique_contact)
-HALF_LAP_TOO_OBLIQUE: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie",
-    "Mi-bois : les deux pièces se croisent à {angle}° de l'équerre ; {maximum}° au plus.",
-)
 
 
 def _check_crossing_angle(to_host: RigidTransform) -> None:

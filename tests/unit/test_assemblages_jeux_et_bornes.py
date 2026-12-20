@@ -8,36 +8,20 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.geometry import Box, Cylinder, JointError, PlacedBlock, Prism, Vec3
+from freecad.menuiserie.core.geometry import Box, JointError, PlacedBlock, Prism
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.dowels import DowelParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
-from tests.unit.aides_assemblages import block, rail, stile
+from tests.unit.aides_assemblages import block, board, box, only_box, only_cylinders, rail, stile
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)
 RABBET = strategy_for(JointKind.RABBET)
 DOWELS = strategy_for(JointKind.DOWELS)
 LOOSE_TENON = strategy_for(JointKind.LOOSE_TENON)
-
-
-def box(low: tuple[float, float, float], high: tuple[float, float, float]) -> Box:
-    return Box(Vec3(*low), Vec3(*high))
-
-
-def only_box(solids: tuple[object, ...]) -> Box:
-    assert len(solids) == 1
-    solid = solids[0]
-    assert isinstance(solid, Box)
-    return solid
-
-
-def board(y: float = 0.0, length: float = 1000.0) -> PlacedBlock:
-    """Lame 1000 x 100 x 22 (chant contre chant quand ``y`` = 100)."""
-    return block((length, 100.0, 22.0), (0.0, y, 0.0))
 
 
 def assert_box(
@@ -193,18 +177,15 @@ def dowel_boards() -> tuple[PlacedBlock, PlacedBlock]:
     return block(size), block(size, (0.0, 100.0, 0.0))
 
 
-def holes(solids: tuple[object, ...]) -> list[Cylinder]:
-    assert all(isinstance(solid, Cylinder) for solid in solids)
-    return [solid for solid in solids if isinstance(solid, Cylinder)]
-
-
 @pytest.mark.parametrize(("clearance", "hole"), [(0.0, 17.5), (1.0, 18.5), (5.0, 22.5)])
 def test_jeu_de_fond_des_tourillons(clearance: float, hole: float) -> None:
     """Perçage = profondeur (17,5 mm, moitié des 35 mm) + jeu, dans l'hôte et l'invitée."""
     plan = DOWELS.plan(*dowel_boards(), DowelParams(hole_clearance=clearance))
-    assert [h.height for h in holes(plan.host_cuts)] == [hole] * 4
-    assert [h.height for h in holes(plan.guest_cuts)] == [hole] * 4
-    assert [h.height for h in holes(plan.inserts)] == [35.0] * 4  # le tourillon ne change pas
+    assert [h.height for h in only_cylinders(plan.host_cuts)] == [hole] * 4
+    assert [h.height for h in only_cylinders(plan.guest_cuts)] == [hole] * 4
+    assert [h.height for h in only_cylinders(plan.inserts)] == [
+        35.0
+    ] * 4  # le tourillon ne change pas
 
 
 def test_jeu_de_fond_maximal_tolere_et_au_dela() -> None:
@@ -222,8 +203,8 @@ def test_longueur_automatique_raccourcie_par_un_grand_jeu_de_fond() -> None:
 def test_profondeur_dans_l_hote_saisie() -> None:
     params = DowelParams(dowel_length=40.0, host_depth=12.0)
     plan = DOWELS.plan(*dowel_boards(), params)
-    assert [h.height for h in holes(plan.host_cuts)] == [13.0] * 4
-    assert [h.height for h in holes(plan.guest_cuts)] == [29.0] * 4  # 40 - 12 + 1
+    assert [h.height for h in only_cylinders(plan.host_cuts)] == [13.0] * 4
+    assert [h.height for h in only_cylinders(plan.guest_cuts)] == [29.0] * 4  # 40 - 12 + 1
     values = DOWELS.resolve(*dowel_boards(), params)
     assert (values.host_depth, values.guest_depth) == (12.0, 28.0)
 

@@ -14,7 +14,7 @@ from freecad.menuiserie.core.joints.slides import (
     TOO_SHORT,
     SlideParams,
 )
-from tests.unit.aides_assemblages import block, placed, rotation_y, rotation_z
+from tests.unit.aides_assemblages import block, only_cylinders, placed, rotation_y, rotation_z
 from tests.unit.aides_biais import rotation_x
 
 SLIDE = strategy_for(JointKind.DRAWER_SLIDE)
@@ -28,11 +28,6 @@ def sides(
     au-dessus (z), séparés de ``gap`` : recouvrement de 450 x 150 mm."""
     host = block((500.0, 300.0, 19.0))
     return host, block((guest_length, 150.0, guest_thickness), (0.0, 50.0, 19.0 + gap))
-
-
-def cylinders(solids: tuple[object, ...]) -> list[Cylinder]:
-    assert all(isinstance(solid, Cylinder) for solid in solids)
-    return [solid for solid in solids if isinstance(solid, Cylinder)]
 
 
 def one_box(solids: tuple[object, ...]) -> Box:
@@ -56,7 +51,7 @@ def test_trous_du_cote_du_caisson_et_avant_trous_du_tiroir() -> None:
     dans le caisson depuis sa face, avant-trous Ø 3 x 8 dans le tiroir (repère de l'invitée)."""
     host, guest = sides()
     plan = SLIDE.plan(host, guest, SlideParams())
-    host_holes, guest_holes = cylinders(plan.host_cuts), cylinders(plan.guest_cuts)
+    host_holes, guest_holes = only_cylinders(plan.host_cuts), only_cylinders(plan.guest_cuts)
     assert len(host_holes) == len(guest_holes) == 3
     for hole, x in zip(host_holes, (37.0, 197.0, 357.0), strict=True):
         assert_cylinder(hole, (x, 125.0, 19.0), "-Z", 2.5, 12.0)  # dans le côté, vers le bas
@@ -68,8 +63,10 @@ def test_diametre_et_profondeur_des_trous_saisis() -> None:
     host, guest = sides()
     params = SlideParams(hole_diameter=6.0, hole_depth=10.0)
     plan = SLIDE.plan(host, guest, params)
-    assert {(h.radius, h.height) for h in cylinders(plan.host_cuts)} == {(3.0, 10.0)}
-    assert {(h.radius, h.height) for h in cylinders(plan.guest_cuts)} == {(1.5, 8.0)}  # pilote fixe
+    assert {(h.radius, h.height) for h in only_cylinders(plan.host_cuts)} == {(3.0, 10.0)}
+    assert {(h.radius, h.height) for h in only_cylinders(plan.guest_cuts)} == {
+        (1.5, 8.0)
+    }  # pilote fixe
 
 
 @pytest.mark.parametrize(
@@ -86,14 +83,16 @@ def test_nombre_de_trous(count: int, positions: tuple[float, ...]) -> None:
     values = SLIDE.resolve(host, guest, SlideParams(hole_count=count))
     assert values.hole_count == len(positions) and values.hole_positions == positions
     plan = SLIDE.plan(host, guest, SlideParams(hole_count=count))
-    assert [h.base.x for h in cylinders(plan.host_cuts)] == list(positions)
+    assert [h.base.x for h in only_cylinders(plan.host_cuts)] == list(positions)
 
 
 def test_decalage_en_hauteur_deplace_les_trous_et_la_coulisse() -> None:
     host, guest = sides()
     plan = SLIDE.plan(host, guest, SlideParams(height_offset=10.0))
-    assert {h.base.y for h in cylinders(plan.host_cuts)} == {135.0}
-    assert {h.base.y for h in cylinders(plan.guest_cuts)} == {85.0}  # repère de l'invitée : -50
+    assert {h.base.y for h in only_cylinders(plan.host_cuts)} == {135.0}
+    assert {h.base.y for h in only_cylinders(plan.guest_cuts)} == {
+        85.0
+    }  # repère de l'invitée : -50
     body = one_box(plan.inserts)
     assert (body.lo(1), body.hi(1)) == pytest.approx((112.5, 157.5))
 
@@ -120,7 +119,7 @@ def test_decalage_en_hauteur_hors_du_recouvrement_refuse(offset: float) -> None:
 def test_coulisse_inversee_compte_les_trous_depuis_le_bout_oppose() -> None:
     host, guest = sides()
     plan = SLIDE.plan(host, guest, SlideParams(reversed=True))
-    assert [h.base.x for h in cylinders(plan.host_cuts)] == [413.0, 253.0, 93.0]
+    assert [h.base.x for h in only_cylinders(plan.host_cuts)] == [413.0, 253.0, 93.0]
     body = one_box(plan.inserts)
     assert (body.lo(0), body.hi(0)) == (0.0, 450.0)
 
@@ -133,11 +132,11 @@ def test_retrait_de_l_avant_deplace_les_trous_et_raccourcit_la_coulisse() -> Non
     plan = SLIDE.plan(host, guest, straight)
     body = one_box(plan.inserts)
     assert (body.lo(0), body.hi(0)) == (50.0, 450.0)
-    assert [h.base.x for h in cylinders(plan.host_cuts)] == [87.0, 247.0, 407.0]
+    assert [h.base.x for h in only_cylinders(plan.host_cuts)] == [87.0, 247.0, 407.0]
     back = SLIDE.plan(host, guest, SlideParams(front_setback=50.0, reversed=True))
     body = one_box(back.inserts)
     assert (body.lo(0), body.hi(0)) == (0.0, 400.0)
-    assert [h.base.x for h in cylinders(back.host_cuts)] == [363.0, 203.0, 43.0]
+    assert [h.base.x for h in only_cylinders(back.host_cuts)] == [363.0, 203.0, 43.0]
 
 
 # --- Invité en dessous, normales X et Y ---------------------------------------------------------
@@ -149,9 +148,9 @@ def test_invitee_en_dessous_du_cote_du_caisson() -> None:
     values = SLIDE.resolve(host, guest, SlideParams())
     assert values.direction.value == "-Z" and values.gap == pytest.approx(GAP)
     plan = SLIDE.plan(host, guest, SlideParams())
-    for hole in cylinders(plan.host_cuts):
+    for hole in only_cylinders(plan.host_cuts):
         assert_cylinder(hole, (hole.base.x, 125.0, 0.0), "+Z", 2.5, 12.0)  # depuis la face du bas
-    for hole in cylinders(plan.guest_cuts):
+    for hole in only_cylinders(plan.guest_cuts):
         assert_cylinder(hole, (hole.base.x, 75.0, 16.0), "-Z", 1.5, 8.0)  # face haute du tiroir
     body = one_box(plan.inserts)
     assert (body.lo(2), body.hi(2)) == pytest.approx((-12.7, 0.0))  # collée au côté du caisson
@@ -166,9 +165,9 @@ def test_cotes_face_a_face_selon_y() -> None:
     values = SLIDE.resolve(host, guest, params)
     assert values.direction.value == "+Y" and values.gap == pytest.approx(GAP)
     plan = SLIDE.plan(host, guest, params)
-    for hole in cylinders(plan.host_cuts):
+    for hole in only_cylinders(plan.host_cuts):
         assert_cylinder(hole, (hole.base.x, 300.0, 10.5), "-Y", 2.5, 12.0)
-    assert [h.base.x for h in cylinders(plan.host_cuts)] == [37.0, 197.0, 357.0]
+    assert [h.base.x for h in only_cylinders(plan.host_cuts)] == [37.0, 197.0, 357.0]
     body = one_box(plan.inserts)
     assert (body.lo(1), body.hi(1)) == pytest.approx((300.0, 312.7))
     assert (body.lo(2), body.hi(2)) == pytest.approx((3.0, 18.0))  # recouvrement 2..19
@@ -182,8 +181,8 @@ def test_cotes_face_a_face_selon_x() -> None:
     values = SLIDE.resolve(host, guest, params)
     assert values.direction.value == "+X" and values.length == 300.0
     plan = SLIDE.plan(host, guest, params)
-    assert [h.base.y for h in cylinders(plan.host_cuts)] == [37.0, 133.0, 229.0]
-    for hole in cylinders(plan.host_cuts):
+    assert [h.base.y for h in only_cylinders(plan.host_cuts)] == [37.0, 133.0, 229.0]
+    for hole in only_cylinders(plan.host_cuts):
         assert_cylinder(hole, (500.0, hole.base.y, 9.5), "-X", 2.5, 12.0)
     body = one_box(plan.inserts)
     assert (body.lo(0), body.hi(0)) == pytest.approx((500.0, 512.7))
