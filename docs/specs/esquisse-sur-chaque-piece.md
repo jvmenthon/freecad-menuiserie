@@ -1,7 +1,7 @@
 # Découpe par esquisse posée sur chaque pièce
 
 - Issue : #320 (demande de jv, 2026-12-18)
-- Statut : **brouillon** (maquette A choisie par jv le 2026-12-20 ; points marqués « à confirmer »)
+- Statut : **validée par jv** le 2026-12-20 (maquette A, trois points du § 6 acceptés)
 - ADR : [0089 — Esquisse d'une découpe posée sur la pièce](../adr/0089-esquisse-posee-sur-la-piece.md)
 - Complète : [Découpes et perçages](decoupes-et-percages.md) § 4.5 (lot U-f) et § 5
 - Dépend de : #318 (cotes en % et cotes fixées, version d'usinage 6)
@@ -67,10 +67,10 @@ Aucune icône nouvelle.
 - **Passage sans saut** : passer de « Comme dessinée » à « Sur cette pièce » remplit face, u, v et
   rotation avec la position actuelle de l'esquisse sur cette pièce : la découpe ne bouge pas.
   L'inverse rend la face déduite du plan (refus clair si l'esquisse n'est parallèle à aucune face).
-- **Défaut d'une nouvelle découpe** (à confirmer) : « Sur cette pièce », sauf si l'esquisse est
+- **Défaut d'une nouvelle découpe** (jv, 2026-12-20) : « Sur cette pièce », sauf si l'esquisse est
   rattachée à cette pièce (les deux modes coïncident alors : « Comme dessinée »).
-- **Point d'ancrage** (à confirmer) : l'origine de l'esquisse, que l'utilisateur maîtrise dans
-  Sketcher ; autre choix possible : centre de la boîte englobante du contour.
+- **Point d'ancrage** (jv, 2026-12-20) : l'origine de l'esquisse, que l'utilisateur maîtrise dans
+  Sketcher (le centre du contour bougerait à chaque modification du dessin).
 - **Graphe** : en mode « Sur cette pièce », seule la géométrie de l'esquisse est lue ; une
   esquisse rattachée à une autre pièce reste permise. La boucle esquisse → pièce usinée reste
   refusée dans les deux modes.
@@ -104,9 +104,11 @@ Aucune icône nouvelle.
 5. Les 6 faces donnent la découpe attendue (tests d'intégration).
 6. Une pièce tournée ou déplacée garde sa découpe au même endroit de la matière.
 
-## 6. Questions ouvertes (à confirmer par jv)
+## 6. Décisions de jv (2026-12-20)
 
-- [ ] Défaut d'une nouvelle découpe : « Sur cette pièce » (proposé).
-- [ ] Point d'ancrage : origine de l'esquisse (proposé) ou centre du contour.
-- [ ] Bouton « Rendre indépendante » (copie l'esquisse pour cette découpe seule) : proposé, peu
-  coûteux.
+- Défaut d'une nouvelle découpe : « Sur cette pièce » (sauf esquisse rattachée à cette pièce).
+- Point d'ancrage : origine de l'esquisse.
+- Bouton **« Rendre indépendante »** dans la rubrique Esquisse : copie l'esquisse (même
+  rattachement, libellé « … (copie) ») et la lie à cette seule découpe, en une transaction ;
+  visible seulement si l'esquisse est partagée. Infobulle : « Copier l'esquisse pour cette
+  découpe seule : la modifier ne changera plus les autres pièces. »
