@@ -9,7 +9,6 @@ import math
 from dataclasses import dataclass
 from typing import ClassVar, Final
 
-from freecad.menuiserie.core._oblique_contact import TOO_OBLIQUE
 from freecad.menuiserie.core._polyhedron import Polyhedron, clipped_box
 from freecad.menuiserie.core.contact import Overlap
 from freecad.menuiserie.core.geometry import (
@@ -153,10 +152,14 @@ def _lap(host: PlacedBlock, guest: PlacedBlock) -> _Lap:
 
 
 _ANGLE_SLACK_DEG: Final = 1e-6  # même marge que le contact en biais (core/_oblique_contact)
+HALF_LAP_TOO_OBLIQUE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Mi-bois : les deux pièces se croisent à {angle}° de l'équerre ; {maximum}° au plus.",
+)
 
 
 def _check_crossing_angle(to_host: RigidTransform) -> None:
-    """``TOO_OBLIQUE`` si les longueurs des deux pièces s'écartent de l'équerre de plus de
+    """``HALF_LAP_TOO_OBLIQUE`` si les longueurs des deux pièces s'écartent de l'équerre de plus de
     :data:`~.geometry.MAX_OBLIQUE_DEG` (spécification assemblages-en-biais-suite, S1) : à 90° les
     pièces se croisent d'équerre ; à 19° l'une de l'autre, l'écart est de 71°."""
     along = to_host.rotate(Vec3(1.0, 0.0, 0.0))
@@ -164,7 +167,7 @@ def _check_crossing_angle(to_host: RigidTransform) -> None:
     deviation = 90.0 - between
     if deviation > MAX_OBLIQUE_DEG + _ANGLE_SLACK_DEG:
         values = {"angle": f"{deviation:.1f}", "maximum": f"{MAX_OBLIQUE_DEG:g}"}
-        raise JointError(TOO_OBLIQUE, values)
+        raise JointError(HALF_LAP_TOO_OBLIQUE, values)
 
 
 def _oblique_values(host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams) -> HalfLapValues:

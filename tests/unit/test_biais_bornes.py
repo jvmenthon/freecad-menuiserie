@@ -16,7 +16,7 @@ from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE
 from freecad.menuiserie.core.joints._miter_oblique import MITER_TOO_OBLIQUE
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
-from freecad.menuiserie.core.joints.half_lap import HalfLapParams
+from freecad.menuiserie.core.joints.half_lap import HALF_LAP_TOO_OBLIQUE, HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.slots import SlotParams
@@ -63,7 +63,7 @@ def test_70_degres_acceptes_et_71_refuses(strategy: Any, params: Any, sign: floa
     host = stile_block()
     plan = strategy.plan(host, tilted_rail(70.0 * sign), params)
     assert len(plan.guest_bevels) == 1
-    assert plan.guest_bevels[0].saw_angles()[0] == pytest.approx(70.0, abs=0.1)
+    assert plan.guest_bevels[0].saw_angles()[0] == pytest.approx(70.0, abs=1e-6)
     with pytest.raises(JointError, match=TOO_OBLIQUE_TEXT) as error:
         strategy.plan(host, tilted_rail(71.0 * sign), params)
     assert error.value.template == TOO_OBLIQUE
@@ -92,6 +92,7 @@ def test_tourillons_a_69_et_70_degres_refuses_parce_qu_ils_sortent_de_la_face(
     with pytest.raises(JointError, match="Un tourillon sortirait de la face") as error:
         DOWELS.plan(stile_block(), tilted_rail(degrees), DowelParams())
     assert error.value.template == OFF_HOST_FACE
+    assert error.value.template != TOO_OBLIQUE
 
 
 def test_tourillons_acceptes_jusqu_a_60_degres() -> None:
@@ -141,26 +142,48 @@ def test_aronde_a_70_degres_ne_depasse_pas_la_borne_d_obliquite() -> None:
 # --- Mi-bois ------------------------------------------------------------------------------------
 
 
-def crossing(degrees: float) -> tuple[PlacedBlock, PlacedBlock]:
-    """Deux barres de 300 x 40 x 20 qui se croisent à ``degrees`` l'une de l'autre."""
-    host = placed((300.0, 40.0, 20.0), rotation_z(0.0), (0.0, 0.0, 0.0))
-    return host, placed((300.0, 40.0, 20.0), rotation_z(degrees), (150.0, -60.0, 0.0))
+CENTRE = (500.0, 300.0, 10.0)  # centre commun des deux barres croisées
+BAR = (300.0, 40.0, 20.0)
 
 
-def test_mi_bois_croise_a_20_degres_accepte() -> None:
-    host, guest = crossing(20.0)
+def centred_bar(degrees: float) -> PlacedBlock:
+    """Barre ``BAR`` tournée de ``degrees`` autour de Z, centrée sur ``CENTRE`` : le
+    recouvrement ne dépend que de l'angle, jamais de l'origine de la pièce."""
+    angle = math.radians(degrees)
+    half_x, half_y, half_z = (size / 2 for size in BAR)
+    base = (
+        CENTRE[0] - (half_x * math.cos(angle) - half_y * math.sin(angle)),
+        CENTRE[1] - (half_x * math.sin(angle) + half_y * math.cos(angle)),
+        CENTRE[2] - half_z,
+    )
+    return placed(BAR, rotation_z(degrees), base)
+
+
+HALF_LAP_TEXT = r"Mi-bois : les deux pièces se croisent à 71\.0° de l'équerre ; 70° au plus\."
+
+
+@pytest.mark.parametrize("host_degrees", [0.0, 37.0])
+@pytest.mark.parametrize("between", [20.0, 30.0, 45.0, 90.0, 135.0, 160.0, -20.0, -30.0, 200.0])
+def test_mi_bois_croise_jusqu_a_70_degres_de_l_equerre_accepte(
+    host_degrees: float, between: float
+) -> None:
+    host, guest = centred_bar(host_degrees), centred_bar(host_degrees + between)
     values = HALF_LAP.resolve(host, guest, HalfLapParams())
     assert (values.depth, values.guest_depth) == (10.0, 10.0)
 
 
-def test_mi_bois_croise_a_71_degres_de_l_equerre_refuse() -> None:
-    """Spécification S1 : au-delà de 70° d'écart à l'équerre, refus ``TOO_OBLIQUE`` (avant :
-    accepté, sans borne d'angle)."""
-    host, guest = crossing(19.0)
+@pytest.mark.parametrize("host_degrees", [0.0, 37.0])
+@pytest.mark.parametrize("between", [19.0, -19.0, 161.0, 199.0, 341.0])
+def test_mi_bois_croise_a_71_degres_de_l_equerre_refuse(
+    host_degrees: float, between: float
+) -> None:
+    """Spécification S1 : au-delà de 70° d'écart à l'équerre, refus (avant : accepté, sans
+    borne d'angle) ; le sens de rotation et l'orientation de l'hôte n'y changent rien."""
+    host, guest = centred_bar(host_degrees), centred_bar(host_degrees + between)
     for action in (HALF_LAP.plan, HALF_LAP.resolve):
-        with pytest.raises(JointError, match=TOO_OBLIQUE_TEXT) as error:
+        with pytest.raises(JointError, match=HALF_LAP_TEXT) as error:
             action(host, guest, HalfLapParams())
-        assert error.value.template == TOO_OBLIQUE
+        assert error.value.template == HALF_LAP_TOO_OBLIQUE
         assert error.value.params == {"angle": "71.0", "maximum": "70"}
 
 

@@ -57,7 +57,7 @@ def pose(where: Any) -> Any:
 def build_shaped_host(document: Any, scenario: Scenario) -> tuple[Any, Any, Any, Any]:
     """Esquisse, hôte en pièce de bois tirée d'une esquisse, invitée de chêne et assemblage."""
     sketch, host = sketch_piece(document, "H", scenario.host[0], pose(scenario.host[1]))
-    assert scenario.guest is not None
+    assert scenario.guest is not None  # montage à deux pièces (rétrécit le type pour mypy)
     guest = wood(document, "I", *scenario.guest)
     document.recompute()
     montage = assemble(scenario, host, guest)

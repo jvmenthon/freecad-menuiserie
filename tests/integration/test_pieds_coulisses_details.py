@@ -325,11 +325,12 @@ def test_voisines_gardees_apres_la_reouverture(
     document: Any, rouvrir: Callable[[Any], Any]
 ) -> None:
     side = upright_side(document, TURNED)
-    shelf_at(document, 360, TURNED)
+    shelf = shelf_at(document, 360, TURNED)
     joint = api.make_shelf_pins(side)
     name = joint.Name
     names = sorted(neighbor.Name for neighbor in joint.Neighbors)
-    assert names and joint.Shape.Volume == pytest.approx(2 * PIN, rel=1e-6)
+    assert names == [shelf.Name]
+    assert joint.Shape.Volume == pytest.approx(2 * PIN, rel=1e-6)
     reopened = rouvrir(document)
     reopened.recompute()
     restored = reopened.getObject(name)

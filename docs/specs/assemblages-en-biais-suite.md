@@ -18,6 +18,10 @@
   de l'hôte, `Polyhedron` commun, angle de rotation). Refus : `TOO_OBLIQUE` (> 70°),
   `SEPARATED`. Pièces au contact en biais : refus `OBLIQUE_OVERLAP_ONLY` (« En biais, dessinez
   les pièces qui se chevauchent. »).
+  *Précision (2026-12-20, PR #322)* : `oblique_overlap` ne mesure pas d'angle ; la borne de 70°
+  est vérifiée par l'assemblage qui sait ce qu'est l'équerre pour lui. Mi-bois : angle entre les
+  longueurs des deux pièces (`HALF_LAP_TOO_OBLIQUE`, 90° = d'équerre) ; onglet :
+  `MITER_TOO_OBLIQUE` ; feuillure : aucune borne (R1, biais quelconque).
 - **S2** `SlantedCylinder(base, direction, radius, height)` dans `core/geometry`, accepté par
   `moved`, par `PlanSolid` et par `features/solids.py` (`Part.makeCylinder` orienté).
 - **S3** Tous les plans d'équerre sont identiques au bit près (tests de non-régression existants).
