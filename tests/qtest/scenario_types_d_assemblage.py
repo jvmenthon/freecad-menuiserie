@@ -10,8 +10,9 @@ Attrape la régression d'un type quand le panneau générique des assemblages ch
 from __future__ import annotations
 
 import unittest
+from collections import Counter
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 from PySide import QtCore, QtGui
 
@@ -49,6 +50,27 @@ TYPES: dict[str, tuple[str, Disposition]] = {
     "queue d'aronde": ("Menuiserie_Dovetail", angle_debout),
 }
 RETOUCHE = 0.9  # la valeur automatique est retapée un peu plus petite
+# Types sans case « Auto » à retoucher, ou dont « Inverser » reste grisé : chacun avec sa raison.
+# Les autres doivent retoucher au moins une valeur et jouer « Inverser » (garde-fou par type).
+SANS_RETOUCHE: dict[str, str] = {
+    "onglet": "aucun paramètre propre : l'angle vient de la position des deux pièces",
+}
+_ECHANGE_REFUSE = (
+    "l'échange des rôles est refusé sur cette disposition : bouton grisé, raison en infobulle "
+    "(vérifié par ``inverser_deux_fois``)"
+)
+SANS_INVERSION: dict[str, str] = {
+    nom: _ECHANGE_REFUSE
+    for nom in (
+        "tenon-mortaise",
+        "tourillons",
+        "mi-bois",
+        "onglet",
+        "faux tenon",
+        "lamelles",
+        "queue d'aronde",
+    )
+}
 
 
 def setUpModule() -> None:
@@ -58,10 +80,12 @@ def setUpModule() -> None:
 class TypesDAssemblage(unittest.TestCase):
     """Un document neuf par type (``subTest``)."""
 
-    retouches = 0  # cases « Auto » décochées, tous types confondus
-    inversions = 0  # types dont le bouton « Inverser » a été joué
+    retouches: ClassVar[Counter[str]] = Counter()  # cases « Auto » décochées, par type
+    inversions: ClassVar[Counter[str]] = Counter()  # fois où « Inverser » a été joué, par type
+    courant = ""  # type en cours (pour les compteurs)
 
-    def jouer(self, commande: str, disposition: Disposition) -> None:
+    def jouer(self, nom: str, commande: str, disposition: Disposition) -> None:
+        type(self).courant = nom
         doc = preparer("ScenarioTypesDAssemblage")
         try:
             hote, invitee = disposition(doc)
@@ -136,7 +160,7 @@ class TypesDAssemblage(unittest.TestCase):
                     ecrit = float(getattr(assemblage, nom).Value)
                 self.assertAlmostEqual(ecrit, voulu, delta=0.01)
                 self.assertFalse(self.refus_affiche(assemblage), "retouche de 10 % refusée")
-                type(self).retouches += 1
+                type(self).retouches[self.courant] += 1
 
     def inverser_deux_fois(self, assemblage: Any) -> None:
         """« Inverser » échange les rôles, un second clic les rend ; à chaque fois le panneau
@@ -152,7 +176,7 @@ class TypesDAssemblage(unittest.TestCase):
         cliquer(bouton)
         self.assertEqual((assemblage.HostPart, assemblage.GuestPart), roles)
         self.assertFalse(self.refus_affiche(assemblage), "refus après aller-retour")
-        type(self).inversions += 1
+        type(self).inversions[self.courant] += 1
 
     def annuler_tout(self, doc: Any, hote: Any, invitee: Any) -> None:
         """Deux Ctrl+Z : il ne reste que les deux brutes, entières et visibles ; deux Ctrl+Y
@@ -173,8 +197,17 @@ class TypesDAssemblage(unittest.TestCase):
     def test_chaque_type(self) -> None:
         for nom, (commande, disposition) in TYPES.items():
             with self.subTest(type=nom):
-                self.jouer(commande, disposition)
-        # Garde-fous : un panneau sans case « Auto » ou un bouton toujours grisé ne doivent
-        # pas faire passer le scénario à vide.
-        self.assertGreaterEqual(self.retouches, len(TYPES), "trop peu de valeurs retouchées")
-        self.assertGreaterEqual(self.inversions, 1, "« Inverser » jamais joué")
+                self.jouer(nom, commande, disposition)
+        # Garde-fous par type : un panneau sans case « Auto » ou un bouton toujours grisé ne
+        # doivent pas faire passer le scénario à vide, sauf exclusion écrite avec sa raison.
+        for nom in TYPES:
+            with self.subTest(garde_fou=nom):
+                if nom not in SANS_RETOUCHE:
+                    self.assertGreaterEqual(self.retouches[nom], 1, "aucune valeur retouchée")
+                else:
+                    self.assertEqual(self.retouches[nom], 0, SANS_RETOUCHE[nom])
+                if nom not in SANS_INVERSION:
+                    self.assertGreaterEqual(self.inversions[nom], 1, "« Inverser » jamais joué")
+                else:
+                    self.assertEqual(self.inversions[nom], 0, SANS_INVERSION[nom])
+        self.assertTrue(set(SANS_RETOUCHE) | set(SANS_INVERSION) <= set(TYPES))

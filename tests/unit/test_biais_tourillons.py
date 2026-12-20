@@ -10,6 +10,7 @@ import pytest
 from freecad.menuiserie.core._polyhedron import SlantedCylinder
 from freecad.menuiserie.core.geometry import JointError
 from freecad.menuiserie.core.joints import JointKind, strategy_for
+from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE
 from freecad.menuiserie.core.joints.dowels import DowelParams
 from tests.unit.aides_biais import leaning_rail, stile_block, tilted_rail
 
@@ -61,5 +62,6 @@ def test_les_tourillons_en_biais_acceptent_une_inclinaison_dans_l_epaisseur() ->
 def test_un_tourillon_ne_sort_pas_de_la_face_de_l_hote() -> None:
     host = stile_block()
     guest = tilted_rail(30.0, centre_x=5.0)  # bout près du bord de l'hôte
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         DOWELS.plan(host, guest, DowelParams())
+    assert error.value.template == OFF_HOST_FACE

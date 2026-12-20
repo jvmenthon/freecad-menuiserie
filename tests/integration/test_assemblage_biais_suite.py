@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core._polyhedron import Polyhedron
-from freecad.menuiserie.core.geometry import Box, PlacedBlock
+from freecad.menuiserie.core.geometry import PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
+from freecad.menuiserie.core.joints.dowels import DowelParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
@@ -33,19 +33,38 @@ from tests.unit.aides_biais import (
 pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
+Part = pytest.importorskip("Part")
 api = importlib.import_module("freecad.menuiserie.api")
-
-
-def volume_of(solid: object) -> float:
-    if isinstance(solid, Polyhedron):
-        return solid.volume()
-    assert isinstance(solid, Box)
-    return solid.size(0) * solid.size(1) * solid.size(2)
+solids = importlib.import_module("freecad.menuiserie.features.solids")
 
 
 def size_of(piece: PlacedBlock) -> tuple[float, float, float]:
     box = piece.dimensions
     return (box.length, box.width, box.thickness)
+
+
+def blank_shape(piece: PlacedBlock) -> Any:
+    """Boîte brute de ``piece`` dans son repère local."""
+    return Part.makeBox(*size_of(piece))
+
+
+def expected_volumes(
+    plan: Any, host_block: PlacedBlock, guest_block: PlacedBlock
+) -> tuple[Any, Any]:
+    """Volumes que donne le plan de ``core`` appliqué par des booléennes aux boîtes brutes : les
+    enlèvements qui débordent de la matière (surépaisseur de coupe, queues, plan qui sort de
+    l'hôte) n'ôtent que ce qui est dans la pièce, ce que ne donne pas la somme de leurs volumes."""
+    host = blank_shape(host_block)
+    for solid in plan.host_cuts:
+        host = host.cut(solids.solid_shape(solid))
+    guest = blank_shape(guest_block)
+    for solid in plan.guest_trims:
+        guest = guest.cut(solids.solid_shape(solid))
+    for solid in plan.guest_additions:
+        guest = guest.fuse(solids.solid_shape(solid))
+    for solid in plan.guest_cuts:
+        guest = guest.cut(solids.solid_shape(solid))
+    return host.Volume, guest.Volume
 
 
 def check(
@@ -63,21 +82,17 @@ def check(
     document.recompute()
     assert not objet_casse(joint), raison_casse(joint)
     plan = strategy_for(kind).plan(host_block, guest_block, params)
-    # Les enlèvements débordent de la matière (surépaisseur de coupe, queues ou plan qui sortent de
-    # l'hôte) : le volume réel est compris entre « tout enlevé » et « rien enlevé », et au moins
-    # la moitié du volume calculé a bien été enlevée.
-    host_total = math.prod(size_of(host_block))
-    host_cut = sum(volume_of(s) for s in plan.host_cuts)
-    guest_total = math.prod(size_of(guest_block))
-    guest_cut = sum(volume_of(s) for s in (*plan.guest_cuts, *plan.guest_trims))
-    guest_added = sum(volume_of(s) for s in plan.guest_additions)
+    host_volume, guest_volume = expected_volumes(plan, host_block, guest_block)
     host_shape = api.machined_part_of(host).Shape
     guest_shape = api.machined_part_of(guest).Shape
     assert len(host_shape.Solids) == len(guest_shape.Solids) == 1
     assert host_shape.isValid() and guest_shape.isValid()
-    assert host_total - host_cut - 1e-3 <= host_shape.Volume <= host_total - 0.5 * host_cut
-    assert guest_total - guest_cut - 1e-3 <= guest_shape.Volume
-    assert guest_shape.Volume <= guest_total + guest_added + 1e-3
+    assert host_shape.Volume == pytest.approx(host_volume, rel=1e-6)
+    assert guest_shape.Volume == pytest.approx(guest_volume, rel=1e-6)
+    # Rien n'est enlevé : le plan retire de la matière à l'hôte, ou à l'invitée, ou aux deux.
+    assert host_volume < math.prod(size_of(host_block)) or guest_volume != pytest.approx(
+        math.prod(size_of(guest_block))
+    )
     assert stale_or_invalid(document) == []
 
 
@@ -119,17 +134,15 @@ def test_queue_d_aronde_en_biais(document: Any, degrees: float) -> None:
     check(document, JointKind.DOVETAIL, DovetailParams(), block(size), guest, api.make_dovetail)
 
 
-def test_tourillons_en_biais_pieces_valides(document: Any) -> None:
-    host_block, guest_block = stile_block(), tilted_rail(10.0)
-    host = wood(document, "H", (600, 60, 22), (0, 0, 0))
-    guest = wood(document, "I", (280, 60, 22), placement_of(guest_block))
-    document.recompute()
-    joint = api.make_dowels(host, guest)
-    document.recompute()
-    assert not objet_casse(joint), raison_casse(joint)
-    assert api.machined_part_of(host).Shape.isValid()
-    assert api.machined_part_of(guest).Shape.isValid()
-    assert host_block and stale_or_invalid(document) == []
+def test_tourillons_en_biais_volumes_exacts(document: Any) -> None:
+    check(
+        document,
+        JointKind.DOWELS,
+        DowelParams(),
+        stile_block(),
+        tilted_rail(10.0),
+        api.make_dowels,
+    )
 
 
 def test_feuillure_en_biais_qui_coupe_l_hote_en_deux_est_refusee(document: Any) -> None:

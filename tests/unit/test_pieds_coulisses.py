@@ -10,8 +10,14 @@ import pytest
 from freecad.menuiserie.core.geometry import Box, Cylinder, JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints._footprint import margin
-from freecad.menuiserie.core.joints.feet import FootParams
-from freecad.menuiserie.core.joints.slides import SlideParams
+from freecad.menuiserie.core.joints.feet import (
+    HOLE_TOO_DEEP,
+    NOT_HORIZONTAL,
+    STEM_TOO_WIDE,
+    TOO_SMALL,
+    FootParams,
+)
+from freecad.menuiserie.core.joints.slides import NO_OVERLAP, TOO_LONG, TOO_LOW, SlideParams
 from freecad.menuiserie.core.part_model import Dimensions
 from tests.unit.aides_assemblages import block, placed, rotation_y
 
@@ -52,18 +58,24 @@ def test_pieds_en_grille() -> None:
 
 def test_pieds_refuses_sur_panneau_dresse() -> None:
     upright = placed((600.0, 500.0, 19.0), rotation_y(90.0), (0.0, 0.0, 0.0))
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         FOOT.plan(upright, upright, FootParams())
+    assert error.value.template == NOT_HORIZONTAL
 
 
 def test_pieds_trop_serres_ou_trop_profonds() -> None:
     panel = bottom_panel()
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         FOOT.plan(panel, panel, FootParams(columns=12))
-    with pytest.raises(JointError):
+    assert error.value.template == TOO_SMALL
+    assert error.value.params["columns"] == "12"
+    with pytest.raises(JointError) as error:
         FOOT.plan(panel, panel, FootParams(hole_depth=18, foot_material="wood"))
-    with pytest.raises(JointError):
+    assert error.value.template == HOLE_TOO_DEEP
+    assert error.value.params == {"depth": "18", "thickness": "19", "bottom": "3"}
+    with pytest.raises(JointError) as error:
         FOOT.plan(panel, panel, FootParams(stem_diameter=60, foot_material="wood"))
+    assert error.value.template == STEM_TOO_WIDE
 
 
 def sides(gap: float = 12.7) -> tuple[PlacedBlock, PlacedBlock]:
@@ -98,12 +110,17 @@ def test_coulisse_reglages() -> None:
 
 def test_coulisse_refus() -> None:
     host, guest = sides()
-    for params in (SlideParams(length=500), SlideParams(slide_height=200)):
-        with pytest.raises(JointError):
+    for params, template in (
+        (SlideParams(length=500), TOO_LONG),
+        (SlideParams(slide_height=200), TOO_LOW),
+    ):
+        with pytest.raises(JointError) as error:
             SLIDE.plan(host, guest, params)
+        assert error.value.template == template
     away = block((450.0, 150.0, 16.0), (900.0, 50.0, 40.0))
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         SLIDE.plan(host, away, SlideParams())
+    assert error.value.template == NO_OVERLAP
 
 
 def test_cotes_qui_se_touchent_acceptes_avec_le_jeu_manquant() -> None:
@@ -142,15 +159,16 @@ def test_coulisse_choisit_l_axe_le_plus_proche() -> None:
     """Deux axes séparés : le plus proche (l'épaisseur) fait face, puis le recouvrement manque."""
     host = block((500.0, 300.0, 19.0))
     guest = block((450.0, 150.0, 16.0), (600.0, 50.0, 31.7))  # séparé aussi selon X (100 mm)
-    with pytest.raises(JointError):  # aucun recouvrement : refus net
+    with pytest.raises(JointError) as error:  # aucun recouvrement : refus net
         SLIDE.plan(host, guest, SlideParams())
+    assert error.value.template == NO_OVERLAP
 
 
 def test_matiere_des_pieds() -> None:
     panel = bottom_panel()
     assert FOOT.resolve(panel, panel, FootParams()).foot_material == "plastic"
     assert FOOT.resolve(panel, panel, FootParams(foot_material="wood")).foot_material == "wood"
-    with pytest.raises(JointError):
+    with pytest.raises(JointError, match="foot_material"):
         FootParams(foot_material="acier")
 
 
@@ -214,8 +232,10 @@ def test_contour_trop_etroit_refuse() -> None:
         bottom_panel().placement,
         (((0.0, 0.0), (1000.0, 0.0), (1000.0, 30.0), (0.0, 30.0)),),
     )
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         FOOT.resolve(thin, thin, FootParams())
+    assert error.value.template == TOO_SMALL
+    assert error.value.params["columns"] == "3"
 
 
 def test_pieds_jamais_colles_sur_une_piece_coudee() -> None:

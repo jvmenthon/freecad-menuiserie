@@ -9,6 +9,7 @@ import pytest
 
 from freecad.menuiserie.core.geometry import JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
+from freecad.menuiserie.core.joints._miter_oblique import MITER_COMPOUND, MITER_TOO_OBLIQUE
 from freecad.menuiserie.core.joints.miter import MiterParams
 from tests.unit.aides_assemblages import placed, rotation_z
 from tests.unit.aides_biais import product, rotation_x
@@ -63,14 +64,17 @@ def test_onglet_en_biais_refuse_une_rotation_hors_de_l_arete() -> None:
     guest = placed(
         (400.0, 40.0, 20.0), product(rotation_z(30.0), rotation_x(20.0)), (0.0, 0.0, 0.0)
     )
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         MITER.plan(host, guest, MiterParams())
+    assert error.value.template == MITER_COMPOUND
 
 
 def test_onglet_en_biais_refuse_un_angle_trop_ferme() -> None:
     host, guest = _frame(10.0)
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         MITER.plan(host, guest, MiterParams())
+    assert error.value.template == MITER_TOO_OBLIQUE
+    assert error.value.params == {"angle": "80.0", "maximum": "70"}
 
 
 @pytest.mark.parametrize(

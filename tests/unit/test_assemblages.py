@@ -11,7 +11,6 @@ import pytest
 from freecad.menuiserie.core.geometry import Box, JointError, PlacedBlock, Vec3
 from freecad.menuiserie.core.joints import (
     JointKind,
-    JointPlan,
     JointStrategy,
     guess_roles,
     mm_round,
@@ -27,7 +26,7 @@ from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
-from tests.unit.aides_assemblages import block, dovetail_corner, miter_corner, rail, stile
+from tests.unit.aides_assemblages import block, rail, stile
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)
@@ -419,31 +418,6 @@ def test_registre_fige() -> None:
     assert set(STRATEGIES) == set(JointKind)
     with pytest.raises(TypeError):
         STRATEGIES[JointKind.RABBET] = TENON  # type: ignore[index]
-
-
-@pytest.mark.parametrize(
-    ("kind", "host", "guest", "params"),
-    [
-        (JointKind.MORTISE_TENON, stile(), rail(), MortiseTenonParams()),
-        (JointKind.TONGUE_GROOVE, board(), board(100.0), TongueGrooveParams()),
-        (JointKind.RABBET, *side_and_back(), RabbetParams()),
-        (JointKind.DOWELS, stile(), rail(), DowelParams()),
-        (
-            JointKind.HALF_LAP,
-            stile(),
-            block((600.0, 60.0, 22.0), (330.0, -270.0, 0.0), 90.0),
-            HalfLapParams(),
-        ),
-        (JointKind.DOVETAIL, *dovetail_corner(), DovetailParams()),
-        (JointKind.MITER, *miter_corner(), MiterParams()),
-    ],
-)
-def test_plan_par_le_registre(
-    kind: JointKind, host: PlacedBlock, guest: PlacedBlock, params: object
-) -> None:
-    strategy = strategy_for(kind)
-    assert strategy.resolve(host, guest, params) is not None
-    assert isinstance(strategy.plan(host, guest, params), JointPlan)
 
 
 # --- M10 : rôles ----------------------------------------------------------------------------
