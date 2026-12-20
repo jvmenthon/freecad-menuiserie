@@ -182,7 +182,12 @@ def test_famille_ajoutee_a_la_fin_sans_renommer_les_autres() -> None:
 def test_aller_retour_des_valeurs() -> None:
     cut = SketchCut(Face.Y_NEG, 7.5)
     values = values_from_description(cut)
-    assert values == {"Family": "sketch", "Face": "Y-", "Depth": 7.5}
+    assert {name: values[name] for name in ("Family", "Face", "Depth")} == {
+        "Family": "sketch",
+        "Face": "Y-",
+        "Depth": 7.5,
+    }
+    assert values["SketchPlacement"] == "drawn"  # la pose d'origine : comme dessinée
     assert description_from_values({**PROPERTY_DEFAULTS, **values}) == cut
 
 

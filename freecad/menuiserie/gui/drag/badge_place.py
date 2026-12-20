@@ -26,6 +26,7 @@ __all__ = [
     "Slot",
     "badge_width_px",
     "facing_ends",
+    "padlock_span_px",
     "point_rect",
     "screen_angle",
     "segment_rects",
@@ -53,12 +54,24 @@ MIN_ARROW_PX: Final = 2.0  # axe plus court à l'écran : vu de bout, pas de fl�
 Rect = tuple[float, float, float, float]  # gauche, bas, droite, haut (pixels)
 
 
-def badge_width_px(name: str, text: str, locked: bool) -> tuple[float, float]:
+def badge_width_px(
+    name: str, text: str, locked: bool, padlock: bool = False
+) -> tuple[float, float]:
     """Largeur du nom (pastille colorée) et largeur totale d'une étiquette, en pixels logiques :
-    la même mesure sert au dessin (``badges.py``) et à la saisie (``drawing.py``)."""
-    name_w = NAME_PAD_PX + NAME_CHAR_PX * len(name)
-    total = name_w + VALUE_PAD_PX + VALUE_CHAR_PX * len(text) + (LOCK_PX if locked else 0.0)
-    return name_w, total
+    la même mesure sert au dessin (``badges.py``) et à la saisie (``drawing.py``). ``locked`` :
+    cadenas au bout d'une cote impossible ; ``padlock`` : cadenas, fermé ou ouvert, dans la partie
+    colorée (maquette C de jv, #317) : elle s'élargit juste assez pour le loger."""
+    name_w = NAME_PAD_PX + NAME_CHAR_PX * len(name) + (LOCK_PX if padlock else 0.0)
+    shackle = LOCK_PX if locked else 0.0
+    return name_w, name_w + VALUE_PAD_PX + VALUE_CHAR_PX * len(text) + shackle
+
+
+def padlock_span_px(name: str, text: str) -> tuple[float, float]:
+    """Début et fin du cadenas d'une cote fixée ou libre (:func:`badge_width_px` avec ``padlock``),
+    en pixels logiques depuis le centre de l'étiquette : la zone où un clic le bascule."""
+    _name_w, total = badge_width_px(name, text, False, True)
+    start = NAME_PAD_PX / 2 - total / 2
+    return start, start + LOCK_PX
 
 
 def facing_ends(axes: Sequence[Vec3], view: Vec3) -> frozenset[int]:

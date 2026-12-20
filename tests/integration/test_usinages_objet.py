@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from freecad.menuiserie.features.part_machining_schema import MODEL_VERSION
 from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, Cadre
 from tests.integration.test_assemblages_compatibilite import assert_opens_without_workbench
@@ -54,7 +55,7 @@ def test_un_trou_debouchant_retire_un_cylindre(document: Any, board: Any) -> Non
     machined = machined_of(blank)
     assert drilling.TypeId == "Part::FeaturePython"
     assert drilling.Proxy.TYPE == "Menuiserie::PartMachining"
-    assert (drilling.Label, drilling.Version) == ("Usinage", 5)
+    assert (drilling.Label, drilling.Version) == ("Usinage", MODEL_VERSION)
     assert drilling.Part == blank
     assert drilling.Shape.isNull() or not drilling.Shape.Solids  # forme vide
     assert machined.Machinings == [drilling]
@@ -379,7 +380,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     assert (reopened.Diameter.Value, reopened.CountersinkDiameter.Value) == (6.0, 12.0)
     assert reopened.CountersinkAngle.Value == 100.0
     assert (reopened.SeriesKind, reopened.CountU, reopened.StepV.Value) == ("grid", 2, 40.0)
-    assert reopened.Version == 5 and reopened.Part == doc.getObject(names[3])
+    assert reopened.Version == 7 and reopened.Part == doc.getObject(names[3])
     points = doc.getObject(names[1]).ShapePoints
     assert [(p.x, p.y, p.z) for p in points] == [(0, 0, 0), (60, 0, 5.0), (30, 40, 0)]
     machined = doc.getObject(names[2])

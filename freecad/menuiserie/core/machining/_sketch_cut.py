@@ -8,21 +8,30 @@ dépend pas : la description (:class:`SketchCut`), la face que l'esquisse désig
 (:func:`face_of_plane`), l'étendue de l'extrusion (:func:`sketch_span`) et les cotes nommées d'une
 esquisse (:class:`SketchDatum`, :func:`datum_kind`).
 
-L'esquisse est posée par l'utilisateur : son plan doit être parallèle (à 1° près) à une face de la
-pièce ; la face est celle du côté duquel l'esquisse se trouve (``Z+`` si elle est au milieu de la
-pièce). La position de l'esquisse le long de la normale ne compte pas : le contour est projeté sur
-la face.
+Deux modes de pose (``SketchPlacement``, ADR 0089) :
+
+- ``drawn`` (« Comme dessinée ») : l'esquisse est posée par l'utilisateur, son plan doit être
+  parallèle (à 1° près) à une face de la pièce ; la face est celle du côté duquel l'esquisse se
+  trouve (``Z+`` si elle est au milieu de la pièce). La position de l'esquisse le long de la
+  normale ne compte pas : le contour est projeté sur la face.
+- ``part`` (« Sur cette pièce ») : le contour est lu dans le repère propre de l'esquisse ; son
+  origine est posée au point (u, v) des cotes ancrées de la face choisie, ses axes X et Y sur les
+  axes u et v de la face, tournés de ``rotation``. Le plan de l'esquisse ne compte plus. La
+  transformation esquisse → repère local de la pièce est dans :mod:`.sketch_pose`
+  (:class:`~.sketch_pose.SketchPose`, :func:`~.sketch_pose.fit_to_face` pour le passage sans saut
+  de ``drawn`` à ``part``).
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Final
 
 from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining._anchor import Anchored
 from freecad.menuiserie.core.machining._drilling import OVERRUN_MM
 from freecad.menuiserie.core.machining._errors import (
     DEPTH_NEGATIVE,
@@ -40,6 +49,7 @@ __all__ = [
     "DatumKind",
     "SketchCut",
     "SketchDatum",
+    "SketchPlacement",
     "SketchSpan",
     "check_sketch_geometries",
     "datum_kind",
@@ -64,17 +74,34 @@ _COS_TOLERANCE: Final = math.cos(math.radians(PARALLEL_TOLERANCE_DEG))
 _AXES: Final = range(3)
 
 
+class SketchPlacement(str, Enum):
+    """Pose du contour d'une découpe par esquisse ; les valeurs sont persistées : jamais
+    renommées."""
+
+    DRAWN = "drawn"  # « Comme dessinée » : à sa place dans l'espace
+    PART = "part"  # « Sur cette pièce » : origine posée au point (u, v) de la face
+
+
 @dataclass(frozen=True)
 class SketchCut:
     """Découpe par esquisse : ``depth`` mm depuis ``face`` (0 : débouchant) ; ``sketch`` : libellé
-    de l'esquisse (affichage du plan de pièce et du débit seulement, rempli par ``features/``)."""
+    de l'esquisse (affichage du plan de pièce et du débit seulement, rempli par ``features/``).
+
+    ``placement`` : pose du contour. En mode ``part``, ``u`` et ``v`` donnent la position de
+    l'origine de l'esquisse sur la face (cotes ancrées, centre par défaut) et ``rotation`` (degrés,
+    sens direct dans la face) tourne le dessin autour de cette origine ; ils sont ignorés en mode
+    ``drawn``."""
 
     face: Face = Face.Z_POS
     depth: float = 0.0
     sketch: str = ""
+    placement: SketchPlacement = SketchPlacement.DRAWN
+    u: Anchored = field(default_factory=Anchored)
+    v: Anchored = field(default_factory=Anchored)
+    rotation: float = 0.0
 
     def __post_init__(self) -> None:
-        require_finite(self.depth)
+        require_finite(self.depth, self.rotation)
         if self.depth < 0:
             raise MachiningError(DEPTH_NEGATIVE, {})
 

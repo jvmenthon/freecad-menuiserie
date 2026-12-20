@@ -41,7 +41,7 @@ from freecad.menuiserie.core.machining._shapes import (
     ArcMode,
     ShapeKind,
 )
-from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchPlacement
 
 __all__ = [
     "ANCHOR_CHOICES",
@@ -380,7 +380,9 @@ def dimension_fields(values: dict[str, Any]) -> tuple[Field, ...]:
     if family in _SHAPED:
         return _shape_fields(values)
     if family == SKETCH_FAMILY:
-        return ()  # les cotes sont celles de l'esquisse (cotes nommées, panneau)
+        # les cotes sont celles de l'esquisse (cotes nommées, panneau) ; « Sur cette pièce » la
+        # tourne autour de son origine
+        return (_ROTATION,) if values.get("SketchPlacement") == SketchPlacement.PART.value else ()
     if family == CutoutFamily.NOTCH.value:
         return _notch_fields()
     if family == CutoutFamily.GROOVE.value:

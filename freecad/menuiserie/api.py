@@ -42,31 +42,8 @@ Répétition (R-b1) ::
     edit_repeat(lames, RepeatParams(count=12, step=100, axis="Y"))
     dissociate(copie)  # la copie devient une pièce libre
 
-Répétition en grille X x Y x Z (ADR 0045) : un seul mode de saisie, une ligne par axe ; le nombre
-d'un axe est celui de ses éléments, original compris (1 : axe inactif) ::
-
-    from freecad.menuiserie.api import AxisRepeat, RepeatAxis, RepeatParams, make_repeat
-
-    grille = RepeatParams(
-        grid=(AxisRepeat(RepeatAxis.X, 4, 100.0), AxisRepeat(RepeatAxis.Y, 3, 150.0))
-    )
-    make_repeat([barreau], grille)  # 4 x 3 = 11 copies en plus de l'original
-
-Répétition jusqu'à une butée (ADR 0047) : en « nombre sur une longueur » ou « pas sur une
-longueur », la longueur de l'axe est la distance à une face (``Stop(piece, "Face3")``), un sommet
-(``"Vertex2"``) ou une pièce entière (``Stop(piece)``) ; elle suit la butée. ``deduct_thickness``
-faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
-
-    from freecad.menuiserie.api import SpacingMode, Stop
-
-    params = RepeatParams(
-        spacing=SpacingMode.COUNT_ON_SPAN, grid=(AxisRepeat(RepeatAxis.X, 5, span=1.0),)
-    )
-    make_repeat([barreau], params, stops={RepeatAxis.X: Stop(montant, "Face3")})
-
-Exemples détaillés dans les docstrings des modules privés : réparation des assemblages
-(``_api/repair.py``, ADR 0074) ; perçages, découpes et empreintes (``_api/machining.py``,
-ADR 0083).
+Exemples détaillés dans les docstrings des modules privés : ``_api/repair.py`` (ADR 0074),
+``_api/repeat.py`` (ADR 0045, 0047), ``_api/machining.py`` (ADR 0083).
 
 Liste de débit (J2) ::
 
@@ -84,8 +61,7 @@ Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes 
 
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
 ``cutlist``, ``drawing``, ``repair``), les seuls modules hors de ``gui/`` autorisés à importer
-``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi
-dans ``freecadcmd``.
+``gui/``, seulement si l'interface est chargée (``App.GuiUp``) : ils marchent dans ``freecadcmd``.
 """
 
 from __future__ import annotations
@@ -152,8 +128,11 @@ from freecad.menuiserie._api.joints import (
 )
 from freecad.menuiserie._api.machining import (
     MachiningReference,
+    apply_machining_relative,
     clear_machining_reference,
+    clear_machining_relative,
     machining_reference,
+    machining_relative,
     machinings_of,
     make_cutout,
     make_drilling,
@@ -162,6 +141,7 @@ from freecad.menuiserie._api.machining import (
     set_footprint,
     set_machining,
     set_machining_reference,
+    set_machining_relative,
     through_parts,
 )
 from freecad.menuiserie._api.machining_contour import (
@@ -169,6 +149,12 @@ from freecad.menuiserie._api.machining_contour import (
     machining_contour,
     make_contour,
     set_contour,
+)
+from freecad.menuiserie._api.machining_fixed import (
+    clear_machining_size_expression,
+    machining_constraint,
+    release_machining_dimension,
+    set_machining_size_expression,
 )
 from freecad.menuiserie._api.machining_sketch import (
     clear_machining_sketch,
@@ -180,6 +166,7 @@ from freecad.menuiserie._api.machining_sketch import (
     sketch_datums,
     sketch_face,
 )
+from freecad.menuiserie._api.machining_sketch_share import make_sketch_independent, sketch_users
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
@@ -222,6 +209,7 @@ from freecad.menuiserie.core.machining import (
     Vertex,
     system32,
 )
+from freecad.menuiserie.core.machining.relative import Relative, RelativeRead
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
@@ -288,6 +276,8 @@ __all__ = [
     "NotchSide",
     "Orientation",
     "PickedElement",
+    "Relative",
+    "RelativeRead",
     "RepairOutcome",
     "RepeatAxis",
     "RepeatMode",
@@ -310,8 +300,11 @@ __all__ = [
     "add_edge_profile",
     "add_to_furniture",
     "align_faces",
+    "apply_machining_relative",
     "blank_of",
     "clear_machining_reference",
+    "clear_machining_relative",
+    "clear_machining_size_expression",
     "clear_machining_sketch",
     "close_gap",
     "closing_options",
@@ -332,8 +325,10 @@ __all__ = [
     "is_timber",
     "joint_problem",
     "machined_part_of",
+    "machining_constraint",
     "machining_contour",
     "machining_reference",
+    "machining_relative",
     "machining_sketch",
     "machinings_of",
     "make_biscuits",
@@ -363,12 +358,14 @@ __all__ = [
     "make_shaped_parts",
     "make_shelf_pins",
     "make_sketch_cut",
+    "make_sketch_independent",
     "make_tongue_groove",
     "make_wood_part",
     "move_furniture",
     "new_sketch_on_face",
     "number_marks",
     "rebind_furniture",
+    "release_machining_dimension",
     "remove_edge_profile",
     "remove_from_furniture",
     "remove_machined_part",
@@ -387,11 +384,14 @@ __all__ = [
     "set_furniture_material",
     "set_machining",
     "set_machining_reference",
+    "set_machining_relative",
+    "set_machining_size_expression",
     "set_member_options",
     "set_sketch_cut",
     "set_sketch_datum",
     "sketch_datums",
     "sketch_face",
+    "sketch_users",
     "slide_shortfall",
     "system32",
     "through_parts",

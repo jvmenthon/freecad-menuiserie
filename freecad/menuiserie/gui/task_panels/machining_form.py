@@ -12,7 +12,7 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection
 from typing import Any, Final
 
 from PySide import QtCore, QtGui
@@ -25,7 +25,6 @@ from freecad.menuiserie.core.machining import (
     SKETCH_FAMILY,
     Field,
     Mode,
-    SketchDatum,
     Slot,
     dimension_fields,
     normalized,
@@ -37,6 +36,7 @@ from freecad.menuiserie.core.machining import (
     with_family,
     with_shape,
 )
+from freecad.menuiserie.core.machining.constraint import fixed_by_typing
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
@@ -51,7 +51,12 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_sketch import SketchBox, SketchHooks
-from freecad.menuiserie.gui.task_panels.machining_thumbs import ICON_SIZE, SKETCH, shape_icon
+from freecad.menuiserie.gui.task_panels.machining_thumbs import (
+    ICON_SIZE,
+    SKETCH,
+    place_thumb,
+    shape_icon,
+)
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
@@ -77,18 +82,7 @@ _LEGEND: Final = QT_TRANSLATE_NOOP(
     "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
     "(Alt + clic : l'ensemble de la pièce) ; ✕ détache.",
 )
-_COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 _THUMB_HEIGHT: Final = ICON_SIZE + 22
-
-
-def _place_thumb(grid: QtGui.QGridLayout, button: Widget, index: int, shaped: int) -> None:
-    """Vignette ``index`` dans la grille : les formes sur ``_COLUMNS`` colonnes, puis les vignettes
-    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
-    if index < shaped:
-        grid.addWidget(button, index // _COLUMNS, index % _COLUMNS)
-        return
-    half = _COLUMNS // 2
-    grid.addWidget(button, -(-shaped // _COLUMNS), (index - shaped) * half, 1, half)
 
 
 class MachiningForm:
@@ -182,7 +176,7 @@ class MachiningForm:
                 group.addButton(button)
                 self._shape_buttons[kind] = button
                 connect(button, "clicked()", weak_callback(self._shape_chosen))
-            _place_thumb(grid, button, index, len(SHAPE_CHOICES))
+            place_thumb(grid, button, index, len(SHAPE_CHOICES))
         layout.addWidget(box)
         return box
 
@@ -262,15 +256,16 @@ class MachiningForm:
             self._series_rows.show(self._series_fields, words)
             self._series_rows.write(shown, self._series_fields)
             self.position.write(shown)
-            self.position.show_axes(*uses_position(shown))
+            self.position.show_axes(*uses_position(shown), sketch=shown["Family"] == SKETCH_FAMILY)
             if shown["Family"] == SKETCH_FAMILY:
                 self.position.box.setVisible(True)  # la face seule : « Nouvelle esquisse » s'y pose
+            self._dimensions.setVisible(bool(self._dimension_fields))
             self.position.show_references(self._views, shown)
             self.depth.box.setVisible(uses_depth(shown))
             self.depth.write(float(shown["Depth"]))
             self._series.setVisible(bool(self._series_fields))
             self._system32.setVisible(self.mode is Mode.DRILL)
-            self._update_margins()
+            self._series_rows.update_margins()
         finally:
             self._busy = False
 
@@ -295,22 +290,26 @@ class MachiningForm:
         self._views = dict(views)
         self.load(self._safe_values() if values is None else values)
 
+    def show_fixed(
+        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+    ) -> None:
+        """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
+        de leur champ ; une taille calculée (``computed``) n'est pas modifiable."""
+        self._dimension_rows.show_fixed(names, free, computed)
+        self.position.show_fixed(names, free)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →
+        texte), sous leur champ."""
+        self._dimension_rows.show_relative(captions)
+        self.position.show_relative(captions)
+
     def show_picking(self, slot: Slot | None) -> None:
         """⌖ de ``slot`` enfoncé pendant que la vue 3D attend un clic (aucun : ``None``)."""
         controls = [*self.position.controls.values()]
         controls += [r.control for r in self._dimension_rows.rows.values() if r.control is not None]
         for control in controls:
             control.show_picking(control.slot is slot)
-
-    def _update_margins(self) -> None:
-        """Les marges ne servent que si les éléments sont répartis (pas nul)."""
-        for axis in ("U", "V"):
-            step = self._series_rows.rows.get(f"Step{axis}")
-            spread = step is None or float(step.read()) == 0.0
-            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
-                row = self._series_rows.rows.get(name)
-                if row is not None:
-                    row.editor.setEnabled(spread)
 
     def show_message(self, text: str) -> None:
         """Refus ou avertissement affiché sous le formulaire (vide : masqué)."""
@@ -329,7 +328,7 @@ class MachiningForm:
         except ValueError as error:
             self.show_message(str(error))
             return
-        self._follow(values)
+        self._follow(fixed_by_typing(values, self._values))
 
     def _follow(self, values: dict[str, Any]) -> None:
         """Valeurs saisies : le formulaire est rechargé si ses champs changent, puis annoncées."""
@@ -339,7 +338,7 @@ class MachiningForm:
             self.load(values)
         else:
             self._values = values
-            self._update_margins()
+            self._series_rows.update_margins()
             self.position.show_references(self._views, values)
             self._dimension_rows.show_references(self._views, values)
         self._on_change(values)
@@ -365,19 +364,12 @@ class MachiningForm:
         self.load(values)
         self._on_change(values)
 
-    def show_sketch(
-        self, sketches: Sequence[tuple[str, str]], current: str, datums: Sequence[SketchDatum]
-    ) -> None:
-        """Rubrique « Esquisse » remplie (sans effet hors du mode « Découper »)."""
-        if self.sketch is not None:
-            self.sketch.show(sketches, current, datums)
-
     def _system32_chosen(self) -> None:
         """Bouton enfoncé : ligne système 32, valeurs d'avant gardées ; relâché : elles sont
         rendues (retour de jv du 2026-12-10 : le système 32 ne s'annulait pas)."""
         if self._system32.isChecked():
             self._before_system32 = self._safe_values()
-            values = system32_values(self._before_system32)
+            values = fixed_by_typing(system32_values(self._before_system32), self._values)
         elif self._before_system32 is not None:
             values, self._before_system32 = self._before_system32, None
         else:
