@@ -75,6 +75,7 @@ from freecad.menuiserie.kit.resolve import LoopPolicy, solve
 __all__ = [
     "accept_drawing",
     "apply_repair",
+    "apply_without_panel",
     "plan_repair",
     "repair_parts",
     "settle_references",
@@ -216,6 +217,30 @@ def apply_repair(
     return RepairOutcome(
         plan.actions, (*plan.conflicts, *failed), notes, False, True, tuple(done.created)
     )
+
+
+def apply_without_panel(plan: RepairPlan) -> RepairOutcome | None:
+    """Écrit sans panneau un ``plan`` qui n'a rien à demander (:func:`.compensation_only`), en une
+    transaction « Réparer les assemblages ». Le contrôle des assemblages n'est connu qu'après
+    l'écriture : si un assemblage devient impossible (par exemple des tourillons qui ne tiennent
+    plus sur un bout raccourci), la transaction est abandonnée, rien n'est écrit et ``None`` est
+    rendu : l'appelant ouvre le panneau, qui montre le conflit et sa solution (spécification
+    § 4.8, U9). Une erreur abandonne aussi la transaction avant d'être propagée."""
+    doc = _document_of(plan)
+    if doc is None:
+        return apply_repair(plan)
+    doc.openTransaction(translated(REPAIR_TRANSACTION))
+    try:
+        outcome = apply_repair(plan, transaction_open=True)
+    except BaseException:
+        doc.abortTransaction()
+        raise
+    if outcome.conflicts:
+        doc.abortTransaction()
+        doc.recompute()
+        return None
+    doc.commitTransaction()
+    return outcome
 
 
 def _current(plan: RepairPlan) -> RepairPlan | None:

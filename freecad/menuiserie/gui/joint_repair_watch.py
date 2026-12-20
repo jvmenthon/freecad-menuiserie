@@ -41,7 +41,7 @@ from PySide import QtCore
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture_bindings import report
 from freecad.menuiserie.features.joint_repair import (
-    apply_repair,
+    apply_without_panel,
     plan_repair,
     settle_references,
     shaped_parts_of,
@@ -228,9 +228,11 @@ class RepairWatch:
             if plan is None or not plan.groups:
                 return
             if compensation_only(plan):
-                report(apply_repair(plan).notes)
-            else:
-                open_panel(parts, self.refuse)
+                outcome = apply_without_panel(plan)
+                if outcome is not None:
+                    report(outcome.notes)
+                    return
+            open_panel(parts, self.refuse)  # ou compensation qui défait un assemblage : rien écrit
         except ValueError as error:  # refus traduit (ensemble non relié, règle à choisir)
             report([str(error)])
         except Exception:  # pylint: disable=broad-exception-caught

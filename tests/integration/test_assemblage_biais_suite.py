@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Feuillure, mi-bois, onglet, queue d'aronde et tourillons entre pièces en biais dans FreeCAD
-(ADR 0034, lot S) : pièces usinées valides, un seul solide, volumes égaux à ceux de ``core``."""
+(ADR 0034, lot S) : pièces usinées valides, un seul solide, volumes conformes au plan de ``core``
+appliqué par des booléennes aux boîtes brutes (cohérence du document avec ``core`` ; les volumes
+du plan lui-même sont vérifiés par les tests unitaires de biais)."""
 
 from __future__ import annotations
 
@@ -89,10 +91,8 @@ def check(
     assert host_shape.isValid() and guest_shape.isValid()
     assert host_shape.Volume == pytest.approx(host_volume, rel=1e-6)
     assert guest_shape.Volume == pytest.approx(guest_volume, rel=1e-6)
-    # Rien n'est enlevé : le plan retire de la matière à l'hôte, ou à l'invitée, ou aux deux.
-    assert host_volume < math.prod(size_of(host_block)) or guest_volume != pytest.approx(
-        math.prod(size_of(guest_block))
-    )
+    # Le plan n'est pas vide : chaque assemblage de ce fichier creuse ou coupe l'hôte.
+    assert host_volume < math.prod(size_of(host_block))
     assert stale_or_invalid(document) == []
 
 
@@ -134,7 +134,7 @@ def test_queue_d_aronde_en_biais(document: Any, degrees: float) -> None:
     check(document, JointKind.DOVETAIL, DovetailParams(), block(size), guest, api.make_dovetail)
 
 
-def test_tourillons_en_biais_volumes_exacts(document: Any) -> None:
+def test_tourillons_en_biais_volumes_conformes_au_plan(document: Any) -> None:
     check(
         document,
         JointKind.DOWELS,
