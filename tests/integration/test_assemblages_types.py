@@ -16,6 +16,7 @@ from tests.integration.types_assemblages import (
     DOWEL_VOLUME,
     DOWELS,
     LOOSE_TENON,
+    MONTAGES,
     SCENARIOS,
     TONGUE_GROOVE,
     Montage,
@@ -32,6 +33,7 @@ api = importlib.import_module("freecad.menuiserie.api")
 LENGTH = "App::PropertyLength"
 DISTANCE = "App::PropertyDistance"
 BOOL = "App::PropertyBool"
+COUNT = "App::PropertyIntegerConstraint"
 COMMON = {"HostPart", "GuestPart", "Version"}
 Row = tuple[str, str, str, object]
 # Propriétés propres à chaque type : nom, type, groupe, défaut (§ 4.3.3 et 4.4.3).
@@ -74,11 +76,61 @@ PROPERTIES: dict[str, list[Row]] = {
     ],
     "make_biscuits": [],  # mêmes propriétés que les faux tenons (voir ci-dessous)
     "make_miter": [],  # aucune propriété propre (A4 de J4)
+    "make_mortise_tenon": [
+        ("TenonThickness", LENGTH, "Tenon", 0.0),
+        ("TenonWidth", LENGTH, "Tenon", 0.0),
+        ("TenonLength", LENGTH, "Tenon", 0.0),
+        ("WidthOffset", DISTANCE, "Tenon", 0.0),
+        ("ThicknessOffset", DISTANCE, "Tenon", 0.0),
+        ("Through", BOOL, "Tenon", False),
+        ("MortiseClearance", LENGTH, "Mortaise", 2.0),
+        ("ObliqueReference", "App::PropertyEnumeration", "Biais", "TenonPiece"),
+    ],
+    "make_foot": [
+        ("StemDiameter", LENGTH, "Pieds", 10.0),
+        ("BaseDiameter", LENGTH, "Pieds", 50.0),
+        ("Height", LENGTH, "Pieds", 15.0),
+        ("HoleDepth", LENGTH, "Pieds", 12.0),
+        ("Columns", COUNT, "Pieds", 0),
+        ("Rows", COUNT, "Pieds", 0),
+        ("EdgeDistance", LENGTH, "Pieds", 0.0),
+        # Le montage de référence est en bois (par défaut, des pieds en plastique, non percés).
+        ("FootMaterial", "App::PropertyEnumeration", "Pieds", "wood"),
+    ],
+    "make_shelf_pins": [
+        ("Neighbors", "App::PropertyLinkList", "Perçage LR32", []),  # masquée : liens du document
+        ("HoleDiameter", LENGTH, "Perçage LR32", 0.0),
+        ("HoleDepth", LENGTH, "Perçage LR32", 0.0),
+        ("Pitch", LENGTH, "Perçage LR32", 32.0),
+        ("EdgeDistance", LENGTH, "Perçage LR32", 0.0),
+        ("EndMargin", LENGTH, "Perçage LR32", 0.0),
+        ("Rows", COUNT, "Perçage LR32", 0),
+        ("WithPins", BOOL, "Perçage LR32", True),
+        ("PinRow", COUNT, "Perçage LR32", 0),
+        ("PinProjection", LENGTH, "Perçage LR32", 7.0),
+        ("ZoneHeight", LENGTH, "Perçage LR32", 0.0),
+        ("BothSides", BOOL, "Perçage LR32", True),
+        ("Face", "App::PropertyEnumeration", "Perçage LR32", "auto"),
+    ],
+    "make_drawer_slide": [
+        ("Length", LENGTH, "Coulisse", 0.0),
+        ("HeightOffset", DISTANCE, "Coulisse", 0.0),
+        ("FrontSetback", LENGTH, "Coulisse", 0.0),
+        ("Reversed", BOOL, "Coulisse", False),
+        ("Thickness", LENGTH, "Coulisse", 12.7),
+        ("SlideHeight", LENGTH, "Coulisse", 45.0),
+        ("HoleCount", COUNT, "Coulisse", 0),
+        ("HoleDiameter", LENGTH, "Coulisse", 5.0),
+        ("HoleDepth", LENGTH, "Coulisse", 12.0),
+    ],
 }
 
 PROPERTIES["make_biscuits"] = PROPERTIES["make_loose_tenons"]  # taille de la liste Lamello
 # Biscuits : pas de taille personnalisée, ses propriétés sont masquées.
-HIDDEN = {"make_biscuits": {"CustomSize", "Thickness", "Along", "TotalDepth"}}
+HIDDEN = {
+    "make_biscuits": {"CustomSize", "Thickness", "Along", "TotalDepth"},
+    "make_shelf_pins": {"Neighbors"},
+}
 
 
 def value_of(obj: Any, name: str) -> object:
@@ -99,7 +151,7 @@ def test_volumes_et_placements(document: Any, scenario: Scenario) -> None:
     assert stale_or_invalid(document) == []
 
 
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.name)
+@pytest.mark.parametrize("scenario", MONTAGES.values(), ids=lambda s: s.name)
 def test_proprietes_par_type(document: Any, scenario: Scenario) -> None:
     joint = build(document, scenario).joint
     rows = PROPERTIES[scenario.factory]
@@ -113,6 +165,10 @@ def test_proprietes_par_type(document: Any, scenario: Scenario) -> None:
     joint_class = type(joint.Proxy)
     assert {spec.name for spec in joint_class.specs()} == COMMON | {row[0] for row in rows}
     assert joint_class.TYPE.startswith("Menuiserie::")
+
+
+def test_une_ligne_de_proprietes_par_type_du_registre() -> None:
+    assert {scenario.factory for scenario in MONTAGES.values()} == set(PROPERTIES)
 
 
 def test_tourillons_forme_de_l_assemblage(document: Any) -> None:

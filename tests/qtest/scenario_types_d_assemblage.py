@@ -34,7 +34,13 @@ from tests.qtest.aides import (
     vue_rapport,
 )
 from tests.qtest.angle_a_queues import PANNEAU_ASSEMBLAGE, controler_le_document, double_cliquer
-from tests.qtest.pieces import angle_debout, assemblages, erreurs_python, montant_et_traverse
+from tests.qtest.pieces import (
+    angle_debout,
+    assemblages,
+    cotes_face_a_face,
+    erreurs_python,
+    montant_et_traverse,
+)
 
 Disposition = Callable[[Any], tuple[Any, Any]]
 # Type -> (commande, disposition des deux pièces).
@@ -48,6 +54,7 @@ TYPES: dict[str, tuple[str, Disposition]] = {
     "faux tenon": ("Menuiserie_LooseTenon", montant_et_traverse),
     "lamelles": ("Menuiserie_Biscuit", montant_et_traverse),
     "queue d'aronde": ("Menuiserie_Dovetail", angle_debout),
+    "coulisse": ("Menuiserie_DrawerSlide", cotes_face_a_face),
 }
 RETOUCHE = 0.9  # la valeur automatique est retapée un peu plus petite
 # Types sans case « Auto » à retoucher, ou dont « Inverser » reste grisé : chacun avec sa raison.
