@@ -8,10 +8,12 @@ from typing import Any
 
 import pytest
 
+from freecad.menuiserie.core.joints.slots import half_stadium, rounded_rectangle
 from tests.etat_objets import objet_casse, objet_invalide, raison_casse
 from tests.integration.cadre import stale_or_invalid
 from tests.integration.types_assemblages import (
     BISCUIT,
+    BISCUIT_HOLE_VOLUME,
     DOWEL_HOLE_VOLUME,
     DOWEL_VOLUME,
     DOWELS,
@@ -22,6 +24,7 @@ from tests.integration.types_assemblages import (
     Montage,
     Scenario,
     build,
+    polygon_area,
     wood,
 )
 
@@ -356,10 +359,20 @@ def test_reference_du_catalogue_fixe_la_taille(document: Any) -> None:
     assert (dowels.joint.Diameter.Value, dowels.joint.DowelLength.Value) == (8, 35)
 
 
-@pytest.mark.parametrize("factory", ["make_loose_tenons", "make_biscuits"])
+# Planches de 600 x 100 x 22 l'une sur l'autre : cinq faux tenons de 19 x 5 (bouts demi-ronds),
+# longs de 30, logés de 15 + 1 dans chaque planche ; cinq biscuits n° 20 de 56 x 4 sur 23,
+# fente de 4 dans chaque planche (deux demi-lamelles de 11,5 pour l'insert).
+FACE_TENON_AREA = polygon_area(rounded_rectangle(19, 5, 2.5))
+FACE_TO_FACE = {
+    "make_loose_tenons": (5 * FACE_TENON_AREA * 30, 5 * FACE_TENON_AREA * 16),
+    "make_biscuits": (5 * 2 * polygon_area(half_stadium(56, 11.5)) * 4, 5 * BISCUIT_HOLE_VOLUME),
+}
+
+
+@pytest.mark.parametrize("factory", sorted(FACE_TO_FACE))
 def test_planches_face_contre_face(document: Any, factory: str) -> None:
     """Faux tenons et biscuits se posent aussi entre deux planches qui se touchent par leurs
-    faces."""
+    faces : volumes exacts de l'insert et de chaque logement."""
     host = wood(document, "H", (600, 100, 22), (0, 0, 0))
     above = App.Placement(App.Vector(0, 0, 22), App.Rotation())  # (x, y, angle) ne monte pas
     guest = wood(document, "I", (600, 100, 22), above)
@@ -367,9 +380,11 @@ def test_planches_face_contre_face(document: Any, factory: str) -> None:
     joint = getattr(api, factory)(host, guest)
     document.recompute()
     assert not objet_casse(joint), raison_casse(joint)
-    assert joint.Shape.Volume > 0
-    assert api.machined_part_of(host).Shape.Volume < 600 * 100 * 22
-    assert api.machined_part_of(guest).Shape.Volume < 600 * 100 * 22
+    insert, hole = FACE_TO_FACE[factory]
+    assert len(joint.Shape.Solids) == 5
+    assert joint.Shape.Volume == pytest.approx(insert)
+    assert api.machined_part_of(host).Shape.Volume == pytest.approx(600 * 100 * 22 - hole)
+    assert api.machined_part_of(guest).Shape.Volume == pytest.approx(600 * 100 * 22 - hole)
     assert stale_or_invalid(document) == []
 
 
