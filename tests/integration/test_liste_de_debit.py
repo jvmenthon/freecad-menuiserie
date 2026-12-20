@@ -13,8 +13,9 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.cutlist import HardwareKind
+from freecad.menuiserie.core.cutlist import Hardware, HardwareKind
 from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.part_model import Allowances
 from tests.etat_objets import objet_casse, objet_invalide
 from tests.integration.aides import touched_names
@@ -29,7 +30,17 @@ from tests.integration.debit import (
     part,
     quantities,
 )
-from tests.integration.types_assemblages import DOWELS, SCENARIOS, build, wood
+from tests.integration.types_assemblages import (
+    DOWELS,
+    MONTAGES,
+    SHELF_PINS,
+    Montage,
+    Scenario,
+    assemble,
+    blanks,
+    build,
+    wood,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -41,9 +52,31 @@ schema = importlib.import_module("freecad.menuiserie.features.wood_part_schema")
 OAK_ROUGH_THICKNESSES = (27.0, 34.0, 41.0, 54.0, 65.0, 80.0, 100.0)
 MIN_PLANING_MM = 3.0  # marge de rabotage minimale (ADR 0015)
 DESK_MARKS = {label for label, *_ in LAYOUT.values()}
-# Ajouts attendus de l'invitée (somme des trois axes, mm) pour chaque montage de J3/J4 :
+# Ajouts attendus de l'invitée (somme des trois axes, mm) pour chaque type : tenon de 40 mm,
 # languette de 10 mm, queues de 18 mm ; les autres assemblages ne font que retirer de la matière.
-GUEST_ADDITIONS = {"rainure-languette": 10.0, "queue d'aronde": 18.0}
+GUEST_ADDITIONS = {
+    JointKind.MORTISE_TENON: 40.0,
+    JointKind.TONGUE_GROOVE: 10.0,
+    JointKind.DOVETAIL: 18.0,
+}
+# Fournitures de la liste de débit de chaque montage de référence (D5, ADR 0033) : tourillons Ø 10
+# x 40 (deux), faux tenon 6 x 20 x 40, biscuit n° 20 (4 x 56, 23 de pénétration), quatre pieds en
+# bois Ø 10 x 15, deux taquets Ø 5 x 19 sous une tablette, une coulisse de 450 mm d'épaisseur 12,7.
+# Les assemblages sans pièce rapportée n'ont aucune fourniture.
+HARDWARE: dict[JointKind, tuple[Hardware, ...]] = {
+    JointKind.MORTISE_TENON: (),
+    JointKind.TONGUE_GROOVE: (),
+    JointKind.RABBET: (),
+    JointKind.DOWELS: (Hardware(HardwareKind.DOWEL, 10.0, 40.0, 2),),
+    JointKind.HALF_LAP: (),
+    JointKind.DOVETAIL: (),
+    JointKind.MITER: (),
+    JointKind.LOOSE_TENON: (Hardware(HardwareKind.LOOSE_TENON, 6.0, 40.0, 1, 20.0),),
+    JointKind.BISCUIT: (Hardware(HardwareKind.BISCUIT, 4.0, 23.0, 1, 56.0),),
+    JointKind.FOOT: (Hardware(HardwareKind.FOOT, 10.0, 15.0, 4, material="wood"),),
+    JointKind.SHELF_PINS: (Hardware(HardwareKind.SHELF_PIN, 5.0, 19.0, 2),),
+    JointKind.DRAWER_SLIDE: (Hardware(HardwareKind.DRAWER_SLIDE, 12.7, 450.0, 1),),
+}
 
 
 def total_additions(additions: Allowances) -> float:
@@ -204,16 +237,21 @@ def test_lien_vers_un_ensemble_compte_aussi_les_tourillons(bureau: Bureau) -> No
 # --- D4 : ajouts des assemblages ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.name)
-def test_ajouts_selon_l_assemblage(document: Any, scenario: Any) -> None:
+def test_chaque_type_a_sa_fourniture() -> None:
+    assert set(HARDWARE) == set(JointKind) == set(MONTAGES)
+
+
+@pytest.mark.parametrize("scenario", MONTAGES.values(), ids=lambda s: s.name)
+def test_ajouts_selon_l_assemblage(document: Any, scenario: Scenario) -> None:
     build(document, scenario)
     cut_list = api.cut_list_of(document)
-    host, guest = line_of(cut_list, "H"), line_of(cut_list, "I")
+    host = line_of(cut_list, "H")
+    guest = host if scenario.single else line_of(cut_list, "I")
     assert host.additions == Allowances()  # une mortaise, une rainure, une entaille : retraits
     assert total_additions(guest.additions) == pytest.approx(
-        GUEST_ADDITIONS.get(scenario.name, 0.0)
+        0.0 if scenario.single else GUEST_ADDITIONS.get(scenario.kind, 0.0)
     )
-    for line in (host, guest):
+    for line in {host.marks: host, guest.marks: guest}.values():
         for axis in ("length", "width", "thickness"):
             expected = (
                 getattr(line.finished, axis)
@@ -225,6 +263,47 @@ def test_ajouts_selon_l_assemblage(document: Any, scenario: Any) -> None:
                 assert line.rough.thickness >= expected + MIN_PLANING_MM, line.marks
                 continue
             assert getattr(line.rough, axis) == pytest.approx(expected), (line.marks, axis)
+
+
+def build_with_hardware(document: Any, scenario: Scenario) -> Montage:
+    """Le montage de référence ; sous les taquets, une tablette (sans elle, aucun taquet)."""
+    if scenario is not SHELF_PINS:
+        return build(document, scenario)
+    host, guest = blanks(document, scenario)
+    where = App.Placement(App.Vector(19, 0, -720 + 360), App.Rotation())
+    wood(document, "T", (600, 500, 19), where, scenario.frame)
+    document.recompute()
+    return assemble(scenario, host, guest)
+
+
+@pytest.mark.parametrize("scenario", MONTAGES.values(), ids=lambda s: s.name)
+def test_fourniture_de_chaque_type(document: Any, scenario: Scenario) -> None:
+    """Tourillons, faux tenons, biscuits, pieds, taquets et coulisses ont leur ligne de
+    fourniture exacte ; les autres types n'en ont aucune (D5)."""
+    montage = build_with_hardware(document, scenario)
+    cut_list = api.cut_list_of(document)
+    assert cut_list.hardware == HARDWARE[scenario.kind]
+    assert cut_list.warnings == ()
+    if scenario.single:
+        assert api.cut_list_of(document, [montage.host]).hardware == HARDWARE[scenario.kind]
+    elif HARDWARE[scenario.kind]:
+        # La fourniture n'est comptée que si les deux pièces sont dans la portée.
+        assert api.cut_list_of(document, [montage.host]).hardware == ()
+        both = api.cut_list_of(document, [montage.host, montage.guest])
+        assert both.hardware == HARDWARE[scenario.kind]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Bug : un perçage LR32 sans taquet (sans tablette) donne l'avertissement "
+    "« Entrée de débit invalide : quantité = 0 » ; cutlist_parts._hardware construit la "
+    "fourniture avant de tester la quantité, contre la docstring de hardware_of",
+)
+def test_percage_sans_taquet_sans_avertissement_au_debit(document: Any) -> None:
+    build(document, SHELF_PINS)
+    cut_list = api.cut_list_of(document)
+    assert cut_list.hardware == ()
+    assert cut_list.warnings == ()
 
 
 def test_feuillure_au_contact_compte_le_prolongement(document: Any) -> None:

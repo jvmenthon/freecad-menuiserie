@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 
 from tests.etat_objets import objet_casse
-from tests.integration.cadre import RAIL_VOLUME, Cadre, api
+from tests.integration.cadre import RAIL_VOLUME, Cadre, api, stale_or_invalid
+from tests.integration.types_assemblages import MONTAGES, Scenario, assemble, blanks
 
 pytestmark = pytest.mark.integration
 
@@ -74,6 +75,42 @@ def test_piece_libre_et_piece_de_std_part(cadre: Cadre) -> None:
     api.make_mortise_tenon(cadre.parts["M1"], t1)
     cadre.doc.recompute()
     assert cadre.volume("T1") == pytest.approx(RAIL_VOLUME - 40 * 40 * 7)
+
+
+# Deux Std Part distincts, décalés et tournés différemment (autour de Z pour l'hôte, autour de X
+# pour l'invitée) : seule la place globale des pièces compte.
+HOLDERS = (
+    App.Placement(App.Vector(300, -200, 50), App.Rotation(App.Vector(0, 0, 1), 90)),
+    App.Placement(App.Vector(-100, 400, 0), App.Rotation(App.Vector(1, 0, 0), 90)),
+)
+
+
+def shelter(document: Any, piece: Any, where: Any, name: str) -> Any:
+    """Range ``piece`` dans un nouveau Std Part posé en ``where``, sans changer sa place globale."""
+    holder = document.addObject("App::Part", name)
+    holder.Placement = where
+    seen = piece.Placement
+    holder.addObject(piece)
+    piece.Placement = holder.Placement.inverse() * seen
+    return holder
+
+
+@pytest.mark.parametrize("scenario", MONTAGES.values(), ids=lambda s: s.name)
+def test_assemblage_entre_deux_std_parts_differents(document: Any, scenario: Scenario) -> None:
+    """Chaque type : pièces rangées dans deux Std Part distincts et tournés ; même résultat qu'à
+    la racine. Un montage à une pièce n'en range qu'une, dans le premier."""
+    host, guest = blanks(document, scenario)
+    shelter(document, host, HOLDERS[0], "CaissonH")
+    if not scenario.single:
+        shelter(document, guest, HOLDERS[1], "CaissonI")
+    document.recompute()
+    montage = assemble(scenario, host, guest)
+    document.recompute()
+    assert not objet_casse(montage.joint)
+    assert host.getParentGeoFeatureGroup() is not None
+    assert montage.joint.getParentGeoFeatureGroup() == host.getParentGeoFeatureGroup()
+    montage.assert_expected()
+    assert stale_or_invalid(document) == []
 
 
 def test_refus_corps_et_autre_conteneur(cadre: Cadre) -> None:
