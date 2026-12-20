@@ -13,9 +13,11 @@ une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthL
 traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ;
 ``Version`` 4 ajoute la découpe par esquisse (``Sketch``, famille ``sketch``) ; ``Version`` 5
 ajoute le contour de la pièce (``ContourAnchors``, famille ``contour``) ; ``Version`` 6 ajoute
-``FixedDimensions``, les noms des cotes fixées (ADR 0088) ; un usinage d'une version plus ancienne
-reçoit les propriétés manquantes vides (aucune cote fixée : toutes libres, les usinages déjà faits
-restent déplaçables à la souris).
+``FixedDimensions``, les noms des cotes fixées (ADR 0088) ; ``Version`` 7 ajoute
+``SketchPlacement``, la pose du contour d'une découpe par esquisse (ADR 0089). Un usinage d'une
+version plus ancienne reçoit les propriétés manquantes à leur valeur d'origine (aucune cote fixée :
+toutes libres, les usinages déjà faits restent déplaçables à la souris ; esquisse « drawn » : posée
+comme dessinée).
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 6
+MODEL_VERSION: Final = 7
 
 PROPERTIES: Final = (
     PropertySpec(

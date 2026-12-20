@@ -13,6 +13,7 @@ import pytest
 from tests.integration.test_usinages_esquisse import (
     BOARD_VOLUME,
     THICKNESS,
+    drawn_cut,
     machined_of,
     not_broken,
     rectangle_sketch,
@@ -36,7 +37,7 @@ def test_plan_et_debit(document: Any, board: Any) -> None:
     from freecad.menuiserie.features.part_machining import description_of_machining
 
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
-    cut = api.make_sketch_cut(blank, sketch, depth=6.0)
+    cut = drawn_cut(blank, sketch, depth=6.0)
     assert machining_text(description_of_machining(cut)) == (
         "découpe d'après esquisse Rosace, prof. 6 (Parement)"
     )
@@ -47,7 +48,7 @@ def test_plan_et_debit(document: Any, board: Any) -> None:
 def test_annuler_la_decoupe(document: Any, board: Any) -> None:
     document.UndoMode = 1  # sans cela, `undo()` ne fait rien
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
-    api.make_sketch_cut(blank, sketch)
+    drawn_cut(blank, sketch)
     document.undo()
     document.recompute()
     assert machined_of(blank) is None
@@ -58,12 +59,12 @@ def test_annuler_la_decoupe(document: Any, board: Any) -> None:
 
 def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -> None:
     blank, sketch = board(document), rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)
-    cut = api.make_sketch_cut(blank, sketch, depth=8.0)
+    cut = drawn_cut(blank, sketch, depth=8.0)
     volume = machined_of(blank).Shape.Volume
     names = (blank.Name, sketch.Name, cut.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[2])
-    assert restored.Version == 6 and restored.Family == "sketch"
+    assert restored.Version == 7 and restored.Family == "sketch"
     assert restored.Sketch == doc.getObject(names[1]) and restored.Depth.Value == 8.0
     doc.recompute()
     assert machined_of(doc.getObject(names[0])).Shape.Volume == pytest.approx(volume, rel=1e-9)
@@ -84,7 +85,7 @@ def test_usinage_de_version_3_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 6
+    assert restored.Version == 7
     assert "Sketch" in restored.PropertiesList and restored.Sketch is None
     assert "sketch" in restored.getEnumerationsOfProperty("Family")
     doc.recompute()

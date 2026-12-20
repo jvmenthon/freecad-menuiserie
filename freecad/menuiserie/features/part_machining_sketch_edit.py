@@ -21,14 +21,20 @@ from freecad.menuiserie.core.machining import DatumKind, Face, SketchDatum, datu
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.part_machining_sketch import SKETCH_TYPE, is_sketch
+from freecad.menuiserie.features.part_machining_sketch import (
+    SKETCH_TYPE,
+    SUPPORT_PROPERTIES,
+    is_sketch,
+)
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
-__all__ = ["SKETCH_LABEL", "datums_of", "new_sketch", "set_datum"]
+__all__ = ["COPY_LABEL", "SKETCH_LABEL", "copy_sketch", "datums_of", "new_sketch", "set_datum"]
 
 SKETCH_LABEL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Esquisse de découpe"
 )  # libellé d'un objet neuf
+
+COPY_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "{label} (copie)")  # libellé d'une copie
 
 # Numéro de la face d'une boîte ``Part.makeBox`` (x = 0, x = L, y = 0, y = W, z = 0, z = H) : c'est
 # la boîte de la brute (``box_of``), dont la numérotation est celle d'OCC.
@@ -110,3 +116,21 @@ def new_sketch(blank: DocumentObject, face: Face) -> DocumentObject:
     sketch.MapMode = "FlatFace"
     sketch.Label = translated(SKETCH_LABEL)
     return sketch
+
+
+def copy_sketch(sketch: DocumentObject) -> DocumentObject:
+    """Copie de ``sketch`` dans son document, libellée « {libellé} (copie) », rangée dans le même
+    conteneur et rattachée au même support (le rattachement est réécrit : une copie ne doit pas
+    le perdre). Sans transaction ni recalcul. ``TypeError`` traduite si ``sketch`` n'est pas une
+    esquisse."""
+    if not is_sketch(sketch):
+        raise TypeError(translated(_NOT_A_SKETCH, {"label": quoted_value(sketch)}))
+    copy = sketch.Document.copyObject(sketch, False)
+    container = sketch.getParentGeoFeatureGroup()
+    if container is not None and copy.getParentGeoFeatureGroup() != container:
+        container.addObject(copy)
+    for name in SUPPORT_PROPERTIES:
+        if name in sketch.PropertiesList:
+            setattr(copy, name, getattr(sketch, name))
+    copy.Label = translated(COPY_LABEL, {"label": str(sketch.Label)})
+    return copy

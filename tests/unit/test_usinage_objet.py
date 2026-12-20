@@ -243,7 +243,7 @@ def test_reconnaissance_de_l_objet(workbench: SimpleNamespace) -> None:
     assert workbench.part_machining.is_part_machining(machining(workbench, board()))
     assert not workbench.part_machining.is_part_machining(FakeObject(board()))
     assert workbench.part_machining.PartMachining.TYPE == "Menuiserie::PartMachining"
-    assert workbench.part_machining.PartMachining.VERSION == 6
+    assert workbench.part_machining.PartMachining.VERSION == 7
 
 
 # --- pièce usinée : usinages ------------------------------------------------------------------
@@ -335,7 +335,7 @@ def test_schema_de_l_usinage_couvre_toutes_les_valeurs_par_defaut(
     extra = {"Part", "ReferenceCache", "Version", "ThroughParts", "ThroughCount", "Sketch"}
     assert set(names) == {*PROPERTY_DEFAULTS, *links, *extra}
     by_name = {spec.name: spec for spec in schema.PROPERTIES}
-    assert by_name["Version"].default == 6
+    assert by_name["Version"].default == 7
     fixed = by_name["FixedDimensions"]  # lot C-b : cotes fixées, lecture seule, groupe des usinages
     assert (fixed.type_id, fixed.group, fixed.mode) == ("App::PropertyStringList", "Usinage", 1)
     assert PROPERTY_DEFAULTS["FixedDimensions"] == []  # liste vide : toutes les cotes sont libres

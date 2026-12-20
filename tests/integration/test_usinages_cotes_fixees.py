@@ -14,7 +14,7 @@ import pytest
 
 from tests.etat_objets import objet_casse
 from tests.integration.test_usinages_empreinte import post_at as footprint_post
-from tests.integration.test_usinages_esquisse import rectangle_sketch
+from tests.integration.test_usinages_esquisse import drawn_cut, rectangle_sketch
 from tests.integration.test_usinages_references import post_at
 
 pytestmark = pytest.mark.integration
@@ -38,7 +38,7 @@ def not_broken(document: Any) -> bool:
 
 def test_la_propriete_existe_vide_et_en_lecture_seule(document: Any, board: Any) -> None:
     drilling = hole(board(document))
-    assert drilling.Version == 6
+    assert drilling.Version == 7
     assert drilling.getTypeIdOfProperty("FixedDimensions") == "App::PropertyStringList"
     assert drilling.getGroupOfProperty("FixedDimensions") == "Usinage"
     assert "ReadOnly" in drilling.getPropertyStatus("FixedDimensions")
@@ -61,7 +61,7 @@ def test_usinage_de_version_5_migre_en_liste_vide_toutes_cotes_libres(
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 6
+    assert restored.Version == 7
     assert "FixedDimensions" in restored.PropertiesList and list(restored.FixedDimensions) == []
     assert api.machining_constraint(restored).free == (
         "UOffset",
@@ -157,7 +157,7 @@ def test_l_empreinte_est_toujours_contrainte(document: Any, board: Any) -> None:
 def test_decoupe_par_esquisse_suit_l_etat_du_sketcher(document: Any, board: Any) -> None:
     blank = board(document)
     sketch = rectangle_sketch(document, 100.0, 50.0, 120.0, 60.0)  # cotée de part en part
-    cut = api.make_sketch_cut(blank, sketch)
+    cut = drawn_cut(blank, sketch)
     assert sketch.FullyConstrained is True
     assert api.machining_constraint(cut).fully
     volume = api.machined_part_of(blank).Shape.Volume

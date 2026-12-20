@@ -379,7 +379,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     assert (reopened.Diameter.Value, reopened.CountersinkDiameter.Value) == (6.0, 12.0)
     assert reopened.CountersinkAngle.Value == 100.0
     assert (reopened.SeriesKind, reopened.CountU, reopened.StepV.Value) == ("grid", 2, 40.0)
-    assert reopened.Version == 6 and reopened.Part == doc.getObject(names[3])
+    assert reopened.Version == 7 and reopened.Part == doc.getObject(names[3])
     points = doc.getObject(names[1]).ShapePoints
     assert [(p.x, p.y, p.z) for p in points] == [(0, 0, 0), (60, 0, 5.0), (30, 40, 0)]
     machined = doc.getObject(names[2])

@@ -219,7 +219,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     names = (blank.Name, contour.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 6 and restored.Family == "contour"
+    assert restored.Version == 7 and restored.Family == "contour"
     assert list(restored.ContourAnchors) == ["start:start", "end:end", "end:end", "start:start"]
     assert api.machining_contour(restored) == cut
     doc.recompute()
@@ -237,7 +237,7 @@ def test_usinage_de_version_4_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 6
+    assert restored.Version == 7
     assert "ContourAnchors" in restored.PropertiesList and list(restored.ContourAnchors) == []
     assert "contour" in restored.getEnumerationsOfProperty("Family")
     doc.recompute()

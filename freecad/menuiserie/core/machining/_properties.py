@@ -60,7 +60,7 @@ from freecad.menuiserie.core.machining._shapes import (
     ShapeParams,
     Vertex,
 )
-from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchCut
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchCut, SketchPlacement
 
 __all__ = [
     "PROPERTY_CHOICES",
@@ -181,6 +181,7 @@ PROPERTY_CHOICES: Final[dict[str, list[str]]] = {
     "CornerKind": [kind.value for kind in CornerKind],
     "SeriesKind": [kind.value for kind in SeriesKind],
     "SeriesDirection": [direction.value for direction in SeriesDirection],
+    "SketchPlacement": [placement.value for placement in SketchPlacement],  # version 7 (ADR 0089)
 }
 
 
@@ -285,7 +286,14 @@ def description_from_values(values: Mapping[str, Any]) -> Description:
             Face(values["Face"]), float(values["Depth"]), float(values["FootprintGap"])
         )
     if is_sketch_family(family):
-        return SketchCut(Face(values["Face"]), float(values["Depth"]))
+        return SketchCut(
+            Face(values["Face"]),
+            float(values["Depth"]),
+            placement=SketchPlacement(values["SketchPlacement"]),
+            u=_anchored(values, "U"),
+            v=_anchored(values, "V"),
+            rotation=float(values["ShapeRotation"]),
+        )
     if is_contour_family(family):
         return ContourCut(_contour_points(values), Face(values["Face"]))
     face, u, v = Face(values["Face"]), _anchored(values, "U"), _anchored(values, "V")
@@ -342,6 +350,12 @@ def values_from_description(description: Description) -> dict[str, Any]:
             "Family": SKETCH_FAMILY,
             "Face": description.face.value,
             "Depth": description.depth,
+            "SketchPlacement": description.placement.value,
+            "UReference": description.u.reference.value,
+            "UOffset": description.u.offset,
+            "VReference": description.v.reference.value,
+            "VOffset": description.v.offset,
+            "ShapeRotation": description.rotation,
         }
     values = _common_values(description)
     if isinstance(description, Drilling):
@@ -364,6 +378,7 @@ PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
     **values_from_description(Drilling()),
     "FootprintGap": DEFAULT_GAP_MM,
     "ContourAnchors": [],
+    "SketchPlacement": SketchPlacement.DRAWN.value,  # version 7 : un ancien document reste drawn
     "FixedDimensions": [],  # lot C-b : cotes fixées (``constraint.FIXED_PROPERTY``), vide : libres
     **REFERENCE_DEFAULTS,
 }

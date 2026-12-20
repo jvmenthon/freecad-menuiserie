@@ -42,10 +42,8 @@ Répétition (R-b1) ::
     edit_repeat(lames, RepeatParams(count=12, step=100, axis="Y"))
     dissociate(copie)  # la copie devient une pièce libre
 
-Exemples détaillés dans les docstrings des modules privés : réparation des assemblages
-(``_api/repair.py``, ADR 0074) ; répétition en grille et jusqu'à une butée
-(``_api/repeat.py``, ADR 0045 et 0047) ; perçages, découpes, cotes relatives et empreintes
-(``_api/machining.py``, ADR 0083).
+Exemples détaillés dans les docstrings des modules privés : ``_api/repair.py`` (ADR 0074),
+``_api/repeat.py`` (ADR 0045, 0047), ``_api/machining.py`` (ADR 0083).
 
 Liste de débit (J2) ::
 
@@ -63,8 +61,7 @@ Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes 
 
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
 ``cutlist``, ``drawing``, ``repair``), les seuls modules hors de ``gui/`` autorisés à importer
-``gui/``, et seulement quand l'interface est chargée (``App.GuiUp``) : ils fonctionnent aussi
-dans ``freecadcmd``.
+``gui/``, seulement si l'interface est chargée (``App.GuiUp``) : ils marchent dans ``freecadcmd``.
 """
 
 from __future__ import annotations
@@ -169,6 +166,7 @@ from freecad.menuiserie._api.machining_sketch import (
     sketch_datums,
     sketch_face,
 )
+from freecad.menuiserie._api.machining_sketch_share import make_sketch_independent, sketch_users
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
@@ -360,6 +358,7 @@ __all__ = [
     "make_shaped_parts",
     "make_shelf_pins",
     "make_sketch_cut",
+    "make_sketch_independent",
     "make_tongue_groove",
     "make_wood_part",
     "move_furniture",
@@ -392,6 +391,7 @@ __all__ = [
     "set_sketch_datum",
     "sketch_datums",
     "sketch_face",
+    "sketch_users",
     "slide_shortfall",
     "system32",
     "through_parts",
