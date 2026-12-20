@@ -101,6 +101,7 @@ assemblée à elle ; Δ = déplacement d'une face le long de sa normale.
 | U13 | Le dessin est seulement **déplacé** dans son corps (esquisse déplacée, protrusion inversée) : mêmes cotes | La pièce **suit** son dessin (même écart sur ses deux faces) et ses partenaires la suivent (jv, Q3 bis) |
 | U14 | Le dessin suit une expression de l'utilisateur (tableur, cote d'un ensemble) ; un seul tableur change plusieurs corps | Une seule proposition pour toutes les pièces modifiées ; le résolveur ne se déclenche pas pendant un redimensionnement d'ensemble fait par l'atelier (ADR 0019) |
 | U15 | `ProfileThickness` d'une pièce en bois tirée d'une esquisse, changée dans le panneau de l'atelier | Le panneau garde la main (transaction ouverte) : la proposition vient à sa fermeture, seulement s'il y a quelque chose à corriger (jv, Q9) |
+| U16 | Pièce assemblée dont seul un bout libre change (aucun partenaire sur la face qui bouge) | Rien à demander : compensation et référence recalée sans panneau, une entrée d'annulation. Si le contrôle trouve alors un assemblage impossible (bout raccourci sous les tourillons), rien n'est écrit et le panneau s'ouvre sur le conflit (ADR 0074, amendement du 2026-12-20) |
 
 ## 4. Principe
 

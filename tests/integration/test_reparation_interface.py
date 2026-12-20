@@ -221,6 +221,13 @@ def test_bout_libre_qui_defait_un_assemblage_ouvre_le_panneau(document: Any) -> 
     assert [conflict.subject for conflict in outcome.conflicts] == [joint.Name]
 
 
+def test_sans_panneau_un_plan_vide_n_ecrit_rien(document: Any) -> None:
+    document.UndoMode = 1
+    outcome = repair.apply_without_panel(repair.plan_repair([]))
+    assert outcome is not None and not outcome.applied and not outcome.conflicts
+    assert document.UndoNames == []
+
+
 @pytest.mark.parametrize("follow", [False, True], ids=["repetition", "ensemble"])
 def test_bout_libre_d_un_barreau_repete_ouvre_le_panneau(document: Any, follow: bool) -> None:
     """Barreau répété (U5), rangé ou non dans un ensemble (U7), raccourci par son bout libre :

@@ -232,7 +232,9 @@ class RepairWatch:
                 if outcome is not None:
                     report(outcome.notes)
                     return
-            open_panel(parts, self.refuse)  # ou compensation qui défait un assemblage : rien écrit
+                # La compensation défaisait un assemblage : rien n'est écrit, le panneau montre
+                # le conflit et sa solution.
+            open_panel(parts, self.refuse)
         except ValueError as error:  # refus traduit (ensemble non relié, règle à choisir)
             report([str(error)])
         except Exception:  # pylint: disable=broad-exception-caught

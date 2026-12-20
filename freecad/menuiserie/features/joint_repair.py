@@ -219,27 +219,29 @@ def apply_repair(
     )
 
 
+class _DeclinedError(Exception):
+    """Interne : le contrôle a trouvé un conflit, la transaction sans panneau est abandonnée."""
+
+
 def apply_without_panel(plan: RepairPlan) -> RepairOutcome | None:
     """Écrit sans panneau un ``plan`` qui n'a rien à demander (:func:`.compensation_only`), en une
     transaction « Réparer les assemblages ». Le contrôle des assemblages n'est connu qu'après
     l'écriture : si un assemblage devient impossible (par exemple des tourillons qui ne tiennent
     plus sur un bout raccourci), la transaction est abandonnée, rien n'est écrit et ``None`` est
     rendu : l'appelant ouvre le panneau, qui montre le conflit et sa solution (spécification
-    § 4.8, U9). Une erreur abandonne aussi la transaction avant d'être propagée."""
+    § 4.8, U9 et U16 ; ADR 0074). Une erreur abandonne aussi la transaction avant d'être
+    propagée. Un plan sans pièce n'écrit rien."""
     doc = _document_of(plan)
     if doc is None:
-        return apply_repair(plan)
-    doc.openTransaction(translated(REPAIR_TRANSACTION))
+        return RepairOutcome((), (), (), False, False)
     try:
-        outcome = apply_repair(plan, transaction_open=True)
-    except BaseException:
-        doc.abortTransaction()
-        raise
-    if outcome.conflicts:
-        doc.abortTransaction()
-        doc.recompute()
+        with transaction(doc, REPAIR_TRANSACTION, own=True):
+            outcome = apply_repair(plan, transaction_open=True)
+            if outcome.conflicts:
+                raise _DeclinedError
+    except _DeclinedError:
+        doc.recompute()  # pièces usinées et assemblages remis à l'état d'avant l'écriture
         return None
-    doc.commitTransaction()
     return outcome
 
 
