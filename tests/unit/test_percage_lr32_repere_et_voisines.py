@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import pytest
 
 from freecad.menuiserie.core.geometry import Cylinder, JointError, PlacedBlock, RigidTransform
@@ -36,6 +38,11 @@ def pins_of(wall: PlacedBlock, params: ShelfPinsParams) -> list[Cylinder]:
     return cylinders(SHELF_PINS.plan(wall, wall, params).inserts)
 
 
+def flat(rows: Sequence[tuple[float, ...]]) -> list[float]:
+    """Valeurs de ``rows`` à plat : ``pytest.approx`` ne compare pas des listes de n-uplets."""
+    return [value for row in rows for value in row]
+
+
 FRAME = RigidTransform.from_matrix(matrix(rotation_z(37.0), (120.0, -75.0, 40.0)))
 
 
@@ -46,15 +53,16 @@ def test_repere_quelconque_donne_le_meme_percage_et_les_memes_taquets() -> None:
     reference = ShelfPinsParams(neighbors=shelves)
     moved = ShelfPinsParams(neighbors=in_frame(FRAME, shelves))
     wall = framed(side(), FRAME)
-    assert holes_of(wall, moved) == pytest.approx(holes_of(side(), reference))
+    assert flat(holes_of(wall, moved)) == pytest.approx(flat(holes_of(side(), reference)))
     assert len(holes_of(wall, moved)) == 36
     values = SHELF_PINS.resolve(wall, wall, moved)
     assert (values.pin_rows, values.count) == (
         SHELF_PINS.resolve(side(), side(), reference).pin_rows,
         4,
     )
-    assert [(p.base.x, p.base.y) for p in pins_of(wall, moved)] == pytest.approx(
-        [(p.base.x, p.base.y) for p in pins_of(side(), reference)]
+    pins = [(p.base.x, p.base.y) for p in pins_of(wall, moved)]
+    assert flat(pins) == pytest.approx(
+        flat([(p.base.x, p.base.y) for p in pins_of(side(), reference)])
     )
 
 
