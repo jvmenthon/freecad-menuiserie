@@ -33,7 +33,7 @@ from freecad.menuiserie.core.machining._properties import (
 )
 from freecad.menuiserie.core.machining._series import SeriesDirection
 from freecad.menuiserie.core.machining._shapes import ShapeKind
-from freecad.menuiserie.core.machining._sketch_cut import SketchCut
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchCut
 
 __all__ = [
     "GROOVE_DEPTH_MM",
@@ -107,7 +107,7 @@ def normalized(values: Values) -> Values:
     encoche de bord) et une série interdite (coin, encoche de coin) est retirée."""
     result = dict(values)
     allowed = uses_position(result)
-    if not any(allowed):
+    if not any(allowed) or str(result["Family"]) == SKETCH_FAMILY:
         result["SeriesKind"] = "single"
     elif not all(allowed):
         result["SeriesDirection"] = series_axis(result)

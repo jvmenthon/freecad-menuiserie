@@ -12,7 +12,7 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection
 from typing import Any, Final
 
 from PySide import QtCore, QtGui
@@ -25,7 +25,6 @@ from freecad.menuiserie.core.machining import (
     SKETCH_FAMILY,
     Field,
     Mode,
-    SketchDatum,
     Slot,
     dimension_fields,
     normalized,
@@ -257,9 +256,10 @@ class MachiningForm:
             self._series_rows.show(self._series_fields, words)
             self._series_rows.write(shown, self._series_fields)
             self.position.write(shown)
-            self.position.show_axes(*uses_position(shown))
+            self.position.show_axes(*uses_position(shown), sketch=shown["Family"] == SKETCH_FAMILY)
             if shown["Family"] == SKETCH_FAMILY:
                 self.position.box.setVisible(True)  # la face seule : « Nouvelle esquisse » s'y pose
+            self._dimensions.setVisible(bool(self._dimension_fields))
             self.position.show_references(self._views, shown)
             self.depth.box.setVisible(uses_depth(shown))
             self.depth.write(float(shown["Depth"]))
@@ -363,13 +363,6 @@ class MachiningForm:
         values = with_family(self._safe_values(), SKETCH_FAMILY)
         self.load(values)
         self._on_change(values)
-
-    def show_sketch(
-        self, sketches: Sequence[tuple[str, str]], current: str, datums: Sequence[SketchDatum]
-    ) -> None:
-        """Rubrique « Esquisse » remplie (sans effet hors du mode « Découper »)."""
-        if self.sketch is not None:
-            self.sketch.show(sketches, current, datums)
 
     def _system32_chosen(self) -> None:
         """Bouton enfoncé : ligne système 32, valeurs d'avant gardées ; relâché : elles sont

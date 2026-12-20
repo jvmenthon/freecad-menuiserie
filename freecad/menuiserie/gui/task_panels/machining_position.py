@@ -56,6 +56,9 @@ _OFFSET_TIP: Final = QT_TRANSLATE_NOOP(
     "Distance depuis la référence choisie ; depuis le centre, positive dans le sens de l'axe. "
     "Accepte une expression (=).",
 )
+_SKETCH_ORIGIN: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Le point posé est l'origine de l'esquisse."
+)
 _DEPTH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Profondeur")
 _THROUGH: Final = QT_TRANSLATE_NOOP("Menuiserie", "Débouchant")
 _THROUGH_TIP: Final = QT_TRANSLATE_NOOP(
@@ -146,6 +149,11 @@ class PositionBox:
             self.relatives[axis] = relative_label()
             grid.addWidget(self.relatives[axis], line + 3, 1, 1, 2)
             self.rows[axis] = (caption, reference, offset)
+        self.note = QtGui.QLabel(translated(_SKETCH_ORIGIN))
+        self.note.setObjectName("positionNote")
+        self.note.setWordWrap(True)
+        self.note.setEnabled(False)
+        grid.addWidget(self.note, 9, 0, 1, 4)
 
     def read(self) -> dict[str, Any]:
         """Face et cotes ancrées saisies, sous les noms des propriétés de l'usinage."""
@@ -164,9 +172,11 @@ class PositionBox:
             reference.setCurrentIndex(max(reference.findData(values[f"{axis}Reference"]), 0))
             offset.setProperty("rawValue", float(values[f"{axis}Offset"]))
 
-    def show_axes(self, used_u: bool, used_v: bool) -> None:
+    def show_axes(self, used_u: bool, used_v: bool, sketch: bool = False) -> None:
         """Seuls les axes dont la cote sert sont montrés ; aucun : la rubrique est masquée (le
-        coin et l'encoche de coin n'ont pas de position)."""
+        coin et l'encoche de coin n'ont pas de position). ``sketch`` : la position est celle de
+        l'origine d'une esquisse, une note le dit."""
+        self.note.setVisible(sketch and (used_u or used_v))
         for axis, used in (("U", used_u), ("V", used_v)):
             for widget in self.rows[axis]:
                 widget.setVisible(used)

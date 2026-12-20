@@ -21,7 +21,7 @@ from freecad.menuiserie.core.machining._form import (
     free_field,
 )
 from freecad.menuiserie.core.machining._series import MAX_SERIES_ELEMENTS, SeriesKind
-from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY
+from freecad.menuiserie.core.machining._sketch_cut import SKETCH_FAMILY, SketchPlacement
 
 __all__ = ["series_axis", "series_fields", "uses_depth", "uses_position"]
 
@@ -34,10 +34,14 @@ def uses_depth(values: dict[str, Any]) -> bool:
 def uses_position(values: dict[str, Any]) -> tuple[bool, bool]:
     """Axes (u, v) dont la cote ancrée sert : les deux pour un perçage ou une forme, aucun pour un
     coin ou une encoche de coin, l'axe libre d'une encoche de bord, l'axe de travers d'une
-    rainure."""
+    rainure. Une découpe par esquisse « Comme dessinée » n'en a pas (l'esquisse se pose elle-même),
+    « Sur cette pièce » les deux (point posé : l'origine de l'esquisse, ADR 0089)."""
     family = str(values["Family"])
-    if family in (CutoutFamily.CORNER.value, SKETCH_FAMILY):
-        return False, False  # le contour de l'esquisse est posé par l'esquisse elle-même
+    if family == SKETCH_FAMILY:
+        on_part = values.get("SketchPlacement") == SketchPlacement.PART.value
+        return on_part, on_part
+    if family == CutoutFamily.CORNER.value:
+        return False, False
     if family == CutoutFamily.NOTCH.value:
         axis = NotchSide(values["NotchSide"]).free_axis
         return axis == 0, axis == 1
@@ -109,9 +113,9 @@ def series_axis(values: dict[str, Any]) -> str:
 def series_fields(values: dict[str, Any]) -> tuple[Field, ...]:
     """Champs de la rubrique « Série » : le genre (si la série est permise), puis les réglages
     de la ligne (axe choisi) ou de la grille. Une rainure ou une encoche de bord ne se répète
-    qu'en ligne sur son axe libre ; un coin ne se répète pas."""
+    qu'en ligne sur son axe libre ; un coin et une esquisse ne se répètent pas."""
     allowed = uses_position(values)
-    if not any(allowed):
+    if not any(allowed) or str(values["Family"]) == SKETCH_FAMILY:
         return ()
     both = all(allowed)
     kinds = _SERIES_KINDS if both else _SERIES_KINDS[:2]

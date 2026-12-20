@@ -20,7 +20,8 @@ Famille                        Cotes comptées
 Perçage, série de perçages     position u, v
 Formes de la liste             position u, v ; tailles de la forme ; angle
 Encoche, rainure               position sur l'axe libre
-Découpe par esquisse           état du Sketcher lui-même (``FullyConstrained``)
+Découpe par esquisse           comme dessinée : état du Sketcher (``FullyConstrained``) ;
+                               sur cette pièce : position u, v ; angle (et état du Sketcher)
 Contour                        chaque point : u et v
 Empreinte                      aucune : toujours contrainte
 =============================  =====================================================
@@ -48,6 +49,7 @@ from freecad.menuiserie.core.machining._properties import (
 )
 from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, SIZE_PROPERTIES_BY_KIND
 from freecad.menuiserie.core.machining._shapes import ShapeKind
+from freecad.menuiserie.core.machining._sketch_cut import SketchPlacement
 from freecad.menuiserie.core.machining.axis_rule import computed_sizes
 
 __all__ = [
@@ -75,24 +77,33 @@ def point_name(index: int, axis: int) -> str:
     return f"{POINT_PREFIX}{index}].{'uv'[axis]}"
 
 
+def _sketch_on_part(values: Values) -> bool:
+    """Vrai si la découpe par esquisse ``values`` est posée « Sur cette pièce »."""
+    return values.get("SketchPlacement") == SketchPlacement.PART.value
+
+
 def counted_dimensions(values: Values, fixed: Iterable[str] = ()) -> tuple[str, ...]:
     """Cotes qui comptent pour l'usinage décrit par ``values``, dans l'ordre d'affichage ; vide
-    pour une empreinte (toujours contrainte) et une découpe par esquisse (état du Sketcher).
+    pour une empreinte (toujours contrainte) et une découpe par esquisse « Comme dessinée » (état du
+    Sketcher) ; « Sur cette pièce » compte la position de l'origine de l'esquisse et sa rotation.
     ``fixed`` : cotes fixées ; un angle de 0° ne compte que s'il y figure (0° jamais tapé : ni
     libre ni fixé)."""
     family = str(values["Family"])
-    if is_footprint_family(family) or is_sketch_family(family):
+    sketch = is_sketch_family(family)
+    if is_footprint_family(family) or (sketch and not _sketch_on_part(values)):
         return ()
     if is_contour_family(family):
         count = len(values["ShapePoints"])
         return tuple(point_name(i, axis) for i in range(count) for axis in (0, 1))
     used = uses_position(values)
     names = [f"{AXIS_PREFIX[axis]}Offset" for axis in (0, 1) if used[axis]]
+    turned = values.get(ROTATION_PROPERTY, 0.0) != 0.0 or ROTATION_PROPERTY in set(fixed)
+    if sketch:
+        return (*names, *((ROTATION_PROPERTY,) if turned else ()))
     if is_drilling_family(family) or not shape_family(values):
         return tuple(names)
     kind = ShapeKind(values["ShapeKind"])
     sizes = dict.fromkeys(SIZE_PROPERTIES_BY_KIND.get(kind, ()))
-    turned = values.get(ROTATION_PROPERTY, 0.0) != 0.0 or ROTATION_PROPERTY in set(fixed)
     turns = (ROTATION_PROPERTY,) if kind is not ShapeKind.ROUND and turned else ()
     return (*names, *sizes, *turns)
 

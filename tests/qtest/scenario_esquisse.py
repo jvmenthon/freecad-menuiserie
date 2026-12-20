@@ -18,7 +18,6 @@ from typing import Any, ClassVar
 
 import FreeCAD as App
 import FreeCADGui as Gui
-import Part
 import Sketcher
 
 from tests.qtest.aides import (
@@ -41,6 +40,7 @@ from tests.qtest.aides import (
     vue_rapport,
 )
 from tests.qtest.angle_a_queues import controler_le_document
+from tests.qtest.esquisses import rectangle_droit
 from tests.qtest.pieces import du_type, piece, retablir_tout, volume
 
 DECOUPER = "Menuiserie_Cutout"
@@ -61,14 +61,7 @@ def dessiner_un_rectangle(esquisse: Any) -> None:
     ``hauteur`` nommées."""
     coins = [App.Vector(100, 50, 0), App.Vector(100 + LARGEUR, 50, 0)]
     coins += [App.Vector(100 + LARGEUR, 50 + HAUTEUR, 0), App.Vector(100, 50 + HAUTEUR, 0)]
-    for rang in range(4):
-        esquisse.addGeometry(Part.LineSegment(coins[rang], coins[(rang + 1) % 4]), False)
-    for rang in range(4):
-        esquisse.addConstraint(Sketcher.Constraint("Coincident", rang, 2, (rang + 1) % 4, 1))
-    esquisse.addConstraint(Sketcher.Constraint("Horizontal", 0))
-    esquisse.addConstraint(Sketcher.Constraint("Horizontal", 2))
-    esquisse.addConstraint(Sketcher.Constraint("Vertical", 1))
-    esquisse.addConstraint(Sketcher.Constraint("Vertical", 3))
+    rectangle_droit(esquisse, coins)
     esquisse.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 1, 100.0))
     esquisse.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, 0, 1, 50.0))
     large = esquisse.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, LARGEUR))

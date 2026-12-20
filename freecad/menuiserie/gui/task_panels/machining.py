@@ -55,10 +55,7 @@ from freecad.menuiserie.gui.task_panels.machining_position import piece_text
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_relative import RelativeSupport, relative_input
 from freecad.menuiserie.gui.task_panels.machining_shape import make_shape_tool
-from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
-    SketchActions,
-    document_sketches,
-)
+from freecad.menuiserie.gui.task_panels.machining_sketch_actions import SketchActions
 from freecad.menuiserie.gui.task_panels.machining_write import create_machinings, write_machinings
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
@@ -291,12 +288,9 @@ class MachiningTaskPanel(TransactionTaskPanel):
             self.view.show_message(text)
 
     def _show_sketch(self) -> None:
-        """Rubrique « Esquisse » remplie d'après l'usinage de la première pièce."""
-        if self._sketching is None or self.closed:
-            return
-        sketch = self._sketching.current()
-        name = "" if sketch is None else str(sketch.Name)
-        self.view.show_sketch(document_sketches(self.doc), name, self._sketching.datums())
+        """Rubriques de l'esquisse remplies d'après l'usinage de la première pièce."""
+        if self._sketching is not None and self.view.sketch is not None and not self.closed:
+            self.view.sketch.show(*self._sketching.state())
 
     def _finish_with_sketch(self, name: str) -> None:
         """« OK » du panneau, puis édition de l'esquisse ``name`` : différé, hors du clic qui
