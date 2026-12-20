@@ -153,18 +153,15 @@ def test_mi_bois_croise_a_20_degres_accepte() -> None:
     assert (values.depth, values.guest_depth) == (10.0, 10.0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Bug : la spec S1 (assemblages-en-biais-suite.md:18) refuse TOO_OBLIQUE au-delà de 70° "
-        "d'écart à l'équerre, mais oblique_overlap (core/joints/_overlap.py:106) n'a aucune "
-        "borne : le mi-bois croisé à 19° est accepté."
-    ),
-)
 def test_mi_bois_croise_a_71_degres_de_l_equerre_refuse() -> None:
+    """Spécification S1 : au-delà de 70° d'écart à l'équerre, refus ``TOO_OBLIQUE`` (avant :
+    accepté, sans borne d'angle)."""
     host, guest = crossing(19.0)
-    with pytest.raises(JointError, match=TOO_OBLIQUE_TEXT):
-        HALF_LAP.plan(host, guest, HalfLapParams())
+    for action in (HALF_LAP.plan, HALF_LAP.resolve):
+        with pytest.raises(JointError, match=TOO_OBLIQUE_TEXT) as error:
+            action(host, guest, HalfLapParams())
+        assert error.value.template == TOO_OBLIQUE
+        assert error.value.params == {"angle": "71.0", "maximum": "70"}
 
 
 # --- Faux tenons et biscuits : pièces d'équerre seulement -------------------------------------
