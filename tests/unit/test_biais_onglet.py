@@ -7,32 +7,15 @@ import math
 
 import pytest
 
-from freecad.menuiserie.core.geometry import JointError, PlacedBlock
+from freecad.menuiserie.core.geometry import JointError
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints._miter_oblique import MITER_COMPOUND, MITER_TOO_OBLIQUE
 from freecad.menuiserie.core.joints.miter import MiterParams
 from tests.unit.aides_assemblages import placed, rotation_z
+from tests.unit.aides_biais import miter_frame as _frame
 from tests.unit.aides_biais import product, rotation_x
 
 MITER = strategy_for(JointKind.MITER)
-
-
-def _frame(degrees: float, width: float = 40.0) -> tuple[PlacedBlock, PlacedBlock]:
-    """Deux barres de même largeur qui se rencontrent au coin (0, 0) : l'hôte sur +X, l'invitée à
-    ``degrees`` de l'hôte ; chacune dépasse le coin de 100 mm (dessinées hors tout)."""
-    angle = math.radians(degrees)
-    along = (math.cos(angle), math.sin(angle))
-    across = (-math.sin(angle), math.cos(angle))
-    # La largeur de l'invitée part du côté de l'hôte : son bord extérieur passe par le coin.
-    side = -width
-    base = (
-        -100.0 * along[0] + side * across[0],
-        -100.0 * along[1] + side * across[1],
-        0.0,
-    )
-    host = placed((500.0, width, 20.0), rotation_z(0.0), (-100.0, 0.0, 0.0))
-    guest = placed((500.0, width, 20.0), rotation_z(degrees), base)
-    return host, guest
 
 
 @pytest.mark.parametrize(

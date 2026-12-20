@@ -99,3 +99,21 @@ __all__ = [
     "tilted_rail",
     "turn",
 ]
+
+
+def miter_frame(degrees: float, width: float = 40.0) -> tuple[PlacedBlock, PlacedBlock]:
+    """Deux barres de même largeur qui se rencontrent au coin (0, 0) : l'hôte sur +X, l'invitée à
+    ``degrees`` de l'hôte ; chacune dépasse le coin de 100 mm (dessinées hors tout)."""
+    angle = math.radians(degrees)
+    along = (math.cos(angle), math.sin(angle))
+    across = (-math.sin(angle), math.cos(angle))
+    # La largeur de l'invitée part du côté de l'hôte : son bord extérieur passe par le coin.
+    side = -width
+    base = (
+        -100.0 * along[0] + side * across[0],
+        -100.0 * along[1] + side * across[1],
+        0.0,
+    )
+    host = placed((500.0, width, 20.0), rotation_z(0.0), (-100.0, 0.0, 0.0))
+    guest = placed((500.0, width, 20.0), rotation_z(degrees), base)
+    return host, guest

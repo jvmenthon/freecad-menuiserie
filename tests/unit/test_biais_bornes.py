@@ -22,8 +22,13 @@ from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from tests.unit.aides_assemblages import block, placed, rotation_y, rotation_z
-from tests.unit.aides_biais import product, rotation_x, stile_block, tilted_rail
-from tests.unit.test_biais_onglet import _frame as miter_frame
+from tests.unit.aides_biais import (
+    miter_frame,
+    product,
+    rotation_x,
+    stile_block,
+    tilted_rail,
+)
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)
