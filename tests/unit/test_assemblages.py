@@ -20,10 +20,13 @@ from freecad.menuiserie.core.joints._profile import ProfileValues
 from freecad.menuiserie.core.joints._registry import STRATEGIES
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
+from freecad.menuiserie.core.joints.feet import FootParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
+from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams
+from freecad.menuiserie.core.joints.slides import SlideParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from tests.unit.aides_assemblages import block, rail, stile
@@ -361,6 +364,41 @@ PARAMS_CLASSES = (
         (DovetailParams, "pin_width", math.nan),
         (DovetailParams, "angle", -1.0),
         (DovetailParams, "angle", 31),
+        (FootParams, "stem_diameter", math.nan),
+        (FootParams, "base_diameter", math.inf),
+        (FootParams, "height", -1.0),
+        (FootParams, "hole_depth", True),
+        (FootParams, "columns", -1),
+        (FootParams, "columns", 51),
+        (FootParams, "rows", True),
+        (FootParams, "rows", 1.5),
+        (FootParams, "edge_distance", -0.1),
+        (FootParams, "edge_distance", 20_000.1),
+        (FootParams, "foot_material", "metal"),
+        (SlideParams, "length", math.nan),
+        (SlideParams, "length", 20_000.1),
+        (SlideParams, "height_offset", math.inf),
+        (SlideParams, "height_offset", -20_000.1),
+        (SlideParams, "front_setback", -1.0),
+        (SlideParams, "reversed", 1),
+        (SlideParams, "thickness", -12.7),
+        (SlideParams, "slide_height", True),
+        (SlideParams, "hole_count", -1),
+        (SlideParams, "hole_count", 51),
+        (SlideParams, "hole_diameter", math.nan),
+        (SlideParams, "hole_depth", "12"),
+        (ShelfPinsParams, "hole_diameter", math.nan),
+        (ShelfPinsParams, "hole_depth", -1.0),
+        (ShelfPinsParams, "pitch", math.inf),
+        (ShelfPinsParams, "edge_distance", True),
+        (ShelfPinsParams, "end_margin", -1.0),
+        (ShelfPinsParams, "rows", 51),
+        (ShelfPinsParams, "with_pins", 1),
+        (ShelfPinsParams, "pin_row", -1),
+        (ShelfPinsParams, "pin_projection", math.nan),
+        (ShelfPinsParams, "face", "dessus"),
+        (ShelfPinsParams, "zone_height", 20_000.1),
+        (ShelfPinsParams, "both_sides", None),
     ],
 )
 def test_parametres_refuses(factory: type, field: str, value: object) -> None:
@@ -388,11 +426,49 @@ def test_parametres_refuses(factory: type, field: str, value: object) -> None:
         (DovetailParams, "tail_count", 50),
         (DovetailParams, "angle", 0.5),
         (DovetailParams, "angle", 30),
+        (FootParams, "stem_diameter", 0),
+        (FootParams, "columns", 50),
+        (FootParams, "rows", 0),
+        (FootParams, "edge_distance", 20_000),
+        (FootParams, "foot_material", "wood"),
+        (SlideParams, "length", 20_000),
+        (SlideParams, "height_offset", -20_000),
+        (SlideParams, "height_offset", 20_000),
+        (SlideParams, "front_setback", 0),
+        (SlideParams, "reversed", True),
+        (SlideParams, "hole_count", 0),
+        (SlideParams, "hole_count", 50),
+        (ShelfPinsParams, "rows", 50),
+        (ShelfPinsParams, "pitch", 20_000),
+        (ShelfPinsParams, "pin_projection", 0.01),
+        (ShelfPinsParams, "pin_row", 50),
+        (ShelfPinsParams, "face", "minus"),
+        (ShelfPinsParams, "zone_height", 20_000),
+        (ShelfPinsParams, "both_sides", False),
     ],
 )
 def test_parametres_limites_acceptes(factory: type, field: str, value: object) -> None:
     params = factory(**{field: value})
     assert getattr(params, field) == value
+
+
+@pytest.mark.parametrize(
+    ("factory", "field", "value", "text"),
+    [
+        (SlideParams, "thickness", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "slide_height", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_diameter", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_depth", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_count", 1, "coulisse doit être strictement positive"),
+        (ShelfPinsParams, "pitch", 0, "pas et la saillie des taquets doivent être strictement"),
+        (ShelfPinsParams, "pin_projection", 0, "pas et la saillie des taquets doivent être"),
+    ],
+)
+def test_valeurs_nulles_refusees_par_la_coulisse_et_les_taquets(
+    factory: type, field: str, value: object, text: str
+) -> None:
+    with pytest.raises(JointError, match=text):
+        factory(**{field: value})
 
 
 def test_parametres_normalises_et_immuables() -> None:
