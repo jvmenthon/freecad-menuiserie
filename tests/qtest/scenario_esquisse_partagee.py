@@ -94,7 +94,7 @@ class EsquissePartagee(Etapes):
 
     def enlevee(self, etagere: Any) -> float:
         usinee = [p for p in du_type(self.doc, TYPE_PIECE_USINEE) if p.Base == etagere]
-        pleine = etagere.Length.Value * etagere.Width.Value * etagere.Height.Value
+        pleine = etagere.Length.Value * etagere.Width.Value * etagere.Thickness.Value
         return pleine - volume(usinee[0]) if usinee else 0.0
 
     def test_1_trois_etageres_une_esquisse_sur_cette_piece(self) -> None:
@@ -133,7 +133,9 @@ class EsquissePartagee(Etapes):
         self.assertNotIn("Étagère 2", bandeau.text())
         bandeau.linkActivated.emit(self.usinages()[2].Name)
         traiter_les_evenements()
-        self.assertEqual(Gui.Selection.getSelection(), [self.etageres[2]])
+        # la pièce montrée à l'écran (la pièce usinée), pas l'ébauche masquée
+        usinee = [p for p in du_type(self.doc, TYPE_PIECE_USINEE) if p.Base == self.etageres[2]]
+        self.assertEqual(Gui.Selection.getSelection(), usinee)
 
     def test_4_comme_dessinee_masque_la_position_puis_sur_cette_piece_la_rend(self) -> None:
         form = formulaire(PANNEAU)

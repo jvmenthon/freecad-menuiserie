@@ -17,6 +17,7 @@ from tests.etat_objets import objet_casse
 from tests.integration.test_usinages_esquisse import (
     THICKNESS,
     WIDTH,
+    add_free_rectangle,
     add_rectangle,
     drawn_cut,
     new_sketch,
@@ -67,7 +68,7 @@ def centered_sketch(
     """Esquisse dont le rectangle est centré sur son origine (symétrie des coins), cotes nommées
     ``largeur`` et ``hauteur`` : posée n'importe où, seul son dessin compte sur chaque pièce."""
     sketch = new_sketch(document, name=name)
-    first = add_rectangle(sketch, -width / 2, -height / 2, width, height)
+    first = add_free_rectangle(sketch, -width / 2, -height / 2, width, height)
     sketch.addConstraint(Sketcher.Constraint("Symmetric", first, 1, first + 2, 1, -1, 1))
     document.recompute()
     return sketch
@@ -103,6 +104,18 @@ def test_trois_etageres_sont_decoupees_chacune_en_son_centre(document: Any, boar
         assert not is_hole(piece, length / 2 + SIDE / 2 + 1.0, WIDTH / 2)
         assert not is_hole(piece, length / 2, WIDTH / 2 + HIGH / 2 + 1.0)
     assert sketch.Shape.Wires and not_broken(document)  # l'esquisse n'est jamais modifiée
+
+
+def test_la_premiere_esquisse_choisie_apres_coup_est_centree(document: Any, board: Any) -> None:
+    """Comme le panneau : découpe créée sans esquisse puis esquisse choisie, sans position à
+    reproduire (le passage sans saut ne vaut que pour une esquisse déjà posée)."""
+    sketch = centered_sketch(document)
+    blank = shelf(document, board, 800.0)
+    cut = api.make_sketch_cut(blank, None, placement="drawn")
+    api.set_sketch_cut(cut, sketch=sketch, placement="part")
+    assert cut.UReference == "center" and cut.VReference == "center"
+    assert removed(blank) == pytest.approx(SIDE * HIGH * THICKNESS, rel=1e-6)
+    assert is_hole(blank, 400.0, WIDTH / 2)
 
 
 def test_allonger_une_etagere_garde_la_decoupe_centree(document: Any, board: Any) -> None:
@@ -182,7 +195,7 @@ def test_le_plan_de_l_esquisse_ne_compte_pas_en_mode_piece(document: Any, board:
         App.Vector(300.0, 900.0, 500.0), App.Rotation(App.Vector(1.0, 0.0, 0.0), 20.0)
     )
     sketch = new_sketch(document, tilted, name="En biais")
-    add_rectangle(sketch, -SIDE / 2, -HIGH / 2, SIDE, HIGH)
+    add_free_rectangle(sketch, -SIDE / 2, -HIGH / 2, SIDE, HIGH)
     sketch.addConstraint(Sketcher.Constraint("Symmetric", 0, 1, 2, 1, -1, 1))
     document.recompute()
     blank = board(document)

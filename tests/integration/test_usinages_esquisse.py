@@ -58,11 +58,13 @@ def new_sketch(document: Any, placement: Any | None = None, name: str = "Rosace"
     return sketch
 
 
-def add_rectangle(
+def add_free_rectangle(
     sketch: Any, x: float, y: float, width: float, height: float, named: bool = True
 ) -> int:
-    """Rectangle de coin (x, y) : quatre segments coïncidents, horizontaux et verticaux, avec les
-    cotes nommées ``largeur`` et ``hauteur`` (``named``). Renvoie l'indice du premier segment."""
+    """Rectangle de coin (x, y) dont la place n'est pas contrainte (à fixer par l'appelant : une
+    cote d'origine ne peut pas être négative) : quatre segments coïncidents, horizontaux et
+    verticaux, avec les cotes nommées ``largeur`` et ``hauteur`` (``named``). Renvoie l'indice du
+    premier segment."""
     first = int(sketch.GeometryCount)
     corners = [
         App.Vector(x, y, 0),
@@ -80,8 +82,6 @@ def add_rectangle(
     sketch.addConstraint(Sketcher.Constraint("Horizontal", first + 2))
     sketch.addConstraint(Sketcher.Constraint("Vertical", first + 1))
     sketch.addConstraint(Sketcher.Constraint("Vertical", first + 3))
-    sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, first, 1, x))
-    sketch.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, first, 1, y))
     wide = sketch.addConstraint(Sketcher.Constraint("DistanceX", first, 1, first, 2, width))
     high = sketch.addConstraint(
         Sketcher.Constraint("DistanceY", first + 1, 1, first + 1, 2, height)
@@ -89,6 +89,17 @@ def add_rectangle(
     if named:
         sketch.renameConstraint(wide, "largeur")
         sketch.renameConstraint(high, "hauteur")
+    return first
+
+
+def add_rectangle(
+    sketch: Any, x: float, y: float, width: float, height: float, named: bool = True
+) -> int:
+    """Rectangle de coin (x, y) posé par deux cotes depuis l'origine (``x`` et ``y`` positifs ou
+    nuls) : voir :func:`add_free_rectangle`. Renvoie l'indice du premier segment."""
+    first = add_free_rectangle(sketch, x, y, width, height, named)
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, first, 1, x))
+    sketch.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, first, 1, y))
     return first
 
 

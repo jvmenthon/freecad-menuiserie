@@ -196,6 +196,8 @@ def _next_description(
     """Description de ``machining`` après le réglage, avec la pose ``mode`` : « comme dessinée »
     déduit la face du plan de l'esquisse ; le passage à « sur cette pièce » en déduit face, u, v et
     rotation de la place actuelle de l'esquisse (la découpe ne bouge pas) ; le reste est gardé.
+    Une découpe qui n'avait pas encore d'esquisse n'a pas de place à reproduire : elle garde la
+    position centrée par défaut.
     Rend aussi vrai si le dessin se retrouve en miroir (esquisse vue de l'autre côté)."""
     blank = blank_of(machining.Part)
     active = sketch if sketch is not None else sketch_of(machining)
@@ -203,7 +205,7 @@ def _next_description(
     if mode is SketchPlacement.DRAWN:
         deduce = sketch is not None or was_part
         return _drawn_description(blank, current, active, face, deduce), False
-    if not was_part and active is not None:
+    if not was_part and active is not None and sketch_of(machining) is not None:
         return _seamless_description(blank, current, active, face)
     return replace(current, face=face or current.face, placement=mode), False
 

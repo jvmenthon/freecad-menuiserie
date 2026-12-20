@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from freecad.menuiserie.features.part_machining_schema import MODEL_VERSION
 from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, Cadre
 from tests.integration.test_assemblages_compatibilite import assert_opens_without_workbench
@@ -54,7 +55,7 @@ def test_un_trou_debouchant_retire_un_cylindre(document: Any, board: Any) -> Non
     machined = machined_of(blank)
     assert drilling.TypeId == "Part::FeaturePython"
     assert drilling.Proxy.TYPE == "Menuiserie::PartMachining"
-    assert (drilling.Label, drilling.Version) == ("Usinage", 6)
+    assert (drilling.Label, drilling.Version) == ("Usinage", MODEL_VERSION)
     assert drilling.Part == blank
     assert drilling.Shape.isNull() or not drilling.Shape.Solids  # forme vide
     assert machined.Machinings == [drilling]

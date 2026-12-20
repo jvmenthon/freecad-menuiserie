@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from freecad.menuiserie.features.part_machining_schema import MODEL_VERSION
 from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, build_frame
 
@@ -70,7 +71,7 @@ def not_broken(document: Any) -> bool:
 def test_contour_neuf_n_enleve_rien(document: Any, board: Any) -> None:
     blank = board(document)
     contour = api.make_contour(blank)
-    assert (contour.Family, contour.Version, contour.Face) == ("contour", 6, "Z+")
+    assert (contour.Family, contour.Version, contour.Face) == ("contour", MODEL_VERSION, "Z+")
     assert len(contour.ShapePoints) == 4 and len(contour.ContourAnchors) == 4
     assert api.contour_machining(blank) == contour
     assert api.machining_contour(contour) == api.ContourCut()
@@ -219,7 +220,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     names = (blank.Name, contour.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 7 and restored.Family == "contour"
+    assert restored.Version == MODEL_VERSION and restored.Family == "contour"
     assert list(restored.ContourAnchors) == ["start:start", "end:end", "end:end", "start:start"]
     assert api.machining_contour(restored) == cut
     doc.recompute()
@@ -237,7 +238,7 @@ def test_usinage_de_version_4_migre_sans_perte(document: Any, board: Any, rouvri
     names = (blank.Name, drilling.Name)
     doc = rouvrir(document)
     restored = doc.getObject(names[1])
-    assert restored.Version == 7
+    assert restored.Version == MODEL_VERSION
     assert "ContourAnchors" in restored.PropertiesList and list(restored.ContourAnchors) == []
     assert "contour" in restored.getEnumerationsOfProperty("Family")
     doc.recompute()
