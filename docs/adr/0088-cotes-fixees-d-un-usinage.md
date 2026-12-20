@@ -55,8 +55,8 @@ de la forme** du côté de l'étiquette (valeurs existantes de `ShapeAnchor` : `
 coin) et le décalage stocké est la valeur tapée ; en mode « depuis le centre », l'axe repasse au
 centre. Un changement de taille garde ainsi le bord défini et l'expression relative n'a plus de
 constante (`Part.Length * 1 / 3`). Conséquence pour la décision 3 : une poignée de côté n'est grisée
-par la position fixée que si tirer ce côté déplace le point posé (le côté opposé au bord fixé reste
-libre). Perçage, forme tournée et origine ni au bord ni au milieu de la boîte : pas de nouvel
+que si tirer ce côté change forcément une cote fixée (règle par axe, voir « Mise à jour du
+2026-12-20 » ci-dessous). Perçage, forme tournée et origine ni au bord ni au milieu de la boîte : pas de nouvel
 ancrage (décalage et constante d'avant). Détails : spécification § 2.5.
 
 ## Complément du 2026-12-18 (21 h 10) : maquette C et jamais surcontraint
@@ -79,5 +79,21 @@ Choix de jv : maquette C et règle « une pièce ne peut pas être trop contrain
 - Une propriété et une version de plus ; aucun changement de calcul ni de forme.
 - Un script qui écrit un usinage sans `fixed` laisse la liste telle quelle (libre à la création).
 - Une cote tapée puis tirée n'existe plus : la saisie fait foi tant que le cadenas n'est pas ouvert.
-- Une poignée de côté est grisée dès que la taille **ou** la position de son axe est fixée (tirer un
-  côté déplacerait le centre) ; la saisie reste possible.
+- Une poignée de côté est grisée seulement si tirer ce côté changerait une cote fixée : la taille ou
+  la cote du côté tiré (voir ci-dessous) ; la saisie reste possible.
+
+## Mise à jour du 2026-12-20 : quelle cote absorbe le changement
+
+Retour de jv après essai (11 h 36) : « si la cote de positionnement est fixée mais pas la taille de la
+forme, je dois pouvoir modifier la taille à la souris ou la cote opposée ; toujours pouvoir modifier
+tant qu'au moins deux des dimensions d'un même axe sont libres ». La décision 3 est précisée, la
+décision de l'ADR (une cote fixée ne change jamais) est conservée :
+
+- Sur chaque axe (début, fin, taille), un geste qui change une cote **libre** est permis tant qu'une
+  autre cote libre l'absorbe ; les cotes fixées ne bougent jamais. Tirer un côté change ce côté et
+  la taille (la taille absorbe) : permis si les deux sont libres ; glisser la forme change début et
+  fin : permis si les deux (ou le centre) sont libres.
+- Depuis le centre, un centre fixé garde la forme centrée : la taille change symétriquement autour du
+  point posé ; le côté sur lequel le point est posé ne se tire pas.
+- Décision pure et testée dans `core/machining/axis_rule.py` (`AxisRule.pull`, `can_slide`), exécution
+  dans `_shape_pull.py` ; aucune propriété ni migration de plus. Spécification § 3.5.

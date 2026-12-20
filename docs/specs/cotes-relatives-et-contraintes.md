@@ -110,7 +110,7 @@ L'autre axe garde son point et sa place. Conséquences :
   est cochée, la poignée de déplacement est au centre de la boîte (`ShapeBox.middle`) ;
 - poignées de taille : tirer le côté **opposé** au bord fixé ne le déplace pas (la poignée reste
   libre même si la position est fixée) ; tirer le **bord fixé** déplace le point posé : il est
-  grisé si la position est fixée (règle des cotes fixées, § 3.1) ;
+  grisé (règle de § 3.5, « Cote fixée, côté tiré ») ;
 - **pas de nouvel ancrage**, l'ancien décalage (avec constante) reste, pour un perçage (pas de
   `ShapeAnchor`), une forme **tournée** (le bord de sa boîte n'est pas un point de la forme) et une
   forme dont l'origine (`origin`) n'est ni au bord ni au milieu de sa boîte (triangle de biais, polygone par points) ;
@@ -137,8 +137,8 @@ jamais au glissement. La forme ne glisse que sur ses axes libres (position u fix
 que sur v ; les deux fixées : la poignée de déplacement est grisée et non tirable) ; une poignée de
 taille dont la longueur ou la largeur est fixée, la poignée de rotation d'un angle fixé et un point
 du contour dont la coordonnée est fixée sont grisés de la même façon (axe libre seul pour un point).
-Une poignée de côté n'est grisée par la **position** que si tirer ce côté déplace le point posé : pour une
-forme posée par un bord (§ 2.5), le côté opposé au bord fixé reste libre.
+**Poignée de côté** : règle par axe de § 3.5 (retour de jv du 2026-12-20, § 6, point 9) ; elle n'est
+grisée que si tirer ce côté changerait forcément une cote fixée (la taille, ou la cote du côté tiré).
 Un clic sur le **cadenas** (étiquette 3D ou panneau) libère la cote : elle quitte la liste ; une
 expression qui la pilote (dont % et fraction) est retirée, la valeur du moment reste ; une référence
 à une autre pièce reste (message « Cote liée à *pièce* : détacher la référence pour la libérer »).
@@ -217,6 +217,33 @@ pièce change de taille. » Sur chaque axe de la face, la forme a trois cotes : 
   fixées sur cet axe ; libérez-en une pour fixer celle-ci. »
 - Logique pure : `core/machining/axis_rule.py` (`axis_rule`, `AxisRule`, `Slot`, `Status`).
 
+**Quelle cote absorbe le changement** (retour de jv du 2026-12-20 à 11 h 36 : « si la cote de
+positionnement est fixée mais pas la taille de la forme, je dois pouvoir modifier la taille à la
+souris ou la cote opposée ; je dois toujours pouvoir modifier tant qu'au moins deux des dimensions
+d'un même axe sont libres »). Tout geste ou toute saisie qui change une cote **libre** est permis
+tant qu'une **autre** cote libre du même axe absorbe le changement ; les cotes fixées ne bougent
+jamais. Sur un axe, début + taille + fin = longueur de la face (mode bord) :
+
+| Geste (axe de la face)                           | Cotes changées   | Permis si                                     |
+| ------------------------------------------------ | ---------------- | --------------------------------------------- |
+| Tirer le côté début ou fin (bord, ou centre)     | ce côté, taille  | ce côté et la taille sont libres              |
+| Glisser la forme (poignée centrale)              | début et fin     | début et fin libres (centre libre, depuis le centre) |
+| Taper la cote du côté d'en face de la position   | taille calculée  | taille libre (règle existante, deux fixées)   |
+
+- **Mode bord** : le côté tiré **et** la taille doivent être libres ; si l'autre côté est fixé, il
+  reste en place (le point posé est sur ce bord). Début fixé, taille et fin libres : tirer la fin ou
+  taper la cote de fin change la taille, tirer le début est grisé. Taille fixée, début et fin libres :
+  la forme glisse, les côtés sont grisés. Rien de fixé : tout est libre. Deux fixées : la troisième est
+  calculée (refus de la fixer, règle existante).
+- **Mode centre** (centre et taille) : centre fixé, taille libre : tirer un côté change la taille
+  **symétriquement** autour du centre (il reste en place) ; centre libre : le bord d'en face reste,
+  comme avant. Taille fixée : côtés grisés, la forme glisse si le centre est libre. Une forme posée
+  par un bord fixé garde ce bord : le côté du bord est grisé, l'autre se tire.
+- Décision dans `AxisRule.pull(côté, côtés_du_point_de_pose)` (rend `Pull(keep, absorbed_by)` : la
+  taille absorbe ; `keep` : bord d'en face ou point de pose gardé) et `AxisRule.can_slide()` ; geste
+  d'exécution dans `core/machining/_shape_pull.py`. Infobulle de la poignée grisée : « Ce côté ne se
+  tire pas : cela changerait une cote fixée (la taille, ou la cote de ce côté) ».
+
 ## 4. Maquettes
 
 Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PNG) :
@@ -263,6 +290,13 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
    largeur (§ 3.4).
 8. Choix de jv (2026-12-18, 21 h 10) : **maquette C** du cadenas (`cotes-relatives/maquettes-cadenas/`)
    et règle « jamais surcontraint » (§ 3.1, § 3.5).
+9. Retour de jv après essai (2026-12-20, 11 h 36) : « si la cote de positionnement est fixée mais pas la
+   taille de la forme, je dois pouvoir modifier la taille de la forme à la souris ou la cote opposée.
+   Je dois toujours pouvoir modifier tant qu'au moins deux des dimensions d'un même axe sont
+   libres. » D'où la règle « quelle cote absorbe le changement » (§ 3.5) : une poignée de côté
+   n'est plus grisée par la seule position ou la seule taille fixée, mais seulement si le geste
+   changerait forcément une cote fixée. Remplace le choix du lot « cadenas C » (poignée grisée dès
+   que la taille ou la position est fixée).
 
 ## 7. Choix du développeur
 
@@ -290,8 +324,8 @@ FreeCAD, développer le moins possible » :
   `_lock` de `gui/drag/badges.py` partagé avec les poignées grisées) ; sa zone de clic se mesure
   comme la largeur de l'étiquette (`badge_place.padlock_span_px`). Les étiquettes de cote du point
   actif du contour deviennent des étiquettes de ce type (les longueurs des côtés restent du texte).
-- **Poignée de côté** grisée quand la taille **ou** la position de son axe est fixée (tirer un côté
-  déplace le centre) ; infobulle au survol (`gui/shape_state.py`).
+- **Poignée de côté** grisée seulement si tirer ce côté changerait forcément une cote fixée
+  (§ 3.5, retour du 2026-12-20) ; infobulle au survol (`gui/shape_state.py`).
 - **Cadenas du panneau** : `QToolButton` plat nommé `lock_<propriété>` (`lock_UOffset`…),
   à droite du champ, visible seulement pour une cote fixée ; il est réaffiché à chaque recharge du
   formulaire (`show_fixed`).

@@ -40,13 +40,10 @@ from freecad.menuiserie.core.machining._label_spread import Rect, default_label_
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining._shape_axes import key_status, key_statuses, label_at
 from freecad.menuiserie.core.machining._shape_box import (
-    MIN_SIZE_MM,
     ShapeBox,
     moved_centre,
-    resized,
     shape_bounds,
     shape_box,
-    snap,
 )
 from freecad.menuiserie.core.machining._shape_fixed import (
     LockedHandle,
@@ -61,6 +58,7 @@ from freecad.menuiserie.core.machining._shape_layout import (
     no_lock_span,
     shape_layout,
 )
+from freecad.menuiserie.core.machining._shape_pull import kept, pull_of, pulled_values
 from freecad.menuiserie.core.machining._shape_relative import relative_text, with_relative_texts
 from freecad.menuiserie.core.machining._shape_rotation import (
     dragged_angle,
@@ -68,7 +66,7 @@ from freecad.menuiserie.core.machining._shape_rotation import (
     with_rotation,
 )
 from freecad.menuiserie.core.machining._shape_typing import ShapeTyping
-from freecad.menuiserie.core.machining.axis_rule import Status
+from freecad.menuiserie.core.machining.axis_rule import Keep, Status
 from freecad.menuiserie.core.machining.constraint import (
     FIXED_PROPERTY,
     Constraint,
@@ -90,6 +88,7 @@ class _Drag:
     grab: Point2  # écart entre le centre et le curseur à la saisie (mm)
     turn: float = 0.0  # écart entre la tige et le curseur à la saisie (degrés)
     fixed: frozenset[str] = frozenset()  # cotes fixées au début du geste : la souris n'y touche pas
+    keep: Keep = Keep.EDGE  # côté tiré : ce qui reste en place (bord d'en face ou point de pose)
 
 
 class ShapeEditor:
@@ -173,14 +172,20 @@ class ShapeEditor:
     def locked_handles(self) -> frozenset[DimKey | None]:
         """Poignées qui ne se tirent pas (grisées dans la vue) : ``None`` le centre, la clé d'un
         côté, ``ANGLE`` la rotation."""
-        state = self.constraint()
-        box, fixed = self.box(), {*state.fixed, *state.computed}
-        layout = self.layout()
+        box, layout = self.box(), self.layout()
         if box is None or layout is None:
             return frozenset()
         keys = [None, *(key for key, _point in layout.sides)]
         keys += [] if layout.stem is None else [DimKey.ANGLE]
-        return frozenset(key for key in keys if is_locked(key, box, fixed))
+        return frozenset(key for key in keys if self._held(key, box))
+
+    def _held(self, key: DimKey | None, box: ShapeBox) -> bool:
+        """Poignée ``key`` grisée : cotes fixées du centre ou de l'angle, ou côté dont le tirage
+        changerait une cote fixée (:func:`~._shape_pull.pull_of`)."""
+        state = self.constraint()
+        if key is None or key is DimKey.ANGLE:
+            return is_locked(key, {*state.fixed, *state.computed})
+        return pull_of(key, self.values, box, state, self._from_center) is None
 
     def box(self) -> ShapeBox | None:
         """Boîte de la forme, ``None`` si l'usinage n'en a pas."""
@@ -340,17 +345,16 @@ class ShapeEditor:
         state = self.constraint()
         box, fixed = self.box(), frozenset((*state.fixed, *state.computed))
         for target, point in self._handles(layout):
-            if local.distance(point) <= GRAB_PX and not is_locked(target, box, fixed):
+            if local.distance(point) <= GRAB_PX and not (box and self._held(target, box)):
                 at = local.at
                 centre = layout.centre
                 grab = (0.0, 0.0) if at is None else (centre[0] - at[0], centre[1] - at[1])
                 turn = 0.0
                 if target is DimKey.ANGLE and at is not None:
-                    pivot = (
-                        box.centre if box is not None else centre
-                    )  # tourne autour du point de pose
+                    pivot = box.centre if box is not None else centre  # point de pose
                     turn = grab_offset(pivot, at, self.value(DimKey.ANGLE))
-                self._drag = _Drag(target, dict(self.values), grab, turn, fixed)
+                keep = kept(target, self.values, box, state, self._from_center)
+                self._drag = _Drag(target, dict(self.values), grab, turn, fixed, keep)
                 return self._drag
         return None
 
@@ -371,17 +375,13 @@ class ShapeEditor:
             return True
         tolerance = screen.mm(SNAP_PX)
         if drag.key is None:  # centre aimanté au milieu, bords de la forme aux bords de la pièce
-            held = tuple(name in drag.fixed for name in drag_names(None, box))
+            held = tuple(name in drag.fixed for name in drag_names(None))
             where = (at[0] + drag.grab[0], at[1] + drag.grab[1])
             self.propose(moved_centre(self.values, box, where, tolerance, (held[0], held[1])))
             return True
-        axis, at_end = drag.key.axis, drag.key.at_end
-        extent = box.extents[axis]
-        edge = snap(at[axis], (0.0, extent / 2, extent), box, axis, tolerance)
-        fixed = box.edge(axis, not at_end)
-        new_size = (edge - fixed if at_end else fixed - edge) - box.span[axis]
-        if new_size >= MIN_SIZE_MM:
-            self.propose(resized(self.values, box, axis, new_size, "low" if at_end else "high"))
+        moved = pulled_values(self.values, box, drag.key, at[drag.key.axis], drag.keep, tolerance)
+        if moved is not None:
+            self.propose(moved)
         return True
 
     def release(self) -> bool:

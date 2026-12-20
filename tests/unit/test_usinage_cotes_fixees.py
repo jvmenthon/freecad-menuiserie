@@ -190,12 +190,9 @@ def test_points_inseres_et_supprimes_decalent_les_suivants() -> None:
 
 
 def test_cotes_changees_par_chaque_geste() -> None:
-    box = box_of(opening())
-    assert drag_names(None, box) == ("UOffset", "VOffset")
-    assert drag_names(DimKey.RIGHT, box) == ("ShapeLength", "UOffset")
-    assert drag_names(DimKey.TOP, box) == ("ShapeWidth", "VOffset")
-    assert drag_names(DimKey.ANGLE, box) == ("ShapeRotation",)
-    assert drag_names(DimKey.RIGHT, None) == ("UOffset",)
+    assert drag_names(None) == ("UOffset", "VOffset")
+    assert drag_names(DimKey.ANGLE) == ("ShapeRotation",)
+    assert drag_names(DimKey.RIGHT) == ()  # un côté tiré se décide par axe (axis_rule.pull)
 
 
 def test_cotes_fixees_par_la_saisie() -> None:
@@ -208,13 +205,11 @@ def test_cotes_fixees_par_la_saisie() -> None:
 
 
 def test_poignees_grisees() -> None:
-    box = box_of(opening())
-    assert not is_locked(None, box, {"UOffset"})  # une position libre : le centre glisse encore
-    assert is_locked(None, box, {"UOffset", "VOffset"})
-    assert is_locked(DimKey.RIGHT, box, {"ShapeLength"})
-    assert is_locked(DimKey.RIGHT, box, {"UOffset"})  # le côté déplacerait le centre
-    assert not is_locked(DimKey.TOP, box, {"UOffset", "ShapeLength"})
-    assert is_locked(DimKey.ANGLE, box, {"ShapeRotation"})
+    assert not is_locked(None, {"UOffset"})  # une position libre : le centre glisse encore
+    assert is_locked(None, {"UOffset", "VOffset"})
+    assert is_locked(DimKey.ANGLE, {"ShapeRotation"})
+    assert not is_locked(DimKey.ANGLE, set())
+    assert not is_locked(DimKey.RIGHT, {"ShapeLength"})  # un côté : voir test_usinage_tirage_cotes
 
 
 def editor(values: dict[str, Any] | None = None) -> tuple[ShapeEditor, list[dict[str, Any]]]:

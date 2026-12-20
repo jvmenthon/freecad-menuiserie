@@ -189,7 +189,8 @@ def test_poignees_grisees_dans_le_dessin(handles: Any) -> None:
     )
     grey = handles.LOCKED_COLOR
     held = [dots for dots in drawing.dots if dots.color == grey]
-    assert [len(dots.points) for dots in held] == [1, 4]  # centre, puis les quatre côtés
+    # centre, puis les deux côtés de u (taille fixée) ; ceux de v grandissent autour du centre fixé
+    assert [len(dots.points) for dots in held] == [1, 2]
 
 
 def test_sans_cote_fixee_aucune_poignee_grisee(handles: Any) -> None:

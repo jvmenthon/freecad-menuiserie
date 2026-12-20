@@ -18,7 +18,7 @@ from freecad.menuiserie.gui.drag.drawing import BadgeState, Color
 __all__ = ["BOX_COLOR", "Shown", "badge_state", "show_lock_tip"]
 
 BOX_COLOR: Final = (0.95, 0.50, 0.0)  # boîte de la forme et poignées : orange
-# infobulle d'une poignée grisée (cote fixée) : pourquoi elle ne se tire pas, et comment faire
+# infobulle d'une poignée grisée (le geste changerait une cote fixée) : pourquoi, et que faire
 _LOCK_TIPS: Final = {
     "centre": QT_TRANSLATE_NOOP(
         "Menuiserie",
@@ -27,8 +27,8 @@ _LOCK_TIPS: Final = {
     ),
     "side": QT_TRANSLATE_NOOP(
         "Menuiserie",
-        "Cote fixée : la taille ne change pas à la souris. "
-        "→ Cliquer sur le cadenas de la cote pour la libérer.",
+        "Ce côté ne se tire pas : cela changerait une cote fixée (la taille, ou la cote de ce "
+        "côté). → Cliquer sur le cadenas de cette cote pour la libérer.",
     ),
     "angle": QT_TRANSLATE_NOOP(
         "Menuiserie",

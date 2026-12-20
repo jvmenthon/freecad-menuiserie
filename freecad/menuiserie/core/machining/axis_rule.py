@@ -17,6 +17,11 @@ Au plus **un** des deux côtés est fixé quand ils mesurent le même point : co
 déduire) ; la taille y est indépendante. Le contour (points) est hors règle : chaque point a un u
 et un v, rien n'y est calculé.
 
+Quelle cote absorbe un changement (retour de jv du 2026-12-20, « je dois toujours pouvoir modifier
+tant qu'au moins deux des dimensions d'un même axe sont libres ») : :meth:`AxisRule.pull` (côté tiré
+à la souris, la taille absorbe) et :meth:`AxisRule.can_slide` (forme glissée) ; les cotes fixées ne
+bougent jamais.
+
 La règle ne dépend que des noms de ``FixedDimensions`` (et des cotes que le document fixe : une
 expression, une référence), de la boîte de la forme et du mode de cotation.
 """
@@ -37,6 +42,8 @@ __all__ = [
     "COMPUTABLE_SIZES",
     "OPPOSITE_PROPERTIES",
     "AxisRule",
+    "Keep",
+    "Pull",
     "Slot",
     "Status",
     "axis_rule",
@@ -72,6 +79,24 @@ class Status(Enum):
     FIXED = "fixed"
     FREE = "free"
     COMPUTED = "computed"
+
+
+class Keep(Enum):
+    """Ce que garde en place un côté tiré à la souris : le bord d'en face (la forme grandit d'un
+    seul côté, le point de pose peut bouger) ou le point de pose (cote de position fixée : la forme
+    grandit autour de lui)."""
+
+    EDGE = "edge"
+    POSE = "pose"
+
+
+@dataclass(frozen=True)
+class Pull:
+    """Décision d'un côté tiré : ce qui reste (``keep``) et la cote qui absorbe le changement
+    (``absorbed_by``), toujours la taille de la forme."""
+
+    keep: Keep
+    absorbed_by: Slot = Slot.SIZE
 
 
 def opposite_name(axis: int) -> str:
@@ -143,6 +168,28 @@ class AxisRule:
         if self.status(slot) is not Status.COMPUTED:
             return None
         return COMPUTED_POSITION if self.mutual and slot is not Slot.SIZE else COMPUTED_AXIS
+
+    def can_slide(self) -> bool:
+        """Vrai si la forme glisse sur cet axe : sa taille reste, le début et la fin changent, donc
+        aucun des deux (ni le centre, depuis le centre) n'est fixé."""
+        return not {Slot.START, Slot.END} & self.fixed
+
+    def pull(self, side: Slot, on_pose: Collection[Slot] = ()) -> Pull | None:
+        """Décision quand on tire le côté ``side`` : ``None`` si le geste changerait forcément une
+        cote fixée ou calculée, sinon la taille absorbe le changement (``Pull``). ``on_pose`` :
+        côtés de la forme où le point de pose se trouve (la cote de position fixée y est mesurée).
+
+        Depuis le bord : le côté tiré et la taille doivent être libres ; si l'autre côté est
+        fixé, le point de pose doit être sur lui (il ne bouge pas). Depuis le centre : la taille
+        doit être libre, et le côté tiré ne doit pas porter un point de pose fixé."""
+        if side is Slot.SIZE or self.status(Slot.SIZE) not in (Status.FREE, None):
+            return None
+        pinned = {Slot.START, Slot.END} & self.fixed
+        if not pinned:
+            return Pull(Keep.EDGE)
+        if self.mutual:
+            return None if side in on_pose else Pull(Keep.POSE)
+        return None if side in self.fixed or not pinned <= set(on_pose) else Pull(Keep.POSE)
 
 
 def axis_rule(
