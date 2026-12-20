@@ -27,6 +27,7 @@ from freecad.menuiserie.core.machining.relative import (
     RelativeHooks,
     RelativePlan,
     RelativeRead,
+    SizeExpression,
     is_relative_syntax,
     read_relative,
     relative_caption,
@@ -112,7 +113,7 @@ class RelativeSupport:
 
     def __init__(self, host: RelativeHost) -> None:
         self._host: RelativeHost = weakref.proxy(host)  # le panneau possède ce support
-        self.hooks = RelativeHooks(self.read, self.refusal, self.write)
+        self.hooks = RelativeHooks(self.read, self.refusal, self.write, self.write_size)
 
     def read(self, prop: str) -> RelativeRead | None:
         """Part qui pilote ``prop`` (usinage de la première pièce), ``None`` si elle n'y est pas."""
@@ -145,6 +146,22 @@ class RelativeSupport:
                     api.clear_machining_relative(obj, prop, transaction=False)
                 else:
                     api.apply_machining_relative(obj, plan, transaction=False)
+        except ValueError as error:
+            refused = str(error)
+        host.reload_values()
+        if refused:
+            host.view.show_message(refused)
+
+    def write_size(self, expression: SizeExpression | None, prop: str) -> None:
+        """Expression de la taille calculée posée sur chaque usinage du panneau (début et fin
+        fixés), ou retirée de ``prop`` si ``expression`` est ``None`` ; un refus s'affiche."""
+        host, refused = self._host, ""
+        try:
+            for obj in host.machinings():
+                if expression is None:
+                    api.clear_machining_size_expression(obj, prop, transaction=False)
+                else:
+                    api.set_machining_size_expression(obj, expression, transaction=False)
         except ValueError as error:
             refused = str(error)
         host.reload_values()

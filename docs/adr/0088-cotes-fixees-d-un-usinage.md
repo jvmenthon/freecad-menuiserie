@@ -59,6 +59,21 @@ par la position fixée que si tirer ce côté déplace le point posé (le côté
 libre). Perçage, forme tournée et origine ni au bord ni au milieu de la boîte : pas de nouvel
 ancrage (décalage et constante d'avant). Détails : spécification § 2.5.
 
+## Complément du 2026-12-18 (21 h 10) : maquette C et jamais surcontraint
+
+Choix de jv : maquette C et règle « une pièce ne peut pas être trop contrainte ».
+
+1. **Cadenas dans la partie colorée** de l'étiquette (rouge u, vert v ; gris : cote calculée) :
+   fermé = fixée, ouvert estompé = libre qu'on peut fixer, aucun = calculée. Un clic sur le cadenas
+   ouvert fixe la cote à sa valeur actuelle (transaction annulable) ; le panneau a le même bouton.
+2. **Trois cotes par axe** (début, fin, taille de la forme). Depuis le bord : au plus deux fixées,
+   la troisième est calculée et suit la pièce ; début et fin fixés : la taille est une expression
+   native (`<brute>.<Length|Width> - <début> - <fin>`), retirée à la libération ; la fin fixée est
+   gardée dans `UOpposite` / `VOpposite` de `FixedDimensions`. Depuis le centre et pour un perçage :
+   au plus un de début / fin. Contour et angle hors règle.
+3. Fixer une troisième cote est **refusé** (message traduisible, comme une contrainte redondante du
+   Sketcher). Règle pure : `core/machining/axis_rule.py`.
+
 ## Conséquences
 
 - Une propriété et une version de plus ; aucun changement de calcul ni de forme.

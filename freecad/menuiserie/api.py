@@ -154,8 +154,10 @@ from freecad.menuiserie._api.machining_contour import (
     set_contour,
 )
 from freecad.menuiserie._api.machining_fixed import (
+    clear_machining_size_expression,
     machining_constraint,
     release_machining_dimension,
+    set_machining_size_expression,
 )
 from freecad.menuiserie._api.machining_sketch import (
     clear_machining_sketch,
@@ -304,6 +306,7 @@ __all__ = [
     "blank_of",
     "clear_machining_reference",
     "clear_machining_relative",
+    "clear_machining_size_expression",
     "clear_machining_sketch",
     "close_gap",
     "closing_options",
@@ -383,6 +386,7 @@ __all__ = [
     "set_machining",
     "set_machining_reference",
     "set_machining_relative",
+    "set_machining_size_expression",
     "set_member_options",
     "set_sketch_cut",
     "set_sketch_datum",

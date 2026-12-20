@@ -101,8 +101,8 @@ class _Drag:
 
 
 def _no_lock_span(_text: str) -> tuple[float, float]:
-    """Cadenas inconnu (contrôleur sans vue) : aucune zone."""
-    return (0.0, 0.0)
+    """Cadenas inconnu (contrôleur sans vue) : aucune zone (début après la fin)."""
+    return (1.0, -1.0)
 
 
 def default_size(_text: str, _padlock: bool) -> Point2:
@@ -259,9 +259,9 @@ class ContourEditor:
         layout, fixed = self.layout(), self.fixed_axes()
         for axis, dimension in enumerate(layout.point_dims):
             held = (self.active, axis) in fixed
-            if self._on_label(local, dimension, self.label_size(dimension.text, held)):
-                if held and self._on_lock(local, dimension):
-                    self.release_axis(axis)  # le cadenas libère la cote
+            if self._on_label(local, dimension, self.label_size(dimension.text, True)):
+                if self._on_lock(local, dimension):  # cadenas fermé : libère ; ouvert : fixe
+                    (self.release_axis if held else self.fix_axis)(axis)
                 else:
                     self.focus(axis)
                 return True
@@ -287,6 +287,12 @@ class ContourEditor:
         Vrai si le contour a été réécrit."""
         name = point_name(self.active, axis)
         return self.propose(self.cut, [other for other in self.fixed if other != name])
+
+    def fix_axis(self, axis: int) -> bool:
+        """Cadenas ouvert cliqué : la coordonnée ``axis`` du point actif est fixée à sa valeur du
+        moment (sans la retaper). Vrai si le contour a été réécrit."""
+        name = point_name(self.active, axis)
+        return self.propose(self.cut, [*self.fixed, name])
 
     def move(self, screen: Screen, pixel: Point2) -> bool:
         """Curseur déplacé : le point saisi suit, aimanté au millimètre, aux bords, au milieu et

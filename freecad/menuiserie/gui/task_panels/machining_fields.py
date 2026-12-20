@@ -56,7 +56,7 @@ Words = dict[str, str]  # noms traduits des axes de la face : U, u, V, v
 Binder = Callable[[Widget, str], Any]  # (champ, propriété) -> liaison d'expression à garder
 SlotCallback = Callable[[Slot], None]
 # (⌖ cliqué, ✕ cliqué) d'un emplacement de référence, cadenas cliqué (cote à libérer)
-Hooks = tuple[SlotCallback, SlotCallback, UnlockCallback]
+Hooks = tuple[SlotCallback, SlotCallback, UnlockCallback, UnlockCallback]  # …, libérer, fixer
 
 
 def axis_words(face: str) -> Words:
@@ -101,8 +101,11 @@ class FieldRow:
         self.hint.setEnabled(False)
         self.hint.setWordWrap(True)
         self.relative = relative_label()  # « = 1/3 de la longueur », sous le champ
-        self.lock = LockButton(field.prop, None if hooks is None else hooks[2])
-        self.fixed = False  # cote fixée : le cadenas est montré
+        self.lock = LockButton(field.prop, *(() if hooks is None else hooks[2:4]))
+        self.fixed = (
+            False  # cote fixée : cadenas fermé ; libre : ouvert ; ni l'un ni l'autre : aucun
+        )
+        self.free = False
         self.control = (
             ReferenceControl(self.slot, field.prop, *hooks[:2])
             if self.slot is not None and hooks is not None
@@ -231,7 +234,7 @@ class FieldRow:
         self.editor.setVisible(True)
         if self.kind in (FieldKind.LENGTH, FieldKind.ANGLE):
             layout.addWidget(self.lock.widget, line, 3)
-            self.lock.widget.setVisible(self.fixed)
+            self.lock.show(self.fixed, self.free)
         if self.control is not None:
             layout.addWidget(self.control.pick, line, 2)
             layout.addWidget(self.control.detach, line, 2)
@@ -305,6 +308,7 @@ class FieldRows:
         self._hooks = hooks
         self.rows: dict[str, FieldRow] = {}
         self._fixed: set[str] = set()
+        self._free: set[str] = set()
 
     def show(self, fields: tuple[Field, ...], words: Words | None = None) -> None:
         """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment (axes de
@@ -328,15 +332,20 @@ class FieldRows:
         row = self.rows.get(field.prop)
         if row is None:
             row = self.rows[field.prop] = FieldRow(field, self._on_change, self._bind, self._hooks)
-            row.fixed = field.prop in self._fixed
+            row.fixed, row.free = field.prop in self._fixed, field.prop in self._free
         return row
 
-    def show_fixed(self, names: Collection[str]) -> None:
-        """Cadenas des cotes fixées (``names``) montrés à droite de leur champ, les autres non."""
-        self._fixed = set(names)
+    def show_fixed(
+        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+    ) -> None:
+        """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
+        de leur champ, aucun pour les autres ; une taille calculée (``computed``) n'est pas
+        modifiable."""
+        self._fixed, self._free = set(names), set(free)
         for prop, row in self.rows.items():
-            row.fixed = prop in self._fixed
-            row.lock.widget.setVisible(row.fixed and not row.editor.isHidden())
+            row.fixed, row.free = prop in self._fixed, prop in self._free
+            row.lock.show(row.fixed, row.free, not row.editor.isHidden())
+            row.editor.setEnabled(prop not in computed)
 
     def read(self, fields: tuple[Field, ...]) -> dict[str, Any]:
         """Valeurs saisies des champs ``fields`` (les champs masqués ne sont pas lus) : un champ

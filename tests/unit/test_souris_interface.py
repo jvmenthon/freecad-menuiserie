@@ -566,9 +566,9 @@ def test_cote_en_millimetres(value: float, text: str) -> None:
 
 
 def test_etat_d_une_etiquette_grisee() -> None:
-    # normale, survolée, figée, figée survolée, fixée (cadenas fermé à gauche de la valeur) :
+    # normale, survolée, figée, figée survolée, fixée, ouverte, ouverte éclairée, calculée :
     # seules les poignées impossibles sont « figées » (cadenas au bout)
-    assert [s.locked for s in BadgeState] == [False, False, True, True, False]
+    assert [s.locked for s in BadgeState] == [False, False, True, True, False, False, False, False]
 
 
 # --- Étiquettes de cote : cas limites (revue testeur, ADR 0068 maquette K) --------------------

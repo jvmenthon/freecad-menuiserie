@@ -140,7 +140,13 @@ def editor(values: dict[str, Any] | None = None) -> ShapeEditor:
 def states_of(handles: Any, edit: ShapeEditor, lit: bool = False) -> dict[DimKey, Any]:
     layout = edit.layout(Dessus())
     assert layout is not None
-    shown = handles.Shown(edit.free_keys(), edit.fixed_keys(), edit.locked_handles(), lit)
+    shown = handles.Shown(
+        edit.free_keys(),
+        edit.fixed_keys(),
+        edit.locked_handles(),
+        lit,
+        computed=edit.computed_keys(),
+    )
     drawing = handles.shape_drawing(layout, Port(), shown)
     return {
         key: badge.state for (key, _dim), badge in zip(layout.dims, drawing.badges, strict=True)
@@ -150,23 +156,27 @@ def states_of(handles: Any, edit: ShapeEditor, lit: bool = False) -> dict[DimKey
 def test_etiquettes_des_cotes_fixees_et_libres(handles: Any) -> None:
     edit = editor(opening(**{FIXED_PROPERTY: ["UOffset", "ShapeLength"]}))
     states = states_of(handles, edit)
-    fixed = {DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U}
-    assert {key for key, state in states.items() if state is handles.BadgeState.FIXED} == fixed
-    states.pop(DimKey.ANGLE)  # l'angle 0° jamais tapé ne compte pas
-    free = {key for key, state in states.items() if state is handles.BadgeState.NORMAL}
-    assert free == {DimKey.TOP, DimKey.BOTTOM, DimKey.SIZE_V}
+    badge = handles.BadgeState
+
+    def of(state: Any) -> set[DimKey]:
+        return {key for key, found in states.items() if found is state}
+
+    assert of(badge.FIXED) == {DimKey.LEFT, DimKey.SIZE_U}  # cadenas fermé
+    assert of(badge.COMPUTED) == {DimKey.RIGHT}  # début et taille fixés : la fin est calculée
+    assert of(badge.OPEN) == {DimKey.TOP, DimKey.BOTTOM, DimKey.SIZE_V}  # cadenas ouvert
+    assert of(badge.NORMAL) == {DimKey.ANGLE}  # l'angle 0° jamais tapé ne compte pas
 
 
 def test_un_usinage_neuf_n_a_que_des_cotes_libres(handles: Any) -> None:
     states = states_of(handles, editor())
     states.pop(DimKey.ANGLE)  # l'angle 0° jamais tapé ne compte pas : ni libre ni fixé
-    assert set(states.values()) == {handles.BadgeState.NORMAL}
+    assert set(states.values()) == {handles.BadgeState.OPEN}  # cadenas ouverts : on peut les fixer
 
 
 def test_cote_libre_allumee_pendant_le_clignotement(handles: Any) -> None:
     edit = editor(opening(**{FIXED_PROPERTY: ["ShapeLength"]}))
     lit = states_of(handles, edit, True)
-    assert lit[DimKey.SIZE_V] is handles.BadgeState.HOVER
+    assert lit[DimKey.SIZE_V] is handles.BadgeState.OPEN_HOVER
     assert lit[DimKey.SIZE_U] is handles.BadgeState.FIXED  # un cadenas ne clignote pas
 
 
@@ -209,7 +219,7 @@ def test_l_etat_du_document_remplace_le_calcul(handles: Any) -> None:
 
 
 def test_largeur_et_zone_du_cadenas_des_etiquettes(handles: Any) -> None:
-    edit = editor(opening(**{FIXED_PROPERTY: ["UOffset"]}))
+    edit = editor(opening(**{FIXED_PROPERTY: ["UOffset", "ShapeLength"]}))  # la fin est calculée
     layout = edit.layout(Dessus())
     assert layout is not None
 
@@ -226,7 +236,7 @@ def test_largeur_et_zone_du_cadenas_des_etiquettes(handles: Any) -> None:
     shape = handles.ShapeHandles(edit, MagicMock(), SIZE)
     shape._port = port  # pylint: disable=protected-access
     shape.drawing(port)
-    plain = shape._label_size(DimKey.TOP, "50")  # pylint: disable=protected-access
+    plain = shape._label_size(DimKey.RIGHT, "50")  # pylint: disable=protected-access
     wide = shape._label_size(DimKey.LEFT, "50")  # pylint: disable=protected-access
     assert wide[0] == plain[0] + 16.0
     start, end = shape._lock_span(DimKey.LEFT, "50")  # pylint: disable=protected-access
@@ -246,13 +256,13 @@ def test_points_fixes_du_contour(contour_module: Any) -> None:
     drawing = contour_module.contour_drawing(layout, Port(), shown)
     states = [badge.state for badge in drawing.badges]  # cotes u et v du point actif (0)
     handles = contour_module.BadgeState
-    assert states == [handles.FIXED, handles.NORMAL]
+    assert states == [handles.FIXED, handles.OPEN]
     grey = [dots for dots in drawing.dots if dots.color == contour_module.LOCKED_COLOR]
     assert len(grey[0].points) == 1  # le point 2 : u et v fixés
     lit = contour_module.contour_drawing(
         layout, Port(), contour_module.Shown(edit.free_axes(), edit.fixed_axes(), True)
     )
-    assert [badge.state for badge in lit.badges] == [handles.FIXED, handles.HOVER]
+    assert [badge.state for badge in lit.badges] == [handles.FIXED, handles.OPEN_HOVER]
 
 
 def test_contour_entierement_contraint_a_la_couleur_du_sketcher(contour_module: Any) -> None:

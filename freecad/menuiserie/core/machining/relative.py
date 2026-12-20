@@ -49,14 +49,17 @@ __all__ = [
     "RelativeHooks",
     "RelativePlan",
     "RelativeRead",
+    "SizeExpression",
     "blank_dimension",
     "is_relative_syntax",
+    "is_size_expression",
     "read_relative",
     "read_relative_expression",
     "relative_caption",
     "relative_expression",
     "relative_label",
     "relative_plan",
+    "size_expression_text",
 ]
 
 Values = dict[str, Any]
@@ -291,6 +294,42 @@ def _edge(
     return values, reach if at_end else -reach
 
 
+@dataclass(frozen=True)
+class SizeExpression:
+    """Taille calculée d'une forme dont le début et la fin sont fixés (règle « jamais
+    surcontraint », :mod:`.axis_rule`) : ``prop`` (``ShapeLength``) vaut la cote ``dimension`` de la
+    brute moins le début (``start`` : la propriété de position, ``UOffset``) moins la fin ``end``
+    (des mm, ou une part de la brute avec sa constante ``end_constant``)."""
+
+    prop: str
+    dimension: str
+    start: str
+    end: float | Relative
+    end_constant: float = 0.0
+
+
+def size_expression_text(blank: str, expression: SizeExpression) -> str:
+    """Texte de l'expression FreeCAD de ``expression`` sur la brute ``blank`` (son ``Name``) :
+    ``Part003.Length - UOffset - 50 mm``, ou ``… - (Part003.Length * 1 / 3)`` pour une part."""
+    text = f"{blank}.{expression.dimension} - {expression.start}"
+    end = expression.end
+    if isinstance(end, Relative):
+        part = relative_expression(blank, expression.dimension, end, expression.end_constant)
+        return f"{text} - ({part})"
+    return f"{text} - {mm_text(end)} mm"
+
+
+_SIZE_EXPRESSION: Final = re.compile(
+    r"^[A-Za-z_]\w*\.(?:Length|Width|Thickness) - [UV]Offset - .+$"
+)
+
+
+def is_size_expression(text: str) -> bool:
+    """Vrai si ``text`` est l'expression d'une taille calculée (:func:`size_expression_text`) : une
+    formule de l'utilisateur d'une autre forme n'est jamais retirée par la libération d'une cote."""
+    return _SIZE_EXPRESSION.match(text.strip()) is not None
+
+
 def _no_relative(_prop: str) -> RelativeRead | None:
     return None
 
@@ -303,14 +342,20 @@ def _no_write(_prop: str, _plan: RelativePlan | None) -> None:
     return None
 
 
+def _no_write_size(_expression: SizeExpression | None, _prop: str) -> None:
+    return None
+
+
 @dataclass
 class RelativeHooks:
     """Liens du contrôleur de la forme avec les cotes relatives du document (le contrôleur est
     pur, le document ne l'est pas) : ``read`` rend l'expression relative d'une propriété (``None``
     s'il n'y en a pas), ``refusal`` le message qui refuse une saisie relative (vide : permise ;
     cote qui suit une autre pièce), ``write`` pose l'expression d'un plan (ou retire celle de la
-    propriété si le plan est ``None``). Rien par défaut."""
+    propriété si le plan est ``None``), ``write_size`` pose l'expression de la taille calculée
+    (``None`` : la retire de la propriété donnée en second). Rien par défaut."""
 
     read: Callable[[str], RelativeRead | None] = _no_relative
     refusal: Callable[[str], str] = _allowed
     write: Callable[[str, RelativePlan | None], None] = _no_write
+    write_size: Callable[[SizeExpression | None, str], None] = _no_write_size

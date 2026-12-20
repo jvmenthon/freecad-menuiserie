@@ -16,25 +16,41 @@ from collections.abc import Iterable
 from typing import Final
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.machining.axis_rule import OPPOSITE_PROPERTIES
 from freecad.menuiserie.core.machining.constraint import (
     FIXED_PROPERTY,
     Constraint,
     constraint_of,
 )
-from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
+from freecad.menuiserie.core.machining.relative import (
+    SIZE_PROPERTIES,
+    SizeExpression,
+    is_size_expression,
+    size_expression_text,
+)
+from freecad.menuiserie.features.freecad_types import (
+    DocumentObject,
+    expression_of,
+    expressions_of,
+)
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.part_machining import read_values
 from freecad.menuiserie.features.part_machining_refs import active_slots, reference_of
 from freecad.menuiserie.features.part_machining_relative import RELATIVE_SLOTS
 
 __all__ = [
+    "clear_size_expression",
     "constraint_of_machining",
     "release_dimensions",
+    "set_size_expression",
     "sketch_fully_constrained",
     "stored_fixed",
     "write_fixed",
 ]
 
+_NO_PART: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "Usinage sans pièce : une taille calculée a besoin de sa pièce de bois."
+)
 _LINKED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Cote liée à {piece} : détacher la référence pour la libérer."
 )
@@ -101,16 +117,51 @@ def _refuse_linked(machining: DocumentObject, name: str) -> None:
     raise ValueError(translated(_LINKED, {"piece": str(reference.target.Label)}))
 
 
+def set_size_expression(machining: DocumentObject, expression: SizeExpression) -> None:
+    """Pose sur la taille de ``machining`` l'expression de la taille calculée (début et fin
+    fixés : ``Part003.Length - UOffset - 50 mm``, règle « jamais surcontraint »). La brute est
+    nommée par son ``Name`` interne. Sans transaction ni recalcul ; ``ValueError`` traduite sans
+    pièce."""
+    blank = machining.Part
+    if blank is None:
+        raise ValueError(translated(_NO_PART))
+    machining.setExpression(expression.prop, size_expression_text(str(blank.Name), expression))
+
+
+def clear_size_expression(machining: DocumentObject, prop: str) -> None:
+    """Retire l'expression de la taille calculée de ``prop`` (la valeur du moment reste) ; une
+    formule de l'utilisateur d'une autre forme n'est jamais touchée."""
+    text = expression_of(machining, prop)
+    if text is not None and is_size_expression(text):
+        machining.setExpression(prop, None)
+
+
+def _opposite_released(machining: DocumentObject, names: list[str]) -> list[str]:
+    """``names`` complétés : la position libérée (``UOffset``) libère aussi la fin fixée avec elle
+    (``UOpposite``), et la taille calculée de l'axe perd son expression. Une fin libérée seule
+    (``UOpposite``) retire de même l'expression."""
+    wanted = list(names)
+    for axis, (opposite, size) in enumerate(zip(OPPOSITE_PROPERTIES, SIZE_PROPERTIES, strict=True)):
+        offset = f"{'UV'[axis]}Offset"
+        if opposite in stored_fixed(machining) and (offset in wanted or opposite in wanted):
+            wanted.append(opposite)
+            clear_size_expression(machining, size)
+    return wanted
+
+
 def release_dimensions(machining: DocumentObject, names: Iterable[str]) -> None:
     """Cotes ``names`` libérées (cadenas ouvert) : retirées de ``FixedDimensions`` ; une expression
     qui les pilote (dont une part en % ou en fraction) est retirée, la valeur du moment reste.
-    ``ValueError`` traduite, avant toute écriture, si l'une suit une autre pièce (la référence se
-    détache avec ✕). Sans transaction ni recalcul."""
+    Début et fin fixés : libérer l'un libère aussi la fin et retire l'expression de la taille
+    calculée (la vue 3D garde la fin comme position, voir ``ShapeEditor``). ``ValueError``
+    traduite, avant toute écriture, si l'une suit une autre pièce (la référence se détache avec
+    ✕). Sans transaction ni recalcul."""
     wanted = list(dict.fromkeys(names))
     for name in wanted:
         _refuse_linked(machining, name)
+    wanted = _opposite_released(machining, wanted)
     expressed = expressions_of(machining)
     for name in wanted:
-        if name in expressed:
+        if name in expressed and name not in OPPOSITE_PROPERTIES:
             machining.setExpression(name, None)
     write_fixed(machining, [name for name in stored_fixed(machining) if name not in wanted])

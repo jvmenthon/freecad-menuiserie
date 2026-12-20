@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Petits widgets du panneau « Percer » et « Découper » : la liste de sommets, la légende grise
-d'une cote relative et le cadenas qui libère une cote fixée (lot C-b de l'issue #317, ADR 0088).
+d'une cote relative et le cadenas qui libère une cote fixée ou fixe une cote libre (lot C-b de
+l'issue #317, ADR 0088).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ __all__ = ["LockButton", "PointsEdit", "UnlockCallback", "relative_label"]
 
 UnlockCallback = Callable[[str], None]  # cadenas cliqué : nom de la cote à libérer
 _LOCK_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Cote fixée : cliquer pour la libérer")
+_OPEN_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Cote libre : cliquer pour la fixer à sa valeur")
 
 
 class PointsEdit(QtGui.QPlainTextEdit):  # type: ignore[misc]
@@ -47,20 +49,37 @@ def relative_label() -> QtGui.QLabel:
 
 
 class LockButton:
-    """Petit cadenas fermé, bouton plat à droite du champ de la cote ``prop`` : il n'est visible
-    que si la cote est fixée ; un clic rappelle ``on_unlock(prop)`` (objet Qt ``lock_<prop>``)."""
+    """Petit cadenas, bouton plat à droite du champ de la cote ``prop`` (objet Qt ``lock_<prop>``) :
+    fermé si la cote est fixée (un clic la libère : ``on_unlock(prop)``), ouvert et estompé si elle
+    est libre (un clic la fixe à sa valeur : ``on_fix(prop)``), masqué si elle est calculée ou ne
+    compte pas (maquette C de jv, #317)."""
 
-    def __init__(self, prop: str, on_unlock: UnlockCallback | None = None) -> None:
+    def __init__(
+        self,
+        prop: str,
+        on_unlock: UnlockCallback | None = None,
+        on_fix: UnlockCallback | None = None,
+    ) -> None:
         self.prop = prop
         self._on_unlock = None if on_unlock is None else weak_method(on_unlock)
+        self._on_fix = None if on_fix is None else weak_method(on_fix)
+        self._fixed = False
         self.widget = QtGui.QToolButton()
         self.widget.setObjectName(f"lock_{prop}")
         self.widget.setAutoRaise(True)
-        self.widget.setIcon(lock_icon())
-        self.widget.setToolTip(translated(_LOCK_TIP))
         self.widget.setVisible(False)
+        self.show(True, False, False)
         connect(self.widget, "clicked()", weak_callback(self._clicked))
 
+    def show(self, fixed: bool, free: bool, shown: bool = True) -> None:
+        """Cadenas fermé (``fixed``) ou ouvert (``free``), montré si ``shown`` ; ni l'un ni l'autre
+        (cote calculée) : masqué."""
+        self._fixed = fixed
+        self.widget.setIcon(lock_icon(opened=not fixed))
+        self.widget.setToolTip(translated(_LOCK_TIP if fixed else _OPEN_TIP))
+        self.widget.setVisible(shown and (fixed or free))
+
     def _clicked(self) -> None:
-        if self._on_unlock is not None:
-            self._on_unlock(self.prop)
+        callback = self._on_unlock if self._fixed else self._on_fix
+        if callback is not None:
+            callback(self.prop)

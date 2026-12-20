@@ -162,12 +162,17 @@ Par famille :
 - **Panneau** : une ligne en tête, avec les mots du Sketcher : « Entièrement contraint » (vert) ou
   « Sous-contraint : *n* cotes libres » ; clic sur le lien : les cotes libres clignotent dans la
   vue.
-- **Vue 3D** : cotes fixées avec un petit **cadenas fermé** à gauche de la valeur (dessin de la
-  maquette C, celui des poignées grisées de l'ADR 0068) ; cotes libres avec l'étiquette d'origine (couleur de l'axe, § 6, point 5) ; la forme
+- **Vue 3D** (maquette C de jv, 2026-12-18 21 h 10) : le **cadenas blanc est dans la partie colorée**
+  de l'étiquette (rouge u, vert v ; la partie colorée s'élargit juste assez) : **fermé** pour une cote
+  fixée, **ouvert et estompé** pour une cote libre qu'on peut fixer ; une cote **calculée** (grise,
+  § 3.5) n'a jamais de cadenas ; l'angle porte cadenas et ∠ dans sa partie colorée. Clic sur le
+  cadenas fermé : libère ; clic sur le cadenas ouvert : **fixe la cote à sa valeur actuelle** sans la
+  retaper (transaction annulable) ; clic sur la valeur : saisie. La forme
   prend la **couleur « entièrement contraint » du Sketcher** (lue dans les préférences de FreeCAD,
   vert par défaut) quand tout est fixé.
-- **Panneau** : un petit cadenas (bouton plat, infobulle « Cote fixée : cliquer pour la libérer »)
-  à droite du champ de chaque cote fixée.
+- **Panneau** : un bouton cadenas plat à droite du champ de chaque cote, même logique : fermé
+  (infobulle « Cote fixée : cliquer pour la libérer »), ouvert (« Cote libre : cliquer pour la fixer
+  à sa valeur ») ; absent pour une cote calculée.
 - Rien dans Structure ni dans la liste de débit (à ajouter plus tard si jv le demande).
 
 ### 3.3 Stockage
@@ -192,6 +197,25 @@ tapée est fixée). La boîte orange et les cotes de position restent celles de 
 tournée. **Pas de poignée de côté** tant que la forme est tournée (les faire tourner n'est pas fait :
 tirer un côté tourné sans déplacer l'autre demande un geste dans le repère de la forme, à reprendre
 si jv le demande) ; la taille se règle par la cote tapée ou dans le panneau.
+
+### 3.5 Jamais surcontraint (règle de jv du 2026-12-18, 21 h 10)
+
+« Une pièce ne peut pas être trop contrainte : au moins une cote doit rester modifiable quand la
+pièce change de taille. » Sur chaque axe de la face, la forme a trois cotes : **début**, **fin** et
+**taille** de la forme.
+
+- Mode **depuis le bord** : au plus **deux** des trois sont fixées ; la troisième est **calculée**
+  (grise, sans cadenas) et suit la pièce. Début **et** fin fixés : la taille est calculée par une
+  expression native sur `ShapeLength` / `ShapeWidth` (`<brute>.<Length|Width…> - <début> - <fin>`,
+  adaptée à l'axe et au `ShapeAnchor`), retirée quand l'une des deux est libérée. La fin fixée est
+  gardée dans `UOpposite` / `VOpposite` de `FixedDimensions`.
+- Mode **depuis le centre** : début + fin = longueur de la face, donc au plus **un** des deux est
+  fixé ; la taille est indépendante.
+- **Perçage** (pas de taille) : au plus un de début / fin. **Contour** et **angle** : hors règle.
+- Toute action qui fixerait une troisième cote (cadenas ouvert, saisie, %, référence) est **refusée**
+  avec un message façon contrainte redondante du Sketcher : « Cote calculée : deux cotes sont déjà
+  fixées sur cet axe ; libérez-en une pour fixer celle-ci. »
+- Logique pure : `core/machining/axis_rule.py` (`axis_rule`, `AxisRule`, `Slot`, `Status`).
 
 ## 4. Maquettes
 
@@ -237,8 +261,15 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
    bord de l'étiquette devient le point posé, le décalage est la valeur tapée, sans constante.
 7. Retour de jv après essai (2026-12-18, 21 h) : une forme tournée garde ses cotes de longueur et de
    largeur (§ 3.4).
+8. Choix de jv (2026-12-18, 21 h 10) : **maquette C** du cadenas (`cotes-relatives/maquettes-cadenas/`)
+   et règle « jamais surcontraint » (§ 3.1, § 3.5).
 
 ## 7. Choix du développeur
+
+Lot « cadenas C et jamais surcontraint » : états `BadgeState.FIXED` (cadenas fermé) et `OPEN`
+(ouvert, estompé) dessinés par `_lock` de `gui/drag/badges.py` dans la partie colorée ; règle pure
+`core/machining/axis_rule.py` appliquée par `ShapeEditor` (`fix_dimension`, `release_dimension`) ;
+refus par `MachiningError` (gabarits `COMPUTED_AXIS`, `COMPUTED_POSITION`, traduisibles) ; cadenas du panneau `lock_<propriété>` ouvert ou fermé.
 
 Choix techniques faits à l'implémentation (lots C-a, C-b et C-c), toujours dans l'esprit « reprendre
 FreeCAD, développer le moins possible » :

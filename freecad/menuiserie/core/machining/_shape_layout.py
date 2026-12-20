@@ -215,5 +215,5 @@ def shape_layout(
 
 
 def no_lock_span(_key: DimKey, _text: str) -> tuple[float, float]:
-    """Cadenas inconnu (contrôleur sans vue) : aucune zone."""
-    return (0.0, 0.0)
+    """Cadenas inconnu (contrôleur sans vue) : aucune zone (début après la fin)."""
+    return (1.0, -1.0)

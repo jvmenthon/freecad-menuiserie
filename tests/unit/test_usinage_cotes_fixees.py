@@ -288,12 +288,14 @@ def test_taper_la_position_fixe_la_position() -> None:
     edit, written = editor(opening(**{FIXED_PROPERTY: ["ShapeLength"]}))
     assert edit.type_value(DimKey.LEFT, 90.0)
     assert written[-1][FIXED_PROPERTY] == ["ShapeLength", "UOffset"]
-    assert edit.fixed_keys() == {DimKey.SIZE_U, DimKey.LEFT, DimKey.RIGHT}
+    assert edit.fixed_keys() == {DimKey.SIZE_U, DimKey.LEFT}
+    assert edit.computed_keys() == {DimKey.RIGHT}  # début et taille fixés : la fin est calculée
 
 
 def test_etiquettes_libres_et_fixees() -> None:
     edit, _written = editor(opening(**{FIXED_PROPERTY: ["UOffset", "ShapeLength"]}))
-    assert edit.fixed_keys() == {DimKey.LEFT, DimKey.RIGHT, DimKey.SIZE_U}
+    assert edit.fixed_keys() == {DimKey.LEFT, DimKey.SIZE_U}
+    assert edit.computed_keys() == {DimKey.RIGHT}
     assert edit.free_keys() == {DimKey.TOP, DimKey.BOTTOM, DimKey.SIZE_V}
 
 
@@ -312,7 +314,7 @@ def test_le_cadenas_libere_la_cote() -> None:
     edit.edit = lambda key, _value: asked.append(key)
     assert click_lock(edit, DimKey.SIZE_U)
     assert written[-1][FIXED_PROPERTY] == ["UOffset"] and asked == []
-    assert edit.fixed_keys() == {DimKey.LEFT, DimKey.RIGHT}
+    assert edit.fixed_keys() == {DimKey.LEFT}
 
 
 def test_la_valeur_hors_du_cadenas_ouvre_la_saisie() -> None:
@@ -327,12 +329,23 @@ def test_la_valeur_hors_du_cadenas_ouvre_la_saisie() -> None:
     assert asked == [DimKey.SIZE_U] and written == []
 
 
-def test_une_cote_libre_n_a_pas_de_cadenas() -> None:
+def test_le_cadenas_ouvert_fixe_la_cote_a_sa_valeur() -> None:
     edit, written = editor()
     asked: list[DimKey] = []
     edit.edit = lambda key, _value: asked.append(key)
+    before = edit.value(DimKey.SIZE_U)
     assert click_lock(edit, DimKey.SIZE_U)
-    assert asked == [DimKey.SIZE_U] and written == []
+    assert asked == [] and written[-1][FIXED_PROPERTY] == ["ShapeLength"]
+    assert written[-1]["ShapeLength"] == pytest.approx(before)  # sans retaper la valeur
+    assert edit.fixed_keys() == {DimKey.SIZE_U}
+
+
+def test_une_cote_sans_cadenas_ouvre_la_saisie() -> None:
+    edit, written = editor()  # l'angle 0° jamais tapé ne compte pas : ni libre ni fixé
+    asked: list[DimKey] = []
+    edit.edit = lambda key, _value: asked.append(key)
+    assert click_lock(edit, DimKey.ANGLE)
+    assert asked == [DimKey.ANGLE] and written == []
 
 
 def test_le_cadenas_passe_par_le_rappel_du_document() -> None:
@@ -355,7 +368,7 @@ def test_l_etat_du_document_remplace_le_calcul() -> None:
     edit, _written = editor(opening(**{FIXED_PROPERTY: ["UOffset"]}))
     assert edit.constraint().fixed == ("UOffset",)
     edit.state = lambda: Constraint((), ("VOffset",))  # une expression pilote la cote
-    assert edit.fixed_keys() == {DimKey.TOP, DimKey.BOTTOM}
+    assert edit.fixed_keys() == {DimKey.BOTTOM} and edit.computed_keys() == {DimKey.TOP}
     assert None not in edit.locked_handles()
 
 

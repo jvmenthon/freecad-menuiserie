@@ -40,7 +40,8 @@ _LOCK_TIPS: Final = {
 
 @dataclass(frozen=True)
 class Shown:
-    """Ce que la vue montre de l'état de la forme : cotes libres et fixées (clés des étiquettes),
+    """Ce que la vue montre de l'état de la forme : cotes libres, fixées et calculées (clés des
+    étiquettes ; les libres et les fixées portent un cadenas, les calculées sont grises),
     poignées grisées (``None`` : le centre), clignotement et couleur de la boîte (celle du Sketcher
     quand tout est fixé, lot C-c de l'issue #317)."""
 
@@ -49,14 +50,24 @@ class Shown:
     locked: frozenset[DimKey | None] = frozenset()
     lit: bool = False
     box_color: Color = BOX_COLOR
+    computed: frozenset[DimKey] = frozenset()
+
+    @property
+    def padlocks(self) -> frozenset[DimKey]:
+        """Cotes dont l'étiquette porte un cadenas : les libres (ouvert) et les fixées (fermé)."""
+        return self.free | self.fixed
 
 
 def badge_state(key: DimKey, shown: Shown) -> BadgeState:
-    """Cote fixée : cadenas fermé ; libre : étiquette d'origine, éclairée quand elle clignote
-    (lot C-c)."""
+    """Cote fixée : cadenas fermé ; libre : cadenas ouvert, éclairée quand elle clignote (lot
+    C-c) ; calculée : partie grise, sans cadenas (maquette C de jv)."""
     if key in shown.fixed:
         return BadgeState.FIXED
-    return BadgeState.HOVER if shown.lit and key in shown.free else BadgeState.NORMAL
+    if key in shown.computed:
+        return BadgeState.COMPUTED
+    if key in shown.free:
+        return BadgeState.OPEN_HOVER if shown.lit else BadgeState.OPEN
+    return BadgeState.NORMAL
 
 
 def show_lock_tip(locked: Enum | None, shown: bool) -> bool:

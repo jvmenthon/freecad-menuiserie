@@ -244,7 +244,7 @@ class ShapeHandles(FaceHandles):
         editor.label_size = self._label_size
         editor.view_bounds = self._view_bounds
         editor.lock_span = self._lock_span
-        self._fixed: frozenset[DimKey] = frozenset()  # cadenas dessinés : l'étiquette s'élargit
+        self._padlocks: frozenset[DimKey] = frozenset()  # cadenas dessinés : l'étiquette s'élargit
         self._tip = False  # infobulle d'une poignée grisée affichée
 
     def stop(self) -> None:
@@ -256,7 +256,7 @@ class ShapeHandles(FaceHandles):
     def _label_size(self, key: DimKey, text: str) -> tuple[float, float]:
         """Taille à l'écran (pixels) de l'étiquette de la cote ``key`` : la mesure du dessin."""
         scale = 1.0 if self._port is None else self._port.scale()
-        _name, width = badge_width_px(_badge_name(key, True), text, False, key in self._fixed)
+        _name, width = badge_width_px(_badge_name(key, True), text, False, key in self._padlocks)
         return width * scale, BADGE_H_PX * scale
 
     def _lock_span(self, key: DimKey, text: str) -> tuple[float, float]:
@@ -281,17 +281,25 @@ class ShapeHandles(FaceHandles):
 
     def drawing(self, port: FacePort) -> Drawing:
         """Forme, poignées et cotes d'après le contrôleur (rien sans forme)."""
-        self._fixed = self.editor.fixed_keys()  # avant la disposition : largeur des étiquettes
+        shown = self._shown()  # avant la disposition : la largeur des étiquettes suit les cadenas
         layout = self.editor.layout(port)
-        return Drawing() if layout is None else shape_drawing(layout, port, self._shown())
+        return Drawing() if layout is None else shape_drawing(layout, port, shown)
 
     def _shown(self) -> Shown:
         """Cotes libres et fixées de la forme (clés de leurs étiquettes), poignées grisées et
         couleur de la boîte."""
         editor = self.editor
         color = fully_constrained_color() if editor.constraint().fully else BOX_COLOR
-        self._fixed = editor.fixed_keys()
-        return Shown(editor.free_keys(), self._fixed, editor.locked_handles(), self.lit, color)
+        shown = Shown(
+            editor.free_keys(),
+            editor.fixed_keys(),
+            editor.locked_handles(),
+            self.lit,
+            color,
+            editor.computed_keys(),
+        )
+        self._padlocks = shown.padlocks
+        return shown
 
     def cancel(self) -> None:
         """Glissement en cours annulé."""

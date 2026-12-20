@@ -88,24 +88,26 @@ class Shown:
 
 def _badge(dimension: Dimension, port: FacePort, axis: int, state: BadgeState) -> Badge:
     """Étiquette de la cote du point actif sur ``axis`` (0 : u, 1 : v), peinte comme celles de
-    la forme : cadenas fermé si la cote est fixée, étiquette d'origine si elle est libre."""
+    la forme : cadenas fermé si la cote est fixée, ouvert si elle est libre."""
     return Badge(
         port.to_global(dimension.middle), "", dimension.text, state, port.axes[axis], port.scale()
     )
 
 
 def _badge_state(held: bool, free: bool, shown: Shown) -> BadgeState:
-    """Fixée : cadenas ; libre : étiquette d'origine, éclairée quand elle clignote."""
+    """Fixée : cadenas fermé ; libre : cadenas ouvert, éclairée quand elle clignote."""
     if held:
         return BadgeState.FIXED
-    return BadgeState.HOVER if free and shown.lit else BadgeState.NORMAL
+    if free:
+        return BadgeState.OPEN_HOVER if shown.lit else BadgeState.OPEN
+    return BadgeState.NORMAL
 
 
 def contour_drawing(layout: ContourLayout, port: FacePort, shown: Shown | None = None) -> Drawing:
     """Dessin de ``layout`` : tracé du contour, poignées carrées (bleues, le point actif orange),
     lignes de cote du point actif (grises), longueurs des côtés en texte et étiquettes des cotes
     du point actif. ``shown`` : cotes fixées (cadenas fermé ; un point dont u et v sont fixés a la
-    poignée grise, non tirable) et libres (étiquette d'origine ; leurs points
+    poignée grise, non tirable) et libres (cadenas ouvert ; leurs points
     clignotent en orange)."""
     glob, shown = port.to_global, shown or Shown()
     loose = {rank for rank, _axis in shown.free}

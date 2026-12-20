@@ -12,13 +12,21 @@ from collections.abc import Iterable
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining.constraint import Constraint
+from freecad.menuiserie.core.machining.relative import SizeExpression
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.part_machining_fixed import (
+    clear_size_expression,
     constraint_of_machining,
     release_dimensions,
+    set_size_expression,
 )
 
-__all__ = ["machining_constraint", "release_machining_dimension"]
+__all__ = [
+    "clear_machining_size_expression",
+    "machining_constraint",
+    "release_machining_dimension",
+    "set_machining_size_expression",
+]
 
 _RELEASE_TRANSACTION = QT_TRANSLATE_NOOP("Menuiserie", "Libérer une cote de l'usinage")
 
@@ -46,3 +54,22 @@ def release_machining_dimension(
     wanted = [names] if isinstance(names, str) else list(names)
     with undoable(machining.Document, _RELEASE_TRANSACTION, own=transaction):
         release_dimensions(machining, wanted)
+
+
+def set_machining_size_expression(
+    machining: DocumentObject, expression: SizeExpression, *, transaction: bool = True
+) -> None:
+    """Pose l'expression de la taille calculée de ``machining`` (début et fin fixés, règle « jamais
+    surcontraint » : ``Part003.Length - UOffset - 50 mm``). ``ValueError`` traduite sans pièce.
+    Avec ``transaction=False``, c'est à l'appelant d'ouvrir et de valider la transaction."""
+    with undoable(machining.Document, _RELEASE_TRANSACTION, own=transaction):
+        set_size_expression(machining, expression)
+
+
+def clear_machining_size_expression(
+    machining: DocumentObject, prop: str, *, transaction: bool = True
+) -> None:
+    """Retire l'expression de la taille calculée ``prop`` (``ShapeLength``, ``ShapeWidth``) : la
+    taille garde sa valeur du moment. Une formule de l'utilisateur n'est jamais touchée."""
+    with undoable(machining.Document, _RELEASE_TRANSACTION, own=transaction):
+        clear_size_expression(machining, prop)

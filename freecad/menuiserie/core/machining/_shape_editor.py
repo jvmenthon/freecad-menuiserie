@@ -7,9 +7,8 @@ l'interface :class:`~freecad.menuiserie.core.machining.Screen` (pixel ↔ plan d
 pour le contour. Il travaille sur le **dictionnaire des valeurs du panneau** (celui de
 ``_form_values``) et rend des valeurs modifiées au rappel ``apply`` :
 
-- une cote **fixée** (cadenas, ADR 0088) ne change jamais à la souris : le centre ne glisse que
-  sur ses axes libres, une poignée de taille ou de rotation dont la cote est fixée n'est pas
-  saisie (la vue la grise) ;
+- une cote **fixée** ou **calculée** (cadenas, ADR 0088) ne change jamais à la souris : le centre
+  ne glisse que sur ses axes libres, une poignée dont la cote est fixée n'est pas saisie ;
 - une poignée au centre (le point de pose de la forme) la **déplace**, aimantée au millimètre,
   aux bords et au milieu de la pièce ;
 - une poignée au milieu de chaque côté de sa boîte **change sa taille**, le côté opposé restant
@@ -28,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any
 
 from freecad.menuiserie.core._extrusion import Point2
 from freecad.menuiserie.core.machining._contour_edit import SNAP_PX
@@ -39,6 +38,7 @@ from freecad.menuiserie.core.machining._faces import PartSize
 from freecad.menuiserie.core.machining._form_values import description_of
 from freecad.menuiserie.core.machining._label_spread import Rect, default_label_size
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
+from freecad.menuiserie.core.machining._shape_axes import key_status, key_statuses, label_at
 from freecad.menuiserie.core.machining._shape_box import (
     MIN_SIZE_MM,
     ShapeBox,
@@ -53,7 +53,6 @@ from freecad.menuiserie.core.machining._shape_fixed import (
     drag_names,
     handle_kind,
     is_locked,
-    typed_names,
 )
 from freecad.menuiserie.core.machining._shape_layout import (
     DimKey,
@@ -69,6 +68,7 @@ from freecad.menuiserie.core.machining._shape_rotation import (
     with_rotation,
 )
 from freecad.menuiserie.core.machining._shape_typing import ShapeTyping
+from freecad.menuiserie.core.machining.axis_rule import Status
 from freecad.menuiserie.core.machining.constraint import (
     FIXED_PROPERTY,
     Constraint,
@@ -81,7 +81,6 @@ __all__ = ["DimKey", "ShapeEditor", "ShapeLayout"]  # DimKey, ShapeLayout : _sha
 
 Values = dict[str, Any]
 Apply = Callable[[Values], None]
-LABEL_MARGIN_PX: Final = 3.0  # marge autour d'une étiquette pour la cliquer
 
 
 @dataclass(frozen=True)
@@ -150,24 +149,32 @@ class ShapeEditor:
             return self.state()
         return constraint_of(self.values, self.values.get(FIXED_PROPERTY, ()))
 
+    def key_status(self, key: DimKey) -> Status | None:
+        """État de la cote ``key`` : fixée (cadenas fermé), libre (cadenas ouvert), calculée
+        (grise, sans cadenas) ; ``None`` : ni l'un ni l'autre (règle « jamais surcontraint »)."""
+        return key_status(key, self.values, self.box(), self.constraint(), self._from_center)
+
+    def _keys(self, status: Status) -> frozenset[DimKey]:
+        found = key_statuses(self.values, self.box(), self.constraint(), self._from_center)
+        return frozenset(key for key, state in found.items() if state is status)
+
     def free_keys(self) -> frozenset[DimKey]:
-        """Étiquettes de cote dont la cote est libre (la souris la change)."""
-        return self._keys_of(self.constraint().free)
+        """Étiquettes de cote libres : la souris les change, le cadenas ouvert les fixe."""
+        return self._keys(Status.FREE)
 
     def fixed_keys(self) -> frozenset[DimKey]:
-        """Étiquettes de cote dont la cote est fixée (cadenas fermé)."""
-        return self._keys_of(self.constraint().fixed)
+        """Étiquettes de cote fixées (cadenas fermé)."""
+        return self._keys(Status.FIXED)
 
-    def _keys_of(self, names: tuple[str, ...]) -> frozenset[DimKey]:
-        box, wanted = self.box(), set(names)
-        return frozenset(
-            key for key in DimKey if (own := typed_names(key, box)) and wanted.issuperset(own)
-        )
+    def computed_keys(self) -> frozenset[DimKey]:
+        """Étiquettes de cote calculées (grises, jamais de cadenas)."""
+        return self._keys(Status.COMPUTED)
 
     def locked_handles(self) -> frozenset[DimKey | None]:
         """Poignées qui ne se tirent pas (grisées dans la vue) : ``None`` le centre, la clé d'un
         côté, ``ANGLE`` la rotation."""
-        box, fixed = self.box(), set(self.constraint().fixed)
+        state = self.constraint()
+        box, fixed = self.box(), {*state.fixed, *state.computed}
         layout = self.layout()
         if box is None or layout is None:
             return frozenset()
@@ -288,28 +295,24 @@ class ShapeEditor:
         grabbed = self._grabbed(layout, local)
         if grabbed is not None:  # les cercles des poignées l'emportent sur les étiquettes
             return True
-        key = self._label_at(layout, local)
+        key = label_at(layout, local, self.label_size)
         if key is None:
             return False
-        if key in self.fixed_keys() and self._typing.on_lock(layout, local, key):
-            self.release_dimension(key)  # le cadenas libère la cote ; ailleurs, la saisie
+        status = self.key_status(key)
+        if status in (Status.FIXED, Status.FREE) and self._typing.on_lock(layout, local, key):
+            # le cadenas fermé libère la cote, l'ouvert la fixe ; ailleurs, la saisie
+            (self.release_dimension if status is Status.FIXED else self.fix_dimension)(key)
         else:
             self.edit(key, self.value(key))
         return True
 
     def release_dimension(self, key: DimKey) -> bool:
-        """Cadenas de la cote ``key`` ouvert (:meth:`ShapeTyping.release`)."""
+        """Cadenas fermé cliqué : cote ``key`` libérée (:meth:`ShapeTyping.release`)."""
         return self._typing.release(key)
 
-    def _label_at(self, layout: ShapeLayout, local: LocalPixels) -> DimKey | None:
-        """Cote dont l'étiquette est sous le curseur (la plus proche de lui), s'il y en a une."""
-        hits = []
-        for key, dimension in layout.dims:
-            width, height = self.label_size(key, dimension.text)
-            half_w, half_h = width / 2 + LABEL_MARGIN_PX, height / 2 + LABEL_MARGIN_PX
-            if local.within(dimension.label, half_w, half_h):
-                hits.append((local.distance(dimension.label), key))
-        return min(hits, key=lambda hit: hit[0])[1] if hits else None
+    def fix_dimension(self, key: DimKey) -> bool:
+        """Cadenas ouvert cliqué : cote ``key`` fixée à sa valeur (:meth:`ShapeTyping.fix`)."""
+        return self._typing.fix(key)
 
     @staticmethod
     def _handles(layout: ShapeLayout) -> list[tuple[DimKey | None, Point2]]:
@@ -334,7 +337,8 @@ class ShapeEditor:
     def _grabbed(self, layout: ShapeLayout, local: LocalPixels) -> _Drag | None:
         """Glissement commencé si le curseur est dans le cercle d'une poignée libre (``GRAB_PX``) ;
         une poignée dont la cote est fixée n'est pas saisie."""
-        box, fixed = self.box(), frozenset(self.constraint().fixed)
+        state = self.constraint()
+        box, fixed = self.box(), frozenset((*state.fixed, *state.computed))
         for target, point in self._handles(layout):
             if local.distance(point) <= GRAB_PX and not is_locked(target, box, fixed):
                 at = local.at

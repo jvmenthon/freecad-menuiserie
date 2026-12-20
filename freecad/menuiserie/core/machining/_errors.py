@@ -14,6 +14,8 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 
 __all__ = [
     "ANGLE_RANGE",
+    "COMPUTED_AXIS",
+    "COMPUTED_POSITION",
     "CONTOUR_INVALID",
     "CORNER_NONE",
     "CORNER_OVERLAP",
@@ -49,6 +51,7 @@ __all__ = [
     "SHAPE_TOO_LARGE",
     "SHAPE_TOO_SMALL",
     "SIDES_RANGE",
+    "SIDES_TOO_WIDE",
     "TIP_TOO_LONG",
     "TYPED_ANGLE",
     "TYPED_NEGATIVE",
@@ -178,6 +181,20 @@ RELATIVE_DENOMINATOR: Final = QT_TRANSLATE_NOOP(
 )
 RELATIVE_SYNTAX: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {text} » n'est ni un pourcentage (50 %) ni une fraction (1/3)."
+)
+COMPUTED_AXIS: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cote calculée : deux cotes sont déjà fixées sur cet axe ; libérez-en une pour fixer "
+    "ou saisir celle-ci.",
+)
+COMPUTED_POSITION: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cote calculée : l'autre cote de position est déjà fixée (elles mesurent le même point) ; "
+    "libérez-la pour fixer ou saisir celle-ci.",
+)
+SIDES_TOO_WIDE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Valeur refusée : les deux cotes fixées ne laisseraient pas {minimum} mm à la forme.",
 )
 RELATIVE_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",

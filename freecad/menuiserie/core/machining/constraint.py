@@ -25,6 +25,10 @@ Contour                        chaque point : u et v
 Empreinte                      aucune : toujours contrainte
 =============================  =====================================================
 
+Sur chaque axe au plus deux des trois cotes (début, fin, taille) sont fixées (:mod:`.axis_rule`) :
+quand le début et la fin le sont (``UOffset`` et ``UOpposite``), la taille est **calculée** : elle
+n'est ni libre ni fixée (:attr:`Constraint.computed`), la fin la remplace parmi les cotes comptées.
+
 Le calcul de la pièce n'en dépend jamais : c'est une information, jamais une erreur.
 """
 
@@ -44,6 +48,7 @@ from freecad.menuiserie.core.machining._properties import (
 )
 from freecad.menuiserie.core.machining._shape_box import AXIS_PREFIX, SIZE_PROPERTIES_BY_KIND
 from freecad.menuiserie.core.machining._shapes import ShapeKind
+from freecad.menuiserie.core.machining.axis_rule import computed_sizes
 
 __all__ = [
     "FIXED_PROPERTY",
@@ -94,12 +99,14 @@ def counted_dimensions(values: Values, fixed: Iterable[str] = ()) -> tuple[str, 
 
 @dataclass(frozen=True)
 class Constraint:
-    """État d'un usinage : cotes libres et cotes fixées (parmi celles qui comptent) et, pour une
-    découpe par esquisse, si l'esquisse liée est elle-même sous-contrainte."""
+    """État d'un usinage : cotes libres et cotes fixées (parmi celles qui comptent), tailles
+    calculées (début et fin fixés) et, pour une découpe par esquisse, si l'esquisse liée est
+    elle-même sous-contrainte."""
 
     free: tuple[str, ...] = ()
     fixed: tuple[str, ...] = ()
     sketch_loose: bool = False
+    computed: tuple[str, ...] = ()
 
     @property
     def fully(self) -> bool:
@@ -124,11 +131,13 @@ def constraint_of(
     l'esquisse liée d'une découpe par esquisse (``None`` : inconnu, pas d'alerte)."""
     kept = list(stored)
     held = {*kept, *pinned}
-    counted = counted_dimensions(values, kept)
+    swapped = computed_sizes(values, held)  # taille calculée : la fin fixée la remplace
+    counted = [swapped.get(name, name) for name in counted_dimensions(values, kept)]
+    held |= set(swapped.values())
     free = tuple(name for name in counted if name not in held)
     fixed = tuple(name for name in counted if name in held)
     loose = is_sketch_family(str(values["Family"])) and sketch_fully is False
-    return Constraint(free, fixed, loose)
+    return Constraint(free, fixed, loose, tuple(swapped))
 
 
 def merged_fixed(names: Iterable[str], added: Iterable[str]) -> list[str]:
@@ -141,10 +150,13 @@ def fixed_by_typing(values: Values, before: Values) -> Values:
     depuis ``before`` : une valeur tapée ou un préréglage fixe la cote. Les points du contour
     ont leur propre saisie (:class:`ContourEditor`)."""
     candidates = counted_dimensions(values, (ROTATION_PROPERTY,))
+    held = computed_sizes(values, values.get(FIXED_PROPERTY, ()))  # calculée : jamais fixée
     changed = [
         name
         for name in candidates
-        if not name.startswith(POINT_PREFIX) and values.get(name) != before.get(name)
+        if not name.startswith(POINT_PREFIX)
+        and name not in held
+        and values.get(name) != before.get(name)
     ]
     return {**values, FIXED_PROPERTY: merged_fixed(values.get(FIXED_PROPERTY, ()), changed)}
 

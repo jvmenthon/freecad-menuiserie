@@ -290,10 +290,13 @@ class MachiningForm:
         self._views = dict(views)
         self.load(self._safe_values() if values is None else values)
 
-    def show_fixed(self, names: Collection[str]) -> None:
-        """Cadenas des cotes fixées (``names``) montrés à droite de leur champ."""
-        self._dimension_rows.show_fixed(names)
-        self.position.show_fixed(names)
+    def show_fixed(
+        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+    ) -> None:
+        """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
+        de leur champ ; une taille calculée (``computed``) n'est pas modifiable."""
+        self._dimension_rows.show_fixed(names, free, computed)
+        self.position.show_fixed(names, free)
 
     def show_relative(self, captions: dict[str, str]) -> None:
         """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →

@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ## [Non publié]
 
+### Modifié
+
+- Usinages, cadenas des cotes (issue #317, maquette C choisie par jv le 2026-12-18) : le cadenas blanc est dans la partie colorée de l'étiquette ; fermé pour une cote fixée, **ouvert et estompé** pour une cote libre, absent pour une cote calculée. Un clic sur le cadenas ouvert fixe la cote à sa valeur actuelle sans la retaper (transaction annulable) ; même bouton ouvert ou fermé à droite du champ du panneau. Spécification § 3.2, ADR 0088.
+- Usinages, **jamais surcontraint** (issue #317, règle de jv du 2026-12-18) : sur chaque axe de la face (début, fin, taille de la forme), au plus deux cotes sont fixées depuis le bord (une seule des deux positions depuis le centre et pour un perçage) ; la troisième est calculée (grise, sans cadenas) et suit la pièce. Début et fin fixés : la taille est une expression native sur la brute, retirée à la libération. Fixer une troisième cote est refusé avec un message façon contrainte redondante du Sketcher. Spécification § 3.5, ADR 0088.
+
 ### Corrigé
 
 - Usinages, forme tournée (issue #317, retour de jv du 2026-12-18) : les cotes de **longueur et de largeur** de la forme ne disparaissent plus quand elle est tournée. Elles mesurent la forme avant rotation (`ShapeLength`, `ShapeWidth`), le long de ses côtés tournés (lignes parallèles, écartées comme avant, traits de rappel jusqu'aux bouts du côté), et se cliquent et se tapent ; une part (« 1/3 », « 50 % ») aussi. Pas de poignée de côté sur une forme tournée. Spécification § 3.4.

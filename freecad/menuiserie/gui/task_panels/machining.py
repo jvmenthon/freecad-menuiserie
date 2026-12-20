@@ -106,7 +106,12 @@ class MachiningTaskPanel(TransactionTaskPanel):
             initial = read_values(machining)
             self._names = [machining.Name]
         self._applied = initial
-        hooks = (self.pick_reference, self.detach_reference, self.release_dimension)
+        hooks = (
+            self.pick_reference,
+            self.detach_reference,
+            self.release_dimension,
+            self.fix_dimension,
+        )
         self._sketching = self._sketch_actions() if mode is Mode.CUT else None
         sketch_hooks = None if self._sketching is None else self._sketching.hooks()
         self.view = MachiningForm(mode, initial, self.on_values, self._bind, hooks, sketch_hooks)
@@ -322,6 +327,11 @@ class MachiningTaskPanel(TransactionTaskPanel):
         """Cadenas cliqué : la cote est libérée, un refus s'affiche."""
         if not self.closed:
             self.view.show_message(self._constraint.release(name))
+
+    def fix_dimension(self, name: str) -> None:
+        """Cadenas ouvert cliqué : la cote est fixée à sa valeur du moment, un refus s'affiche."""
+        if not self.closed:
+            self.view.show_message(self._constraint.fix(name))
 
     def apply_values(self, values: dict[str, Any]) -> None:
         """Valeurs écrites comme une saisie (``RelativeHost``)."""
