@@ -400,15 +400,17 @@ class Usinages(Etapes):
             self.assertAlmostEqual(retour[1], point[1], delta=0.5)
 
     def test_17_cadenas_d_une_cote_fixee(self) -> None:
-        """jv (2026-12-18) : une cote tapée est fixée (petit cadenas à droite du champ), la souris
-        ne la change plus ; un clic sur le cadenas la libère."""
+        """jv (2026-12-18, maquette C) : une cote libre a un cadenas ouvert, une cote tapée un
+        cadenas fermé et la souris ne la change plus ; un clic sur le cadenas fermé la libère, un
+        clic sur le cadenas ouvert la fixe à sa valeur."""
         form = self.ouvrir(DECOUPER)
         self.addCleanup(self.annuler_si_ouvert)
         usinage = self.usinages()[-1]
         cadenas = enfant(form, "lock_UOffset")
-        self.assertTrue(cadenas.isHidden(), "cote posée par défaut : libre, pas de cadenas")
+        self.assertIn("libre", cadenas.toolTip(), "cote posée par défaut : cadenas ouvert")
         taper(enfant(form, "offset_U"), "40 mm")
-        self.assertTrue(attendre(lambda: not cadenas.isHidden()), "cadenas absent d'une cote tapée")
+        fermé = attendre(lambda: "fixée" in cadenas.toolTip())
+        self.assertTrue(fermé, "cadenas ouvert après saisie")
         self.assertEqual(list(usinage.FixedDimensions), ["UOffset"])
         panneau: Any = active.current(task_control.panel_key(self.doc))
         editeur, vue = panneau._shape.editor, Dessus()  # pylint: disable=protected-access
@@ -420,7 +422,9 @@ class Usinages(Etapes):
         self.assertNotAlmostEqual(usinage.VOffset.Value, avant)  # libre : elle suit
         cliquer(cadenas)
         self.assertEqual(list(usinage.FixedDimensions), [])
-        self.assertTrue(attendre(cadenas.isHidden), "cadenas resté après la libération")
+        self.assertTrue(attendre(lambda: "libre" in cadenas.toolTip()), "cadenas resté fermé")
+        cliquer(cadenas)  # cadenas ouvert : fixe la valeur actuelle
+        self.assertEqual(list(usinage.FixedDimensions), ["UOffset"])
         cliquer(bouton_annuler())
         controler_le_document(self, self.doc)
 
