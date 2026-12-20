@@ -132,6 +132,10 @@ class MachiningTaskPanel(TransactionTaskPanel):
             self._shape.editor.relative = self._relative.hooks
             self._shape.editor.unlock = self._constraint.release
             self._constraint.attach(self._shape)
+            self._shape.redisplay = self._constraint.redisplay
+            self._relative.position = self._shape.position
+            self.view.position.source = self._shape.position
+            self.view.show_positions()  # les champs montrent les cotes des étiquettes
         self.watch_widgets(self.form)  # formulaire détruit : plus aucune saisie n'est appliquée
         if machining is not None:
             label = quoted_value(machining.Label)
@@ -342,6 +346,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         self._after_reference()
         if self._shape is not None and self._applied is not None:
             self._shape.reset(self._applied)
+            self._constraint.show()  # cadenas lus avec les valeurs que la vue vient de recevoir
 
     def _from_view(self, values: dict[str, Any]) -> None:
         """Geste dans la vue 3D écrit comme une saisie ; ``ValueError`` s'il est refusé."""

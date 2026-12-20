@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Sequence
 from typing import Any, Final
 
-from PySide import QtCore, QtGui
+from PySide import QtGui
 
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -53,10 +53,9 @@ from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, Posi
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_sketch import SketchBox, SketchHooks
 from freecad.menuiserie.gui.task_panels.machining_thumbs import (
-    ICON_SIZE,
     SKETCH,
     place_thumb,
-    shape_icon,
+    thumb_button,
 )
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
@@ -83,7 +82,6 @@ _LEGEND: Final = QT_TRANSLATE_NOOP(
     "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
     "(Alt + clic : l'ensemble de la pièce) ; ✕ détache.",
 )
-_THUMB_HEIGHT: Final = ICON_SIZE + 22
 
 
 class MachiningForm:
@@ -127,6 +125,7 @@ class MachiningForm:
             layout, _DIMENSIONS, changed, bind, hooks
         )
         self.position = PositionBox(changed, bind, hooks)
+        self.position.refresh = weak_callback(self.show_positions)
         layout.addWidget(self.position.box)
         self.depth = DepthBox(changed, bind)
         layout.addWidget(self.depth.box)
@@ -167,7 +166,7 @@ class MachiningForm:
         self._shape_group = group
         later = ((SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),)
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
-            button = self._thumb(kind, text)
+            button = thumb_button(kind, text)
             if kind == SKETCH:
                 button.setCheckable(False)  # une action : elle change la famille
                 button.setEnabled(sketching)
@@ -180,20 +179,6 @@ class MachiningForm:
             place_thumb(grid, button, index, len(SHAPE_CHOICES))
         layout.addWidget(box)
         return box
-
-    @staticmethod
-    def _thumb(kind: str, text: str) -> QtGui.QToolButton:
-        """Vignette d'une forme : dessin et nom dessous, largeur donnée par la grille."""
-        button = QtGui.QToolButton()
-        button.setObjectName(f"shape_{kind}")
-        button.setCheckable(True)
-        button.setIcon(shape_icon(kind))
-        button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
-        button.setText(translated(text))
-        button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        button.setSizePolicy(QtGui.QSizePolicy.Policy.Expanding, QtGui.QSizePolicy.Policy.Fixed)
-        button.setFixedHeight(_THUMB_HEIGHT)
-        return button
 
     def _grid_box(
         self,
@@ -256,7 +241,7 @@ class MachiningForm:
             self._series_fields = series_fields(shown)
             self._series_rows.show(self._series_fields, words)
             self._series_rows.write(shown, self._series_fields)
-            self.position.write(shown)
+            self.position.write(shown, self._views)
             self.position.show_axes(*uses_position(shown))
             if shown["Family"] == SKETCH_FAMILY:
                 self.position.box.setVisible(True)  # la face seule : « Nouvelle esquisse » s'y pose
@@ -268,6 +253,10 @@ class MachiningForm:
             self._series_rows.update_margins()
         finally:
             self._busy = False
+
+    def show_positions(self) -> None:
+        """Champs de position remis d'après les valeurs du formulaire (case « depuis le centre »)"""
+        self.position.write(self._values, self._views)
 
     def _check_shape(self, kind: str) -> None:
         """Vignette de ``kind`` cochée ; aucune pour une forme sans vignette (polygone, arc… d'un
@@ -296,7 +285,7 @@ class MachiningForm:
         """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
         de leur champ ; une taille calculée (``computed``) n'est pas modifiable."""
         self._dimension_rows.show_fixed(names, free, computed)
-        self.position.show_fixed(names, free)
+        self.position.show_fixed(names, free, computed)
 
     def show_relative(self, captions: dict[str, str]) -> None:
         """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →

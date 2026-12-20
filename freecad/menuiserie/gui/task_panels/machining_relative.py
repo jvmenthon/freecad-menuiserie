@@ -20,6 +20,7 @@ from typing import Any, Final, Protocol
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie import api
+from freecad.menuiserie.core.machining.panel_position import POSITION_OFFSETS, PanelPosition
 from freecad.menuiserie.core.machining.relative import (
     POSITION_PROPERTIES,
     SIZE_PROPERTIES,
@@ -114,6 +115,7 @@ class RelativeSupport:
     def __init__(self, host: RelativeHost) -> None:
         self._host: RelativeHost = weakref.proxy(host)  # le panneau possède ce support
         self.hooks = RelativeHooks(self.read, self.refusal, self.write, self.write_size)
+        self.position: PanelPosition | None = None  # saisies des positions, comme les étiquettes
 
     def read(self, prop: str) -> RelativeRead | None:
         """Part qui pilote ``prop`` (usinage de la première pièce), ``None`` si elle n'y est pas."""
@@ -177,6 +179,8 @@ class RelativeSupport:
         found = host.machinings()
         if not found or found[0].Part is None:
             return
+        if self._position_typed(prop, text):
+            return
         try:
             with translated_errors():
                 relative = read_relative(text)
@@ -189,6 +193,17 @@ class RelativeSupport:
         except ValueError as error:  # MachiningError et refus du document
             host.reload_values()
             host.view.show_message(str(error))
+
+    def _position_typed(self, prop: str, text: str) -> bool:
+        """Vrai si ``text`` tapé dans le champ de position ``prop`` est pris par la vue 3D : même
+        chemin que l'étiquette (point posé, expression, cotes fixées et refus identiques) ; le
+        champ est rétabli si la saisie est refusée."""
+        if self.position is None or prop not in POSITION_OFFSETS:
+            return False
+        if self.position.text(POSITION_OFFSETS.index(prop), text) is None:
+            return False
+        self._host.view.show_positions()
+        return True
 
     def _plan(self, machining: DocumentObject, prop: str, relative: Relative) -> RelativePlan:
         """Plan de la cote ``prop`` d'après les valeurs saisies dans le formulaire."""

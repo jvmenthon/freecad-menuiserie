@@ -162,6 +162,7 @@ class Editor:
 
     def __init__(self, fixed: tuple[str, ...]) -> None:
         self.state = Constraint((), fixed)
+        self.values: dict[str, Any] = {}
         self.message = "Refusé par la vue"
         self.released: list[DimKey] = []
         self.ok = True
@@ -224,6 +225,15 @@ def test_liberer_le_debut_de_deux_cotes_fixees_passe_par_la_vue(constraint: Any)
     editor.state = Constraint((), ("VOffset", "VOpposite"))
     assert found.release("VOffset") == "Refusé par la vue"
     assert editor.released[-1] is DimKey.BOTTOM
+
+
+def test_liberer_la_fin_designee_par_la_reference_passe_par_l_etiquette_de_fin(
+    constraint: Any,
+) -> None:
+    host, editor = PanelHost({}), Editor(("UOffset", "UOpposite"))
+    editor.values = {"UReference": "end"}
+    assert support_of(constraint, host, editor).release("UOffset") == ""
+    assert editor.released == [DimKey.RIGHT]
 
 
 def test_liberer_une_cote_simple_passe_par_le_document(

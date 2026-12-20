@@ -88,7 +88,9 @@ class Host:
     def __init__(self, machining: Any, values: dict[str, Any]) -> None:
         self.machining = machining
         self.view = SimpleNamespace(
-            values=lambda: dict(values), show_message=lambda text: self.messages.append(text)
+            values=lambda: dict(values),
+            show_message=lambda text: self.messages.append(text),
+            show_positions=lambda: self.messages.append("positions"),
         )
         self.messages: list[str] = []
         self.applied: list[dict[str, Any]] = []
@@ -152,6 +154,28 @@ def test_un_refus_du_document_ne_pose_rien(support: Any) -> None:
     support.support.typed("UOffset", "1/3")
     assert support.posed == [] and support.host.messages == ["Valeur refusée par le document."]
     assert support.host.reloads == 1
+
+
+def test_une_part_tapee_dans_une_position_passe_par_la_vue_3d(support: Any) -> None:
+    """Une position suit le chemin de l'étiquette (``PanelPosition``) ; le champ est rétabli."""
+    taken: list[tuple[int, str]] = []
+
+    def take(axis: int, text: str) -> bool:
+        taken.append((axis, text))
+        return True
+
+    support.support.position = SimpleNamespace(text=take)
+    support.support.typed("VOffset", "1/3")
+    assert taken == [(1, "1/3")] and support.posed == [] and support.host.applied == []
+    assert support.host.messages == ["positions"]
+    support.support.typed("ShapeLength", "1/3")  # une taille garde le chemin du panneau
+    assert taken == [(1, "1/3")] and support.posed
+
+
+def test_la_vue_3d_ne_prend_pas_la_saisie_d_une_position_sans_forme(support: Any) -> None:
+    support.support.position = SimpleNamespace(text=lambda _axis, _text: None)
+    support.support.typed("UOffset", "1/3")
+    assert support.posed and support.host.applied  # chemin d'avant : valeurs puis expression
 
 
 def test_un_texte_qui_n_est_pas_une_part_est_ignore(support: Any) -> None:

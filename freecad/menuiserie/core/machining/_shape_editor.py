@@ -121,9 +121,9 @@ class ShapeEditor:
         self.typed: tuple[str, ...] = ()  # cotes saisies pendant la proposition en cours
         # début et fin (pixels, depuis le centre de l'étiquette) du cadenas d'une cote fixée
         self.lock_span: Callable[[DimKey, str], tuple[float, float]] = no_lock_span
-        self._typing = ShapeTyping(self)
+        self.typing = ShapeTyping(self)
         # cotes libérées par le cadenas : rend le message d'un refus (vide : libérées)
-        self.unlock: Callable[[tuple[str, ...]], str] = self._typing.unlock
+        self.unlock: Callable[[tuple[str, ...]], str] = self.typing.unlock
         self._applying = False  # vrai pendant l'écriture des valeurs proposées
         # dernière disposition calculée pour l'écran, avec les valeurs et la case d'alors
         self._shown: tuple[Values, bool, ShapeLayout] | None = None
@@ -276,15 +276,15 @@ class ShapeEditor:
     def type_text(self, key: DimKey, text: str) -> bool:
         """``text`` tapé dans la cote ``key`` : vrai s'il s'écrit en part (« 1/3 »), appliqué ou
         refusé (:meth:`ShapeTyping.text`) ; faux : c'est une longueur à lire."""
-        return self._typing.text(key, text)
+        return self.typing.text(key, text)
 
     def type_relative(self, key: DimKey, relative: Relative) -> bool:
         """Cote ``key`` tapée en part de la pièce (:meth:`ShapeTyping.relative`)."""
-        return self._typing.relative(key, relative)
+        return self.typing.relative(key, relative)
 
     def type_value(self, key: DimKey, value: float) -> bool:
         """Cote ``key`` tapée en mm (:meth:`ShapeTyping.value`) : elle est fixée."""
-        return self._typing.value(key, value)
+        return self.typing.value(key, value)
 
     # --- Gestes -----------------------------------------------------------------------------
 
@@ -304,7 +304,7 @@ class ShapeEditor:
         if key is None:
             return False
         status = self.key_status(key)
-        if status in (Status.FIXED, Status.FREE) and self._typing.on_lock(layout, local, key):
+        if status in (Status.FIXED, Status.FREE) and self.typing.on_lock(layout, local, key):
             # le cadenas fermé libère la cote, l'ouvert la fixe ; ailleurs, la saisie
             (self.release_dimension if status is Status.FIXED else self.fix_dimension)(key)
         else:
@@ -313,11 +313,11 @@ class ShapeEditor:
 
     def release_dimension(self, key: DimKey) -> bool:
         """Cadenas fermé cliqué : cote ``key`` libérée (:meth:`ShapeTyping.release`)."""
-        return self._typing.release(key)
+        return self.typing.release(key)
 
     def fix_dimension(self, key: DimKey) -> bool:
         """Cadenas ouvert cliqué : cote ``key`` fixée à sa valeur (:meth:`ShapeTyping.fix`)."""
-        return self._typing.fix(key)
+        return self.typing.fix(key)
 
     @staticmethod
     def _handles(layout: ShapeLayout) -> list[tuple[DimKey | None, Point2]]:

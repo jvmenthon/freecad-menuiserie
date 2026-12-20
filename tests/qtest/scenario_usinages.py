@@ -184,16 +184,20 @@ class Usinages(Etapes):
         controler_le_document(self, self.doc)
 
     def test_06_position_hors_de_la_piece_refusee(self) -> None:
+        """Une position tapée est celle de l'étiquette (jv, 2026-12-20, 21 h 13) : refusée, la
+        dernière forme valide est gardée, le message dit pourquoi et le champ est rétabli."""
         matiere = self.matiere()
         form = self.ouvrir(PERCER)
         choisir(enfant(form, "reference_U"), 0)
-        taper(enfant(form, "offset_U"), "5000 mm")
+        champ = enfant(form, "offset_U")
+        avant = float(champ.property("rawValue"))
+        taper(champ, "5000 mm")
         message = enfant(form, "messageLabel")
         self.assertTrue(attendre(lambda: not message.isHidden()), "refus non affiché")
         self.assertTrue(message.text())
-        cliquer(bouton_ok(), meme_grise=True)  # grisé : ne valide pas
         self.assertTrue(panneau_ouvert())
-        taper(enfant(form, "offset_U"), "50 mm")
+        self.assertAlmostEqual(float(champ.property("rawValue")), avant, delta=0.06)
+        taper(champ, "50 mm")
         self.assertTrue(message.isHidden(), message.text())
         cliquer(bouton_annuler())
         self.assertAlmostEqual(self.matiere(), matiere)
@@ -425,6 +429,37 @@ class Usinages(Etapes):
         self.assertTrue(attendre(lambda: "libre" in cadenas.toolTip()), "cadenas resté fermé")
         cliquer(cadenas)  # cadenas ouvert : fixe la valeur actuelle
         self.assertEqual(list(usinage.FixedDimensions), ["UOffset"])
+        cliquer(bouton_annuler())
+        controler_le_document(self, self.doc)
+
+    def test_18_panneau_et_etiquettes_coherents(self) -> None:
+        """jv (2026-12-20, 21 h 13) : le champ de position montre la cote de l'étiquette définie
+        et sa saisie est celle de l'étiquette (point posé et cadenas compris), dans les deux modes
+        de la case « Coter depuis le centre » ; changer la liste ne déplace pas la forme."""
+        form = self.ouvrir(DECOUPER)
+        self.addCleanup(self.annuler_si_ouvert)
+        usinage = self.usinages()[-1]
+        panneau: Any = active.current(task_control.panel_key(self.doc))
+        editeur = panneau._shape.editor  # pylint: disable=protected-access
+        champ, case = enfant(form, "offset_U"), enfant(form, "fromCenter")
+        choisir(enfant(form, "reference_U"), 0)  # du début : l'étiquette de gauche
+        milieu = editeur.box().middle
+        self.assertAlmostEqual(float(champ.property("rawValue")), editeur.value(DimKey.LEFT), 1)
+        cliquer(case)  # depuis le bord
+        self.assertAlmostEqual(float(champ.property("rawValue")), editeur.value(DimKey.LEFT), 1)
+        self.assertEqual(editeur.box().middle, milieu, "la case ne déplace pas la forme")
+        taper(champ, "30 mm")
+        self.assertEqual(usinage.ShapeAnchor, "u-", "comme sur l'étiquette : le bord est posé")
+        self.assertAlmostEqual(editeur.value(DimKey.LEFT), 30.0)
+        self.assertAlmostEqual(float(champ.property("rawValue")), 30.0, 1)
+        self.assertEqual(list(usinage.FixedDimensions), ["UOffset"])
+        cadenas = enfant(form, "lock_UOffset")
+        self.assertTrue(attendre(lambda: "fixée" in cadenas.toolTip()), "cadenas ouvert")
+        choisir(enfant(form, "reference_U"), 2)  # de la fin : l'étiquette de droite
+        self.assertAlmostEqual(float(champ.property("rawValue")), editeur.value(DimKey.RIGHT), 1)
+        self.assertAlmostEqual(editeur.value(DimKey.LEFT), 30.0, msg="la forme n'a pas bougé")
+        cliquer(case)  # depuis le centre
+        self.assertAlmostEqual(float(champ.property("rawValue")), editeur.value(DimKey.RIGHT), 1)
         cliquer(bouton_annuler())
         controler_le_document(self, self.doc)
 

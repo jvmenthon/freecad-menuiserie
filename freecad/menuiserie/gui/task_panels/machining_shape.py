@@ -20,6 +20,7 @@ from PySide import QtGui
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import PartSize, ShapeEditor, Values, fitted_on_face
+from freecad.menuiserie.core.machining.panel_position import PanelPosition
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import explain, translated
 from freecad.menuiserie.features.part_machining_frames import part_size
@@ -42,9 +43,16 @@ _HELP: Final = QT_TRANSLATE_NOOP(
 )
 
 
+def _nothing() -> None:
+    """Rappel par défaut : rien à remettre."""
+
+
 class ShapeTool:
     """Poignées et cotes de la forme de la pièce ``host`` (cotes ``size``) ; ``apply`` écrit les
-    valeurs d'un geste dans le panneau ; ``show_message`` affiche un refus (vide : effacé)."""
+    valeurs d'un geste dans le panneau ; ``show_message`` affiche un refus (vide : effacé) ;
+    ``redisplay`` remet les champs et cadenas du panneau d'après les cotes de la vue 3D (case
+    « Coter depuis le centre » changée). ``position`` : saisies des champs de position, faites
+    comme sur les étiquettes."""
 
     def __init__(
         self,
@@ -55,6 +63,8 @@ class ShapeTool:
         show_message: Callable[[str], None],
     ) -> None:
         self.editor = ShapeEditor(values, size, apply, explain)
+        self.position = PanelPosition(self.editor)
+        self.redisplay: Callable[[], None] = _nothing  # posé par le panneau
         self.handles = ShapeHandles(self.editor, host, size)
         self._show_message = show_message
         self.editor.changed = weak_callback(self._changed)
@@ -74,6 +84,7 @@ class ShapeTool:
 
     def _toggled(self) -> None:
         self.editor.set_from_center(bool(self.check.isChecked()))
+        self.redisplay()  # étiquettes et champs changent ensemble, la forme reste
 
     def on_new_face(
         self, values: Values, before: Values | None, load: Callable[[Values], None]
@@ -110,8 +121,8 @@ def make_shape_tool(
     after: Widget,
 ) -> ShapeTool | None:
     """Outil de la forme sur la pièce du premier usinage (``apply`` : écriture des valeurs,
-    ``show_message`` : message de refus), sa case et son aide posées dans ``layout`` juste après
-    le widget ``after`` ; ``None`` sans pièce lisible."""
+    ``show_message`` : message de refus), sa case et son aide posées dans ``layout`` juste
+    après le widget ``after`` ; ``None`` sans pièce lisible."""
     host = machinings[0].Part if machinings else None
     if host is None:
         return None

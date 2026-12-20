@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
+from freecad.menuiserie.core.machining._anchor import Anchor
 from freecad.menuiserie.core.machining._errors import (
     NOT_FINITE,
     RELATIVE_UNSUPPORTED,
@@ -23,7 +24,13 @@ from freecad.menuiserie.core.machining._errors import (
 from freecad.menuiserie.core.machining._local_pixels import LocalPixels
 from freecad.menuiserie.core.machining._shape_anchor import side_anchor, with_anchor
 from freecad.menuiserie.core.machining._shape_axes import SLOTS, rule_of
-from freecad.menuiserie.core.machining._shape_box import ShapeBox, anchored, resized
+from freecad.menuiserie.core.machining._shape_box import (
+    AXIS_PREFIX,
+    ShapeBox,
+    anchored,
+    resized,
+    with_centre,
+)
 from freecad.menuiserie.core.machining._shape_fixed import typed_names
 from freecad.menuiserie.core.machining._shape_layout import DimKey, ShapeLayout
 from freecad.menuiserie.core.machining._shape_relative import POSITION_PROPS, property_of
@@ -196,6 +203,51 @@ class ShapeTyping:
         editor, gone = self._editor, set(names)
         kept = [name for name in editor.values.get(FIXED_PROPERTY, ()) if name not in gone]
         return "" if editor.propose({**editor.values, FIXED_PROPERTY: kept}) else editor.message
+
+    def middle(self, axis: int, value: float) -> bool:
+        """Position tapée depuis le milieu de la face (référence « Milieu » du panneau) : le centre
+        de la forme est à ``value`` mm du milieu de la face sur ``axis`` (négatif : vers le début),
+        son point de pose devient le centre ; la cote est fixée comme toute cote tapée. Refusée
+        pour une cote calculée ou une valeur non finie."""
+        editor, box = self._editor, self._editor.box()
+        key = DimKey.BOTTOM if axis else DimKey.LEFT
+        if box is None or self._refused(key):
+            return False
+        if not math.isfinite(value):
+            return editor.refuse(MachiningError(NOT_FINITE, {}))
+        anchor = None if box.spread(axis) else side_anchor(editor.values, axis, False, True)
+        point = box.extents[axis] / 2 + value - (box.mid(axis) if anchor is None else 0.0)
+        values = with_centre(with_anchor(editor.values, anchor), box, axis, point)
+        typed = self._propose(key, values)
+        if typed:
+            editor.relative.write(f"{AXIS_PREFIX[axis]}Offset", None)
+        return typed
+
+    def reference(self, axis: int, reference: Anchor) -> bool:
+        """Référence « Du début », « Milieu » ou « De la fin » choisie dans le panneau : elle
+        désigne l'étiquette de la cote définie sur ``axis``, sans déplacer la forme (le point posé
+        passe sur le bord, ou le centre, de ce côté ; le décalage est recalculé, sa part éventuelle
+        retirée). Rien n'est fixé par ce choix."""
+        editor, box = self._editor, self._editor.box()
+        if box is None:
+            return False
+        centred = reference is Anchor.CENTER or editor.from_center
+        at_end = reference is Anchor.END
+        anchor = None if box.spread(axis) else side_anchor(editor.values, axis, at_end, centred)
+        pose = box.centre[axis]
+        if anchor is not None:
+            pose = box.middle[axis] if centred else box.edge(axis, at_end)
+        extent, prefix = box.extents[axis], AXIS_PREFIX[axis]
+        offset = {Anchor.START: pose, Anchor.END: extent - pose, Anchor.CENTER: pose - extent / 2}
+        values = {
+            **with_anchor(editor.values, anchor),
+            f"{prefix}Reference": reference.value,
+            f"{prefix}Offset": round(offset[reference], 6),
+        }
+        changed = editor.propose(values)
+        if changed:
+            editor.relative.write(f"{prefix}Offset", None)
+        return changed
 
     def _propose(self, key: DimKey, values: dict[str, object]) -> bool:
         """``values`` proposées : la cote ``key`` tapée est fixée."""

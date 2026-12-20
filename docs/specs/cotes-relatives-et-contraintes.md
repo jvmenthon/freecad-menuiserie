@@ -115,8 +115,9 @@ L'autre axe garde son point et sa place. Conséquences :
   `ShapeAnchor`), une forme **tournée** (le bord de sa boîte n'est pas un point de la forme) et une
   forme dont l'origine (`origin`) n'est ni au bord ni au milieu de sa boîte (triangle de biais, polygone par points) ;
   une série répartie entre ses marges se place par ses marges ;
-- la saisie dans le **champ du panneau** reste le décalage du point posé : il n'en change pas
-  l'ancrage (le champ dit déjà ce qu'il mesure) ;
+- la saisie dans le **champ du panneau** est celle de l'étiquette (§ 3.6) : elle pose le même point
+  et garde le même bord (la limite « une position tapée dans le panneau ne garde pas le bord » est
+  levée) ;
 - une forme ramenée au milieu de sa face (changement de face) repasse au centre.
 
 ## 3. Usinage entièrement contraint
@@ -244,6 +245,42 @@ jamais. Sur un axe, début + taille + fin = longueur de la face (mode bord) :
   d'exécution dans `core/machining/_shape_pull.py`. Infobulle de la poignée grisée : « Ce côté ne se
   tire pas : cela changerait une cote fixée (la taille, ou la cote de ce côté) ».
 
+### 3.6 Panneau et étiquettes cohérents (retour de jv du 2026-12-20, 21 h 13)
+
+« Il faut que les étiquettes et panneaux soient cohérents. » Le panneau montre et règle **exactement**
+les cotes des étiquettes de la vue 3D ; le décalage enregistré (`UOffset`, `VOffset`) n'est plus ce
+que le champ affiche. Une seule source : la boîte de la forme (`dim_value`), lue par la vue et par
+le panneau (`core/machining/panel_position.py`, `shown_offsets`), sans second calcul.
+
+| Liste du panneau | Étiquette définie de l'axe | Le champ montre |
+|---|---|---|
+| Du début | gauche (u), bas (v) | **depuis le bord** : du bord de la pièce au bord de la forme du côté du début ; **depuis le centre** : du début de la face au centre de la forme |
+| De la fin | droite (u), haut (v) | de même, du côté de la fin |
+| Milieu | aucune (ni colorée ni grise) | distance signée du centre de la forme au milieu de la face, dans les deux modes |
+
+- **Même valeur, même arrondi** : le champ reçoit la valeur arrondie au dixième de l'étiquette
+  (`dimension_text`). Le décalage enregistré reste gardé par le formulaire (`PositionBox.read`) : un
+  champ qui montre une cote ne renvoie jamais ce qu'il affiche comme décalage.
+- **Même saisie** : taper dans le champ appelle les fonctions de l'étiquette définie
+  (`ShapeEditor.type_value`, `type_text`) : mêmes valeurs écrites, même `ShapeAnchor`, même
+  expression relative, mêmes cotes fixées (`FixedDimensions`), mêmes refus (cote calculée,
+  surcontrainte, valeur négative ou non finie, part hors de 0 à 100 %). Un refus rétablit le champ.
+  Une part (« 1/3 », « 50 % ») tapée avec « Milieu » se compte depuis le début, la liste passe à
+  « Du début » (§ 2.3). Un nombre tapé avec « Milieu » pose le centre de la forme à cette distance
+  du milieu de la face (`ShapeTyping.middle`), la liste reste sur « Milieu ».
+- **Changer la liste** choisit l'étiquette définie, **sans déplacer la forme** ni fixer quoi que ce
+  soit (`ShapeTyping.reference`) : le point posé passe sur le bord (ou le centre) du côté choisi, le
+  décalage est recalculé, une expression relative de la position est retirée.
+- **La case « Coter depuis le centre »** change en même temps les étiquettes et les champs (et le
+  point posé à la prochaine saisie, règle de § 2.5), sans rien écrire : la forme ne bouge pas.
+- **Cadenas** : celui du champ est l'état de l'étiquette définie (`ShapeEditor.key_status`) :
+  fermé, ouvert ou absent (calculée, champ grisé) ; un clic fixe ou libère comme sur l'étiquette.
+  La ligne « = 1/3 de la longueur » sous le champ vient de la même lecture que le texte de
+  l'étiquette. Les tailles (longueur, largeur, forme tournée comprise) sont déjà celles des étiquettes.
+- Un champ garde son rôle d'avant (décalage enregistré) sans forme posée (contour, coin, encoche,
+  rainure, esquisse), pour une série répartie entre ses marges et pour une position qui suit une
+  autre pièce (⌖).
+
 ## 4. Maquettes
 
 Dans le dossier du projet `cotes-relatives/maquettes/` (`maquettes.py`, rendu PNG) :
@@ -298,6 +335,12 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
    changerait forcément une cote fixée. Remplace le choix du lot « cadenas C » (poignée grisée dès
    que la taille ou la position est fixée).
 
+10. Retour de jv après essai (2026-12-20, 21 h 13) : « il faut que les étiquettes et panneaux soient
+    cohérents. » En mode « depuis le bord », l'étiquette mesurait du bord de la pièce au bord de la
+    forme alors que le champ montrait le décalage du point posé, et une position tapée dans le
+    panneau ne gardait pas le bord. D'où § 3.6 : le champ montre la cote de l'étiquette définie et
+    sa saisie est celle de l'étiquette.
+
 ## 7. Choix du développeur
 
 Lot « cadenas C et jamais surcontraint » : états `BadgeState.FIXED` (cadenas fermé) et `OPEN`
@@ -326,6 +369,10 @@ FreeCAD, développer le moins possible » :
   actif du contour deviennent des étiquettes de ce type (les longueurs des côtés restent du texte).
 - **Poignée de côté** grisée seulement si tirer ce côté changerait forcément une cote fixée
   (§ 3.5, retour du 2026-12-20) ; infobulle au survol (`gui/shape_state.py`).
+- **Panneau et étiquettes** (§ 3.6) : `PanelPosition` (`core/machining/panel_position.py`) relie le
+  champ de position à `ShapeEditor` ; `PositionBox.source` (le `ShapeTool`) fournit les valeurs
+  montrées et reçoit les saisies et les choix de référence ; `ConstraintSupport.show` lit le cadenas
+  du champ sur l'étiquette définie.
 - **Cadenas du panneau** : `QToolButton` plat nommé `lock_<propriété>` (`lock_UOffset`…),
   à droite du champ, visible seulement pour une cote fixée ; il est réaffiché à chaque recharge du
   formulaire (`show_fixed`).
