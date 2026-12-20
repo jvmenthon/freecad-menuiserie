@@ -127,15 +127,66 @@ def test_pieces_de_plusieurs_documents_refusees(document: Any) -> None:
         App.closeDocument(other.Name)
 
 
+def group(**changes: object) -> SimpleNamespace:
+    """Groupe de plan factice : rien à demander, sauf ``changes``."""
+    fields: dict[str, object] = {
+        "joints": (),
+        "steps": (),
+        "conflicts": (),
+        "choice_required": False,
+        "repeats": (),
+        "furnitures": (),
+    }
+    fields.update(changes)
+    return SimpleNamespace(**fields)
+
+
 def test_pas_de_compensation_seule_si_une_voisine_bouge() -> None:
     """Groupe sans assemblage dont une voisine bouge (Distance gardée) : panneau, jamais
     appliqué sans le montrer."""
-    seule = SimpleNamespace(joints=(), steps=(), conflicts=(), choice_required=False)
-    voisine = SimpleNamespace(
-        joints=(), steps=(Move("Q", (5.0, 0.0, 0.0)),), conflicts=(), choice_required=False
+    voisine = group(steps=(Move("Q", (5.0, 0.0, 0.0)),))
+    assert check.compensation_only(SimpleNamespace(groups=(group(),)))
+    assert not check.compensation_only(SimpleNamespace(groups=(group(), voisine)))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"conflicts": ("c",)}, {"choice_required": True}, {"repeats": ("r",)}, {"furnitures": ("f",)}],
+    ids=["conflit", "choix", "repetition", "ensemble"],
+)
+def test_pas_de_compensation_seule_s_il_reste_a_demander(changes: dict[str, object]) -> None:
+    assert not check.compensation_only(SimpleNamespace(groups=(group(**changes),)))
+
+
+def test_bout_libre_d_une_piece_assemblee_sans_panneau(document: Any) -> None:
+    """Corps allongé par son bout libre, loin du tenon de la traverse : l'assemblage tient,
+    aucune pièce ne bouge, rien n'est proposé (spécification U15 ; scénario QTest
+    piece_depuis_un_corps, où un panneau vide s'ouvrait)."""
+    corps = document.addObject("PartDesign::Body", "Corps")
+    planche = corps.newObject("PartDesign::AdditiveBox", "Planche")
+    planche.Length, planche.Width, planche.Height = 600.0, 60.0, 22.0
+    document.recompute()
+    piece = api.make_shaped_part(corps, mark="P1")
+    traverse = api.make_wood_part(280.0, 60.0, 22.0, "chene", mark="T", doc=document)
+    traverse.Placement = App.Placement(
+        App.Vector(60.0, 60.0, 0.0), App.Rotation(App.Vector(0, 0, 1), 90.0)
     )
-    assert check.compensation_only(SimpleNamespace(groups=(seule,)))
-    assert not check.compensation_only(SimpleNamespace(groups=(seule, voisine)))
+    document.recompute()
+    joint = api.make_mortise_tenon(piece, traverse)
+    document.recompute()
+    repair.settle_references(document)
+    before = traverse.Placement
+    planche.Length = 700.0
+    document.recompute()
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    group_plan = plan.groups[0]
+    assert group_plan.joints == (joint,) and not group_plan.steps
+    assert check.compensation_only(plan)
+    repair.apply_repair(plan)
+    document.recompute()
+    assert check.modified_parts(document.Objects) == []
+    assert traverse.Placement.isSame(before, 1e-9)
+    assert joint.isValid()
 
 
 def test_pas_de_compensation_seule_avec_assemblages_ou_vide(document: Any) -> None:

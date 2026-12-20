@@ -21,6 +21,7 @@ from freecad.menuiserie.gui import task_control
 from tests.etat_objets import objet_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
+    attendre,
     bouton_ok,
     cliquer,
     enfant,
@@ -117,11 +118,15 @@ def jouer(doc: Any) -> tuple[Any, Any, Any]:
 
 
 def double_cliquer(obj: Any) -> None:
-    """Double-clic sur ``obj`` dans l'arbre : ouvre son panneau de modification."""
+    """Double-clic sur ``obj`` dans l'arbre : ouvre son panneau de modification. Le panneau
+    se construit en partie sur des minuteries à 0 ms : on attend qu'il soit ouvert, comme
+    l'utilisateur qui le voit apparaître, au lieu d'un seul passage dans la boucle
+    d'événements (cause de l'instabilité de scenario_piece_depuis_un_corps test_4 en CI)."""
     vobj = obj.ViewObject
     if not vobj.Proxy.doubleClicked(vobj):
         raise AssertionError(f"le double-clic sur {obj.Label} n'ouvre rien")
     traiter_les_evenements()
+    attendre(task_control.dialog_open)
 
 
 def volumes_usines(hote: Any, invitee: Any) -> list[float]:
