@@ -140,6 +140,10 @@ class _Filter(QtCore.QObject):  # type: ignore[misc]
             return False
 
 
+BLINKS: Final = 3  # nombre d'allumages des cotes libres
+BLINK_MS: Final = 250
+
+
 class FaceHandles(ABC):
     """Poignées sur une face de ``host``, dans la vue 3D de son document, tant qu'elles sont
     posées (:meth:`start` … :meth:`stop`) ; ``node_name`` nomme leur incrustation."""
@@ -150,6 +154,22 @@ class FaceHandles(ABC):
         self._overlay: Overlay | None = None
         self._filter: _Filter | None = None
         self._port: FacePort | None = None
+        self.lit = False  # clignotement des cotes libres : allumées ou non (lot C-c)
+
+    def flash(self, blinks: int = BLINKS) -> None:
+        """Les cotes libres clignotent brièvement (``blinks`` allumages) : retour au gris à la
+        fin. Sans effet si les poignées ne sont pas posées."""
+        self.lit = blinks > 0
+        self.refresh()
+        if blinks > 0:
+            QtCore.QTimer.singleShot(BLINK_MS, lambda: self._blink(blinks))
+
+    def _blink(self, blinks: int) -> None:
+        """Éteint puis rallume les cotes libres ; ``blinks`` restants."""
+        self.lit = False
+        self.refresh()
+        if blinks > 1:
+            QtCore.QTimer.singleShot(BLINK_MS, lambda: self.flash(blinks - 1))
 
     def _view(self) -> Any:
         """Vue 3D du document de la pièce (ADR 0082 : le panneau est celui de ce document, qui

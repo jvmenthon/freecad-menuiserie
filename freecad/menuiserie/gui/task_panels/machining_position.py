@@ -9,6 +9,7 @@ Noms d'objets Qt pour les vérifications d'interface : ``face``, ``reference_U``
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, Final
 
 from PySide import QtGui
@@ -30,12 +31,14 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
     Hooks,
     axis_words,
     quantity,
+    relative_label,
 )
 from freecad.menuiserie.gui.task_panels.machining_reference import (
     ReferenceControl,
     ReferenceView,
     reference_caption,
 )
+from freecad.menuiserie.gui.task_panels.machining_widgets import LockButton
 
 if TYPE_CHECKING:
     from freecad.menuiserie.features.part_machining_refs import MachiningReference
@@ -108,9 +111,15 @@ class PositionBox:
         grid.addWidget(self.face, 0, 0, 1, 3)
         self.rows: dict[str, tuple[Widget, Widget, Widget]] = {}
         self.controls: dict[str, ReferenceControl] = {}
+        self.relatives: dict[str, QtGui.QLabel] = {}  # « = 1/3 de la longueur » sous chaque cote
         self.bindings: list[Any] = []
+        self.locks: dict[str, LockButton] = {}  # cadenas des cotes fixées, par axe (U, V)
+        self.fixed: set[str] = set()
+        self.free: set[str] = set()
         for index, axis in enumerate(("U", "V")):
-            line = 1 + 3 * index  # libellé (avec ⌖ ou ✕), légende de la référence, cote
+            line = (
+                1 + 4 * index
+            )  # libellé (avec ⌖ ou ✕), légende de la référence, cote, légende relative
             caption = QtGui.QLabel(axis_words("Z+")[axis])
             reference = QtGui.QComboBox()
             reference.setObjectName(f"reference_{axis}")
@@ -125,13 +134,17 @@ class PositionBox:
                 self.bindings.append(bind(offset, f"{axis}Offset"))
             grid.addWidget(caption, line, 0, 1, 2)
             if hooks is not None:
-                control = ReferenceControl(Slot(axis), axis, *hooks)
+                control = ReferenceControl(Slot(axis), axis, *hooks[:2])
                 grid.addWidget(control.pick, line, 2)
                 grid.addWidget(control.detach, line, 2)
                 grid.addWidget(control.caption, line + 1, 0, 1, 3)
                 self.controls[axis] = control
             grid.addWidget(reference, line + 2, 0)
             grid.addWidget(offset, line + 2, 1, 1, 2)
+            self.locks[axis] = LockButton(f"{axis}Offset", *(() if hooks is None else hooks[2:4]))
+            grid.addWidget(self.locks[axis].widget, line + 2, 3)
+            self.relatives[axis] = relative_label()
+            grid.addWidget(self.relatives[axis], line + 3, 1, 1, 2)
             self.rows[axis] = (caption, reference, offset)
 
     def read(self) -> dict[str, Any]:
@@ -159,8 +172,27 @@ class PositionBox:
                 widget.setVisible(used)
             if axis in self.controls:
                 self.controls[axis].set_available(used)
+            self.relatives[axis].setVisible(used and bool(self.relatives[axis].text()))
+            lock = self.locks[axis]
+            lock.show(lock.prop in self.fixed, lock.prop in self.free, used)
         self.box.setVisible(used_u or used_v)
         self.face.setVisible(True)
+
+    def show_fixed(self, names: Collection[str], free: Collection[str] = ()) -> None:
+        """Cadenas des positions fixées (``names``, fermé) et libres (``free``, ouvert) montrés à
+        droite de leur cote."""
+        self.fixed, self.free = set(names), set(free)
+        for axis, lock in self.locks.items():
+            shown = not self.rows[axis][2].isHidden()
+            lock.show(lock.prop in self.fixed, lock.prop in self.free, shown)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légende « = 1/3 de la longueur » sous chaque cote relative (``captions`` : propriété →
+        texte, vide : effacée)."""
+        for axis, label in self.relatives.items():
+            text = captions.get(f"{axis}Offset", "")
+            label.setText(text)
+            label.setVisible(bool(text) and not self.rows[axis][2].isHidden())
 
     def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
         """Légende « = <pièce> : début / milieu / fin (+ décalage) » des positions référencées

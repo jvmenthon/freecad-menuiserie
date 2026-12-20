@@ -255,11 +255,12 @@ def test_redimensionner_garde_le_bord_fixe_pour_chaque_reference(reference: str)
 def test_case_decochee_cotes_de_droite_et_du_bas() -> None:
     edit, written = editeur()
     edit.set_from_center(False)
-    assert edit.type_value(DimKey.RIGHT, 30.0)  # bord droit à 570, centre à 520
-    assert written[-1]["UReference"] == "end" and written[-1]["UOffset"] == 80.0
+    assert edit.type_value(DimKey.RIGHT, 30.0)  # bord droit à 570, c'est le point posé
+    assert written[-1]["UReference"] == "end" and written[-1]["UOffset"] == 30.0
     assert edit.value(DimKey.RIGHT) == 30.0
-    assert edit.type_value(DimKey.BOTTOM, 40.0)  # bord bas à 40, centre à 65
-    assert written[-1]["VReference"] == "start" and written[-1]["VOffset"] == 65.0
+    assert edit.type_value(DimKey.BOTTOM, 40.0)  # bord bas à 40
+    assert written[-1]["VReference"] == "start" and written[-1]["VOffset"] == 40.0
+    assert written[-1]["ShapeAnchor"] == "u+v-"
     assert edit.value(DimKey.BOTTOM) == 40.0
 
 
@@ -293,13 +294,16 @@ def test_reset_remplace_les_valeurs() -> None:
     assert edit.value(DimKey.LEFT) == 300.0 and calls == [1]
 
 
-def test_forme_tournee_sans_cote_de_taille_dans_la_vue() -> None:
-    """Revue testeur : une taille qui ne se règle que dans le panneau n'ouvre pas de saisie."""
+def test_forme_tournee_garde_ses_cotes_de_taille_dans_la_vue() -> None:
+    """Retour de jv du 2026-12-18 : une forme tournée garde ses cotes de longueur et de largeur
+    (la valeur de ShapeLength et ShapeWidth), qui se tapent ; pas de poignée de côté."""
     edit, written = editeur(lumiere(ShapeRotation=30.0, VOffset=100.0))
     layout = edit.layout(Dessus())
-    assert layout is not None
-    assert {DimKey.SIZE_U, DimKey.SIZE_V}.isdisjoint(dict(layout.dims))
-    assert not edit.type_value(DimKey.SIZE_V, 30.0) and written == []
+    assert layout is not None and layout.sides == ()
+    dims = dict(layout.dims)
+    assert (dims[DimKey.SIZE_U].text, dims[DimKey.SIZE_V].text) == ("100", "50")
+    assert edit.type_value(DimKey.SIZE_V, 30.0) and written[-1]["ShapeWidth"] == 30.0
+    assert written[-1]["ShapeLength"] == 100.0 and written[-1]["ShapeRotation"] == 30.0
     assert edit.type_value(DimKey.LEFT, 100.0) and written  # la position reste réglable
 
 

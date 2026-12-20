@@ -12,8 +12,10 @@ une autre pièce (``PositionLinkU``, ``PositionLinkV``, ``LengthLink``, ``WidthL
 ``LengthGap``, ``WidthGap``, ``ReferenceCache``) ; ``Version`` 3 ajoute l'empreinte de pièces
 traversantes (``ThroughParts``, ``FootprintGap``, ``ThroughCount``, famille ``footprint``) ;
 ``Version`` 4 ajoute la découpe par esquisse (``Sketch``, famille ``sketch``) ; ``Version`` 5
-ajoute le contour de la pièce (``ContourAnchors``, famille ``contour``) ; un usinage d'une
-version plus ancienne reçoit les propriétés manquantes vides.
+ajoute le contour de la pièce (``ContourAnchors``, famille ``contour``) ; ``Version`` 6 ajoute
+``FixedDimensions``, les noms des cotes fixées (ADR 0088) ; un usinage d'une version plus ancienne
+reçoit les propriétés manquantes vides (aucune cote fixée : toutes libres, les usinages déjà faits
+restent déplaçables à la souris).
 """
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ from freecad.menuiserie.features.schema import (
 
 __all__ = ["MODEL_VERSION", "PROPERTIES", "PROPERTY_NAMES"]
 
-MODEL_VERSION: Final = 5
+MODEL_VERSION: Final = 6
 
 PROPERTIES: Final = (
     PropertySpec(
@@ -255,6 +257,19 @@ PROPERTIES: Final = (
     *FOOTPRINT_PROPERTIES,
     *SKETCH_PROPERTIES,
     *CONTOUR_PROPERTIES,
+    PropertySpec(
+        "FixedDimensions",
+        "App::PropertyStringList",
+        "Usinage",
+        QT_TRANSLATE_NOOP(
+            "App::Property",
+            "Cotes fixées : tapées, en expression, référencées ou d'un préréglage (UOffset, "
+            "VOffset, ShapeLength, ShapeRotation, ShapePoints[3].u…). Une cote fixée ne change "
+            "pas à la souris ; les autres (liste vide : toutes) sont libres. Information seule : "
+            "le calcul de la pièce n'en dépend pas.",
+        ),
+        mode=READ_ONLY,
+    ),
     version_spec(
         QT_TRANSLATE_NOOP(
             "App::Property",

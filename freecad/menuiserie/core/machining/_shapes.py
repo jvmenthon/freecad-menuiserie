@@ -351,7 +351,7 @@ SHAPES: Final[MappingProxyType[ShapeKind, ShapeStrategy]] = MappingProxyType(
     }
 )
 
-_BOX_POSITION: Final = {  # fraction de la boîte englobante (sur u, sur v)
+BOX_POSITION: Final = {  # fraction de la boîte englobante (sur u, sur v)
     ShapeAnchor.CENTER: (0.5, 0.5),
     ShapeAnchor.U_START: (0.0, 0.5),
     ShapeAnchor.U_END: (1.0, 0.5),
@@ -374,7 +374,7 @@ def _anchor_point(anchor: ShapeAnchor, section: Section) -> Point2:
     if anchor is ShapeAnchor.ORIGIN:
         return (0.0, 0.0)
     low, high = section.bounds()
-    fraction = _BOX_POSITION[anchor]
+    fraction = BOX_POSITION[anchor]
     return (
         low[0] + fraction[0] * (high[0] - low[0]),
         low[1] + fraction[1] * (high[1] - low[1]),

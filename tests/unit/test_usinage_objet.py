@@ -62,8 +62,20 @@ class FakeObject:
                 value = quantity(value)
             self.__dict__[name] = value
         self.__dict__.update(
-            {"PropertiesList": [*merged, "Part"], "Part": part, "Label": "Usinage", "Shape": None}
+            {
+                "PropertiesList": [*merged, "Part"],
+                "Part": part,
+                "Label": "Usinage",
+                "Shape": None,
+                "ExpressionEngine": [],  # (chemin, texte) des expressions posées
+            }
         )
+
+    def setExpression(self, path: str, text: str | None) -> None:  # pylint: disable=invalid-name
+        """Pose ou retire (``None``) l'expression de ``path`` ; la trace garde l'appel."""
+        self.__dict__["written"].append(f"setExpression:{path}")
+        kept = [item for item in self.__dict__["ExpressionEngine"] if item[0].lstrip(".") != path]
+        self.__dict__["ExpressionEngine"] = kept if text is None else [*kept, (path, text)]
 
     def __getattr__(self, name: str) -> Any:
         raise AttributeError(name)  # seulement pour typer l'accès aux propriétés
@@ -140,6 +152,46 @@ def test_ecriture_seulement_de_ce_qui_change(workbench: SimpleNamespace) -> None
     assert obj.UOffset == 40.0
 
 
+def expressed(**values: Any) -> FakeObject:
+    """Usinage dont ``UOffset`` est piloté par une part de sa brute."""
+    obj = FakeObject(board(), UReference="start", UOffset=200.0, **values)
+    obj.__dict__["ExpressionEngine"] = [(".UOffset", "P1.Length * 1 / 3")]
+    return obj
+
+
+def start_at(offset: float, diameter: float = 8.0) -> dict[str, Any]:
+    wanted = Drilling(u=Anchored(Anchor.START, offset), params=HoleParams(diameter=diameter))
+    return values_from_description(wanted)
+
+
+def test_une_valeur_qui_change_retire_l_expression(workbench: SimpleNamespace) -> None:
+    """Un nombre tapé ou tiré à la souris fixe la cote : l'expression (« 1/3 ») est retirée."""
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(120.0))
+    assert obj.ExpressionEngine == [] and obj.UOffset == 120.0
+    assert "setExpression:UOffset" in obj.__dict__["written"]
+
+
+def test_une_valeur_inchangee_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0))
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+    assert "setExpression:UOffset" not in obj.__dict__["written"]
+
+
+def test_un_ecart_d_arrondi_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0000001))  # champ du panneau
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+
+
+def test_une_autre_cote_changee_garde_l_expression(workbench: SimpleNamespace) -> None:
+    obj = expressed()
+    workbench.part_machining.write_values(obj, start_at(200.0, diameter=10.0))
+    assert obj.ExpressionEngine == [(".UOffset", "P1.Length * 1 / 3")]
+    assert obj.Diameter == 10.0
+
+
 def test_ecriture_des_sommets_en_vecteurs(workbench: SimpleNamespace) -> None:
     obj = FakeObject(board())
     points = (Vertex(0, 0), Vertex(60, 0, 5.0), Vertex(30, 40))
@@ -191,7 +243,7 @@ def test_reconnaissance_de_l_objet(workbench: SimpleNamespace) -> None:
     assert workbench.part_machining.is_part_machining(machining(workbench, board()))
     assert not workbench.part_machining.is_part_machining(FakeObject(board()))
     assert workbench.part_machining.PartMachining.TYPE == "Menuiserie::PartMachining"
-    assert workbench.part_machining.PartMachining.VERSION == 5
+    assert workbench.part_machining.PartMachining.VERSION == 6
 
 
 # --- pièce usinée : usinages ------------------------------------------------------------------
@@ -283,7 +335,10 @@ def test_schema_de_l_usinage_couvre_toutes_les_valeurs_par_defaut(
     extra = {"Part", "ReferenceCache", "Version", "ThroughParts", "ThroughCount", "Sketch"}
     assert set(names) == {*PROPERTY_DEFAULTS, *links, *extra}
     by_name = {spec.name: spec for spec in schema.PROPERTIES}
-    assert by_name["Version"].default == 5
+    assert by_name["Version"].default == 6
+    fixed = by_name["FixedDimensions"]  # lot C-b : cotes fixées, lecture seule, groupe des usinages
+    assert (fixed.type_id, fixed.group, fixed.mode) == ("App::PropertyStringList", "Usinage", 1)
+    assert PROPERTY_DEFAULTS["FixedDimensions"] == []  # liste vide : toutes les cotes sont libres
     assert by_name["ThroughParts"].type_id == "App::PropertyLinkListGlobal"
     assert by_name["FootprintGap"].type_id == "App::PropertyDistance"
     assert by_name["FootprintGap"].default == 0.5

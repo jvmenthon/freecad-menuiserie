@@ -122,11 +122,30 @@ class BadgeState(Enum):
     HOVER = "hover"
     LOCKED = "locked"
     LOCKED_HOVER = "locked-hover"
+    FIXED = "fixed"  # cote fixée : cadenas fermé dans la partie colorée, la souris n'y touche pas
+    OPEN = "open"  # cote libre qu'on peut fixer : cadenas ouvert, estompé, dans la partie colorée
+    OPEN_HOVER = "open-hover"  # idem, éclairée (clignotement des cotes libres)
+    COMPUTED = "computed"  # cote calculée : partie grise, jamais de cadenas (règle de jv, #317)
 
     @property
     def locked(self) -> bool:
         """Vrai pour une poignée impossible (cadenas à la place de la double flèche)."""
         return self in (BadgeState.LOCKED, BadgeState.LOCKED_HOVER)
+
+    @property
+    def padlock(self) -> bool:
+        """Vrai si l'étiquette porte un cadenas dans sa partie colorée (fermé ou ouvert)."""
+        return self in (BadgeState.FIXED, BadgeState.OPEN, BadgeState.OPEN_HOVER)
+
+    @property
+    def grey(self) -> bool:
+        """Vrai si la partie colorée est grise : poignée impossible ou cote calculée."""
+        return self.locked or self is BadgeState.COMPUTED
+
+    @property
+    def hot(self) -> bool:
+        """Vrai si l'étiquette est éclairée (survol, clignotement) : halo et bord épais."""
+        return self in (BadgeState.HOVER, BadgeState.LOCKED_HOVER, BadgeState.OPEN_HOVER)
 
 
 def arrow_key(axis: int) -> str:
