@@ -341,8 +341,10 @@ def is_hardware_joint(obj: DocumentObject) -> bool:
 def _hardware(joint: DocumentObject, values: Any, quantity: int) -> Hardware | None:
     """Fourniture d'après les valeurs effectives de l'assemblage (son type se lit à leurs
     champs) ; ``None`` si l'assemblage n'apporte aucune pièce (perçage LR32 sans taquet : aucune
-    tablette posée), testé avant de construire la fourniture, qui refuse une quantité nulle."""
-    if quantity <= 0:
+    tablette posée), testé avant de construire la fourniture, qui refuse une quantité nulle.
+    Seul zéro est écarté ici : une quantité négative ou d'un autre type reste refusée par
+    ``Hardware`` (``ValueError``, avertissement de :func:`hardware_of`)."""
+    if quantity == 0:
         return None
     if hasattr(values, "pin_projection"):  # perçage LR32 : valeurs de ShelfPinsValues
         length = values.hole_depth + values.pin_projection
