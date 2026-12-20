@@ -340,11 +340,13 @@ def is_hardware_joint(obj: DocumentObject) -> bool:
 
 def _hardware(joint: DocumentObject, values: Any, quantity: int) -> Hardware | None:
     """Fourniture d'après les valeurs effectives de l'assemblage (son type se lit à leurs
-    champs)."""
+    champs) ; ``None`` si l'assemblage n'apporte aucune pièce (perçage LR32 sans taquet : aucune
+    tablette posée), testé avant de construire la fourniture, qui refuse une quantité nulle."""
+    if quantity <= 0:
+        return None
     if hasattr(values, "pin_projection"):  # perçage LR32 : valeurs de ShelfPinsValues
         length = values.hole_depth + values.pin_projection
-        shelf_pin = Hardware(HardwareKind.SHELF_PIN, values.hole_diameter, length, quantity)
-        return shelf_pin if quantity else None
+        return Hardware(HardwareKind.SHELF_PIN, values.hole_diameter, length, quantity)
     if hasattr(values, "dowel_length"):  # tourillons : valeurs de DowelValues
         return Hardware(HardwareKind.DOWEL, values.diameter, values.dowel_length, quantity)
     if hasattr(values, "base_diameter"):  # pieds : valeurs de FootValues

@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Corrigé
 
+- Liste de débit : un perçage LR32 sans tablette (aucun taquet) ne donne plus l'avertissement « Entrée de débit invalide : quantité = 0 » ; un assemblage qui n'apporte aucune pièce n'a pas de ligne de fourniture (trouvé par l'audit des tests des assemblages).
 - Textures du bois perdues sous FreeCAD 26.3 quand une face est survolée ou sélectionnée (toute la pièce devenait unie) : FreeCAD 26.3 coupe alors l'unité de texture 0 de la forme ; la texture de l'atelier passe sur l'unité 1 (ADR 0086). La face survolée ou sélectionnée est teintée de la couleur de surbrillance, texture visible. Projection posée aussi sur l'unité 0 (sinon Coin plante au clic et en transparence). Pièce texturée sélectionnée entière (arbre, commande) : voile de la couleur de sélection sur le bois, transparent à 60 % comme une pièce en édition (une face sélectionnée seule garde le rendu de FreeCAD), arêtes gardées en trait noir. Scénario QTest `scenario_textures_selection` qui mesure le rendu.
 - Pièce de bois créée contre une face à arête biaise (pièce dessinée non rectangulaire) : le repère de la face, calé sur son rectangle englobant en biais, est redressé sur les axes de la pièce qui la porte. La pièce se dresse contre la face le long de l'arête la plus proche du clic, au lieu de partir à plat, en biais et hors de la face, réduite à 0,1 mm.
 - Taille initiale d'une nouvelle pièce : une pièce déjà chevauchée au départ (montant au même endroit) n'empêche plus l'arrêt à la planche suivante ; la longueur s'arrête à l'intersection au lieu de garder sa valeur par défaut. Pour une pièce posée perpendiculairement à une face, seule la longueur est limitée : la largeur reste la longueur du chant suivi.
@@ -55,10 +56,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 - Tests d'assemblages (audit des tests du 2026-12) : les propriétés transverses (persistance, annuler/rétablir, pièce usinée, pièce en bois, liste de débit et fournitures, répétition, assemblage défait par déplacement, Std Part distincts) sont parcourues sur les **douze** types de `JointKind` (`MONTAGES`, `tests/integration/types_assemblages.py`) et non plus sur huit montages ; `test_registre_montages.py` échoue si un type n'a pas de montage ; les exclusions sont des tables `{type: raison}` vérifiées.
 - Tests d'assemblages qui ne prouvaient rien (audit des tests du 2026-12) : annuler une modification vérifie que valeur et géométrie ont changé avant l'annulation (contact long pour tourillons et faux tenons) ; entraxe maximal : nombres exacts sur contact de 400 mm et erreur de recalcul vérifiée pour 5 et 1001 ; volumes exacts des assemblages en biais (booléennes du plan, `rel=1e-6`) et des plans du registre (`test_plans_du_registre.py`, douze types) ; refus de biais, pieds et coulisses vérifiés par leur gabarit ; rainure-languette dans les choix d'épaisseur ; plus de `skip`, de test toujours vrai ni d'égalité flottante exacte.
 - Tests d'assemblages renommés selon ce qu'ils vérifient : `test_aronde_relachement.py` devient `test_assemblage_defait_relachement.py` (il utilisait des tourillons) ; garde-fous du scénario QTest S9 vérifiés type par type.
-
-### Limites connues
-
-- Liste de débit : un perçage LR32 sans tablette (aucun taquet) donne l'avertissement « Entrée de débit invalide : quantité = 0 » (`features/cutlist_parts._hardware`) ; trouvé par l'audit des tests, figé par un test `xfail(strict)` en attendant sa correction.
 
 ### Ajouté
 

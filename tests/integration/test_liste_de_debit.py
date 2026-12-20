@@ -293,13 +293,9 @@ def test_fourniture_de_chaque_type(document: Any, scenario: Scenario) -> None:
         assert both.hardware == HARDWARE[scenario.kind]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Bug : un perçage LR32 sans taquet (sans tablette) donne l'avertissement "
-    "« Entrée de débit invalide : quantité = 0 » ; cutlist_parts._hardware construit la "
-    "fourniture avant de tester la quantité, contre la docstring de hardware_of",
-)
 def test_percage_sans_taquet_sans_avertissement_au_debit(document: Any) -> None:
+    """Perçage LR32 sans tablette : aucun taquet, donc ni fourniture ni avertissement (avant :
+    « Entrée de débit invalide : quantité = 0 »)."""
     build(document, SHELF_PINS)
     cut_list = api.cut_list_of(document)
     assert cut_list.hardware == ()
