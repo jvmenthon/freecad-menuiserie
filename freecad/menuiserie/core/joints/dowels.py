@@ -226,7 +226,9 @@ def _values(frame: Frame, guest: PlacedBlock, params: DowelParams) -> DowelValue
         length = adapted_length(diameter, shortest, params.hole_clearance)
     if params.edge_distance:
         check_edge_distance(width, params.edge_distance)
-    edge = params.edge_distance or 2 * diameter
+    # Automatique : 2 Ø, au plus la moitié du contact (un tourillon seul est au milieu) ; la
+    # valeur effective, recopiée dans le champ quand « Auto » est décoché, reste acceptée.
+    edge = params.edge_distance or min(2 * diameter, width / 2)
     count = auto_count(width, edge, diameter, params.max_spacing)
     places = positions(width, edge, count)
     return DowelValues(

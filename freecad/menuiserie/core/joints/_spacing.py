@@ -25,7 +25,7 @@ MAX_DOWEL_COUNT: Final = MAX_COUNT  # nombre calculé, 50 au plus
 EDGE_TOO_FAR: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Distance au bord de {edge} mm trop grande pour un contact de {width} mm : {maximum} mm au "
-    "plus (une seule pièce, au milieu).",
+    "plus (un seul tourillon ou une seule mortaise, au milieu).",
 )
 
 

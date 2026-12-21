@@ -246,7 +246,7 @@ def _check_section(frame: ContactFrame, values: SlotValues) -> None:
     }
     if centred >= MIN_WALL_MM - CONTACT_TOLERANCE_MM:
         text["offset"] = mm_text(abs(values.thickness_offset))
-        text["maximum"] = mm_text(centred - MIN_WALL_MM)
+        text["maximum"] = mm_text(max(0.0, centred - MIN_WALL_MM))
         raise JointError(OFFSET_TOO_LARGE, text)
     raise JointError(TOO_THIN, text)
 

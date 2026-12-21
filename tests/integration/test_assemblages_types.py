@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -342,6 +343,59 @@ def test_tourillons_impossibles_en_erreur(document: Any) -> None:
     document.recompute()
     montage.assert_expected()
     assert len(montage.joint.Shape.Solids) == 2  # rendus une fois l'assemblage possible
+
+
+# Valeurs saisies refusées depuis le 2026-12-21 (audit des tests des assemblages) : contact de
+# 60 x 22 ; 31 mm du bord dépasse la moitié du contact, 9 mm de décalage laisse moins de 2 mm de
+# paroi au faux tenon de 6 mm (7 mm au plus).
+REFUSED_SINCE_AUDIT = [
+    (DOWELS, "EdgeDistance", 31, "Distance au bord de 31 mm trop grande"),
+    (LOOSE_TENON, "ThicknessOffset", 9, "Décalage de 9 mm trop grand"),
+]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "prop", "value", "reason"),
+    REFUSED_SINCE_AUDIT,
+    ids=[f"{s.name}-{prop}" for s, prop, _, _ in REFUSED_SINCE_AUDIT],
+)
+def test_document_rouvert_avec_une_valeur_desormais_refusee(
+    document: Any,
+    rouvrir: Callable[[Any], Any],
+    scenario: Scenario,
+    prop: str,
+    value: float,
+    reason: str,
+) -> None:
+    """Un document enregistré avec une valeur refusée depuis : rouvert et recalculé, son
+    assemblage est défait avec le message (ADR 0077), sans exception ; remis à 0, il se refait,
+    et annuler / rétablir passe d'un état à l'autre."""
+    montage = build(document, scenario)
+    setattr(montage.joint, prop, value)
+    document.recompute()
+    names = montage.host.Name, montage.guest.Name, montage.joint.Name
+    doc = rouvrir(document)
+    doc.UndoMode = 1
+    host, guest, joint = (doc.getObject(name) for name in names)
+    joint.touch()
+    doc.recompute()
+    assert objet_casse(joint)
+    assert reason in raison_casse(joint)
+    assert joint.Shape.isNull()
+    doc.openTransaction("Remettre à 0")
+    setattr(joint, prop, 0)
+    doc.commitTransaction()
+    doc.recompute()
+    reopened = Montage(scenario, host, guest, joint)
+    reopened.assert_expected()
+    assert not objet_casse(joint)
+    doc.undo()
+    doc.recompute()
+    assert reason in raison_casse(joint)
+    doc.redo()
+    doc.recompute()
+    reopened.assert_expected()
+    assert stale_or_invalid(doc) == []
 
 
 def test_reference_du_catalogue_fixe_la_taille(document: Any) -> None:

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from typing import Any
 
@@ -17,6 +18,7 @@ from freecad.menuiserie.core.joints.rabbet import RabbetParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.slots._params import OFFSET_TOO_LARGE, TOO_THIN
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
+from freecad.menuiserie.core.templates.carcass import dowel_params
 from tests.unit.aides_assemblages import block, board, box, only_box, only_cylinders, rail, stile
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
@@ -24,6 +26,7 @@ TONGUE = strategy_for(JointKind.TONGUE_GROOVE)
 RABBET = strategy_for(JointKind.RABBET)
 DOWELS = strategy_for(JointKind.DOWELS)
 LOOSE_TENON = strategy_for(JointKind.LOOSE_TENON)
+BISCUIT = strategy_for(JointKind.BISCUIT)
 
 
 def assert_box(
@@ -262,22 +265,51 @@ def test_distance_au_bord_de_tourillons_saisie() -> None:
         DOWELS.plan(*dowel_boards(), DowelParams(edge_distance=3.0))
 
 
-@pytest.mark.parametrize("edge", [148.0, 150.0])
+@pytest.mark.parametrize("edge", [148.0, 150.0, 150.01])
 def test_distance_au_bord_saisie_respectee_par_un_tourillon_au_milieu(edge: float) -> None:
     """La distance saisie est un minimum : un tourillon seul, au milieu (150 mm des deux bords),
-    la respecte."""
+    la respecte (tolérance de contact de 0,01 mm comprise)."""
     values = DOWELS.resolve(*dowel_boards(), DowelParams(edge_distance=edge))
     assert (values.count, values.positions) == (1, (150.0,))
+    assert BISCUIT.resolve(*dowel_boards(), SlotParams(edge_distance=edge)).positions == (150.0,)
+
+
+def test_distance_automatique_des_tourillons_recopiee_reste_acceptee() -> None:
+    """Contact de 30 mm, Ø 10 : la distance automatique (2 Ø = 20 mm) est bornée à la moitié du
+    contact ; recopiée dans le champ (« Auto » décoché), elle est acceptée telle quelle."""
+    size = (30.0, 100.0, 22.0)
+    boards = block(size), block(size, (0.0, 100.0, 0.0))
+    auto = DOWELS.resolve(*boards, DowelParams(diameter=10.0))
+    assert (auto.edge_distance, auto.positions) == (15.0, (15.0,))
+    typed = DOWELS.resolve(*boards, DowelParams(diameter=10.0, edge_distance=auto.edge_distance))
+    assert typed == auto
+
+
+def test_tourillons_du_caisson_trop_etroit_pour_rester_devant_le_fond_refuses() -> None:
+    """Gabarit de caisson, 18 mm et fond de 17 mm : distance au bord 25 mm (fond + Ø) pour que le
+    tourillon reste devant la feuillure du fond. Sur un caisson de 40 mm de profondeur, le
+    tourillon seul au milieu (16 à 24 mm) entamerait la feuillure (dès 23 mm) : refusé. Avant, il
+    était posé sans rien dire."""
+    params = dowel_params(18.0, 17.0)
+    assert params.edge_distance == 25.0
+    narrow = (40.0, 100.0, 18.0)
+    with pytest.raises(JointError) as error:
+        DOWELS.plan(block(narrow), block(narrow, (0.0, 100.0, 0.0)), params)
+    assert error.value.template == EDGE_TOO_FAR
+    assert error.value.params == {"edge": "25", "width": "40", "maximum": "20"}
+    deep = (400.0, 100.0, 18.0)
+    assert DOWELS.plan(block(deep), block(deep, (0.0, 100.0, 0.0)), params).inserts
 
 
 @pytest.mark.parametrize(
     ("strategy", "params"),
     [
         (DOWELS, DowelParams(edge_distance=200.0)),
-        (DOWELS, DowelParams(edge_distance=150.1)),
+        (DOWELS, DowelParams(edge_distance=150.011)),
         (LOOSE_TENON, SlotParams(edge_distance=200.0)),
+        (BISCUIT, SlotParams(edge_distance=150.011)),
     ],
-    ids=["tourillons-200", "tourillons-150,1", "faux-tenons-200"],
+    ids=["tourillons-200", "tourillons-150,011", "faux-tenons-200", "biscuits-150,011"],
 )
 def test_distance_au_bord_saisie_impossible_refusee_avec_le_maximum(
     strategy: Any, params: Any
@@ -381,7 +413,7 @@ def test_decalage_d_epaisseur_decale_la_mortaise_de_2_mm(offset: float) -> None:
     assert mortise_extent(centered.host_cuts) == pytest.approx((8.0, 14.0))
 
 
-@pytest.mark.parametrize("offset", [6.5, 9.0, -9.0])
+@pytest.mark.parametrize("offset", [6.011, 6.5, 9.0, -9.0])
 def test_decalage_d_epaisseur_qui_sort_du_contact_refuse_avec_le_maximum(offset: float) -> None:
     """La mortaise de 6 mm tiendrait centrée dans 22 mm : le refus parle du décalage et donne
     le maximum, 22 / 2 - 6 / 2 - 2 = 6 mm (avant : « Pièces trop minces », audit 2026-12-21)."""
@@ -405,6 +437,31 @@ def test_decalage_d_epaisseur_maximal_accepte() -> None:
     host, guest = block(size), block(size, (0.0, 100.0, 0.0))
     plan = LOOSE_TENON.plan(host, guest, SlotParams(thickness_offset=6.0))
     assert mortise_extent(plan.host_cuts) == pytest.approx((14.0, 20.0))  # 2 mm de paroi
+    assert LOOSE_TENON.plan(host, guest, SlotParams(thickness_offset=-6.01)).host_cuts
+
+
+def test_decalage_d_epaisseur_des_biscuits_refuse_avec_le_maximum() -> None:
+    """Fente de 4 mm dans 22 mm : 22 / 2 - 4 / 2 - 2 = 7 mm au plus."""
+    size = (300.0, 100.0, 22.0)
+    host, guest = block(size), block(size, (0.0, 100.0, 0.0))
+    assert BISCUIT.plan(host, guest, SlotParams(thickness_offset=7.0)).host_cuts
+    with pytest.raises(JointError) as error:
+        BISCUIT.plan(host, guest, SlotParams(thickness_offset=7.5))
+    assert error.value.template == OFFSET_TOO_LARGE
+    assert error.value.params["maximum"] == "7"
+
+
+def test_decalage_maximal_jamais_negatif_a_la_tolerance_pres() -> None:
+    """Paroi centrée de 1,995 mm (mortaise de 6 mm dans 9,99 mm), dans la tolérance de 0,01 mm :
+    centrée, la mortaise est acceptée ; décalée, le maximum affiché est 0 et non -0,005."""
+    size = (300.0, 100.0, 9.99)
+    host, guest = block(size), block(size, (0.0, 100.0, 0.0))
+    params = SlotParams(custom_size=True, thickness=6.0, along=20.0, total_depth=40.0)
+    assert LOOSE_TENON.plan(host, guest, params).host_cuts
+    with pytest.raises(JointError) as error:
+        LOOSE_TENON.plan(host, guest, dataclasses.replace(params, thickness_offset=0.02))
+    assert error.value.template == OFFSET_TOO_LARGE
+    assert error.value.params["maximum"] == "0"
 
 
 def test_mortaise_trop_epaisse_meme_centree_reste_trop_mince() -> None:
