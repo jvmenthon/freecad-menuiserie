@@ -10,10 +10,12 @@ import pytest
 
 from freecad.menuiserie.core.geometry import Box, JointError, PlacedBlock, Prism
 from freecad.menuiserie.core.joints import JointKind, strategy_for
+from freecad.menuiserie.core.joints._spacing import EDGE_TOO_FAR
 from freecad.menuiserie.core.joints.dowels import DowelParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
 from freecad.menuiserie.core.joints.slots import SlotParams
+from freecad.menuiserie.core.joints.slots._params import OFFSET_TOO_LARGE, TOO_THIN
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from tests.unit.aides_assemblages import block, board, box, only_box, only_cylinders, rail, stile
 
@@ -256,10 +258,45 @@ def test_parametres_de_tourillons_aux_bornes(field: str, value: float) -> None:
 def test_distance_au_bord_de_tourillons_saisie() -> None:
     values = DOWELS.resolve(*dowel_boards(), DowelParams(edge_distance=60.0))
     assert (values.count, values.positions) == (3, (60.0, 150.0, 240.0))
-    far = DOWELS.resolve(*dowel_boards(), DowelParams(edge_distance=200.0))
-    assert (far.count, far.positions) == (1, (150.0,))  # trop loin du bord : un seul, au milieu
     with pytest.raises(JointError, match="ne tiennent pas sur un contact de 300 mm"):
         DOWELS.plan(*dowel_boards(), DowelParams(edge_distance=3.0))
+
+
+@pytest.mark.parametrize("edge", [148.0, 150.0])
+def test_distance_au_bord_saisie_respectee_par_un_tourillon_au_milieu(edge: float) -> None:
+    """La distance saisie est un minimum : un tourillon seul, au milieu (150 mm des deux bords),
+    la respecte."""
+    values = DOWELS.resolve(*dowel_boards(), DowelParams(edge_distance=edge))
+    assert (values.count, values.positions) == (1, (150.0,))
+
+
+@pytest.mark.parametrize(
+    ("strategy", "params"),
+    [
+        (DOWELS, DowelParams(edge_distance=200.0)),
+        (DOWELS, DowelParams(edge_distance=150.1)),
+        (LOOSE_TENON, SlotParams(edge_distance=200.0)),
+    ],
+    ids=["tourillons-200", "tourillons-150,1", "faux-tenons-200"],
+)
+def test_distance_au_bord_saisie_impossible_refusee_avec_le_maximum(
+    strategy: Any, params: Any
+) -> None:
+    """Avant : un seul tourillon au milieu, à 150 mm du bord, sans rien dire (audit, 2026-12-21)."""
+    edge = f"{params.edge_distance:g}".replace(".", ",")
+    with pytest.raises(JointError, match=f"Distance au bord de {edge} mm trop grande") as error:
+        strategy.plan(*dowel_boards(), params)
+    assert error.value.template == EDGE_TOO_FAR
+    assert error.value.params == {"edge": edge, "width": "300", "maximum": "150"}
+    with pytest.raises(JointError):
+        strategy.resolve(*dowel_boards(), params)
+
+
+def test_distance_au_bord_automatique_jamais_refusee_sur_un_contact_etroit() -> None:
+    """Distance automatique (0) sur 60 mm : pas de refus de distance, un faux tenon au milieu."""
+    size = (60.0, 100.0, 22.0)
+    values = LOOSE_TENON.resolve(block(size), block(size, (0.0, 100.0, 0.0)), SlotParams())
+    assert values.positions == (30.0,)
 
 
 # --- Faux tenons et biscuits : paramètres complets --------------------------------------------
@@ -344,8 +381,37 @@ def test_decalage_d_epaisseur_decale_la_mortaise_de_2_mm(offset: float) -> None:
     assert mortise_extent(centered.host_cuts) == pytest.approx((8.0, 14.0))
 
 
-def test_decalage_d_epaisseur_qui_sort_du_contact_refuse() -> None:
+@pytest.mark.parametrize("offset", [6.5, 9.0, -9.0])
+def test_decalage_d_epaisseur_qui_sort_du_contact_refuse_avec_le_maximum(offset: float) -> None:
+    """La mortaise de 6 mm tiendrait centrée dans 22 mm : le refus parle du décalage et donne
+    le maximum, 22 / 2 - 6 / 2 - 2 = 6 mm (avant : « Pièces trop minces », audit 2026-12-21)."""
     size = (300.0, 100.0, 22.0)
     host, guest = block(size), block(size, (0.0, 100.0, 0.0))
-    with pytest.raises(JointError, match=r"trop minces pour une mortaise de 6 mm : 22 mm"):
-        LOOSE_TENON.plan(host, guest, SlotParams(thickness_offset=9.0))
+    shown = f"{abs(offset):g}".replace(".", ",")
+    with pytest.raises(JointError, match=f"Décalage de {shown} mm trop grand") as error:
+        LOOSE_TENON.plan(host, guest, SlotParams(thickness_offset=offset))
+    assert error.value.template == OFFSET_TOO_LARGE
+    assert error.value.params == {
+        "offset": shown,
+        "thickness": "6",
+        "contact_thickness": "22",
+        "wall": "2",
+        "maximum": "6",
+    }
+
+
+def test_decalage_d_epaisseur_maximal_accepte() -> None:
+    size = (300.0, 100.0, 22.0)
+    host, guest = block(size), block(size, (0.0, 100.0, 0.0))
+    plan = LOOSE_TENON.plan(host, guest, SlotParams(thickness_offset=6.0))
+    assert mortise_extent(plan.host_cuts) == pytest.approx((14.0, 20.0))  # 2 mm de paroi
+
+
+def test_mortaise_trop_epaisse_meme_centree_reste_trop_mince() -> None:
+    """Sans décalage possible (mortaise de 20 mm dans 22 mm), l'ancien refus reste."""
+    size = (300.0, 100.0, 22.0)
+    host, guest = block(size), block(size, (0.0, 100.0, 0.0))
+    params = SlotParams(custom_size=True, thickness=20.0, along=20.0, total_depth=40.0)
+    with pytest.raises(JointError) as error:
+        LOOSE_TENON.plan(host, guest, params)
+    assert error.value.template == TOO_THIN

@@ -65,3 +65,4 @@ def test_un_tourillon_ne_sort_pas_de_la_face_de_l_hote() -> None:
     with pytest.raises(JointError) as error:
         DOWELS.plan(host, guest, DowelParams())
     assert error.value.template == OFF_HOST_FACE
+    assert error.value.params == {"angle": "30.0"}

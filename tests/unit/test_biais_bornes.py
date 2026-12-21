@@ -12,6 +12,7 @@ from freecad.menuiserie.core._oblique_contact import TOO_OBLIQUE
 from freecad.menuiserie.core.geometry import JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints._base import SQUARE_ONLY
+from freecad.menuiserie.core.joints._dovetail_oblique import TAIL_WITHOUT_MATERIAL
 from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE
 from freecad.menuiserie.core.joints._miter_oblique import MITER_TOO_OBLIQUE
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
@@ -44,7 +45,9 @@ SIZE = (400.0, 150.0, 18.0)
 
 
 def dovetail_leaning(degrees: float) -> tuple[PlacedBlock, PlacedBlock]:
-    """Planche à plat et planche debout penchée de ``degrees``, son bout à cheval sur la face."""
+    """Planche à plat et planche debout penchée de ``degrees``, son bout à cheval sur la face.
+    Ces pièces se chevauchent à tout angle : elles ne servent qu'à vérifier que la borne
+    d'obliquité est contrôlée avant la géométrie."""
     drop = 75.0 * math.sin(math.radians(degrees))
     guest = placed(SIZE, product(rotation_x(degrees), rotation_y(-90.0)), (18.0, 0.0, 18.0 - drop))
     return block(SIZE), guest
@@ -88,11 +91,12 @@ def test_tourillons_en_biais_refuses_a_71_degres() -> None:
 def test_tourillons_a_69_et_70_degres_refuses_parce_qu_ils_sortent_de_la_face(
     degrees: float,
 ) -> None:
-    """Pas de refus d'obliquité sous 71° : c'est la place des tourillons qui manque."""
+    """Pas de refus d'obliquité sous 71° : c'est la place des tourillons qui manque. Le refus
+    donne l'angle (audit des tests des assemblages, 2026-12-21)."""
     with pytest.raises(JointError, match="Un tourillon sortirait de la face") as error:
         DOWELS.plan(stile_block(), tilted_rail(degrees), DowelParams())
     assert error.value.template == OFF_HOST_FACE
-    assert error.value.template != TOO_OBLIQUE
+    assert error.value.params == {"angle": f"{degrees:.1f}"}
 
 
 def test_tourillons_acceptes_jusqu_a_60_degres() -> None:
@@ -131,12 +135,25 @@ def test_aronde_a_71_degres_refusee_avec_l_angle_et_la_borne() -> None:
     assert error.value.template == TOO_OBLIQUE
 
 
-def test_aronde_a_70_degres_ne_depasse_pas_la_borne_d_obliquite() -> None:
-    """À 70° la borne n'est plus en cause ; c'est la géométrie (pièces à cheval) qui refuse."""
-    host, guest = dovetail_leaning(70.0)
-    with pytest.raises(JointError, match="se chevauchent sans que la pièce logée") as error:
+def dovetail_corner(degrees: float) -> tuple[PlacedBlock, PlacedBlock]:
+    """Planche à plat et planche debout qui penche de ``degrees``, bout posé sur la face."""
+    guest = placed(SIZE, product(rotation_x(degrees), rotation_y(-90.0)), (18.0, 0.0, 18.0))
+    return block(SIZE), guest
+
+
+def test_aronde_en_biais_acceptee_jusqu_a_la_limite_de_matiere() -> None:
+    host, guest = dovetail_corner(54.0)
+    assert DOVETAIL.plan(host, guest, DovetailParams()).host_cuts
+
+
+def test_aronde_en_biais_sans_matiere_refusee_avec_l_angle() -> None:
+    """Dans du 18 mm, les queues n'ont plus de matière vers 55°, bien avant la borne de 70° :
+    le refus donne l'angle (audit des tests des assemblages, 2026-12-21)."""
+    host, guest = dovetail_corner(55.0)
+    with pytest.raises(JointError, match=r"pièces à 55\.0° de l'équerre.*redressez") as error:
         DOVETAIL.plan(host, guest, DovetailParams())
-    assert error.value.template != TOO_OBLIQUE
+    assert error.value.template == TAIL_WITHOUT_MATERIAL
+    assert error.value.params == {"angle": "55.0"}
 
 
 # --- Mi-bois ------------------------------------------------------------------------------------

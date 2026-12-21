@@ -27,8 +27,9 @@ __all__ = ["oblique_dowel_plan", "oblique_reach"]
 _BEVEL_MIN_DEG: Final = 1e-3
 OFF_HOST_FACE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
-    "Un tourillon sortirait de la face de la pièce qui le reçoit : décalez la pièce, réduisez le "
-    "nombre de tourillons ou leur distance au bord.",
+    "Un tourillon sortirait de la face de la pièce qui le reçoit (pièces à {angle}° de "
+    "l'équerre) : redressez ou décalez la pièce, réduisez le nombre de tourillons ou leur "
+    "distance au bord.",
 )
 
 
@@ -69,7 +70,7 @@ def oblique_dowel_plan(frame: ObliqueFrame, values: DowelValues) -> JointPlan:
             or in_host.component(i) > host_box.hi(i) - margin
             for i in other
         ):
-            raise JointError(OFF_HOST_FACE, {})
+            raise JointError(OFF_HOST_FACE, {"angle": f"{contact.angle:.1f}"})
         start = hit - axis.scaled(values.guest_depth)
         inserts.append(SlantedCylinder(start, axis, radius, values.dowel_length).moved(transform))
         hole = values.host_depth + values.hole_clearance

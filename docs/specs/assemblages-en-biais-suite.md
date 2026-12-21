@@ -22,6 +22,10 @@
   est vérifiée par l'assemblage qui sait ce qu'est l'équerre pour lui. Mi-bois : angle entre les
   longueurs des deux pièces (`HALF_LAP_TOO_OBLIQUE`, 90° = d'équerre) ; onglet :
   `MITER_TOO_OBLIQUE` ; feuillure : aucune borne (R1, biais quelconque).
+  *Précision (2026-12-21, PR #322)* : 70° est un plafond, pas la limite réelle. Pour les
+  tourillons et la queue d'aronde, la géométrie refuse souvent avant (dans du 18 mm, une queue
+  n'a plus de matière vers 55° ; sur un montant de 60 mm, un tourillon sort de la face vers
+  63°). Ces refus (`OFF_HOST_FACE`, `TAIL_WITHOUT_MATERIAL`) donnent l'angle des pièces.
 - **S2** `SlantedCylinder(base, direction, radius, height)` dans `core/geometry`, accepté par
   `moved`, par `PlanSolid` et par `features/solids.py` (`Part.makeCylinder` orienté).
 - **S3** Tous les plans d'équerre sont identiques au bit près (tests de non-régression existants).

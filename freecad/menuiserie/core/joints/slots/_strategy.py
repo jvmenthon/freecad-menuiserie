@@ -22,7 +22,12 @@ from freecad.menuiserie.core.joints._base import (
 from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._profile import ContactFrame, contact_frame
 from freecad.menuiserie.core.joints._slot_shapes import half_stadium, rounded_rectangle
-from freecad.menuiserie.core.joints._spacing import count_for, positions, spacing_of
+from freecad.menuiserie.core.joints._spacing import (
+    check_edge_distance,
+    count_for,
+    positions,
+    spacing_of,
+)
 from freecad.menuiserie.core.joints.slots._params import (
     AUTO_EDGE_MM,
     AUTO_SIZE,
@@ -32,6 +37,7 @@ from freecad.menuiserie.core.joints.slots._params import (
     LOOSE_TENON_SIZES,
     MIN_BOTTOM_MM,
     NO_SIZE_FITS,
+    OFFSET_TOO_LARGE,
     TOO_DEEP,
     TOO_THIN,
     UNKNOWN_SIZE,
@@ -115,6 +121,8 @@ class _SlotStrategy(ContactLinks):
     def _checked(self, frame: ContactFrame, params: SlotParams) -> SlotValues:
         guest = frame.guest
         size = self._size(frame, guest, params)
+        if params.edge_distance:
+            check_edge_distance(frame.contact_width, params.edge_distance)
         edge = params.edge_distance or min(AUTO_EDGE_MM, frame.contact_width / 2)
         count = _auto_count(frame.contact_width, edge, size.along, params.max_spacing)
         places = positions(frame.contact_width, edge, count)
@@ -226,14 +234,21 @@ def _auto_count(width: float, edge: float, along: float, max_spacing: float = 0.
 
 
 def _check_section(frame: ContactFrame, values: SlotValues) -> None:
-    room = frame.contact_thickness / 2 - values.thickness / 2 - abs(values.thickness_offset)
-    if room < MIN_WALL_MM - CONTACT_TOLERANCE_MM:
-        text = {
-            "thickness": mm_text(values.thickness),
-            "contact_thickness": mm_text(frame.contact_thickness),
-            "wall": mm_text(MIN_WALL_MM),
-        }
-        raise JointError(TOO_THIN, text)
+    """Une paroi de ``MIN_WALL_MM`` de chaque côté de la mortaise. Si la mortaise tiendrait
+    centrée, c'est le décalage qui est en cause : le refus le dit et donne le décalage maximal."""
+    centred = frame.contact_thickness / 2 - values.thickness / 2
+    if centred - abs(values.thickness_offset) >= MIN_WALL_MM - CONTACT_TOLERANCE_MM:
+        return
+    text = {
+        "thickness": mm_text(values.thickness),
+        "contact_thickness": mm_text(frame.contact_thickness),
+        "wall": mm_text(MIN_WALL_MM),
+    }
+    if centred >= MIN_WALL_MM - CONTACT_TOLERANCE_MM:
+        text["offset"] = mm_text(abs(values.thickness_offset))
+        text["maximum"] = mm_text(centred - MIN_WALL_MM)
+        raise JointError(OFFSET_TOO_LARGE, text)
+    raise JointError(TOO_THIN, text)
 
 
 def _check_depths(frame: ContactFrame, guest: PlacedBlock, values: SlotValues) -> None:

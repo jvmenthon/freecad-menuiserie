@@ -40,6 +40,7 @@ from freecad.menuiserie.core.joints._oblique_frame import Frame, ObliqueFrame, p
 from freecad.menuiserie.core.joints._profile import THICKNESS_AXIS, ContactFrame
 from freecad.menuiserie.core.joints._spacing import (
     MAX_DOWEL_COUNT,
+    check_edge_distance,
     count_for,
     positions,
     spacing_of,
@@ -223,6 +224,8 @@ def _values(frame: Frame, guest: PlacedBlock, params: DowelParams) -> DowelValue
     else:
         shortest = min(frame.contact.host_depth, guest.local_box().size(frame.normal))
         length = adapted_length(diameter, shortest, params.hole_clearance)
+    if params.edge_distance:
+        check_edge_distance(width, params.edge_distance)
     edge = params.edge_distance or 2 * diameter
     count = auto_count(width, edge, diameter, params.max_spacing)
     places = positions(width, edge, count)
