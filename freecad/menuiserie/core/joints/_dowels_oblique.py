@@ -22,10 +22,18 @@ from freecad.menuiserie.core.vectors import dot
 if TYPE_CHECKING:
     from freecad.menuiserie.core.joints.dowels import DowelValues
 
-__all__ = ["oblique_dowel_plan", "oblique_reach"]
+__all__ = ["OFF_HOST_FACE", "OFF_HOST_FACE_TILTED", "oblique_dowel_plan", "oblique_reach"]
 
 _BEVEL_MIN_DEG: Final = 1e-3
+# Sous ``_SHOWN_ANGLE_DEG`` (« 0.0 » une fois arrondi), la pièce est d'aplomb mais pivotée sur la
+# face : l'angle n'explique rien et le message ne conseille pas de redresser.
+_SHOWN_ANGLE_DEG: Final = 0.05
 OFF_HOST_FACE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Un tourillon sortirait de la face de la pièce qui le reçoit : décalez la pièce, réduisez le "
+    "nombre de tourillons ou leur distance au bord.",
+)
+OFF_HOST_FACE_TILTED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Un tourillon sortirait de la face de la pièce qui le reçoit (pièces à {angle}° de "
     "l'équerre) : redressez ou décalez la pièce, réduisez le nombre de tourillons ou leur "
@@ -70,7 +78,9 @@ def oblique_dowel_plan(frame: ObliqueFrame, values: DowelValues) -> JointPlan:
             or in_host.component(i) > host_box.hi(i) - margin
             for i in other
         ):
-            raise JointError(OFF_HOST_FACE, {"angle": f"{contact.angle:.1f}"})
+            if contact.angle < _SHOWN_ANGLE_DEG:
+                raise JointError(OFF_HOST_FACE, {})
+            raise JointError(OFF_HOST_FACE_TILTED, {"angle": f"{contact.angle:.1f}"})
         start = hit - axis.scaled(values.guest_depth)
         inserts.append(SlantedCylinder(start, axis, radius, values.dowel_length).moved(transform))
         hole = values.host_depth + values.hole_clearance

@@ -13,7 +13,7 @@ from freecad.menuiserie.core.geometry import JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.joints._base import SQUARE_ONLY
 from freecad.menuiserie.core.joints._dovetail_oblique import TAIL_WITHOUT_MATERIAL
-from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE
+from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE_TILTED
 from freecad.menuiserie.core.joints._miter_oblique import MITER_TOO_OBLIQUE
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
@@ -95,7 +95,7 @@ def test_tourillons_a_69_et_70_degres_refuses_parce_qu_ils_sortent_de_la_face(
     donne l'angle (audit des tests des assemblages, 2026-12-21)."""
     with pytest.raises(JointError, match="Un tourillon sortirait de la face") as error:
         DOWELS.plan(stile_block(), tilted_rail(degrees), DowelParams())
-    assert error.value.template == OFF_HOST_FACE
+    assert error.value.template == OFF_HOST_FACE_TILTED
     assert error.value.params == {"angle": f"{degrees:.1f}"}
 
 
