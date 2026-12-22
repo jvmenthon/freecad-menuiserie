@@ -24,7 +24,7 @@ def actions() -> Iterator[Any]:
 
 def test_paire_avec_un_lien_sans_exception(actions: Any) -> None:
     """Les copies liées sont vérifiées sous leur nom de lien : aucune commande d'assemblage n'est
-    active sur elles, « Assembler… » ne doit rien faire, sans exception (comme avant)."""
+    active sur elles, « Assembler… » ne doit rien faire, sans exception."""
     link = SimpleNamespace(Name="Link", Label="Étagère 2", TypeId="App::Link")
     document = SimpleNamespace(Name="Doc", getObject=lambda _name: link)
     actions.Gui.Command.get.return_value.isActive.return_value = False

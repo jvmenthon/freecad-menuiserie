@@ -75,6 +75,9 @@ jobs:
           if [ -f "$CAPTURES/ERREUR-PLANS" ]; then
             sed 's/^/::warning title=Plans::/' "$CAPTURES/ERREUR-PLANS"
           fi
+          if [ -f "$CAPTURES/ERREUR-VERIFICATION" ]; then
+            sed 's/^/::warning title=Vérification::/' "$CAPTURES/ERREUR-VERIFICATION"
+          fi
           if [ -f "$CAPTURES/OK" ]; then
             ls -l "$CAPTURES"
           else
