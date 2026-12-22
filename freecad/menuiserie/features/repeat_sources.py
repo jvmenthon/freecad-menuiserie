@@ -24,6 +24,7 @@ from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.machined_part import is_machined_part
 from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.repeat_follow import follow_furniture
+from freecad.menuiserie.features.repeat_machinings_limit import check_repeat
 from freecad.menuiserie.features.repeat_members import ancestors_of, descendants_of
 from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.wood_part import validated_arguments
@@ -210,4 +211,7 @@ def resolve_for(sources: Sequence[DocumentObject], params: RepeatParams) -> Reso
         follow_furniture(sources)
     extents = source_extents(sources, [line.axis for line in params.lines])
     with translated_errors():
-        return resolve_grid(params, extents)
+        grid = resolve_grid(params, extents)
+    if params.copy_machinings:
+        check_repeat(sources, len(grid.cells()))
+    return grid

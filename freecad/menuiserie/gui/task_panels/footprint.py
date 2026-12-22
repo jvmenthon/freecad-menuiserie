@@ -39,6 +39,7 @@ from freecad.menuiserie.gui.task_panels.base import (
 )
 from freecad.menuiserie.gui.task_panels.footprint_form import FootprintForm
 from freecad.menuiserie.gui.task_panels.footprint_pick import ThroughPicked, ThroughPicker
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = ["CREATE_TRANSACTION", "FootprintTaskPanel", "show_panel", "start_editing"]
 
@@ -97,6 +98,7 @@ class FootprintTaskPanel(TransactionTaskPanel):
         """Usinage du panneau s'il existe encore dans le document."""
         return None if self._name is None else self.doc.getObject(self._name)
 
+    @wait_cursor()
     def _create(self, through: Sequence[DocumentObject]) -> None:
         """Usinage créé pour ``through`` aux réglages du panneau, dans la transaction de la
         commande ; un refus (``TypeError``, ``ValueError``) se propage."""
@@ -219,15 +221,16 @@ def show_panel(parts: Sequence[DocumentObject]) -> None:
     base.show_panel(partial(FootprintTaskPanel, tuple(parts)))
 
 
-def start_editing(machining: DocumentObject) -> bool:
+def start_editing(machining: DocumentObject, edited: DocumentObject | None = None) -> bool:
     """Double-clic sur une empreinte : son panneau, dans la transaction « Modifier l'usinage » ;
     faux si un autre panneau est ouvert, si l'usinage n'est pas une empreinte ou n'a plus de
-    pièce."""
+    pièce. ``edited`` : objet en mode
+    édition si ce n'est pas ``machining`` (sa copie par une répétition)."""
     if machining.Part is None or not is_footprint(machining):
         return False
     return base.start_editing(
         machining.Document,
         MODIFY_TITLE,
         partial(FootprintTaskPanel, (), machining),
-        machining,
+        edited or machining,
     )

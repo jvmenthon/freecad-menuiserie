@@ -5,6 +5,8 @@ Commande « Répéter » et son panneau (mode « Nombre et pas », nombre, pas),
 répétition » depuis une copie (nombre, puis pas), la recopie des assemblages décochée et un
 tenon-mortaise posé à la main sur une copie, qui doit tenir quand le pas change encore (PR #260),
 puis « Dissocier la répétition » : toutes les copies deviennent libres, la répétition part.
+Puis une planche percée : « Recopier les usinages » décochée et recochée, et le perçage d'origine
+supprimé dans l'arbre, qui emporte les perçages recopiés (ADR 0090).
 """
 
 from __future__ import annotations
@@ -12,12 +14,14 @@ from __future__ import annotations
 import unittest
 from typing import Any, ClassVar
 
+from freecad.menuiserie import api
 from tests.etat_objets import objet_casse, raison_casse
 from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
     ReponseAuxBoites,
     activer_faulthandler,
+    attendre,
     bouton_ok,
     choisir,
     cliquer,
@@ -199,4 +203,59 @@ class Repetition(Etapes):
         self.assertEqual(self.copies(), copies)
         self.assertEqual(self.abscisses(), abscisses)
         self.controler_les_assemblages(2)
+        self.assertEqual(erreurs_python(vue_rapport()), [])
+
+
+class UsinagesRecopies(Etapes):
+    """Case « Recopier les usinages », jouée dans l'ordre sur une planche percée."""
+
+    doc: ClassVar[Any]
+    planche: ClassVar[Any]
+    percage: ClassVar[Any]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.doc = preparer("ScenarioRepetitionUsinages")
+        cls.addClassCleanup(fermer, cls.doc)
+        cls.planche = api.make_wood_part(400, 100, 20, "chene", mark="Planche", doc=cls.doc)
+        cls.percage = api.make_drilling(cls.planche, api.Drilling())
+        cls.doc.recompute()
+        cls.doc.clearUndos()
+        vider_la_vue_rapport()
+
+    def percages(self) -> list[int]:
+        """Nombre d'usinages de chaque copie."""
+        copies = [obj for obj in du_type(self.doc, TYPE_PIECE) if obj != self.planche]
+        return [len(api.machinings_of(copie)) for copie in copies]
+
+    def test_1_decocher_puis_recocher(self) -> None:
+        selectionner(self.planche)
+        lancer(REPETER)
+        form = formulaire(PANNEAU_REPETITION)
+        self.assertTrue(enfant(form, "copyMachinings").isChecked())
+        self.assertEqual(self.percages(), [1])  # copie proposée à l'ouverture, déjà percée
+        cliquer(enfant(form, "copyMachinings"))
+        self.assertEqual(self.percages(), [0])
+        cliquer(enfant(form, "copyMachinings"))
+        self.assertEqual(self.percages(), [1])
+        cliquer(bouton_ok())
+        self.assertFalse(panneau_ouvert())
+        self.assertEqual(len(self.doc.UndoNames), 1, self.doc.UndoNames)
+
+    def test_2_supprimer_le_percage_d_origine(self) -> None:
+        """Les perçages recopiés partent après la suppression de FreeCAD, qui n'est pas gênée."""
+        selectionner(self.percage)
+        lancer("Std_Delete")
+        self.assertTrue(attendre(lambda: self.percages() == [0]), self.percages())
+        self.assertEqual(api.machinings_of(self.planche), [])
+        self.assertEqual(erreurs_python(vue_rapport()), [])
+
+    def test_3_tout_annuler_et_retablir(self) -> None:
+        while self.doc.UndoCount:
+            lancer("Std_Undo")
+        self.doc.recompute()
+        self.assertEqual(self.percages(), [])
+        self.assertEqual(len(api.machinings_of(self.planche)), 1)
+        retablir_tout(self.doc)
+        self.assertEqual(self.percages(), [0])
         self.assertEqual(erreurs_python(vue_rapport()), [])

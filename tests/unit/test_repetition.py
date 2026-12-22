@@ -162,6 +162,7 @@ def test_enums_accept_their_stable_text() -> None:
 def test_defaults() -> None:
     params = RepeatParams()
     assert params.copy_joints is True
+    assert params.copy_machinings is True
     assert params.follow_resize is False
     assert params.reverse is False
 

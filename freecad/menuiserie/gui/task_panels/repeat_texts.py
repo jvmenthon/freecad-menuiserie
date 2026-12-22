@@ -31,6 +31,13 @@ COPY_JOINTS_TIP: Final = QT_TRANSLATE_NOOP(
     "l'original (modifier le premier modifie les autres). Décochée : seules les pièces sont "
     "copiées.",
 )
+COPY_MACHININGS: Final = QT_TRANSLATE_NOOP("Menuiserie", "Recopier les usinages")
+COPY_MACHININGS_TIP: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cochée : chaque copie reçoit les perçages, découpes et empreintes de la pièce d'origine, liés "
+    "à ceux de l'original (modifier l'original modifie les copies). Décochée : les copies ne sont "
+    "ni percées ni découpées.",
+)
 FOLLOW: Final = QT_TRANSLATE_NOOP("Menuiserie", "Suivre le redimensionnement")
 FOLLOW_TIP: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",

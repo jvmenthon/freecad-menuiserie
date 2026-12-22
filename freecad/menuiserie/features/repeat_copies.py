@@ -12,8 +12,8 @@ refusés pour l'instant (pièce en bois à forme libre).
 Source = pièce usinée (R-b2) : la sélection naturelle est la pièce visible, donc la pièce usinée.
 La répétition porte sur sa **pièce brute** (ADR 0006 : les cotes, le matériau et le placement sont
 dans la brute ; la forme usinée dépend de ses assemblages et ne se copie pas). La copie est une
-brute neuve qui reçoit sa propre pièce usinée par ses assemblages recopiés ; sans assemblage
-recopié, elle reste une pièce brute simple.
+brute neuve qui reçoit sa propre pièce usinée par ses assemblages et ses usinages recopiés ; sans
+eux, elle reste une pièce brute simple.
 
 Rien ici n'ouvre de transaction ni ne recalcule : c'est le rôle de ``_api/repeat.py``.
 Les copies ne se créent et ne se suppriment jamais pendant un recalcul.
@@ -68,6 +68,7 @@ from freecad.menuiserie.features.repeat_follow import (
 )
 from freecad.menuiserie.features.repeat_joints import skipped_message, update_joints
 from freecad.menuiserie.features.repeat_links import link_copy, link_inner
+from freecad.menuiserie.features.repeat_machinings import update_machinings
 from freecad.menuiserie.features.repeat_new import (
     Place,
     add_missing_members,
@@ -95,11 +96,12 @@ __all__ = [
 
 
 class Created(NamedTuple):
-    """Objets créés par :func:`apply_repeat` : copies (pièces et ensembles), assemblages, et
-    avertissements traduits des liaisons des ensembles."""
+    """Objets créés par :func:`apply_repeat` : copies (pièces et ensembles), assemblages,
+    usinages, et avertissements traduits des liaisons des ensembles."""
 
     copies: list[DocumentObject]
     joints: list[DocumentObject]
+    machinings: list[DocumentObject]
     notices: tuple[str, ...] = ()
 
 
@@ -262,9 +264,11 @@ def apply_repeat(
     cellule sort de la grille, crée celles des cellules nouvelles (une copie dissociée ou supprimée
     à la main ne revient pas), réécrit les expressions de toutes, puis recopie les assemblages
     (``CopyJoints`` vrai : ceux des nouvelles copies, ou de toutes si la case vient d'être cochée ;
-    faux : les assemblages enfants sont supprimés) et relie les ensembles touchés. ``FollowResize``
+    faux : les assemblages enfants sont supprimés) et les usinages (``CopyMachinings``, de même,
+    :mod:`.repeat_machinings`), et relie les ensembles touchés. ``FollowResize``
     vrai : le pas de chaque axe devient une expression sur la cote de l'ensemble
-    (:mod:`.repeat_follow`). Renvoie les copies, les assemblages créés et les avertissements.
+    (:mod:`.repeat_follow`). Renvoie les copies, les assemblages et
+    les usinages créés et les avertissements.
     ``stops`` : butée de chaque axe (ADR 0047) ; ``params`` porte déjà les longueurs qu'elles
     donnent (:func:`.repeat_stop.bounded_params`). Aucune transaction ni recalcul."""
     sources = sources_of(repeat)
@@ -290,6 +294,7 @@ def apply_repeat(
     for source in sources:
         created.extend(_sync_copies(repeat, source, plan))
     joints = update_joints(repeat, enabled=params.copy_joints, cells=plan.ranks)
+    machinings = update_machinings(repeat, enabled=params.copy_machinings)
     notices = _bind_furnitures(sources, created)
     messages = (*notice_messages(notices), *skipped_message(joints))
-    return Created(created, joints.created, messages)
+    return Created(created, joints.created, machinings, messages)

@@ -10,7 +10,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Final
 
-from freecad.menuiserie._api._views import attach
+from freecad.menuiserie._api._views import attach, attach_machining
 from freecad.menuiserie._api.joints import show_joint
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.repeat import RepeatParams
@@ -52,7 +52,7 @@ def undoable(doc: Document, title: str, *, own: bool) -> Iterator[None]:
 
 
 def _show(created: repeat_copies.Created) -> None:
-    """ViewProviders des copies et des assemblages créés, quand l'interface est chargée."""
+    """ViewProviders des copies, des assemblages et des usinages créés, avec l'interface."""
     for copy in created.copies:
         if is_furniture(copy):
             attach(copy, "furniture", "ViewProviderFurniture")
@@ -62,6 +62,8 @@ def _show(created: repeat_copies.Created) -> None:
             attach(copy, "wood_part", "ViewProviderWoodPart")
     for joint in created.joints:
         show_joint(joint)
+    for machining in created.machinings:
+        attach_machining(machining)
     report(created.notices)
 
 
@@ -92,8 +94,9 @@ def make_repeat(
     source, avec une copie de chaque membre (récursivement) rangée dedans avec ses options. Les
     cotes d'un membre que l'ensemble de la source pilote viennent des liaisons de l'ensemble
     copie, les autres suivent le membre source. Assemblages internes (cas A) et vers une pièce
-    extérieure (cas B) recopiés selon ``copy_joints``. Une sélection peut mêler pièces et
-    ensembles ; une pièce n'est pas répétée en même temps que son ensemble.
+    extérieure (cas B) recopiés selon ``copy_joints``, usinages des pièces (perçages, découpes,
+    empreintes) selon ``copy_machinings``, liés à ceux de la source. Une sélection peut mêler
+    pièces et ensembles ; une pièce n'est pas répétée en même temps que son ensemble.
 
     Source = pièce en bois à forme libre (ADR 0050) : la copie est une pièce en bois qui lie le même
     corps ; repère, épaisseur de profil, matériau, fil et surcotes suivent la source par expression,

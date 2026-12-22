@@ -300,6 +300,7 @@ class RepeatParams:
     axis: RepeatAxis = RepeatAxis.X
     reverse: bool = False
     copy_joints: bool = True
+    copy_machinings: bool = True
     follow_resize: bool = False
     deduct_thickness: bool = True
     end_gap: bool = False

@@ -39,8 +39,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Final
 
-import FreeCAD as App
-
+from freecad.menuiserie._api._views import attach_machining
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import (
@@ -52,9 +51,8 @@ from freecad.menuiserie.core.machining import (
     Footprint,
     Slot,
 )
-from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.machined_lookup import machined_part_of
 from freecad.menuiserie.features.machining_titles import (
     CUT_TITLE,
     DRILL_TITLE,
@@ -86,10 +84,19 @@ from freecad.menuiserie.features.part_machining_refs import (
     reference_of,
     set_reference,
 )
+from freecad.menuiserie.features.repeat_machining_link import check_not_copied
+from freecad.menuiserie.features.repeat_machinings import (
+    copy_to_repeats,
+    relink_children,
+    remove_children,
+)
+from freecad.menuiserie.features.repeat_machinings_limit import check_new_machining
 
 __all__ = [
     "MachiningReference",
     "clear_machining_reference",
+    "copy_and_show",
+    "creation_document",
     "machining_reference",
     "machinings_of",
     "make_cutout",
@@ -100,7 +107,6 @@ __all__ = [
     "set_footprint",
     "set_machining",
     "set_machining_reference",
-    "show_machining",
     "through_parts",
 ]
 
@@ -177,12 +183,12 @@ def make_footprint(
     blanks = check_through_parts(part, through_parts)
     face = suggested_face(part, blanks[0])
     description = Footprint(face, depth, gap)
-    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    doc = creation_document(part, description)  # refus avant d'ouvrir la transaction
     with undoable(doc, FOOTPRINT_TITLE, own=transaction):
         machining = create_machining(part, description)
         machining.Label = translated(FOOTPRINT_LABEL)
         set_through_parts(machining, blanks)
-        show_machining(machining)
+        copy_and_show(machining)
     return machining
 
 
@@ -218,6 +224,7 @@ def set_footprint(
         update_machining(machining, values)
         if blanks is not None:
             set_through_parts(machining, blanks)
+            relink_children(machining)
 
 
 def through_parts(machining: DocumentObject) -> list[DocumentObject]:
@@ -231,10 +238,10 @@ def make_described(
 ) -> DocumentObject:
     """Usinage ``description`` de la pièce ``part`` créé dans une transaction ``title`` (celle de
     l'appelant avec ``transaction=False``) ; les refus précèdent toute écriture."""
-    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    doc = creation_document(part, description)  # refus avant d'ouvrir la transaction
     with undoable(doc, title, own=transaction):
         machining = create_machining(part, description)
-        show_machining(machining)
+        copy_and_show(machining)
     return machining
 
 
@@ -277,9 +284,11 @@ def set_machining_reference(
     ``TypeError`` ou ``ValueError`` traduites, avant toute écriture, si ``target`` n'est ni une
     pièce ni un ensemble, est la pièce usinée elle-même, vient d'un autre document ou dépend de la
     pièce usinée (boucle). Même transaction que :func:`set_machining`."""
+    check_not_copied(machining)
     check_reference_target(machining, target)  # refus avant d'ouvrir la transaction
     with undoable(machining.Document, _REFERENCE_TRANSACTION, own=transaction):
         set_reference(machining, slot, target, face, gap)
+        relink_children(machining)
 
 
 def clear_machining_reference(
@@ -287,29 +296,30 @@ def clear_machining_reference(
 ) -> None:
     """Détache ``slot`` de ``machining`` : la cote reprend sa valeur saisie. Sans effet si
     l'emplacement est libre. Même transaction que :func:`set_machining_reference`."""
+    check_not_copied(machining)
     with undoable(machining.Document, _REFERENCE_TRANSACTION, own=transaction):
         clear_reference(machining, slot)
+        relink_children(machining)
 
 
 def remove_machining(machining: DocumentObject, *, transaction: bool = True) -> None:
     """Supprime l'usinage ``machining`` et recalcule le document ; la pièce usinée disparaît aussi
-    quand il ne lui reste ni assemblage, ni profil, ni usinage (la brute est réaffichée)."""
+    quand il ne lui reste ni assemblage, ni profil, ni usinage (la brute est réaffichée).
+    Ses copies faites par une répétition (« Recopier les usinages ») sont supprimées avec lui."""
     with undoable(machining.Document, _REMOVE_TRANSACTION, own=transaction):
+        remove_children(machining)
         _remove_machining(machining)
 
 
-def show_machining(machining: DocumentObject) -> None:
-    """Pose les ViewProviders de l'usinage et de sa pièce usinée si l'interface est chargée."""
-    if App.GuiUp:
-        from freecad.menuiserie.gui.view_providers.machined_part import ViewProviderMachinedPart
-        from freecad.menuiserie.gui.view_providers.part_machining import (
-            ViewProviderPartMachining,
-        )
+def creation_document(part: DocumentObject, description: Description) -> Document:
+    """Document où créer l'usinage ``description`` de ``part``, après les refus traduits : ceux de
+    :func:`check_creation`, et trop d'usinages à recopier par une répétition de la pièce."""
+    blank = check_creation(part, description)
+    check_new_machining(blank)
+    return blank.Document
 
-        if not isinstance(machining.ViewObject.Proxy, ViewProviderPartMachining):
-            ViewProviderPartMachining(machining.ViewObject)
-        machined = machined_part_of(machining.Part)
-        if machined is not None and not isinstance(
-            machined.ViewObject.Proxy, ViewProviderMachinedPart
-        ):
-            ViewProviderMachinedPart(machined.ViewObject)
+
+def copy_and_show(machining: DocumentObject) -> None:
+    """Usinage neuf et ses copies (répétitions de sa pièce qui recopient les usinages) affichés."""
+    for item in (machining, *copy_to_repeats(machining)):
+        attach_machining(item)

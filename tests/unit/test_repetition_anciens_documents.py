@@ -95,6 +95,14 @@ def test_relecture_d_un_pas_trop_petit_avertit_sans_refuser(repeat_module: Any) 
     assert repeat.Step.Value == 0.05  # le document n'est pas modifié
 
 
+def test_ancienne_repetition_ne_recopie_pas_les_usinages(repeat_module: Any) -> None:
+    """Sans ``CopyMachinings`` (document d'avant l'ADR 0090), les copies restent non usinées."""
+    old = stored("CountAndStep", step=100.0, span=0.0)
+    assert repeat_module.module.stored_params(old).copy_machinings is False
+    old.CopyMachinings = True
+    assert repeat_module.module.stored_params(old).copy_machinings is True
+
+
 def test_relecture_sans_valeur_hors_bornes_n_avertit_pas(repeat_module: Any) -> None:
     repeat = stored("CountAndStep", step=0.1, span=30_000.0)  # la longueur n'est pas utilisée
     assert repeat_module.module.stored_params(repeat).grid[0].step == 0.1

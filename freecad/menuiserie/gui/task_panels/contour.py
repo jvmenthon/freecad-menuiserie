@@ -30,12 +30,14 @@ from freecad.menuiserie.features.i18n import explain
 from freecad.menuiserie.features.machining_titles import MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_contour
 from freecad.menuiserie.features.part_machining_frames import part_size
+from freecad.menuiserie.features.repeat_machining_link import first_origin_of
 from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.camera import face_camera
 from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
 from freecad.menuiserie.gui.task_panels.contour_form import ContourForm
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = ["CREATE_TRANSACTION", "ContourTaskPanel", "show_panel", "start_editing"]
 
@@ -55,7 +57,8 @@ class ContourTaskPanel(TransactionTaskPanel):
         )
         super().__init__(host.Document, creating=machining is None, watcher=watcher)
         if machining is None:
-            machining = api.make_contour(host, transaction=False)
+            with wait_cursor():
+                machining = api.make_contour(host, transaction=False)
         self._name = machining.Name
         cut = api.machining_contour(machining) or ContourCut()
         self.editor = ContourEditor(cut, part_size(host), self._write, explain)
@@ -131,18 +134,25 @@ class ContourTaskPanel(TransactionTaskPanel):
 def show_panel(host: DocumentObject) -> None:
     """Ouvre le panneau dans la transaction déjà ouverte par la commande : le contour existant de
     ``host`` s'il en a un, sinon un contour neuf (les quatre coins). Une exception (refus de l'API)
-    abandonne la transaction avant d'être propagée."""
-    base.show_panel(partial(ContourTaskPanel, host, api.contour_machining(host)))
+    abandonne la transaction avant d'être propagée. Contour recopié par une répétition : celui de
+    la pièce d'origine s'ouvre, les copies le suivent."""
+    existing = api.contour_machining(host)
+    if existing is not None:
+        existing = first_origin_of(existing)
+        host = existing.Part
+    base.show_panel(partial(ContourTaskPanel, host, existing))
 
 
-def start_editing(machining: DocumentObject) -> bool:
+def start_editing(machining: DocumentObject, edited: DocumentObject | None = None) -> bool:
     """Double-clic sur un contour : son panneau, dans la transaction « Modifier l'usinage » ;
-    faux si un autre panneau est ouvert, si l'usinage n'est pas un contour ou n'a plus de pièce."""
+    faux si un autre panneau est ouvert, si l'usinage n'est pas un contour ou n'a plus de pièce.
+    ``edited`` : objet en mode édition si ce n'est pas ``machining`` (sa copie par une
+    répétition)."""
     if machining.Part is None or not is_contour(machining):
         return False
     return base.start_editing(
         machining.Document,
         MODIFY_TITLE,
         partial(ContourTaskPanel, machining.Part, machining),
-        machining,
+        edited or machining,
     )

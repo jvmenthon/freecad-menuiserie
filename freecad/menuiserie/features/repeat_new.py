@@ -284,11 +284,14 @@ def add_missing_members(
 
 
 def _drop_part(copy: DocumentObject) -> None:
-    """Supprime une copie de pièce avec sa pièce usinée et ses assemblages, s'il y en a (G)."""
+    """Supprime une copie de pièce avec sa pièce usinée, ses assemblages, ses profils et
+    ses usinages, s'il y en a (G)."""
     doc: Document = copy.Document
     machined = machined_part_of(copy)
     if machined is not None:
         name = machined.Name
+        for tool in (*machined.Finishes, *machined.Machinings):  # recopiés ou posés à la main
+            doc.removeObject(tool.Name)
         remove_joints(list(machined.Joints))  # retire aussi la pièce usinée devenue sans assemblage
         if doc.getObject(name) is not None:
             remove_machined_part(machined)

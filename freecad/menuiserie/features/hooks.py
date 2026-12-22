@@ -35,6 +35,7 @@ __all__ = [
     "DISTANCES",
     "FURNITURE",
     "JOINTS",
+    "MACHININGS",
     "PARTS",
     "REPEATS",
     "SHAPED_PARTS",
@@ -125,9 +126,10 @@ FURNITURE: Final = ProxyHooks()
 REPEATS: Final = ProxyHooks()
 DISTANCES: Final = ProxyHooks()
 JOINTS: Final = ProxyHooks()  # assemblage (``JointFeature``)
+MACHININGS: Final = ProxyHooks()  # usinage d'une pièce (``PartMachining``)
 
 
-_REGISTRIES: Final = (PARTS, SHAPED_PARTS, FURNITURE, REPEATS, DISTANCES, JOINTS)
+_REGISTRIES: Final = (PARTS, SHAPED_PARTS, FURNITURE, REPEATS, DISTANCES, JOINTS, MACHININGS)
 _HOOK_NAMES: Final = ("restored", "changed", "executed", "removed", "released")
 
 

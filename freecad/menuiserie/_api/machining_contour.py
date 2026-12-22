@@ -16,11 +16,13 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import ContourCut
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.machined_lookup import blank_of
 from freecad.menuiserie.features.part_machining import (
     description_of_machining,
     is_contour,
 )
 from freecad.menuiserie.features.part_machining_create import machinings_of
+from freecad.menuiserie.features.repeat_machining_link import check_not_copied
 
 __all__ = ["contour_machining", "machining_contour", "make_contour", "set_contour"]
 
@@ -48,11 +50,14 @@ def make_contour(
     ``TypeError`` ou ``ValueError`` traduites, avant toute création, si ``part`` n'est pas une pièce
     de bois, si ``contour`` n'est pas un :class:`ContourCut`, si un point sort de la brute, si le
     contour se recoupe (points confondus ou alignés, rayon trop grand) ou si ``part`` porte déjà
-    500 usinages. Transaction « Contour » ; avec ``transaction=False`` c'est à l'appelant de
-    l'ouvrir et de la valider."""
+    500 usinages, ou un contour recopié par une répétition. Transaction « Contour » ; avec
+    ``transaction=False`` c'est à l'appelant de l'ouvrir et de la valider."""
     chosen = ContourCut() if contour is None else contour
     if not isinstance(chosen, ContourCut):
         raise TypeError(translated(_NOT_A_CONTOUR_CUT, {"type": type(chosen).__name__}))
+    existing = contour_machining(blank_of(part))
+    if existing is not None:
+        check_not_copied(existing)  # contour recopié par une répétition : régler l'original
     return make_described(part, chosen, _CONTOUR_TRANSACTION, transaction)
 
 

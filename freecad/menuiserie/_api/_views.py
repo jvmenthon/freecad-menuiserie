@@ -14,8 +14,9 @@ from typing import Final
 import FreeCAD as App
 
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.machined_lookup import machined_part_of
 
-__all__ = ["attach"]
+__all__ = ["attach", "attach_machining"]
 
 _VIEW_PROVIDERS: Final = "freecad.menuiserie.gui.view_providers"
 # Modules de ViewProviders que l'api peut poser : liste fermée, aucun nom venu d'un document.
@@ -27,11 +28,20 @@ _MODULES: Final = frozenset(
         "furniture",
         "joint",
         "machined_part",
+        "part_machining",
         "repeat",
         "shaped_part",
         "wood_part",
     }
 )
+
+
+def attach_machining(machining: DocumentObject) -> None:
+    """ViewProviders de l'usinage ``machining`` et de sa pièce usinée."""
+    attach(machining, "part_machining", "ViewProviderPartMachining")
+    machined = machined_part_of(machining.Part)
+    if machined is not None:
+        attach(machined, "machined_part", "ViewProviderMachinedPart")
 
 
 def attach(obj: DocumentObject, module: str, provider: str) -> None:

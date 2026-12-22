@@ -25,10 +25,12 @@ __all__ = [
     "CELL_PROPERTY",
     "CELL_SPEC",
     "CHOICES",
+    "COPY_MACHININGS",
     "COPY_PROPERTIES",
     "COPY_PROPERTY_NAMES",
     "GRID_PROPERTIES",
     "LINE_COUNT",
+    "MACHINING_PROPERTIES",
     "MODEL_VERSION",
     "NOUN",
     "REPEAT_PROPERTIES",
@@ -194,6 +196,19 @@ COPY_PROPERTIES: Final = (
             "App::Property", "Rang de la copie (1 pour la première copie après la source)."
         ),
         default=1,
+        mode=READ_ONLY,
+    ),
+)
+# Ajoutée après coup (ADR 0090) : une répétition d'un document plus ancien la reçoit fausse, ses
+# copies ne changent pas ; une répétition neuve l'écrit d'après ``RepeatParams.copy_machinings``.
+COPY_MACHININGS: Final = "CopyMachinings"
+MACHINING_PROPERTIES: Final = (
+    PropertySpec(
+        COPY_MACHININGS,
+        "App::PropertyBool",
+        GROUP,
+        QT_TRANSLATE_NOOP("App::Property", "Recopie les usinages de la source sur chaque copie."),
+        default=False,
         mode=READ_ONLY,
     ),
 )

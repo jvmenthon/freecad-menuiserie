@@ -3,7 +3,8 @@
 - Issue [#180](https://github.com/jvmenthon/freecad-menuiserie/issues/180), demande de jv (2026-11-07).
 - Décision : [ADR 0043](../adr/0043-repetition-objet-de-cotes-et-copies-liees.md) (accepté) ;
   grille X × Y × Z : [ADR 0045](../adr/0045-repetition-en-grille.md) (proposé) ;
-  jusqu'à une butée : [ADR 0047](../adr/0047-repetition-jusqu-a-une-butee.md) (accepté).
+  jusqu'à une butée : [ADR 0047](../adr/0047-repetition-jusqu-a-une-butee.md) (accepté) ;
+  usinages : [ADR 0090](../adr/0090-usinages-recopies-par-une-repetition.md) (proposé).
 - Statut : **validée par jv** (2026-11-08) : Q4 et Q5 modifiées (cases à cocher), toutes les
   autres questions selon les choix ★.
 - Révision 2 (même jour) : intègre les demandes de jv — copies modifiables après coup, liées à
@@ -160,6 +161,29 @@ revient pas. Les grilles (une évaluation par cellule) et les ensembles suivent 
 **Limite** : un simple recalcul (source déplacée après coup) ne crée ni ne supprime rien, car un
 recalcul n'écrit pas la structure du document ; un enfant devenu impossible est alors signalé par
 sa vérification habituelle jusqu'à la prochaine édition de la répétition.
+
+## 3 bis. Recopier les usinages (demande de jv, 2026-12-22 ; ADR 0090, proposé)
+
+Le panneau a une case **« Recopier les usinages »**, **cochée par défaut** (jv, 2026-12-22),
+mémorisée dans `Repeat` (`CopyMachinings`) et reprise par « Modifier la répétition ». La copie par
+Ctrl + déplacement (§ 4) recopie aussi les usinages. Usinages concernés : perçages, découpes,
+contour, empreintes, découpes par esquisse.
+
+| Réf. | Critère | Tests |
+|---|---|---|
+| U1 | chaque copie reçoit les usinages de sa source, au même endroit, liés à l'original : le régler règle les copies | `tests/integration/test_repetition_usinages.py` |
+| U2 | case décochée : les usinages recopiés partent, ceux posés à la main sur une copie restent ; recochée : ils reviennent | idem, `tests/gui/verifications_repetition.py` |
+| U3 | usinage ajouté à l'original ou supprimé après coup : les copies suivent | idem, `tests/qtest/scenario_repetition.py` |
+| U4 | un usinage recopié ne se règle pas seul : refus par l'API ; dans l'interface, son double-clic ouvre le panneau de l'original | idem |
+| U5 | référence ou empreinte : suit la copie de la pièce visée si elle est répétée avec la source, sinon la même pièce ; usinages devenus sans effet signalés dans le panneau | `tests/integration/test_repetition_usinages.py` |
+| U6 | découpe par esquisse : l'esquisse d'origine est lue dans le repère de la pièce d'origine | idem |
+| U7 | dissocier une copie, ou supprimer la source : usinages gardés, libres et réglables ; esquisse recopiée | idem |
+| U8 | membres d'un ensemble répété, répétition dans un ensemble répété | idem |
+| U9 | annuler, rétablir, rouvrir ; une répétition d'un ancien document garde ses copies non usinées, case décochée | idem, `tests/unit/test_repetition_anciens_documents.py` |
+| U10 | référence perdue (pièce supprimée) : une copie neuve est usinée là où l'original l'est resté | `tests/integration/test_repetition_usinages_robustesse.py` |
+| U11 | copie supprimée : ses usinages recopiés partent avec elle | idem |
+| U12 | un seul contour par copie : celui posé à la main sur une copie l'emporte, celui de l'original n'y est pas recopié | idem |
+| U13 | plus de 1000 usinages à recopier (édition de la répétition, ou usinage ajouté à l'original) : refus avec le nombre et le remède (moins de copies, ou case décochée) | idem |
 
 ## 4. Geste : Ctrl + déplacement (lot R-d, réponses de jv Q9 et Q10)
 

@@ -161,12 +161,13 @@ def counts(registry: Any) -> dict[str, int]:
 
 
 EXPECTED_REGISTRATIONS = {
-    "PARTS": {"restored": 1, "changed": 1, "executed": 0, "removed": 2, "released": 0},
+    "PARTS": {"restored": 1, "changed": 1, "executed": 0, "removed": 3, "released": 0},
     "SHAPED_PARTS": {"restored": 1, "changed": 0, "executed": 0, "removed": 0, "released": 0},
     "FURNITURE": {"restored": 1, "changed": 1, "executed": 0, "removed": 2, "released": 1},
     "REPEATS": {"restored": 1, "changed": 0, "executed": 1, "removed": 1, "released": 0},
     "DISTANCES": {"restored": 0, "changed": 0, "executed": 0, "removed": 1, "released": 0},
     "JOINTS": {"restored": 1, "changed": 0, "executed": 0, "removed": 1, "released": 0},
+    "MACHININGS": {"restored": 1, "changed": 1, "executed": 0, "removed": 1, "released": 0},
 }
 
 

@@ -21,14 +21,17 @@ from freecad.menuiserie.core.machining import DatumKind, Face, SketchDatum, datu
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.part_machining_frames import placement_in_host
 from freecad.menuiserie.features.part_machining_sketch import SKETCH_TYPE, is_sketch
 from freecad.menuiserie.features.shaped_part import is_shaped_part
 
-__all__ = ["SKETCH_LABEL", "datums_of", "new_sketch", "set_datum"]
+__all__ = ["SKETCH_LABEL", "copy_sketch_to", "datums_of", "new_sketch", "set_datum"]
 
 SKETCH_LABEL: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Esquisse de découpe"
 )  # libellé d'un objet neuf
+
+_COPY_LABEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "{label} (copie)")
 
 # Numéro de la face d'une boîte ``Part.makeBox`` (x = 0, x = L, y = 0, y = W, z = 0, z = H) : c'est
 # la boîte de la brute (``box_of``), dont la numérotation est celle d'OCC.
@@ -110,3 +113,23 @@ def new_sketch(blank: DocumentObject, face: Face) -> DocumentObject:
     sketch.MapMode = "FlatFace"
     sketch.Label = translated(SKETCH_LABEL)
     return sketch
+
+
+def copy_sketch_to(
+    sketch: DocumentObject, host: DocumentObject, part: DocumentObject
+) -> DocumentObject:
+    """Copie libre de ``sketch`` (« {libellé} (copie) »), placée sur la pièce brute ``part`` comme
+    ``sketch`` l'est sur ``host`` et rangée dans le conteneur de ``part`` ; sans rattachement.
+    Sans transaction ni recalcul."""
+    copy = sketch.Document.copyObject(sketch, False)
+    for name in ("AttachmentSupport", "Support"):
+        if name in copy.PropertiesList:
+            setattr(copy, name, None)
+    copy.MapMode = "Deactivated"
+    container = part.getParentGeoFeatureGroup()
+    if container is not None and copy.getParentGeoFeatureGroup() != container:
+        container.addObject(copy)
+    # repère du conteneur : ``part.Placement`` vu depuis le repère de ``part``
+    copy.Placement = part.Placement.multiply(placement_in_host(sketch, host))
+    copy.Label = translated(_COPY_LABEL, {"label": str(sketch.Label)})
+    return copy

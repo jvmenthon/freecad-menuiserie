@@ -44,6 +44,7 @@ from freecad.menuiserie.features.part_machining import (
     write_values,
 )
 from freecad.menuiserie.features.part_machining_frames import part_size
+from freecad.menuiserie.features.repeat_machining_link import check_not_copied
 
 __all__ = [
     "check_creation",
@@ -110,9 +111,11 @@ def check_creation(part: DocumentObject, description: Description) -> DocumentOb
 
 
 def check_update(machining: DocumentObject, description: Description) -> None:
-    """``TypeError`` ou ``ValueError`` traduites si ``machining`` n'est pas un usinage ou si
-    ``description`` est impossible à la pièce ; n'écrit rien."""
+    """``TypeError`` ou ``ValueError`` traduites si ``machining`` n'est pas un usinage, si c'est
+    la copie liée d'un autre (répétition) ou si ``description`` est impossible à la
+    pièce ; n'écrit rien."""
     _require_machining(machining)
+    check_not_copied(machining)
     _checked(blank_of(machining.Part), referenced_description(machining, description))
 
 
