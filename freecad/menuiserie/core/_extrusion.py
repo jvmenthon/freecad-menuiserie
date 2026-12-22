@@ -13,7 +13,7 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
-from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.geometry import RigidTransform, Vec3
 from freecad.menuiserie.core.vectors import cross, dot, norm
 
 __all__ = ["Arc", "Extrusion", "Point2", "Section", "Segment"]
@@ -202,6 +202,17 @@ class Extrusion:
     def volume(self) -> float:
         """Volume en mm³."""
         return self.section.area() * self.length
+
+    def moved(self, transform: RigidTransform) -> Extrusion:
+        """Même extrusion exprimée dans un autre repère (toute rotation)."""
+        return Extrusion(
+            self.section,
+            transform.apply(self.origin),
+            transform.rotate(self.u_axis),
+            transform.rotate(self.v_axis),
+            transform.rotate(self.direction),
+            self.length,
+        )
 
     def point(self, u: float, v: float, along: float = 0.0) -> Vec3:
         """Point de coordonnées ``(u, v)`` dans la section située à ``along`` mm du départ."""

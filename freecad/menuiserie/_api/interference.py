@@ -1,7 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Vérification des collisions et des contacts de la façade publique (ADR 0085).
 
-Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
+Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique. Exemple, en lecture
+seule ::
+
+    from freecad.menuiserie.api import InterferenceNature, check_interferences
+
+    rapport = check_interferences(doc)  # ou check_interferences(doc, [caisson])
+    rapport.clean  # vrai : « Aucun problème trouvé »
+    rapport.lines_of(InterferenceNature.COLLISION)  # paires de pièces qui se chevauchent
 """
 
 from __future__ import annotations

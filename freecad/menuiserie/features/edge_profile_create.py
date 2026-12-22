@@ -31,6 +31,7 @@ from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.machined_part import (
     ensure_machined_part,
+    has_tools,
     is_machined_part,
     machined_part_of,
     remove_machined_part,
@@ -180,7 +181,7 @@ def remove_edge_profile(profile: DocumentObject) -> None:
     blank = profile.Part
     machined = None if blank is None else machined_part_of(blank)
     profile.Document.removeObject(profile.Name)
-    if machined is not None and not machined.Joints and not machined.Finishes:
+    if machined is not None and not has_tools(machined):
         remove_machined_part(machined)
 
 

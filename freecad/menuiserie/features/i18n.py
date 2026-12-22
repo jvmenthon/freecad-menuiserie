@@ -19,6 +19,7 @@ from freecad.menuiserie.core.i18n import CONTEXT, TemplatedError
 __all__ = [
     "console_text",
     "edge_text",
+    "explain",
     "face_text",
     "format_text",
     "report_error",
@@ -67,6 +68,11 @@ def edge_text(name: str) -> str:
     if len(parts) == 2 and all(part in FACE_NAMES.values() for part in parts):
         return "-".join(face_text(part) for part in parts)
     return name
+
+
+def explain(error: Exception) -> str:
+    """Texte (traduit) d'un refus : erreur de calcul de ``core`` ou ``ValueError`` du document."""
+    return templated_message(error) if isinstance(error, TemplatedError) else str(error)
 
 
 def templated_message(error: TemplatedError) -> str:

@@ -63,6 +63,7 @@ NO_DROP_KINDS: Final = frozenset(
         NodeKind.REPEAT,
         NodeKind.COPY,
         NodeKind.CUTLIST,
+        NodeKind.MACHINING,
         NodeKind.OTHERS,
         NodeKind.OTHER,
         NodeKind.LEFTOVERS,

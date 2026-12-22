@@ -64,10 +64,14 @@ jobs:
           freecadcmd "$GITHUB_WORKSPACE/tests/gui/couper_notifications.py"
           export CAPTURES="$RUNNER_TEMP/captures"
           journal="$RUNNER_TEMP/freecad-captures.log"
-          # Sous 26.3 la scène complète prend près de 5 minutes (4 min 47 s sur la PR #304) :
-          # délai porté à 10 minutes ; au-delà, le script écrit ses traces dans ERREUR (540 s).
-          timeout 600 xvfb-run -a -s "-screen 0 1600x1000x24" \
+          # Sous 26.3 la scène de main prend près de 5 minutes (4 min 47 s sur la PR #304) ; les
+          # usinages (PR #300) l'allongent : délai de 15 minutes, traces dans ERREUR à 840 s,
+          # durée de chaque étape dans DUREES.
+          timeout 900 xvfb-run -a -s "-screen 0 1600x1000x24" \
             freecad "$GITHUB_WORKSPACE/tools/captures_interface.py" > "$journal" 2>&1 || true
+          if [ -f "$CAPTURES/DUREES" ]; then
+            sed 's/^/::notice title=Durée::/' "$CAPTURES/DUREES"
+          fi
           if [ -f "$CAPTURES/ERREUR-PLANS" ]; then
             sed 's/^/::warning title=Plans::/' "$CAPTURES/ERREUR-PLANS"
           fi
@@ -204,6 +208,12 @@ jobs:
               echo "![Panneau « Réparer les assemblages »]($base/panneau-reparer-les-assemblages.png?raw=true)"
               echo
             fi
+            for panneau in percer decouper empreinte contour; do
+              if [ -f "$RUNNER_TEMP/captures/panneau-$panneau.png" ]; then
+                echo "![Panneau « $panneau »]($base/panneau-$panneau.png?raw=true)"
+                echo
+              fi
+            done
             echo "_Scène produite par \`tools/captures_interface.py\`, mise à jour à chaque push._"
           } > "$corps"
           existant=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \

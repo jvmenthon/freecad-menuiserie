@@ -64,37 +64,10 @@ faux : la dernière copie commence à la butée au lieu de s'y arrêter ::
     )
     make_repeat([barreau], params, stops={RepeatAxis.X: Stop(montant, "Face3")})
 
-Réparer les assemblages après la modification d'une pièce en bois (ADR 0074) ::
-
-    from freecad.menuiserie.api import LoopPolicy, action_key, repair_joints
-
-    bilan = repair_joints()  # propose : actions et conflits, rien n'est écrit
-    bilan = repair_joints(policy=LoopPolicy.KEEP_OUTSIDE, apply=True)  # une seule transaction
-    laissees = {action_key(bilan.actions[0])}  # actions à ne pas écrire
-    repair_joints(apply=True, skipped=laissees)
-
-Liste de débit (J2) ::
-
-    from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
-
-    feuille = make_cut_list(doc)  # feuille « Liste de débit », réécrite à chaque recalcul
-    export_cut_list_csv(doc, "/chemin/debit.csv", objects=[caisson])
-
-Vérifier les collisions, les contacts sans assemblage et les pièces non tenues (ADR 0085), en
-lecture seule ::
-
-    from freecad.menuiserie.api import InterferenceNature, check_interferences
-
-    rapport = check_interferences(doc)  # ou check_interferences(doc, [caisson])
-    rapport.clean  # vrai : « Aucun problème trouvé »
-    rapport.lines_of(InterferenceNature.COLLISION)  # paires de pièces qui se chevauchent
-
-Plan de l'ensemble (issue #153, ADR 0053) : page TechDraw, quatre vues et cotes hors tout ::
-
-    from freecad.menuiserie.api import DrawingOptions, make_overall_drawing
-
-    page = make_overall_drawing(doc, [bureau])  # format de la configuration (A3 paysage)
-    make_overall_drawing(doc, [bureau], DrawingOptions(page_format="A4", client="Dupont"))
+Exemples détaillés dans les docstrings des modules privés : liste de débit (``_api/cutlist.py``) ;
+plan de l'ensemble (``_api/drawing.py``, ADR 0053) ; réparation des assemblages (``_api/repair.py``,
+ADR 0074) ; perçages, découpes et empreintes (``_api/machining.py``, ADR 0083) ; vérification des
+collisions et des contacts (``_api/interference.py``, ADR 0085).
 
 Façade seule : le code est dans le paquet privé ``_api/`` (``wood``, ``joints``, ``furniture``,
 ``cutlist``, ``drawing``, ``repair``, ``interference``), les seuls modules hors de ``gui/``
@@ -166,6 +139,36 @@ from freecad.menuiserie._api.joints import (
     make_tongue_groove,
     slide_shortfall,
 )
+from freecad.menuiserie._api.machining import (
+    MachiningReference,
+    clear_machining_reference,
+    machining_reference,
+    machinings_of,
+    make_cutout,
+    make_drilling,
+    make_footprint,
+    remove_machining,
+    set_footprint,
+    set_machining,
+    set_machining_reference,
+    through_parts,
+)
+from freecad.menuiserie._api.machining_contour import (
+    contour_machining,
+    machining_contour,
+    make_contour,
+    set_contour,
+)
+from freecad.menuiserie._api.machining_sketch import (
+    clear_machining_sketch,
+    machining_sketch,
+    make_sketch_cut,
+    new_sketch_on_face,
+    set_sketch_cut,
+    set_sketch_datum,
+    sketch_datums,
+    sketch_face,
+)
 from freecad.menuiserie._api.repair import repair_joints
 from freecad.menuiserie._api.repeat import dissociate, edit_repeat, make_repeat, repeat_of
 from freecad.menuiserie._api.wood import (
@@ -178,6 +181,38 @@ from freecad.menuiserie.core.cutlist import FRENCH_CSV, INTERNATIONAL_CSV
 from freecad.menuiserie.core.drawing import Orientation
 from freecad.menuiserie.core.interference import InterferenceReport, InterferenceSettings
 from freecad.menuiserie.core.interference import Nature as InterferenceNature
+from freecad.menuiserie.core.machining import (
+    Anchor,
+    Anchored,
+    ArcMode,
+    ContourCut,
+    ContourPoint,
+    Corner,
+    CornerKind,
+    CornerParams,
+    Cutout,
+    CutoutFamily,
+    Drilling,
+    Face,
+    Footprint,
+    GrooveParams,
+    HoleFamily,
+    HoleParams,
+    NotchParams,
+    NotchSide,
+    Series,
+    SeriesDirection,
+    SeriesKind,
+    ShapeAnchor,
+    ShapeKind,
+    ShapeParams,
+    SketchCut,
+    SketchDatum,
+    Slot,
+    Spacing,
+    Vertex,
+    system32,
+)
 from freecad.menuiserie.core.repeat import (
     AxisRepeat,
     RepeatAxis,
@@ -212,6 +247,9 @@ from freecad.menuiserie.kit.resolve import LoopPolicy
 __all__ = [
     "FRENCH_CSV",
     "INTERNATIONAL_CSV",
+    "Anchor",
+    "Anchored",
+    "ArcMode",
     "AxisRepeat",
     "BackJoinery",
     "CarcassJoinery",
@@ -220,30 +258,60 @@ __all__ = [
     "ClosingJoinery",
     "ClosingParams",
     "ClosingRole",
+    "ContourCut",
+    "ContourPoint",
+    "Corner",
+    "CornerKind",
+    "CornerParams",
+    "Cutout",
+    "CutoutFamily",
     "DrawingOptions",
+    "Drilling",
+    "Face",
+    "Footprint",
+    "GrooveParams",
+    "HoleFamily",
+    "HoleParams",
     "InterferenceNature",
     "InterferenceReport",
     "InterferenceSettings",
     "LockedPiecesError",
     "LoopPolicy",
+    "MachiningReference",
+    "NotchParams",
+    "NotchSide",
     "Orientation",
     "PickedElement",
     "RepairOutcome",
     "RepeatAxis",
     "RepeatMode",
     "RepeatParams",
+    "Series",
+    "SeriesDirection",
+    "SeriesKind",
+    "ShapeAnchor",
+    "ShapeKind",
+    "ShapeParams",
+    "SketchCut",
+    "SketchDatum",
+    "Slot",
     "SolutionKind",
+    "Spacing",
     "SpacingMode",
     "Stop",
+    "Vertex",
     "action_key",
     "add_edge_profile",
     "add_to_furniture",
     "align_faces",
     "blank_of",
     "check_interferences",
+    "clear_machining_reference",
+    "clear_machining_sketch",
     "close_gap",
     "closing_options",
     "closing_params",
+    "contour_machining",
     "count_unmarked_parts",
     "cut_list_html",
     "cut_list_of",
@@ -259,15 +327,23 @@ __all__ = [
     "is_timber",
     "joint_problem",
     "machined_part_of",
+    "machining_contour",
+    "machining_reference",
+    "machining_sketch",
+    "machinings_of",
     "make_biscuits",
     "make_carcass",
     "make_closed_carcass",
+    "make_contour",
     "make_cut_list",
+    "make_cutout",
     "make_dovetail",
     "make_dowels",
     "make_drawer_slide",
+    "make_drilling",
     "make_exploded_drawing",
     "make_foot",
+    "make_footprint",
     "make_furniture",
     "make_glue",
     "make_half_lap",
@@ -282,26 +358,39 @@ __all__ = [
     "make_shaped_part",
     "make_shaped_parts",
     "make_shelf_pins",
+    "make_sketch_cut",
     "make_tongue_groove",
     "make_wood_part",
     "move_furniture",
+    "new_sketch_on_face",
     "number_marks",
     "rebind_furniture",
     "remove_edge_profile",
     "remove_from_furniture",
     "remove_machined_part",
+    "remove_machining",
     "rename",
     "repair_joints",
     "repeat_of",
     "reset_shaped_axes",
     "resize_furniture",
     "rotate_furniture",
+    "set_contour",
     "set_distance",
     "set_edge_distance",
     "set_edge_profile",
+    "set_footprint",
     "set_furniture_material",
+    "set_machining",
+    "set_machining_reference",
     "set_member_options",
+    "set_sketch_cut",
+    "set_sketch_datum",
+    "sketch_datums",
+    "sketch_face",
     "slide_shortfall",
+    "system32",
+    "through_parts",
     "unlock_and_resize",
     "unlock_and_set_thickness",
 ]

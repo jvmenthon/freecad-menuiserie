@@ -10,7 +10,7 @@ from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.machined_part import blank_of
+from freecad.menuiserie.features.machined_lookup import blank_of
 from freecad.menuiserie.features.shaped_part import is_timber
 
 __all__ = ["NOT_IN_FURNITURE", "checked_furniture", "member_object", "quoted_label"]

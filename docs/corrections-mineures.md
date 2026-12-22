@@ -254,3 +254,11 @@ de répétitions m5) sont corrigés.
 | N° | Niveau | Où | Problème | Correction proposée |
 |----|--------|----|----------|---------------------|
 | S7b | mineur | `.github/securite/*/requirements.txt` | Dépendances transitives de bandit et semgrep non épinglées par empreinte. | `pip-compile --generate-hashes` puis `--require-hashes` (exige le réseau). |
+
+## Sonde de rendu des poignées (PR #300, ADR 0068), 2026-12-16
+
+| N° | Niveau | Où | Problème | Correction proposée |
+|----|--------|----|----------|---------------------|
+| sr1 | mineur | `gui/drag/frames.py`, `gui/drag/overlay.py` (`_Probe.warned`) | Registre des rendus en dictionnaires de module et drapeau de classe : état global. | Classe `FrameRegistry`, une instance partagée par `Overlay` et `ViewPort` ; drapeau rangé dans le registre. |
+| sr2 | mineur | `gui/drag/overlay.py` (`_Probe`) | Une sonde par incrustation, appelée à chaque parcours de rendu. | Une sonde par vue, partagée par les incrustations de la même racine. |
+| sr3 | mineur | `core/machining/_label_spread.py:162-166` | Placement des étiquettes encore en pixels par `to_screen` (juste à 1,5 px près sur le PC de jv grâce à la sonde de rendu). | Écartement lu par `LocalPixels` si un écart réapparaît. |

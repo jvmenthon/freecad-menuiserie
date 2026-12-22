@@ -10,11 +10,15 @@ retiré ; rien n'est écrit dans le document. Il est invisible pour la sélectio
 from __future__ import annotations
 
 import contextlib
+from traceback import format_exc
 from typing import Any, Final
 
+import FreeCAD as App
 from pivy import coin
 
 from freecad.menuiserie.core.geometry import Vec3
+from freecad.menuiserie.core.render_frame import RenderFrame
+from freecad.menuiserie.gui.drag import frames
 from freecad.menuiserie.gui.drag.badges import badge_pixels, knob_pixels
 from freecad.menuiserie.gui.drag.drawing import Badge, Dots, Drawing, Knob, Label, Solid, Stroke
 
@@ -22,6 +26,7 @@ __all__ = ["NODE_NAME", "Overlay"]
 
 NODE_NAME: Final = "MenuiserieDrag"
 LABEL_PX: Final = 18  # taille du texte de l'angle
+_FIXED: Final = 3  # enfants posés par Overlay.__init__ (style, éclairage, sonde), gardés
 SoNode = Any
 
 
@@ -120,6 +125,49 @@ def _knob_node(knob: Knob) -> SoNode:
     return _image_node(knob.position, picture)
 
 
+def _pair(vector: Any) -> tuple[float, float]:
+    """Les deux composantes d'un ``SbVec2s`` ou ``SbVec2f`` de Coin."""
+    first, second = vector.getValue()
+    return float(first), float(second)
+
+
+def _frame(action: Any) -> RenderFrame:
+    """Matrice et zone d'affichage avec lesquelles Coin dessine, lues dans l'état du rendu."""
+    state = action.getState()
+    volume = coin.SoViewVolumeElement.get(state)
+    region = coin.SoViewportRegionElement.get(state)
+    matrix = volume.getMatrix()  # scène entière : le placement d'un nœud local n'y entre pas
+    return RenderFrame(
+        tuple(float(value) for row in matrix.getValue() for value in row),
+        _pair(region.getViewportOriginPixels()),
+        _pair(region.getViewportSizePixels()),
+        _pair(region.getWindowSize()),
+    )
+
+
+class _Probe:
+    """Sonde de rendu (``SoCallback``) : à chaque dessin de la vue, retient sa projection sous la
+    clé ``key`` (:mod:`~freecad.menuiserie.gui.drag.frames`). Ne lève jamais : elle est appelée
+    au milieu du rendu de FreeCAD."""
+
+    warned = False
+
+    def __init__(self, key: int | None) -> None:
+        self.key = key
+        frames.hold(key)
+        self.node = coin.SoCallback()
+        self.node.setCallback(self._seen)
+
+    def _seen(self, _data: Any, action: Any) -> None:
+        try:
+            if action.isOfType(coin.SoGLRenderAction.getClassTypeId()):
+                frames.record(self.key, _frame(action))
+        except Exception:  # pylint: disable=broad-exception-caught  # rendu : rien ne remonte
+            if not _Probe.warned:  # une seule fois par session : la projection de FreeCAD sert
+                _Probe.warned = True
+                App.Console.PrintLog(format_exc())
+
+
 class Overlay:
     """Incrustation posée sur la racine ``root`` d'une vue 3D (ou sur un nœud qui la place, comme
     le repère de la pièce en bois) ; son nœud porte le nom ``name`` ; :meth:`remove` la retire."""
@@ -132,14 +180,16 @@ class Overlay:
         pick.style = coin.SoPickStyle.UNPICKABLE
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
+        self._probe = _Probe(frames.node_key(root))
         self._node.addChild(pick)
         self._node.addChild(light)
+        self._node.addChild(self._probe.node)
         root.addChild(self._node)
 
     def draw(self, drawing: Drawing) -> None:
         """Remplace le dessin par ``drawing``."""
-        while self._node.getNumChildren() > 2:
-            self._node.removeChild(2)
+        while self._node.getNumChildren() > _FIXED:
+            self._node.removeChild(_FIXED)
         for stroke in drawing.strokes:
             self._node.addChild(_stroke_node(stroke))
         for dots in drawing.dots:
@@ -156,10 +206,11 @@ class Overlay:
     def remove(self) -> None:
         """Retire l'incrustation de la vue (sans effet si elle n'y est plus)."""
         root, self._root = self._root, None
+        frames.release(self._probe.key)
         with contextlib.suppress(RuntimeError):  # vue déjà détruite (document fermé)
             if root is not None and root.findChild(self._node) >= 0:
                 root.removeChild(self._node)
 
     def shows(self) -> bool:
         """Vrai si l'incrustation est posée et porte un dessin."""
-        return self._root is not None and self._node.getNumChildren() > 2
+        return self._root is not None and self._node.getNumChildren() > _FIXED

@@ -36,6 +36,7 @@ from freecad.menuiserie.features.i18n import report_warning, translated
 from freecad.menuiserie.features.joints.base import is_joint, plan_for
 from freecad.menuiserie.features.joints.feasible import joint_problem, joints_in_error
 from freecad.menuiserie.features.machined_part import (
+    has_tools,
     machined_part_of,
     remove_machined_part,
     show_blank,
@@ -117,7 +118,7 @@ def remove_joints(joints: Sequence[DocumentObject]) -> None:
         if document.getObject(name) is not None:
             document.removeObject(name)
     for found in machined:
-        if not found.Joints and not found.Finishes:
+        if not has_tools(found):
             remove_machined_part(found)
 
 
@@ -160,7 +161,7 @@ def delete_machined_part(
         show_blank(getattr(machined, "Base", None))
         return True
     joints = list(machined.Joints)
-    finishes = list(machined.Finishes)
+    finishes = [*machined.Finishes, *machined.Machinings]  # profils et usinages : supprimés avec
     blank = getattr(machined, "Base", None)
     if not joints and not finishes:
         show_blank(blank)

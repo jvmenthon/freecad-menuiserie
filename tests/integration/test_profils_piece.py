@@ -41,7 +41,7 @@ def test_un_chanfrein_retire_la_section_balayee(document: Any, board: Any) -> No
     assert profile.Shape.isNull() or not profile.Shape.Solids  # forme vide (B1)
     machined = machined_of(blank)
     assert machined.Finishes == [profile]
-    assert machined.Version == 2
+    assert machined.Version == 3
     assert machined.Shape.isValid()
     assert machined.Shape.Volume == pytest.approx(BOARD_VOLUME - 5.0 * 4.0 / 2 * LENGTH, rel=1e-6)
     assert not blank.Visibility  # brute masquée sous sa pièce usinée
@@ -305,7 +305,7 @@ def test_reouverture_a_l_identique(document: Any, board: Any, rouvrir: Reopen) -
     assert reopened.Part == doc.getObject(names[0])
     machined = doc.getObject(names[2])
     assert machined.Finishes == [reopened]
-    assert machined.Version == 2
+    assert machined.Version == 3
     doc.recompute()
     assert machined.Shape.Volume == pytest.approx(volume, rel=1e-9)
     assert not [o.Name for o in doc.Objects if objet_casse(o)]
@@ -319,7 +319,7 @@ def test_ancienne_pièce_usinee_migree_sans_perte(cadre_assemble: Cadre, rouvrir
     machined.Version = 1
     doc = rouvrir(cadre_assemble.doc)
     restored = doc.getObject(name)
-    assert restored.Version == 2
+    assert restored.Version == 3
     assert restored.Finishes == []
     doc.recompute()
     assert restored.Shape.Volume == pytest.approx(volume, rel=1e-9)

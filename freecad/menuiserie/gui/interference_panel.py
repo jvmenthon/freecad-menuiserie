@@ -25,7 +25,6 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
-from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.interference import (
     CheckResult,
     InterferenceCheck,
@@ -41,6 +40,7 @@ from freecad.menuiserie.features.i18n import translate_text, translated
 from freecad.menuiserie.features.interference import start_check
 from freecad.menuiserie.features.interference_settings import configured_settings
 from freecad.menuiserie.gui import interference_actions as actions
+from freecad.menuiserie.gui import interference_texts as texts
 from freecad.menuiserie.gui.commands.base import report_refusal
 from freecad.menuiserie.gui.interference_highlight import PairOverlay, merged_highlight
 from freecad.menuiserie.gui.interference_runner import CheckRunner, Debounce
@@ -67,33 +67,6 @@ SELECTION_NAME: Final = "MenuiserieInterferenceSelectionOnly"
 RECHECK_DELAY_MS: Final = 300  # pause sans recalcul avant la revérification automatique
 _STATUS_MS: Final = 5000
 _PERCENT: Final = 100
-_RECHECK: Final = QT_TRANSLATE_NOOP("Menuiserie", "Revérifier")
-_RECHECK_TIP: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Refait la vérification du document actif (même portée qu'avant)."
-)
-_CANCEL: Final = QT_TRANSLATE_NOOP("Menuiserie", "Annuler")
-_CANCEL_TIP: Final = QT_TRANSLATE_NOOP("Menuiserie", "Arrête la vérification en cours.")
-_SELECTION: Final = QT_TRANSLATE_NOOP("Menuiserie", "Uniquement la sélection")
-_SELECTION_TIP: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie",
-    "Coché : seules les pièces sélectionnées sont vérifiées (contre tout le document). Décoché : "
-    "tout le document.",
-)
-_NO_SELECTION: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Sélectionnez des pièces pour ne vérifier que la sélection."
-)
-_NO_DOCUMENT: Final = QT_TRANSLATE_NOOP("Menuiserie", "Aucun document ouvert.")
-_NOT_CHECKED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Ce document n'a pas été vérifié : lancez « Vérifier l'assemblage »."
-)
-_RUNNING: Final = QT_TRANSLATE_NOOP("Menuiserie", "Vérification en cours…")
-_FAILED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "La vérification a échoué (détails dans la vue Rapport)."
-)
-_BAD_SCOPE: Final = QT_TRANSLATE_NOOP("Menuiserie", "Vérification impossible : {error}")
-_ACTION_FAILED: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "L'action a échoué : rien n'a été modifié (détails dans la vue Rapport)."
-)
 
 
 def _active_name() -> str | None:
@@ -128,11 +101,11 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
         self._progress.setObjectName(PROGRESS_NAME)
         self._progress.setRange(0, _PERCENT)
         self._progress.setTextVisible(True)
-        self._cancel = self._button(CANCEL_NAME, _CANCEL, _CANCEL_TIP, self.cancel)
-        self._recheck = self._button(RECHECK_NAME, _RECHECK, _RECHECK_TIP, self.recheck)
-        self._only_selection = QtGui.QCheckBox(translated(_SELECTION), self)
+        self._cancel = self._button(CANCEL_NAME, texts.CANCEL, texts.CANCEL_TIP, self.cancel)
+        self._recheck = self._button(RECHECK_NAME, texts.RECHECK, texts.RECHECK_TIP, self.recheck)
+        self._only_selection = QtGui.QCheckBox(translated(texts.SELECTION), self)
         self._only_selection.setObjectName(SELECTION_NAME)
-        self._only_selection.setToolTip(translated(_SELECTION_TIP))
+        self._only_selection.setToolTip(translated(texts.SELECTION_TIP))
         self._only_selection.toggled.connect(self._scope_toggled)
         self._table = ResultTable(self)
         self._table.setObjectName(TABLE_NAME)
@@ -147,7 +120,7 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
         layout.addLayout(top)
         layout.addWidget(self._table)
         self._set_busy(False)
-        self._summary.setText(translated(_NOT_CHECKED))
+        self._summary.setText(translated(texts.NOT_CHECKED))
 
     def _button(
         self, name: str, text: str, tip: str, slot: Callable[[], None]
@@ -252,7 +225,7 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
                 doc, objects or None, configured_settings(), cache=self._store.cache(doc.Name)
             )
         except ValueError as error:  # refus traduit : document trop gros, objet d'un autre document
-            self._summary.setText(translated(_BAD_SCOPE, {"error": str(error)}))
+            self._summary.setText(translated(texts.BAD_SCOPE, {"error": str(error)}))
             return
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
@@ -286,7 +259,7 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
         self._set_only_selection(False)
         window = Gui.getMainWindow()
         if window is not None:
-            window.statusBar().showMessage(translated(_NO_SELECTION), _STATUS_MS)
+            window.statusBar().showMessage(translated(texts.NO_SELECTION), _STATUS_MS)
 
     def _on_progress(self, progress: Progress) -> None:
         self._progress.setValue(round(progress.fraction * _PERCENT))
@@ -306,14 +279,14 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
     def _on_failed(self, doc_name: str) -> None:
         self._scopes.pop(doc_name, None)
         self._set_busy(False)
-        self._summary.setText(translated(_FAILED))
+        self._summary.setText(translated(texts.FAILED))
 
     def _set_busy(self, busy: bool) -> None:
         self._progress.setVisible(busy)
         self._cancel.setVisible(busy)
         self._recheck.setEnabled(not busy)
         if busy:
-            self._summary.setText(translated(_RUNNING))
+            self._summary.setText(translated(texts.RUNNING))
 
     # --- Documents ------------------------------------------------------------------------
 
@@ -356,7 +329,9 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
             self._rows = ()
             self._table.fill((), self._on_action)
             if not self._runner.running:
-                self._summary.setText(translated(_NO_DOCUMENT if name is None else _NOT_CHECKED))
+                self._summary.setText(
+                    translated(texts.NO_DOCUMENT if name is None else texts.NOT_CHECKED)
+                )
             return
         self._rows = build_rows(
             result.report,
@@ -409,7 +384,7 @@ class InterferencePanel(QtGui.QWidget):  # type: ignore[misc]
             acted = actions.HANDLERS[action](doc, pair, button)
         except Exception:  # pylint: disable=broad-exception-caught
             App.Console.PrintError(traceback.format_exc())
-            report_refusal(translated(_ACTION_FAILED))
+            report_refusal(translated(texts.ACTION_FAILED))
         finally:
             self._acting = False
         if self._deferred:

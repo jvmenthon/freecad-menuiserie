@@ -69,3 +69,15 @@ REPAIR_JOINTS: Final = QT_TRANSLATE_NOOP(
     "une pièce en bois dont le dessin a changé depuis ses assemblages (dans la sélection, ou dans "
     "le document si aucune pièce n'est sélectionnée).",
 )
+FOOTPRINT: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "une pièce de bois sélectionnée, à découper ; les autres pièces sélectionnées sont les pièces "
+    "traversantes (sinon à désigner dans la vue 3D).",
+)
+CONTOUR: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "une pièce de bois sélectionnée (brute ou usinée) : son contour se modifie dans la vue 3D.",
+)
+MACHINING: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "une ou plusieurs pièces de bois sélectionnées (brutes ou usinées)."
+)

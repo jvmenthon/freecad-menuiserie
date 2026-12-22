@@ -14,11 +14,10 @@ from collections import OrderedDict
 from collections.abc import Hashable, Sequence
 from typing import Any, Final
 
-from freecad.menuiserie.core._extrusion import Extrusion
 from freecad.menuiserie.core._polyhedron import PlanSolid
 from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.shaped_part import is_shaped_part
-from freecad.menuiserie.features.solids import machined_shape
+from freecad.menuiserie.features.solids import ExtraTools, machined_shape
 from freecad.menuiserie.features.wood_part_record import dimensions_of
 
 __all__ = [
@@ -48,14 +47,14 @@ def machining_key(
     blank: DocumentObject,
     additions: Sequence[PlanSolid],
     cuts: Sequence[PlanSolid],
-    trims: Sequence[PlanSolid],
-    profiles: Sequence[Extrusion] = (),
+    extra: ExtraTools | None = None,
 ) -> _Key | None:
     """Clé exacte de l'usinage de la brute ``blank`` (cotes et solides), ``None`` pour une forme
     dessinée ou si un solide n'est pas hachable : pas de cache."""
     if is_shaped_part(blank):
         return None
-    key = (dimensions_of(blank), tuple(additions), tuple(cuts), tuple(trims), tuple(profiles))
+    groups = (tuple(group) for group in extra or ExtraTools())
+    key = (dimensions_of(blank), tuple(additions), tuple(cuts), *groups)
     try:
         hash(key)
     except TypeError:
@@ -68,17 +67,17 @@ def cached_machined_shape(
     key: _Key | None,
     additions: Sequence[PlanSolid],
     cuts: Sequence[PlanSolid],
-    trims: Sequence[PlanSolid] = (),
-    profiles: Sequence[Extrusion] = (),
+    extra: ExtraTools | None = None,
 ) -> Any:
     """Comme :func:`machined_shape`, mémorisée sur ``key`` (:func:`machining_key`, ``None`` :
     calcul direct). Les échecs (``ValueError``) ne sont jamais mémorisés."""
+    extra = extra or ExtraTools()
     if key is None:
-        return machined_shape(base, additions, cuts, trims, profiles)
+        return machined_shape(base, additions, cuts, extra)
     if key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key].copy()
-    shape = machined_shape(base, additions, cuts, trims, profiles)
+    shape = machined_shape(base, additions, cuts, extra)
     _CACHE[key] = shape.copy()
     if len(_CACHE) > MAX_ENTRIES:
         _CACHE.popitem(last=False)
