@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """État de chaque cote de la forme dans la vue 3D selon la règle « jamais surcontraint » (issue
-#317, ADR 0088) : fixée (cadenas fermé), libre (cadenas ouvert), calculée (grise, sans cadenas).
+#317, ADR 0088) : fixée (cadenas fermé), libre (cadenas ouvert), calculée (grise, cadenas inactif).
 Module privé, pur, utilisé par :class:`~._shape_editor.ShapeEditor` : il fait le lien entre les
 étiquettes (:class:`DimKey`) et les cotes d'un axe (:mod:`.axis_rule`)."""
 

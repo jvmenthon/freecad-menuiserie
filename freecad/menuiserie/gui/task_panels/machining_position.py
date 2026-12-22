@@ -9,7 +9,7 @@ Noms d'objets Qt pour les vérifications d'interface : ``face``, ``reference_U``
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from PySide import QtGui
@@ -147,6 +147,7 @@ class PositionBox:
         self.locks: dict[str, LockButton] = {}  # cadenas des cotes fixées, par axe (U, V)
         self.fixed: set[str] = set()
         self.free: set[str] = set()
+        self.computed: dict[str, str] = {}  # cote calculée : infobulle de son cadenas
         for index, axis in enumerate(("U", "V")):
             line = (
                 1 + 4 * index
@@ -267,20 +268,26 @@ class PositionBox:
                 self.controls[axis].set_available(used)
             self.relatives[axis].setVisible(used and bool(self.relatives[axis].text()))
             lock = self.locks[axis]
-            lock.show(lock.prop in self.fixed, lock.prop in self.free, used)
+            tip = self.computed.get(lock.prop)
+            lock.show(lock.prop in self.fixed, lock.prop in self.free, used, tip)
         self.box.setVisible(used_u or used_v)
         self.face.setVisible(True)
 
     def show_fixed(
-        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+        self,
+        names: Collection[str],
+        free: Collection[str] = (),
+        computed: Mapping[str, str] | None = None,
     ) -> None:
         """Cadenas des positions fixées (``names``, fermé) et libres (``free``, ouvert) montrés à
-        droite de leur cote ; une position calculée (``computed``) n'est pas modifiable."""
-        self.fixed, self.free = set(names), set(free)
+        droite de leur cote ; une position calculée (``computed``, avec son infobulle) n'est pas
+        modifiable."""
+        self.fixed, self.free, self.computed = set(names), set(free), dict(computed or {})
         for axis, lock in self.locks.items():
             shown = not self.rows[axis][2].isHidden()
-            lock.show(lock.prop in self.fixed, lock.prop in self.free, shown)
-            self.rows[axis][2].setEnabled(lock.prop not in computed)
+            tip = self.computed.get(lock.prop)
+            lock.show(lock.prop in self.fixed, lock.prop in self.free, shown, tip)
+            self.rows[axis][2].setEnabled(tip is None)
 
     def show_relative(self, captions: dict[str, str]) -> None:
         """Légende « = 1/3 de la longueur » sous chaque cote relative (``captions`` : propriété →

@@ -5,8 +5,8 @@ modifiable en cas de modification de la taille de la pièce », issue #317, ADR 
 
 Module public du paquet, pur. Sur chaque axe (u, puis v) la forme a trois cotes : celle du côté du
 début (bord ou centre), celle du côté de la fin et sa taille (:class:`Slot`). Depuis le bord, **au
-plus deux des trois sont fixées** ; la troisième est **calculée** (grise, sans cadenas) et c'est
-elle qui suit quand la pièce change de taille. Quand le début **et** la fin sont fixés, la taille
+plus deux des trois sont fixées** ; la troisième est **calculée** (grise, cadenas inactif) et c'est
+elle suit quand la pièce change de taille. Quand le début **et** la fin sont fixés, la taille
 est calculée par une expression native (``Part.Length - UOffset - 50 mm``, voir
 :class:`~freecad.menuiserie.core.machining.relative.SizeExpression`) : la fin fixée est alors
 gardée dans ``UOpposite`` / ``VOpposite`` (:data:`OPPOSITE_PROPERTIES`) de ``FixedDimensions`` et
@@ -74,7 +74,7 @@ class Slot(Enum):
 
 class Status(Enum):
     """État d'une cote : fixée (cadenas fermé), libre (cadenas ouvert : on peut la fixer) ou
-    calculée (grise, sans cadenas : on ne la fixe ni ne la saisit)."""
+    calculée (grise, cadenas fermé inactif : on ne la fixe ni ne la saisit)."""
 
     FIXED = "fixed"
     FREE = "free"

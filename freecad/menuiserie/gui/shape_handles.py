@@ -52,7 +52,7 @@ from freecad.menuiserie.gui.drag.drawing import (
     Stroke,
 )
 from freecad.menuiserie.gui.face_handles import FaceHandles, FacePort
-from freecad.menuiserie.gui.shape_state import BOX_COLOR, Shown, badge_state, show_lock_tip
+from freecad.menuiserie.gui.shape_state import BOX_COLOR, Shown, badge_state, hover_tip
 from freecad.menuiserie.gui.view_pixels import qt_point
 
 __all__ = ["ShapeHandles", "shape_drawing"]
@@ -357,9 +357,8 @@ class ShapeHandles(FaceHandles):
     # --- Évènements -------------------------------------------------------------------------
 
     def _hover(self, port: FacePort, pixel: Point2, dragging: bool) -> None:
-        """Infobulle de la poignée grisée sous le curseur : pourquoi elle ne se tire pas."""
-        locked = None if dragging else self.editor.locked_at(port, pixel)
-        self._tip = show_lock_tip(locked, self._tip)
+        """Infobulle de la poignée grisée ou du cadenas gris sous le curseur."""
+        self._tip = hover_tip(self.editor, port, None if dragging else pixel, self._tip)
 
     def _released_elsewhere(self) -> None:
         """Relâché ailleurs : aucun clic n'est gardé."""

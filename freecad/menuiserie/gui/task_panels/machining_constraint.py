@@ -11,10 +11,12 @@ import weakref
 from typing import Any, Protocol
 
 from freecad.menuiserie import api
+from freecad.menuiserie.core.machining import DimKey
 from freecad.menuiserie.core.machining.axis_rule import Status, opposite_name
 from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY, Constraint, merged_fixed
 from freecad.menuiserie.core.machining.panel_position import POSITION_OFFSETS, reference_key
 from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.gui.shape_state import computed_tooltip
 from freecad.menuiserie.gui.task_panels.base import Widget
 from freecad.menuiserie.gui.task_panels.constraint_line import ConstraintLine, summed
 from freecad.menuiserie.gui.task_panels.machining_shape import ShapeTool
@@ -73,7 +75,8 @@ class ConstraintSupport:
                 for group in sets.values():
                     group.discard(prop)
                 sets[status].add(prop)
-        self._host.view.show_fixed(fixed, free, computed)
+        tips = {prop: self._tip(prop) for prop in computed}
+        self._host.view.show_fixed(fixed, free, tips)
 
     def _status(self, axis: int) -> Status | None:
         """État de l'étiquette dont le cadenas est celui de la position de ``axis`` (celle de la
@@ -82,6 +85,16 @@ class ConstraintSupport:
             return None
         key = self._shape.position.status_key(axis)
         return self._shape.editor.key_status(key)
+
+    def _tip(self, prop: str) -> str:
+        """Infobulle du cadenas de la cote calculée ``prop`` (vide sans la vue 3D)."""
+        if self._shape is None:
+            return ""
+        sizes = {"ShapeLength": DimKey.SIZE_U, "ShapeWidth": DimKey.SIZE_V}
+        key = sizes.get(prop)
+        if key is None:
+            key = self._shape.position.status_key(POSITION_OFFSETS.index(prop))
+        return computed_tooltip(self._shape.editor, key)
 
     def redisplay(self) -> None:
         """Champs de position et cadenas remis d'après les cotes de la vue 3D."""

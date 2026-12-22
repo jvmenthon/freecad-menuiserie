@@ -12,7 +12,7 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 
 from PySide import QtGui
@@ -280,7 +280,10 @@ class MachiningForm:
         self.load(self._safe_values() if values is None else values)
 
     def show_fixed(
-        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+        self,
+        names: Collection[str],
+        free: Collection[str] = (),
+        computed: Mapping[str, str] | None = None,
     ) -> None:
         """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
         de leur champ ; une taille calculée (``computed``) n'est pas modifiable."""

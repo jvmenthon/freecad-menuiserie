@@ -429,6 +429,16 @@ class Usinages(Etapes):
         self.assertTrue(attendre(lambda: "libre" in cadenas.toolTip()), "cadenas resté fermé")
         cliquer(cadenas)  # cadenas ouvert : fixe la valeur actuelle
         self.assertEqual(list(usinage.FixedDimensions), ["UOffset"])
+        self.assertTrue(editeur.type_value(DimKey.RIGHT, 50.0))  # la longueur est calculée
+        calculee = enfant(form, "lock_ShapeLength")
+        self.assertTrue(attendre(lambda: not calculee.isEnabled()), "cadenas gris actif")
+        self.assertFalse(calculee.isHidden())
+        self.assertIn("Cote calculée", calculee.toolTip())
+        fixees = list(usinage.FixedDimensions)
+        cliquer(calculee)
+        self.assertEqual(list(usinage.FixedDimensions), fixees, "le cadenas gris ne change rien")
+        cliquer(cadenas)  # une autre cote libérée : la longueur redevient libre
+        self.assertTrue(attendre(calculee.isEnabled), "longueur restée calculée")
         cliquer(bouton_annuler())
         controler_le_document(self, self.doc)
 

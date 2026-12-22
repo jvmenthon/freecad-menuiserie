@@ -81,9 +81,24 @@ def test_cadenas_ouvert_fixe_la_cote_a_sa_valeur(widgets: Any) -> None:
     assert calls.fixed == ["ShapeWidth"] and calls.released == []
 
 
-def test_cote_calculee_ou_masquee_sans_cadenas(widgets: Any) -> None:
+def test_cote_calculee_cadenas_ferme_inactif_avec_infobulle(widgets: Any) -> None:
+    calls = Callbacks()
+    lock = widgets.LockButton("ShapeLength", calls.release, calls.fix)
+    lock.show(False, False, tip="Cote calculée : 450 mm")
+    lock.widget.setVisible.assert_called_with(True)
+    lock.widget.setEnabled.assert_called_with(False)
+    lock.widget.setToolTip.assert_called_with("Cote calculée : 450 mm")
+    lock._clicked()  # pylint: disable=protected-access
+    assert calls.released == [] and calls.fixed == []
+    lock.show(False, True)  # une autre cote libérée : de nouveau libre
+    lock.widget.setEnabled.assert_called_with(True)
+    lock._clicked()  # pylint: disable=protected-access
+    assert calls.fixed == ["ShapeLength"]
+
+
+def test_cote_sans_etat_ou_masquee_sans_cadenas(widgets: Any) -> None:
     lock = widgets.LockButton("ShapeLength", Callbacks().release, Callbacks().fix)
-    lock.show(False, False)  # calculée : jamais de cadenas
+    lock.show(False, False)  # ne compte pas : pas de cadenas
     lock.widget.setVisible.assert_called_with(False)
     lock.show(True, False, False)  # champ masqué
     lock.widget.setVisible.assert_called_with(False)
@@ -259,13 +274,14 @@ def test_etats_des_etiquettes() -> None:
     from freecad.menuiserie.gui.drag.drawing import BadgeState
 
     padlocks = {state for state in BadgeState if state.padlock}
-    assert padlocks == {BadgeState.FIXED, BadgeState.OPEN, BadgeState.OPEN_HOVER}
+    closed = {BadgeState.FIXED, BadgeState.COMPUTED}
+    assert padlocks == closed | {BadgeState.OPEN, BadgeState.OPEN_HOVER}
+    assert not any(state.opened for state in closed)
     assert {state for state in BadgeState if state.grey} == {
         BadgeState.LOCKED,
         BadgeState.LOCKED_HOVER,
-        BadgeState.COMPUTED,  # cote calculée : partie grise, jamais de cadenas
+        BadgeState.COMPUTED,  # cote calculée : partie grise, cadenas fermé
     }
-    assert BadgeState.COMPUTED not in padlocks
     assert BadgeState.OPEN_HOVER.hot and not BadgeState.OPEN.hot and not BadgeState.FIXED.hot
 
 
@@ -300,6 +316,6 @@ def check_badge_states(module: Any, badge: Any) -> None:
     assert badge_state(DimKey.RIGHT, shown) is BadgeState.COMPUTED
     assert badge_state(DimKey.TOP, shown) is BadgeState.OPEN
     assert badge_state(DimKey.ANGLE, shown) is BadgeState.NORMAL
-    assert shown.padlocks == {DimKey.TOP, DimKey.LEFT}  # la calculée n'a pas de cadenas
+    assert shown.padlocks == {DimKey.TOP, DimKey.LEFT, DimKey.RIGHT}
     lit = Shown(free=frozenset({DimKey.TOP}), lit=True)
     assert badge_state(DimKey.TOP, lit) is BadgeState.OPEN_HOVER

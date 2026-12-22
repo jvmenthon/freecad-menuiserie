@@ -64,7 +64,8 @@ ancrage (décalage et constante d'avant). Détails : spécification § 2.5.
 Choix de jv : maquette C et règle « une pièce ne peut pas être trop contrainte ».
 
 1. **Cadenas dans la partie colorée** de l'étiquette (rouge u, vert v ; gris : cote calculée) :
-   fermé = fixée, ouvert estompé = libre qu'on peut fixer, aucun = calculée. Un clic sur le cadenas
+   fermé = fixée, ouvert estompé = libre qu'on peut fixer, fermé sur fond gris et inactif avec une
+   infobulle = calculée (demande de jv du 2026-12-22, au lieu d'aucun cadenas). Un clic sur le cadenas
    ouvert fixe la cote à sa valeur actuelle (transaction annulable) ; le panneau a le même bouton.
 2. **Trois cotes par axe** (début, fin, taille de la forme). Depuis le bord : au plus deux fixées,
    la troisième est calculée et suit la pièce ; début et fin fixés : la taille est une expression

@@ -51,8 +51,8 @@ def relative_label() -> QtGui.QLabel:
 class LockButton:
     """Petit cadenas, bouton plat à droite du champ de la cote ``prop`` (objet Qt ``lock_<prop>``) :
     fermé si la cote est fixée (un clic la libère : ``on_unlock(prop)``), ouvert et estompé si elle
-    est libre (un clic la fixe à sa valeur : ``on_fix(prop)``), masqué si elle est calculée ou ne
-    compte pas (maquette C de jv, #317)."""
+    est libre (un clic la fixe à sa valeur : ``on_fix(prop)``), fermé et inactif si elle est
+    calculée (son infobulle dit pourquoi), masqué si elle ne compte pas (maquette C de jv, #317)."""
 
     def __init__(
         self,
@@ -63,7 +63,7 @@ class LockButton:
         self.prop = prop
         self._on_unlock = None if on_unlock is None else weak_method(on_unlock)
         self._on_fix = None if on_fix is None else weak_method(on_fix)
-        self._fixed = False
+        self._fixed = self._computed = False
         self.widget = QtGui.QToolButton()
         self.widget.setObjectName(f"lock_{prop}")
         self.widget.setAutoRaise(True)
@@ -71,15 +71,20 @@ class LockButton:
         self.show(True, False, False)
         connect(self.widget, "clicked()", weak_callback(self._clicked))
 
-    def show(self, fixed: bool, free: bool, shown: bool = True) -> None:
-        """Cadenas fermé (``fixed``) ou ouvert (``free``), montré si ``shown`` ; ni l'un ni l'autre
-        (cote calculée) : masqué."""
-        self._fixed = fixed
-        self.widget.setIcon(lock_icon(opened=not fixed))
-        self.widget.setToolTip(translated(_LOCK_TIP if fixed else _OPEN_TIP))
-        self.widget.setVisible(shown and (fixed or free))
+    def show(self, fixed: bool, free: bool, shown: bool = True, tip: str | None = None) -> None:
+        """Cadenas fermé (``fixed``) ou ouvert (``free``), montré si ``shown`` ; ``tip`` (cote
+        calculée) : fermé, inactif, avec cette infobulle. Aucun des trois : masqué."""
+        computed = tip is not None
+        self._fixed, self._computed = fixed, computed
+        self.widget.setIcon(lock_icon(opened=not (fixed or computed)))
+        usual = translated(_LOCK_TIP if fixed else _OPEN_TIP)
+        self.widget.setToolTip(usual if tip is None else tip)
+        self.widget.setEnabled(not computed)
+        self.widget.setVisible(shown and (fixed or free or computed))
 
     def _clicked(self) -> None:
+        if self._computed:
+            return
         callback = self._on_unlock if self._fixed else self._on_fix
         if callback is not None:
             callback(self.prop)

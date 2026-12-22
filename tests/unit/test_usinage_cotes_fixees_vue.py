@@ -239,7 +239,7 @@ def test_largeur_et_zone_du_cadenas_des_etiquettes(handles: Any) -> None:
     shape.drawing(port)
     plain = shape._label_size(DimKey.RIGHT, "50")  # pylint: disable=protected-access
     wide = shape._label_size(DimKey.LEFT, "50")  # pylint: disable=protected-access
-    assert wide[0] == plain[0] + 16.0
+    assert wide[0] == plain[0]  # calculée : son cadenas fermé l'élargit comme la fixée
     start, end = shape._lock_span(DimKey.LEFT, "50")  # pylint: disable=protected-access
     assert end - start == 16.0 and -wide[0] / 2 < start < end < wide[0] / 2
 

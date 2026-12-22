@@ -166,14 +166,17 @@ Par famille :
 - **Vue 3D** (maquette C de jv, 2026-12-18 21 h 10) : le **cadenas blanc est dans la partie colorée**
   de l'étiquette (rouge u, vert v ; la partie colorée s'élargit juste assez) : **fermé** pour une cote
   fixée, **ouvert et estompé** pour une cote libre qu'on peut fixer ; une cote **calculée** (grise,
-  § 3.5) n'a jamais de cadenas ; l'angle porte cadenas et ∠ dans sa partie colorée. Clic sur le
+  § 3.5) porte un **cadenas fermé sur fond gris**, inactif : un clic ne change rien ; son infobulle
+  donne la valeur, l'égalité par les deux cotes fixées (omise pour une forme tournée ou une série
+  répartie) et « Libérez une autre cote en <axe> pour la fixer. » ; l'angle porte cadenas et ∠ dans sa partie colorée. Clic sur le
   cadenas fermé : libère ; clic sur le cadenas ouvert : **fixe la cote à sa valeur actuelle** sans la
   retaper (transaction annulable) ; clic sur la valeur : saisie. La forme
   prend la **couleur « entièrement contraint » du Sketcher** (lue dans les préférences de FreeCAD,
   vert par défaut) quand tout est fixé.
 - **Panneau** : un bouton cadenas plat à droite du champ de chaque cote, même logique : fermé
   (infobulle « Cote fixée : cliquer pour la libérer »), ouvert (« Cote libre : cliquer pour la fixer
-  à sa valeur ») ; absent pour une cote calculée.
+  à sa valeur ») ; pour une cote calculée, fermé, grisé, non cliquable, avec la même infobulle que
+  sur l'étiquette.
 - Rien dans Structure ni dans la liste de débit (à ajouter plus tard si jv le demande).
 
 ### 3.3 Stockage
@@ -206,7 +209,7 @@ pièce change de taille. » Sur chaque axe de la face, la forme a trois cotes : 
 **taille** de la forme.
 
 - Mode **depuis le bord** : au plus **deux** des trois sont fixées ; la troisième est **calculée**
-  (grise, sans cadenas) et suit la pièce. Début **et** fin fixés : la taille est calculée par une
+  (grise, cadenas fermé inactif) et suit la pièce. Début **et** fin fixés : la taille est calculée par une
   expression native sur `ShapeLength` / `ShapeWidth` (`<brute>.<Length|Width…> - <début> - <fin>`,
   adaptée à l'axe et au `ShapeAnchor`), retirée quand l'une des deux est libérée. La fin fixée est
   gardée dans `UOpposite` / `VOpposite` de `FixedDimensions`.
@@ -274,7 +277,7 @@ le panneau (`core/machining/panel_position.py`, `shown_offsets`), sans second ca
 - **La case « Coter depuis le centre »** change en même temps les étiquettes et les champs (et le
   point posé à la prochaine saisie, règle de § 2.5), sans rien écrire : la forme ne bouge pas.
 - **Cadenas** : celui du champ est l'état de l'étiquette définie (`ShapeEditor.key_status`) :
-  fermé, ouvert ou absent (calculée, champ grisé) ; un clic fixe ou libère comme sur l'étiquette.
+  fermé, ouvert ou fermé et inactif (calculée, champ grisé) ; un clic fixe ou libère comme sur l'étiquette.
   La ligne « = 1/3 de la longueur » sous le champ vient de la même lecture que le texte de
   l'étiquette. Les tailles (longueur, largeur, forme tournée comprise) sont déjà celles des étiquettes.
 - Un champ garde son rôle d'avant (décalage enregistré) sans forme posée (contour, coin, encoche,
@@ -340,6 +343,11 @@ reviewer), CI verte. PR dédiée sur `main` une fois la PR #300 fusionnée.
     forme alors que le champ montrait le décalage du point posé, et une position tapée dans le
     panneau ne gardait pas le bord. D'où § 3.6 : le champ montre la cote de l'étiquette définie et
     sa saisie est celle de l'étiquette.
+
+11. Demande de jv (2026-12-22) : « Ajoute le cadenas fermé dans les cases grises mais il n'est pas
+    désactivable au clic ; il attend qu'une autre valeur soit libérée. Ajoute un overlay
+    explicatif. » Overlay retenu provisoirement : maquette A, infobulle native au survol, comme
+    FreeCAD (§ 3.2). Remplace « jamais de cadenas » pour la cote calculée.
 
 ## 7. Choix du développeur
 

@@ -150,7 +150,7 @@ class ShapeEditor:
 
     def key_status(self, key: DimKey) -> Status | None:
         """État de la cote ``key`` : fixée (cadenas fermé), libre (cadenas ouvert), calculée
-        (grise, sans cadenas) ; ``None`` : ni l'un ni l'autre (règle « jamais surcontraint »)."""
+        (grise, cadenas fermé) ; ``None`` : ni l'un ni l'autre (règle « jamais surcontraint »)."""
         return key_status(key, self.values, self.box(), self.constraint(), self._from_center)
 
     def _keys(self, status: Status) -> frozenset[DimKey]:
@@ -166,7 +166,7 @@ class ShapeEditor:
         return self._keys(Status.FIXED)
 
     def computed_keys(self) -> frozenset[DimKey]:
-        """Étiquettes de cote calculées (grises, jamais de cadenas)."""
+        """Étiquettes de cote calculées (grises, cadenas inactif)."""
         return self._keys(Status.COMPUTED)
 
     def locked_handles(self) -> frozenset[DimKey | None]:
@@ -304,9 +304,9 @@ class ShapeEditor:
         if key is None:
             return False
         status = self.key_status(key)
-        if status in (Status.FIXED, Status.FREE) and self.typing.on_lock(layout, local, key):
-            # le cadenas fermé libère la cote, l'ouvert la fixe ; ailleurs, la saisie
-            (self.release_dimension if status is Status.FIXED else self.fix_dimension)(key)
+        if status is not None and self.typing.on_lock(layout, local, key):
+            # le cadenas fermé libère la cote, l'ouvert la fixe, le gris ne fait rien
+            self.typing.click_lock(key, status)
         else:
             self.edit(key, self.value(key))
         return True

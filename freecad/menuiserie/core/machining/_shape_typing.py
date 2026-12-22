@@ -36,7 +36,7 @@ from freecad.menuiserie.core.machining._shape_layout import DimKey, ShapeLayout
 from freecad.menuiserie.core.machining._shape_relative import POSITION_PROPS, property_of
 from freecad.menuiserie.core.machining._shape_rotation import MAX_ROTATION_DEG, with_rotation
 from freecad.menuiserie.core.machining._shape_sides import released_values, sided_plan
-from freecad.menuiserie.core.machining.axis_rule import Slot, position_side
+from freecad.menuiserie.core.machining.axis_rule import Slot, Status, position_side
 from freecad.menuiserie.core.machining.constraint import FIXED_PROPERTY
 from freecad.menuiserie.core.machining.relative import Relative, read_relative, relative_plan
 
@@ -160,11 +160,19 @@ class ShapeTyping:
         return True
 
     def on_lock(self, layout: ShapeLayout, local: LocalPixels, key: DimKey) -> bool:
-        """Vrai si le curseur est sur le cadenas de l'étiquette ``key`` d'une cote fixée."""
+        """Vrai si le curseur est sur le cadenas de l'étiquette ``key``."""
         dimension = dict(layout.dims)[key]
         gap = local.offset(dimension.label)  # étiquette moins curseur
         start, end = self._editor.lock_span(key, dimension.text)
         return gap is not None and start <= -gap[0] <= end
+
+    def click_lock(self, key: DimKey, status: Status) -> None:
+        """Clic sur le cadenas de la cote ``key`` : fermé, elle est libérée ; ouvert, fixée ; gris
+        (calculée), rien ne change."""
+        if status is Status.FIXED:
+            self.release(key)
+        elif status is Status.FREE:
+            self.fix(key)
 
     def release(self, key: DimKey) -> bool:
         """Cadenas de la cote ``key`` ouvert : elle quitte la liste des cotes fixées (le rappel

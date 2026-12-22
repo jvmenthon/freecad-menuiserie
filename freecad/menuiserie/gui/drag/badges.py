@@ -191,7 +191,7 @@ def _texts(
     )
     painter.drawText(value_area, QtCore.Qt.AlignCenter, text)
     if padlock:
-        opened = state is not BadgeState.FIXED
+        opened = state.opened
         painter.save()
         painter.setOpacity(OPEN_OPACITY if opened else 1.0)
         painter.translate(body.left() + NAME_PAD_PX * scale / 2 + lock_w / 2, _lock_y(body, scale))

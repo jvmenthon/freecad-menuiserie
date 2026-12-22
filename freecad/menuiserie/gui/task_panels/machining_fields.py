@@ -10,7 +10,7 @@ détruits : pas d'enveloppe PySide périmée. Noms d'objets Qt pour les vérific
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
 import FreeCADGui as Gui
@@ -102,10 +102,9 @@ class FieldRow:
         self.hint.setWordWrap(True)
         self.relative = relative_label()  # « = 1/3 de la longueur », sous le champ
         self.lock = LockButton(field.prop, *(() if hooks is None else hooks[2:4]))
-        self.fixed = (
-            False  # cote fixée : cadenas fermé ; libre : ouvert ; ni l'un ni l'autre : aucun
-        )
-        self.free = False
+        # cadenas : fermé si fixée, ouvert si libre, aucun sinon
+        self.fixed = self.free = False
+        self.tip: str | None = None  # cote calculée : infobulle de son cadenas inactif
         self.control = (
             ReferenceControl(self.slot, field.prop, *hooks[:2])
             if self.slot is not None and hooks is not None
@@ -234,7 +233,7 @@ class FieldRow:
         self.editor.setVisible(True)
         if self.kind in (FieldKind.LENGTH, FieldKind.ANGLE):
             layout.addWidget(self.lock.widget, line, 3)
-            self.lock.show(self.fixed, self.free)
+            self.lock.show(self.fixed, self.free, tip=self.tip)
         if self.control is not None:
             layout.addWidget(self.control.pick, line, 2)
             layout.addWidget(self.control.detach, line, 2)
@@ -309,6 +308,7 @@ class FieldRows:
         self.rows: dict[str, FieldRow] = {}
         self._fixed: set[str] = set()
         self._free: set[str] = set()
+        self._computed: dict[str, str] = {}
 
     def show(self, fields: tuple[Field, ...], words: Words | None = None) -> None:
         """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment (axes de
@@ -333,19 +333,24 @@ class FieldRows:
         if row is None:
             row = self.rows[field.prop] = FieldRow(field, self._on_change, self._bind, self._hooks)
             row.fixed, row.free = field.prop in self._fixed, field.prop in self._free
+            row.tip = self._computed.get(field.prop)
         return row
 
     def show_fixed(
-        self, names: Collection[str], free: Collection[str] = (), computed: Collection[str] = ()
+        self,
+        names: Collection[str],
+        free: Collection[str] = (),
+        computed: Mapping[str, str] | None = None,
     ) -> None:
         """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
-        de leur champ, aucun pour les autres ; une taille calculée (``computed``) n'est pas
-        modifiable."""
-        self._fixed, self._free = set(names), set(free)
+        de leur champ, aucun pour les autres ; une taille calculée (``computed`` : infobulle) n'est
+        pas modifiable."""
+        self._fixed, self._free, self._computed = set(names), set(free), dict(computed or {})
         for prop, row in self.rows.items():
             row.fixed, row.free = prop in self._fixed, prop in self._free
-            row.lock.show(row.fixed, row.free, not row.editor.isHidden())
-            row.editor.setEnabled(prop not in computed)
+            row.tip = self._computed.get(prop)
+            row.lock.show(row.fixed, row.free, not row.editor.isHidden(), row.tip)
+            row.editor.setEnabled(row.tip is None)
 
     def read(self, fields: tuple[Field, ...]) -> dict[str, Any]:
         """Valeurs saisies des champs ``fields`` (les champs masqués ne sont pas lus) : un champ
