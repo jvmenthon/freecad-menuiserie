@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-from freecad.menuiserie.core.geometry import PlacedBlock, RigidTransform
+from freecad.menuiserie.core.geometry import Box, Cylinder, PlacedBlock, RigidTransform, Vec3
 from freecad.menuiserie.core.part_model import Dimensions
 
 Point = tuple[float, float, float]
@@ -67,3 +67,27 @@ def miter_corner(
     tout, qui se chevauchent au coin (origine) ; l'hôte selon X, l'invitée selon Y."""
     host = block((500.0, host_width, 20.0))
     return host, block((500.0, guest_width, 20.0), (guest_width, 0.0, 0.0), 90.0)
+
+
+def box(low: Point, high: Point) -> Box:
+    """Boîte de ``low`` à ``high``."""
+    return Box(Vec3(*low), Vec3(*high))
+
+
+def only_box(solids: tuple[object, ...]) -> Box:
+    """L'unique solide de ``solids``, une boîte."""
+    assert len(solids) == 1
+    solid = solids[0]
+    assert isinstance(solid, Box)
+    return solid
+
+
+def board(y: float = 0.0, length: float = 1000.0, thickness: float = 22.0) -> PlacedBlock:
+    """Lame 1000 x 100 x 22 (chant contre chant quand ``y`` = 100)."""
+    return block((length, 100.0, thickness), (0.0, y, 0.0))
+
+
+def only_cylinders(solids: tuple[object, ...]) -> list[Cylinder]:
+    """Les solides de ``solids``, tous des cylindres (perçages)."""
+    assert all(isinstance(solid, Cylinder) for solid in solids)
+    return [solid for solid in solids if isinstance(solid, Cylinder)]

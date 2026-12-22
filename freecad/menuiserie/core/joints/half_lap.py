@@ -5,6 +5,7 @@ contre chant), l'invitée est prolongée à travers l'hôte (ADR 0014)."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import ClassVar, Final
 
@@ -12,6 +13,7 @@ from freecad.menuiserie.core._polyhedron import Polyhedron, clipped_box
 from freecad.menuiserie.core.contact import Overlap
 from freecad.menuiserie.core.geometry import (
     CONTACT_TOLERANCE_MM,
+    MAX_OBLIQUE_DEG,
     Axis,
     Box,
     JointError,
@@ -39,11 +41,16 @@ from freecad.menuiserie.core.joints._links import ContactLinks
 from freecad.menuiserie.core.joints._overlap import oblique_overlap
 from freecad.menuiserie.core.tolerances import PARALLEL_TOLERANCE
 
-__all__ = ["HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
+__all__ = ["HALF_LAP_TOO_OBLIQUE", "HalfLapParams", "HalfLapStrategy", "HalfLapValues"]
 
 THICKNESS_AXIS: Final = 2  # épaisseur : axe Z local de chaque pièce
 _IDENTITY: Final = RigidTransform.identity()
 
+_ANGLE_SLACK_DEG: Final = 1e-6  # même marge que le contact en biais (core/_oblique_contact)
+HALF_LAP_TOO_OBLIQUE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Mi-bois : les deux pièces se croisent à {angle}° de l'équerre ; {maximum}° au plus.",
+)
 NOT_CROSSING: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Mi-bois : dessinez les deux pièces qui se croisent ; elles doivent se chevaucher, ou se "
@@ -149,6 +156,18 @@ def _lap(host: PlacedBlock, guest: PlacedBlock) -> _Lap:
     return _Lap(relation.common, guest_box, to_host)
 
 
+def _check_crossing_angle(to_host: RigidTransform) -> None:
+    """``HALF_LAP_TOO_OBLIQUE`` si les longueurs des deux pièces s'écartent de l'équerre de plus de
+    :data:`~.geometry.MAX_OBLIQUE_DEG` (spécification assemblages-en-biais-suite, S1) : à 90° les
+    pièces se croisent d'équerre ; à 19° l'une de l'autre, l'écart est de 71°."""
+    along = to_host.rotate(Vec3(1.0, 0.0, 0.0))
+    between = math.degrees(math.acos(min(1.0, abs(along.x))))  # entre les deux longueurs, 0..90
+    deviation = 90.0 - between
+    if deviation > MAX_OBLIQUE_DEG + _ANGLE_SLACK_DEG:
+        values = {"angle": f"{deviation:.1f}", "maximum": f"{MAX_OBLIQUE_DEG:g}"}
+        raise JointError(HALF_LAP_TOO_OBLIQUE, values)
+
+
 def _oblique_values(host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams) -> HalfLapValues:
     """Mi-bois entre pièces tournées autour de l'épaisseur (ADR 0034) : la boîte commune est
     l'hôte coupé par les quatre faces latérales de l'invitée, partagée à ``level`` en épaisseur."""
@@ -168,6 +187,7 @@ def _oblique_values(host: PlacedBlock, guest: PlacedBlock, params: HalfLapParams
     )
     if not flush:
         raise JointError(NOT_FLUSH, {})
+    _check_crossing_angle(to_host)
     depth = params.depth or mm_round(thickness / 2)
     if depth >= thickness:
         values = {"depth": mm_text(depth), "thickness": mm_text(thickness)}

@@ -6,12 +6,37 @@ from __future__ import annotations
 import math
 from typing import Final
 
-from freecad.menuiserie.core.joints._base import MAX_COUNT
+from freecad.menuiserie.core.geometry import JointError
+from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.joints._base import MAX_COUNT, mm_text
 from freecad.menuiserie.core.tolerances import CONTACT_TOLERANCE_MM, FLOAT_MARGIN
 
-__all__ = ["MAX_DOWEL_COUNT", "count_for", "positions", "spaced_count", "spacing_of"]
+__all__ = [
+    "EDGE_TOO_FAR",
+    "MAX_DOWEL_COUNT",
+    "check_edge_distance",
+    "count_for",
+    "positions",
+    "spaced_count",
+    "spacing_of",
+]
 
 MAX_DOWEL_COUNT: Final = MAX_COUNT  # nombre calculé, 50 au plus
+EDGE_TOO_FAR: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Distance au bord de {edge} mm trop grande pour un contact de {width} mm : {maximum} mm au "
+    "plus, ce qui place une seule pièce rapportée au milieu.",
+)
+
+
+def check_edge_distance(width: float, edge: float) -> None:
+    """Refuse une distance au bord saisie que même une pièce seule, au milieu du contact de
+    ``width``, ne peut pas respecter. La distance saisie est un minimum : au-delà de la place
+    pour deux pièces, une seule est mise au milieu, à ``width / 2`` des deux bords (audit des
+    tests des assemblages, 2026-12-21)."""
+    if edge > width / 2 + CONTACT_TOLERANCE_MM:
+        text = {"edge": mm_text(edge), "width": mm_text(width), "maximum": mm_text(width / 2)}
+        raise JointError(EDGE_TOO_FAR, text)
 
 
 def spaced_count(span: float, ceiling: float, min_gap: float) -> int:

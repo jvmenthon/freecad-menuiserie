@@ -35,6 +35,12 @@ TOO_THIN: Final = QT_TRANSLATE_NOOP(
     "Pièces trop minces pour une mortaise de {thickness} mm : {contact_thickness} mm "
     "d'épaisseur au contact, il faut {wall} mm de matière de chaque côté.",
 )
+OFFSET_TOO_LARGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Décalage de {offset} mm trop grand : il resterait moins de {wall} mm de matière d'un côté "
+    "de la mortaise de {thickness} mm ({contact_thickness} mm au contact) ; {maximum} mm au plus "
+    "dans chaque sens.",
+)
 NO_SIZE_FITS: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Aucune taille du commerce ne tient dans ces pièces ({contact_thickness} mm d'épaisseur, "

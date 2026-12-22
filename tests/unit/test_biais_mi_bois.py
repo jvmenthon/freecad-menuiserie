@@ -50,8 +50,9 @@ def test_mi_bois_en_biais_refuse_des_pieces_qui_ne_sont_pas_a_fleur() -> None:
 def test_mi_bois_en_biais_refuse_une_inclinaison_hors_de_l_epaisseur() -> None:
     host = _bar(0.0, (0.0, 0.0, 0.0))
     guest = placed((300.0, 40.0, 20.0), rotation_x(20.0), (100.0, 0.0, 0.0))
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         HALF_LAP.plan(host, guest, HalfLapParams())  # type: ignore[arg-type]
+    assert error.value.template == NOT_FLUSH
 
 
 def test_croix_a_30_degres_a_la_surface_du_losange() -> None:

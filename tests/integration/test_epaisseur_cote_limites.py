@@ -260,6 +260,7 @@ JOINT_MAKERS = {
     "tenon": api.make_mortise_tenon,
     "tourillons": api.make_dowels,
     "feuillure": api.make_rabbet,
+    "rainure-languette": api.make_tongue_groove,
 }
 # Pas de mi-bois : il exige deux pièces de même épaisseur et à fleur (ADR 0034, H1) ; cet angle
 # a des épaisseurs différentes, l'assemblage y est refusé (``NOT_FLUSH``) quel que soit le côté.
@@ -285,10 +286,7 @@ def test_autres_assemblages_choix_et_retour(document: Any, name: str, which: str
     start = {o.Name: (*o.Placement.Base[:], o.Length.Value) for o in (host, guest)}
     edit = choice.ThicknessEdit(part)
     conflict = edit.probe(24)
-    assert stale_or_invalid(document) == [] or conflict is not None
-    if conflict is None:
-        assert part.Thickness.Value == 24
-        return
+    assert conflict is not None, (name, which)  # le passage à 24 mm défait bien l'assemblage
     offered = [o.choice for o in conflict.options]
     assert offered[-1] is choice.Choice.REVERT
     assert part.Thickness.Value == 18  # état de départ rendu

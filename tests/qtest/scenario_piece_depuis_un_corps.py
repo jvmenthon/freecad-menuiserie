@@ -21,6 +21,7 @@ from tests.gui.verifications_assemblages import usinee_de
 from tests.qtest.aides import (
     Etapes,
     activer_faulthandler,
+    attendre,
     bouton_annuler,
     bouton_ok,
     cliquer,
@@ -54,6 +55,8 @@ ENCOCHE = (100.0, 20.0, 22.0)
 ALLONGEE = 700.0
 VOLUME = PLANCHE[0] * PLANCHE[1] * PLANCHE[2] - ENCOCHE[0] * ENCOCHE[1] * ENCOCHE[2]
 TOLERANCE_MM3 = 1.0
+REPARER = "Réparer les assemblages"
+ATTENTE_REPARATION_MS = 1500  # plus de deux essais de l'observateur (RETRY_MS = 500)
 
 
 def setUpModule() -> None:
@@ -143,6 +146,12 @@ class PieceDepuisUnCorps(Etapes):
         self.assertAlmostEqual(
             usinee_de(self.piece_en_bois).Shape.Volume, allonge - self.mortaise, delta=TOLERANCE_MM3
         )
+        # Seul le bout libre a bougé : « Réparer les assemblages » (contrôle sur minuterie) n'a
+        # rien à corriger et n'ouvre aucun panneau. Le contrôle est attendu ici, pas pendant
+        # l'étape suivante (cause de l'instabilité de test_4 : panneau vide ouvert après Annuler).
+        self.assertFalse(attendre(panneau_ouvert, ATTENTE_REPARATION_MS), "panneau de réparation")
+        # La référence du dessin est recalée sans panneau, en une entrée d'annulation (ADR 0074).
+        self.assertEqual(self.doc.UndoNames[0], REPARER, self.doc.UndoNames)
         controler_le_document(self, self.doc)
 
     def test_4_panneau_rouvert_puis_annule(self) -> None:
@@ -153,12 +162,15 @@ class PieceDepuisUnCorps(Etapes):
         self.assertEqual(enfant(form, "markEdit").text(), "P1")
         taper(enfant(form, "markEdit"), "P2")
         cliquer(bouton_annuler())
-        self.assertFalse(panneau_ouvert())
+        # FreeCAD peut fermer le panneau un tour de boucle plus tard (CI chargée) : on attend la
+        # fermeture ; un panneau qui reste ouvert échoue toujours, au bout du délai.
+        self.assertTrue(attendre(lambda: not panneau_ouvert()), "panneau resté ouvert")
         self.assertEqual(self.piece_en_bois.Mark, "P1")
         self.assertEqual(self.doc.UndoNames, annulations)
         controler_le_document(self, self.doc)
 
     def test_5_annuler_puis_retablir_l_assemblage(self) -> None:
+        lancer("Std_Undo")  # recalage de la référence (test_3)
         lancer("Std_Undo")
         self.doc.recompute()
         self.assertEqual(assemblages(self.doc), [])

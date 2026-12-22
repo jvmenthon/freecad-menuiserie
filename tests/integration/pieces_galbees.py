@@ -133,18 +133,19 @@ def expected_volume(part: Any, gain: float) -> float:
 def mixed_montage(doc: Any, scenario: Scenario, shaped_roles: tuple[bool, bool]) -> Montage:
     """Montage de référence de ``scenario`` dont l'hôte et/ou l'invitée (selon ``shaped_roles``)
     sont des pièces en bois qui ont la forme de la boîte : mêmes volumes attendus que le montage
-    en pièces de bois."""
+    en pièces de bois. Un montage à une pièce n'en a qu'une, en bois si l'un des rôles l'est."""
+    frame = FRAME if scenario.frame is None else scenario.frame
+    pieces = (scenario.host,) if scenario.guest is None else (scenario.host, scenario.guest)
+    roles = (any(shaped_roles),) if scenario.guest is None else shaped_roles
     parts = []
-    for (size, pose), is_shaped, mark in zip(
-        (scenario.host, scenario.guest), shaped_roles, ("H", "I"), strict=True
-    ):
+    for (size, pose), is_shaped, mark in zip(pieces, roles, ("H", "I")[: len(pieces)], strict=True):
         if is_shaped:
             part = api.make_shaped_part(box(doc, size, f"Boite{mark}"), mark=mark)
             local = pose if isinstance(pose, App.Placement) else placement(*pose)
-            part.Placement = FRAME.multiply(local)
+            part.Placement = frame.multiply(local)
             part.Label = mark
         else:
-            part = wood(doc, mark, size, pose, FRAME)
+            part = wood(doc, mark, size, pose, frame)
         parts.append(part)
     doc.recompute()
-    return assemble(scenario, *parts)
+    return assemble(scenario, parts[0], parts[-1])

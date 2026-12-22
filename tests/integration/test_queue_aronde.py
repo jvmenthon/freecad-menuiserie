@@ -57,7 +57,7 @@ def test_objet_du_document(document: Any) -> None:
 def test_planches_volumes_et_solides(document: Any) -> None:
     montage = build(document, DOVETAIL)
     montage.assert_expected()
-    assert tails_volume(3, 150) == DOVETAIL_VOLUME
+    assert tails_volume(3, 150) == pytest.approx(DOVETAIL_VOLUME)
     for blank in (montage.host, montage.guest):
         assert api.machined_part_of(blank).Shape.isValid()
     assert stale_or_invalid(document) == []

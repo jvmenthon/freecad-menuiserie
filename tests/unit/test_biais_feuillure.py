@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from freecad.menuiserie.core._polyhedron import Polyhedron
 from freecad.menuiserie.core.geometry import CUT_OVERRUN_MM, JointError
 from freecad.menuiserie.core.joints import JointKind, strategy_for
+from freecad.menuiserie.core.joints._base import SEPARATED
 from freecad.menuiserie.core.joints._overlap import OBLIQUE_OVERLAP_ONLY
 from freecad.menuiserie.core.joints.rabbet import NO_MATERIAL_LEFT, RabbetParams
 from tests.unit.aides_assemblages import placed, rotation_z
@@ -30,14 +33,23 @@ def test_la_feuillure_en_biais_enleve_la_place_de_la_pieces_logee(degrees: float
 def test_la_feuillure_en_biais_calcule_les_memes_valeurs_que_le_plan() -> None:
     host = stile_block()
     guest = placed((50.0, 20.0, 22.0), rotation_z(30.0), (300.0, 10.0, 0.0))
-    values = RABBET.resolve(host, guest, RabbetParams())
-    assert values.length > 0
+    params = RabbetParams()
+    values = RABBET.resolve(host, guest, params)
+    (cut,) = RABBET.plan(host, guest, params).host_cuts
+    assert values.cut == cut
+    assert values.depth == 0.0
+    # Étendue de l'entaille selon X (le sens où elle file) : le rectangle de 50 + 2 x débord sur
+    # 20 mm, tourné de 30 degrés.
+    angle = math.radians(30.0)
+    run = (50.0 + 2 * CUT_OVERRUN_MM) * math.cos(angle) + 20.0 * math.sin(angle)
+    assert values.length == pytest.approx(run, rel=1e-6)
 
 
 def test_la_feuillure_en_biais_refuse_des_pieces_ecartees() -> None:
     far = placed((50.0, 20.0, 22.0), rotation_z(30.0), (300.0, 500.0, 0.0))
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         RABBET.plan(stile_block(), far, RabbetParams())
+    assert error.value.template == SEPARATED
 
 
 def test_la_feuillure_en_biais_refuse_des_pieces_au_contact() -> None:

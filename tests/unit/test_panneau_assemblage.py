@@ -20,10 +20,13 @@ import pytest
 from freecad.menuiserie.core.joints._profile import ProfileValues
 from freecad.menuiserie.core.joints.dovetail import DovetailParams, DovetailValues
 from freecad.menuiserie.core.joints.dowels import DowelParams, DowelValues
+from freecad.menuiserie.core.joints.feet import FootParams, FootValues
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams, HalfLapValues
 from freecad.menuiserie.core.joints.miter import MiterParams, MiterValues
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams, RabbetValues
+from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams, ShelfPinsValues
+from freecad.menuiserie.core.joints.slides import SlideParams, SlideValues
 from freecad.menuiserie.core.joints.slots import SlotParams, SlotValues
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
 from tests.unit.aides import ROOT, imported_modules
@@ -41,6 +44,19 @@ TYPES = {
     "half_lap.py": (HalfLapParams, HalfLapValues),
     "dovetail.py": (DovetailParams, DovetailValues),
     "miter.py": (MiterParams, MiterValues),
+    "feet.py": (FootParams, FootValues),
+    "shelf_pins.py": (ShelfPinsParams, ShelfPinsValues),
+    "slides.py": (SlideParams, SlideValues),
+}
+# Champs de paramètres calculés d'après le document, sans champ ni libellé dans le panneau
+# (voisines du perçage LR32, ADR 0033 ; ``Neighbors`` est un lien, pas une cote).
+WITHOUT_FIELD = {"shelf_pins.py": {"neighbors", "guest_neighbors"}}
+# Types dont les cotes « Auto » valent 0 par défaut ; les pieds, taquets et coulisses ont une
+# valeur du commerce par défaut (M10, Ø 5 x 12...) et acceptent 0 pour la valeur automatique.
+AUTO_IS_DEFAULT = {"mortise_tenon.py", "tongue_groove.py", "rabbet.py", "dowels.py", "slots.py"} | {
+    "half_lap.py",
+    "dovetail.py",
+    "miter.py",
 }
 
 
@@ -74,11 +90,16 @@ def snake(name: str) -> str:
 
 @pytest.mark.parametrize("module", list(TYPES))
 def test_chaque_parametre_a_un_libelle_traduisible(module: str) -> None:
-    specs = property_specs(FEATURES / module)
+    skipped = WITHOUT_FIELD.get(module, set())
     params_type, _values = TYPES[module]
+    specs = [
+        spec
+        for spec in property_specs(FEATURES / module)
+        if snake(ast.literal_eval(spec["name"])) not in skipped
+    ]
     assert {snake(ast.literal_eval(s["name"])) for s in specs} == {
         f.name for f in fields(params_type)
-    }
+    } - skipped
     labels = []
     for spec in specs:
         label = spec.get("label")
@@ -101,7 +122,11 @@ def test_case_auto_pour_les_cotes_automatiques(module: str) -> None:
             continue
         resolved = ast.literal_eval(spec["resolved"])
         assert resolved in value_names
-        assert defaults[snake(ast.literal_eval(spec["name"]))] == 0
+        name = snake(ast.literal_eval(spec["name"]))
+        if module in AUTO_IS_DEFAULT:
+            assert defaults[name] == 0
+        else:  # valeur du commerce par défaut ; zéro reste permis : « Auto »
+            assert getattr(params_type(**{name: 0}), name) == 0
 
 
 def test_cotes_automatiques_attendues() -> None:
@@ -130,6 +155,22 @@ def test_cotes_automatiques_attendues() -> None:
         ("dovetail.py", "PinWidth"),
         ("dovetail.py", "Angle"),
         ("rabbet.py", "Depth"),
+        ("feet.py", "StemDiameter"),
+        ("feet.py", "BaseDiameter"),
+        ("feet.py", "Height"),
+        ("feet.py", "HoleDepth"),
+        ("feet.py", "Columns"),
+        ("feet.py", "Rows"),
+        ("feet.py", "EdgeDistance"),
+        ("shelf_pins.py", "HoleDiameter"),
+        ("shelf_pins.py", "HoleDepth"),
+        ("shelf_pins.py", "EdgeDistance"),
+        ("shelf_pins.py", "EndMargin"),
+        ("shelf_pins.py", "Rows"),
+        ("shelf_pins.py", "PinRow"),
+        ("shelf_pins.py", "ZoneHeight"),
+        ("slides.py", "Length"),
+        ("slides.py", "HoleCount"),
     }
 
 

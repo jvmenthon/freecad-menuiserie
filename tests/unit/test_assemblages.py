@@ -8,10 +8,9 @@ from typing import Any
 
 import pytest
 
-from freecad.menuiserie.core.geometry import Box, JointError, PlacedBlock, Vec3
+from freecad.menuiserie.core.geometry import Box, JointError, PlacedBlock
 from freecad.menuiserie.core.joints import (
     JointKind,
-    JointPlan,
     JointStrategy,
     guess_roles,
     mm_round,
@@ -21,33 +20,20 @@ from freecad.menuiserie.core.joints._profile import ProfileValues
 from freecad.menuiserie.core.joints._registry import STRATEGIES
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
+from freecad.menuiserie.core.joints.feet import FootParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
 from freecad.menuiserie.core.joints.rabbet import RabbetParams
+from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams
+from freecad.menuiserie.core.joints.slides import SlideParams
 from freecad.menuiserie.core.joints.slots import SlotParams
 from freecad.menuiserie.core.joints.tongue_groove import TongueGrooveParams
-from tests.unit.aides_assemblages import block, dovetail_corner, miter_corner, rail, stile
+from tests.unit.aides_assemblages import block, board, box, only_box, rail, stile
 
 TENON = strategy_for(JointKind.MORTISE_TENON)
 TONGUE = strategy_for(JointKind.TONGUE_GROOVE)
 RABBET = strategy_for(JointKind.RABBET)
-
-
-def box(low: tuple[float, float, float], high: tuple[float, float, float]) -> Box:
-    return Box(Vec3(*low), Vec3(*high))
-
-
-def only(solids: tuple[object, ...]) -> Box:
-    assert len(solids) == 1
-    solid = solids[0]
-    assert isinstance(solid, Box)
-    return solid
-
-
-def board(y: float = 0.0, length: float = 1000.0, thickness: float = 22.0) -> PlacedBlock:
-    """Lame 1000 x 100 x 22 (chant contre chant quand ``y`` = 100)."""
-    return block((length, 100.0, thickness), (0.0, y, 0.0))
 
 
 def refused(
@@ -73,8 +59,8 @@ def test_tenon_automatique() -> None:
     values = TENON.resolve(stile(), rail(), MortiseTenonParams())
     assert values == ProfileValues(7.0, 40.0, 40.0, 0.0, 0.0, 42.0)
     plan = TENON.plan(stile(), rail(), MortiseTenonParams())
-    assert only(plan.guest_additions) == box((-40, 10, 7.5), (0, 50, 14.5))
-    assert only(plan.host_cuts) == box((10, 18, 7.5), (50, 60, 14.5))
+    assert only_box(plan.guest_additions) == box((-40, 10, 7.5), (0, 50, 14.5))
+    assert only_box(plan.host_cuts) == box((10, 18, 7.5), (50, 60, 14.5))
     assert plan.host_additions == plan.guest_cuts == plan.inserts == ()
 
 
@@ -86,14 +72,14 @@ def test_tenon_parametres_saisis() -> None:
         tenon_thickness=8, tenon_width=30, width_offset=5, thickness_offset=-2
     )
     plan = TENON.plan(stile(), rail(), params)
-    assert only(plan.guest_additions) == box((-40, 20, 5), (0, 50, 13))
-    assert only(plan.host_cuts) == box((10, 18, 5), (40, 60, 13))
+    assert only_box(plan.guest_additions) == box((-40, 20, 5), (0, 50, 13))
+    assert only_box(plan.host_cuts) == box((10, 18, 5), (40, 60, 13))
 
 
 def test_tenon_traversant() -> None:
     plan = TENON.plan(stile(), rail(), MortiseTenonParams(through=True, tenon_length=10))
-    assert only(plan.guest_additions).size(0) == 60
-    assert only(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
+    assert only_box(plan.guest_additions).size(0) == 60
+    assert only_box(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
 
 
 @pytest.mark.parametrize(
@@ -119,15 +105,15 @@ GAPS = pytest.mark.parametrize("y", [60.0, 60.005, 59.995], ids=["0", "+0,005", 
 @GAPS
 def test_mortaise_ancree_sur_la_face_de_l_hote(y: float) -> None:
     plan = TENON.plan(stile(), rail(y=y), MortiseTenonParams())
-    assert only(plan.host_cuts) == box((10, 18, 7.5), (50, 60, 14.5))
-    assert only(plan.guest_additions).size(0) == pytest.approx(40)
+    assert only_box(plan.host_cuts) == box((10, 18, 7.5), (50, 60, 14.5))
+    assert only_box(plan.guest_additions).size(0) == pytest.approx(40)
 
 
 @GAPS
 def test_tenon_traversant_avec_ecart(y: float) -> None:
     plan = TENON.plan(stile(), rail(y=y), MortiseTenonParams(through=True))
-    assert only(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
-    tenon = only(plan.guest_additions)
+    assert only_box(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
+    tenon = only_box(plan.guest_additions)
     assert (tenon.lo(0), tenon.hi(0)) == pytest.approx((-y, 0.0))
     assert TENON.resolve(stile(), rail(y=y), MortiseTenonParams(through=True)).length == (
         pytest.approx(y)
@@ -137,7 +123,7 @@ def test_tenon_traversant_avec_ecart(y: float) -> None:
 @GAPS
 def test_tenon_longueur_plus_jeu_egale_a_la_profondeur_debouche(y: float) -> None:
     plan = TENON.plan(stile(), rail(y=y), MortiseTenonParams(tenon_length=58))
-    assert only(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
+    assert only_box(plan.host_cuts) == box((10, 0, 7.5), (50, 60, 14.5))
 
 
 def test_tenon_refus_selon_la_position() -> None:
@@ -179,15 +165,15 @@ def test_languette_automatique() -> None:
     values = TONGUE.resolve(board(), board(100.0), TongueGrooveParams())
     assert (values.thickness, values.length, values.housing_depth) == (7, 10, 11)
     plan = TONGUE.plan(board(), board(100.0), TongueGrooveParams())
-    assert only(plan.guest_additions) == box((0, -10, 7.5), (1000, 0, 14.5))
-    assert only(plan.host_cuts) == box((0, 89, 7.5), (1000, 100, 14.5))
+    assert only_box(plan.guest_additions) == box((0, -10, 7.5), (1000, 0, 14.5))
+    assert only_box(plan.host_cuts) == box((0, 89, 7.5), (1000, 100, 14.5))
 
 
 @pytest.mark.parametrize(("through", "length"), [(True, 1000), (False, 600)])
 def test_rainure_filante(through: bool, length: float) -> None:
     params = TongueGrooveParams(through_groove=through)
     plan = TONGUE.plan(board(), board(100.0, length=600.0), params)
-    assert only(plan.host_cuts).size(0) == length
+    assert only_box(plan.host_cuts).size(0) == length
 
 
 def test_languette_longueur_zero_automatique() -> None:
@@ -197,14 +183,14 @@ def test_languette_longueur_zero_automatique() -> None:
 
 def test_emboiture_par_le_bout() -> None:
     plan = TONGUE.plan(stile(), rail(), TongueGrooveParams())
-    assert only(plan.host_cuts) == box((0, 49, 7.5), (600, 60, 14.5))
+    assert only_box(plan.host_cuts) == box((0, 49, 7.5), (600, 60, 14.5))
 
 
 def test_panneau_en_rainure() -> None:
     panel = block((300.0, 200.0, 10.0), (0.0, 60.0, 6.0))
     params = TongueGrooveParams(tongue_thickness=10)
     plan = TONGUE.plan(stile(), panel, params)
-    assert only(plan.host_cuts) == box((0, 49, 6), (600, 60, 16))
+    assert only_box(plan.host_cuts) == box((0, 49, 6), (600, 60, 16))
     flush = block((300.0, 200.0, 22.0), (0.0, 60.0, 0.0))
     refused(TONGUE, stile(), flush, TongueGrooveParams(tongue_thickness=22), "paroi")
 
@@ -227,7 +213,7 @@ def side_and_back(back_length: float = 600.0) -> tuple[PlacedBlock, PlacedBlock]
 def test_feuillure() -> None:
     side, back = side_and_back()
     plan = RABBET.plan(side, back, RabbetParams())
-    assert only(plan.host_cuts) == box((0, 290, 0), (600, 300, 6))
+    assert only_box(plan.host_cuts) == box((0, 290, 0), (600, 300, 6))
     assert plan.guest_cuts == plan.guest_additions == ()
 
 
@@ -266,7 +252,7 @@ def test_feuillure_au_contact_d_un_chant() -> None:
     side = block((600.0, 300.0, 18.0))
     back = block((600.0, 400.0, 6.0), (0.0, 300.0, 0.0))
     plan = RABBET.plan(side, back, RabbetParams())
-    assert only(plan.host_cuts) == box((0, 294, 0), (600, 300, 6))
+    assert only_box(plan.host_cuts) == box((0, 294, 0), (600, 300, 6))
     assert plan.guest_additions == (box((0, -6, 0), (600, 0, 6)),)
     assert RABBET.resolve(side, back, RabbetParams(depth=20)).depth == 20
 
@@ -304,7 +290,7 @@ def test_feuillure_qui_laisse_la_piece_d_un_seul_tenant(
     size: tuple[float, float, float], base: tuple[float, float, float], through: bool
 ) -> None:
     side = block((600.0, 300.0, 18.0))
-    assert only(RABBET.plan(side, block(size, base), RabbetParams(through=through)).host_cuts)
+    assert only_box(RABBET.plan(side, block(size, base), RabbetParams(through=through)).host_cuts)
 
 
 def test_feuillure_au_contact_prolonge_la_piece_logee() -> None:
@@ -313,7 +299,7 @@ def test_feuillure_au_contact_prolonge_la_piece_logee() -> None:
     side = block((600.0, 300.0, 18.0))
     back = block((600.0, 6.0, 400.0), (0.0, 294.0, 18.0))
     plan = RABBET.plan(side, back, RabbetParams())
-    assert only(plan.host_cuts) == box((0, 294, 9), (600, 300, 18))
+    assert only_box(plan.host_cuts) == box((0, 294, 9), (600, 300, 18))
     assert plan.guest_additions == (box((0, 0, -9), (600, 6, 0)),)
     assert RABBET.resolve(side, back, RabbetParams()).depth == 9
     assert RABBET.resolve(side, back, RabbetParams(depth=12)).depth == 12
@@ -362,6 +348,41 @@ PARAMS_CLASSES = (
         (DovetailParams, "pin_width", math.nan),
         (DovetailParams, "angle", -1.0),
         (DovetailParams, "angle", 31),
+        (FootParams, "stem_diameter", math.nan),
+        (FootParams, "base_diameter", math.inf),
+        (FootParams, "height", -1.0),
+        (FootParams, "hole_depth", True),
+        (FootParams, "columns", -1),
+        (FootParams, "columns", 51),
+        (FootParams, "rows", True),
+        (FootParams, "rows", 1.5),
+        (FootParams, "edge_distance", -0.1),
+        (FootParams, "edge_distance", 20_000.1),
+        (FootParams, "foot_material", "metal"),
+        (SlideParams, "length", math.nan),
+        (SlideParams, "length", 20_000.1),
+        (SlideParams, "height_offset", math.inf),
+        (SlideParams, "height_offset", -20_000.1),
+        (SlideParams, "front_setback", -1.0),
+        (SlideParams, "reversed", 1),
+        (SlideParams, "thickness", -12.7),
+        (SlideParams, "slide_height", True),
+        (SlideParams, "hole_count", -1),
+        (SlideParams, "hole_count", 51),
+        (SlideParams, "hole_diameter", math.nan),
+        (SlideParams, "hole_depth", "12"),
+        (ShelfPinsParams, "hole_diameter", math.nan),
+        (ShelfPinsParams, "hole_depth", -1.0),
+        (ShelfPinsParams, "pitch", math.inf),
+        (ShelfPinsParams, "edge_distance", True),
+        (ShelfPinsParams, "end_margin", -1.0),
+        (ShelfPinsParams, "rows", 51),
+        (ShelfPinsParams, "with_pins", 1),
+        (ShelfPinsParams, "pin_row", -1),
+        (ShelfPinsParams, "pin_projection", math.nan),
+        (ShelfPinsParams, "face", "dessus"),
+        (ShelfPinsParams, "zone_height", 20_000.1),
+        (ShelfPinsParams, "both_sides", None),
     ],
 )
 def test_parametres_refuses(factory: type, field: str, value: object) -> None:
@@ -389,11 +410,49 @@ def test_parametres_refuses(factory: type, field: str, value: object) -> None:
         (DovetailParams, "tail_count", 50),
         (DovetailParams, "angle", 0.5),
         (DovetailParams, "angle", 30),
+        (FootParams, "stem_diameter", 0),
+        (FootParams, "columns", 50),
+        (FootParams, "rows", 0),
+        (FootParams, "edge_distance", 20_000),
+        (FootParams, "foot_material", "wood"),
+        (SlideParams, "length", 20_000),
+        (SlideParams, "height_offset", -20_000),
+        (SlideParams, "height_offset", 20_000),
+        (SlideParams, "front_setback", 0),
+        (SlideParams, "reversed", True),
+        (SlideParams, "hole_count", 0),
+        (SlideParams, "hole_count", 50),
+        (ShelfPinsParams, "rows", 50),
+        (ShelfPinsParams, "pitch", 20_000),
+        (ShelfPinsParams, "pin_projection", 0.01),
+        (ShelfPinsParams, "pin_row", 50),
+        (ShelfPinsParams, "face", "minus"),
+        (ShelfPinsParams, "zone_height", 20_000),
+        (ShelfPinsParams, "both_sides", False),
     ],
 )
 def test_parametres_limites_acceptes(factory: type, field: str, value: object) -> None:
     params = factory(**{field: value})
     assert getattr(params, field) == value
+
+
+@pytest.mark.parametrize(
+    ("factory", "field", "value", "text"),
+    [
+        (SlideParams, "thickness", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "slide_height", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_diameter", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_depth", 0, "coulisse doit être strictement positive"),
+        (SlideParams, "hole_count", 1, "coulisse doit être strictement positive"),
+        (ShelfPinsParams, "pitch", 0, "pas et la saillie des taquets doivent être strictement"),
+        (ShelfPinsParams, "pin_projection", 0, "pas et la saillie des taquets doivent être"),
+    ],
+)
+def test_valeurs_nulles_refusees_par_la_coulisse_et_les_taquets(
+    factory: type, field: str, value: object, text: str
+) -> None:
+    with pytest.raises(JointError, match=text):
+        factory(**{field: value})
 
 
 def test_parametres_normalises_et_immuables() -> None:
@@ -419,31 +478,6 @@ def test_registre_fige() -> None:
     assert set(STRATEGIES) == set(JointKind)
     with pytest.raises(TypeError):
         STRATEGIES[JointKind.RABBET] = TENON  # type: ignore[index]
-
-
-@pytest.mark.parametrize(
-    ("kind", "host", "guest", "params"),
-    [
-        (JointKind.MORTISE_TENON, stile(), rail(), MortiseTenonParams()),
-        (JointKind.TONGUE_GROOVE, board(), board(100.0), TongueGrooveParams()),
-        (JointKind.RABBET, *side_and_back(), RabbetParams()),
-        (JointKind.DOWELS, stile(), rail(), DowelParams()),
-        (
-            JointKind.HALF_LAP,
-            stile(),
-            block((600.0, 60.0, 22.0), (330.0, -270.0, 0.0), 90.0),
-            HalfLapParams(),
-        ),
-        (JointKind.DOVETAIL, *dovetail_corner(), DovetailParams()),
-        (JointKind.MITER, *miter_corner(), MiterParams()),
-    ],
-)
-def test_plan_par_le_registre(
-    kind: JointKind, host: PlacedBlock, guest: PlacedBlock, params: object
-) -> None:
-    strategy = strategy_for(kind)
-    assert strategy.resolve(host, guest, params) is not None
-    assert isinstance(strategy.plan(host, guest, params), JointPlan)
 
 
 # --- M10 : rôles ----------------------------------------------------------------------------

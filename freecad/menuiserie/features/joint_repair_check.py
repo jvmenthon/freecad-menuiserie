@@ -64,11 +64,16 @@ def scope_of(selection: Iterable[DocumentObject], doc: App.Document) -> list[Doc
 
 
 def compensation_only(plan: RepairPlan) -> bool:
-    """Vrai si ``plan`` n'a rien à demander : chaque groupe est une pièce modifiée sans assemblage,
-    sans conflit ni choix, et ne déplace aucune autre pièce (une voisine liée par une Distance
-    gardée bougerait : panneau) ; la compensation seule est appliquée sans panneau (jv
-    2026-11-29)."""
+    """Vrai si ``plan`` n'a rien à demander : aucun groupe ne déplace ni n'allonge une autre pièce
+    (une voisine liée par une Distance gardée bougerait : panneau), sans conflit ni choix, ni
+    répétition ou ensemble à remettre à jour ; la compensation seule est appliquée sans panneau
+    (jv 2026-11-29). Une pièce assemblée dont seul un bout libre a bougé en fait partie : ses
+    assemblages tiennent, rien n'est à corriger (spécification § 3, U10 et U15)."""
     return bool(plan.groups) and all(
-        not group.joints and not group.steps and not group.conflicts and not group.choice_required
+        not group.steps
+        and not group.conflicts
+        and not group.choice_required
+        and not group.repeats
+        and not group.furnitures
         for group in plan.groups
     )
