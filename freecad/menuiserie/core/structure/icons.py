@@ -7,8 +7,8 @@ ajoutées (``tools/generer_icones.py``). Une ligne sans entrée n'a pas d'icône
 
 L'icône d'une ligne dépend du **type précis** de l'objet (``StructureNode.subtype``) : chaque
 assemblage a l'icône de sa commande (``Menuiserie_<JointKind>.svg``), la Distance et la pièce en
-forme celle de leur objet de l'arbre natif, un perçage ou une empreinte celle de sa commande
-(une découpe : celle du genre) ; sans type, celle du genre de ligne.
+forme celle de leur objet de l'arbre natif, un usinage celle de sa commande (Percer, Découper,
+Empreinte) ; sans type, celle du genre de ligne.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.structure.tree import NodeKind
 
 __all__ = [
+    "CUTOUT_SUBTYPE",
     "DISTANCE_SUBTYPE",
     "DRILL_SUBTYPE",
     "FOOTPRINT_SUBTYPE",
@@ -31,6 +32,7 @@ __all__ = [
 
 DISTANCE_SUBTYPE: Final = "distance"
 SHAPED_SUBTYPE: Final = "shaped"
+CUTOUT_SUBTYPE: Final = "cutout"
 DRILL_SUBTYPE: Final = "drill"
 FOOTPRINT_SUBTYPE: Final = "footprint"
 
@@ -56,6 +58,7 @@ ICON_BY_SUBTYPE: Final[Mapping[str, str]] = {
     **{kind.value: f"Menuiserie_{kind.value}.svg" for kind in JointKind},
     DISTANCE_SUBTYPE: "Menuiserie_Distance.svg",
     SHAPED_SUBTYPE: "Menuiserie_ShapedPartObject.svg",
+    CUTOUT_SUBTYPE: "Menuiserie_Cutout.svg",
     DRILL_SUBTYPE: "Menuiserie_Drill.svg",
     FOOTPRINT_SUBTYPE: "Menuiserie_Footprint.svg",
 }
