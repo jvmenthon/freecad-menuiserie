@@ -58,11 +58,13 @@ def dimension_text(name: str) -> str:
 
 
 def summed(states: Iterable[Constraint]) -> Constraint:
-    """État de plusieurs usinages (un par pièce) : leurs cotes libres, sans doublon."""
+    """État de plusieurs usinages (un par pièce) : leurs cotes libres, fixées et calculées, sans
+    doublon."""
     found = list(states)
     free = tuple(dict.fromkeys(name for state in found for name in state.free))
     fixed = tuple(dict.fromkeys(name for state in found for name in state.fixed))
-    return Constraint(free, fixed, any(state.sketch_loose for state in found))
+    computed = tuple(dict.fromkeys(name for state in found for name in state.computed))
+    return Constraint(free, fixed, any(state.sketch_loose for state in found), computed)
 
 
 def line_html(state: Constraint) -> str:

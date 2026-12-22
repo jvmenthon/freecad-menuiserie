@@ -437,7 +437,7 @@ class Usinages(Etapes):
         self.assertFalse(calculee.isHidden())
         self.assertIn("Cote calculée", calculee.toolTip())
         fixees = list(usinage.FixedDimensions)
-        cliquer(calculee)
+        calculee.click()  # inactif : le clic ne fait rien
         self.assertEqual(list(usinage.FixedDimensions), fixees, "le cadenas gris ne change rien")
         cliquer(cadenas)  # une autre cote libérée : la longueur redevient libre
         self.assertTrue(attendre(calculee.isEnabled), "longueur restée calculée")

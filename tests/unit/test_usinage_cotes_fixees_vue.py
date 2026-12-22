@@ -87,6 +87,8 @@ def test_etat_de_plusieurs_usinages_sans_doublon(line: Any) -> None:
     assert line.summed(states).free == ("UOffset", "VOffset")
     assert line.summed(states).fixed == ("ShapeWidth",)
     assert line.summed([Constraint(), Constraint((), (), True)]).sketch_loose
+    calculees = [Constraint(computed=("ShapeLength",)), Constraint(computed=("ShapeLength",))]
+    assert line.summed(calculees).computed == ("ShapeLength",)  # cadenas gris du panneau
     assert line.summed([]).fully
 
 
