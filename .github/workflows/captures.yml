@@ -217,6 +217,10 @@ jobs:
                 echo
               fi
             done
+            if [ -f "$RUNNER_TEMP/captures/tableau-verifier-l-assemblage.png" ]; then
+              echo "![Tableau « Vérifier l'assemblage »]($base/tableau-verifier-l-assemblage.png?raw=true)"
+              echo
+            fi
             echo "_Scène produite par \`tools/captures_interface.py\`, mise à jour à chaque push._"
           } > "$corps"
           existant=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
