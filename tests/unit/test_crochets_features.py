@@ -167,6 +167,7 @@ EXPECTED_REGISTRATIONS = {
     "REPEATS": {"restored": 1, "changed": 0, "executed": 1, "removed": 1, "released": 0},
     "DISTANCES": {"restored": 0, "changed": 0, "executed": 0, "removed": 1, "released": 0},
     "JOINTS": {"restored": 1, "changed": 0, "executed": 0, "removed": 1, "released": 0},
+    "MACHININGS": {"restored": 1, "changed": 0, "executed": 0, "removed": 1, "released": 0},
 }
 
 

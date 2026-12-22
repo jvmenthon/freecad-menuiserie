@@ -82,7 +82,8 @@ def test_axe_de_la_piece_oppose_a_l_axe_global() -> None:
 def test_copie_par_defaut_liee_aux_assemblages() -> None:
     params = copy_params(RepeatAxis.Z, 1.0, 50.0)
     assert params is not None
-    assert (params.copy_joints, params.follow_resize) == (True, False)
+    assert (params.copy_joints, params.copy_machinings) == (True, True)
+    assert params.follow_resize is False
 
 
 def test_simple_clic_sans_copie() -> None:

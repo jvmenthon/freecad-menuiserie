@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from freecad.menuiserie._api.machining import show_machining
+from freecad.menuiserie._api.machining import copy_and_show
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import Face, SketchCut, SketchDatum
@@ -36,6 +36,8 @@ from freecad.menuiserie.features.part_machining_sketch_edit import (
     new_sketch,
     set_datum,
 )
+from freecad.menuiserie.features.repeat_machining_link import check_not_copied
+from freecad.menuiserie.features.repeat_machinings import relink_children
 
 __all__ = [
     "clear_machining_sketch",
@@ -97,7 +99,7 @@ def make_sketch_cut(
     with undoable(doc, CUT_TITLE, own=transaction):
         machining = create_machining(part, description)
         set_sketch(machining, sketch)
-        show_machining(machining)
+        copy_and_show(machining)
     return machining
 
 
@@ -125,6 +127,7 @@ def set_sketch_cut(
         update_machining(machining, description)
         if sketch is not None:
             set_sketch(machining, sketch)
+            relink_children(machining)
 
 
 def clear_machining_sketch(machining: DocumentObject, *, transaction: bool = True) -> None:
@@ -133,8 +136,10 @@ def clear_machining_sketch(machining: DocumentObject, *, transaction: bool = Tru
     que :func:`set_sketch_cut`."""
     if not is_sketch_cut(machining):
         raise TypeError(translated(_NOT_A_SKETCH_CUT, {"label": machining.Label}))
+    check_not_copied(machining)
     with undoable(machining.Document, MODIFY_TITLE, own=transaction):
         set_sketch(machining, None)
+        relink_children(machining)
 
 
 def machining_sketch(machining: DocumentObject) -> DocumentObject | None:

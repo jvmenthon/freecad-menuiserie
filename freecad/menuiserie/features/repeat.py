@@ -5,13 +5,13 @@ La répétition (``App::FeaturePython``, nom interne ``Repeat``) décrit comment
 pièces sources sont répétées : ``Source``, ``Mode``, ``Spacing``, une ligne par axe actif de la
 grille (``Axis``, ``Count`` en copies le long de l'axe, ``Step``, ``Span``, ``Reverse`` ; suffixe
 ``2`` et ``3`` pour les lignes suivantes, voir :mod:`.repeat_props`), ``CopyJoints``,
-``FollowResize``, ``DeductThickness`` et, par ligne, la butée (``Stop``, ``StopLabel`` :
-:mod:`.repeat_stop_props`). Elle n'a pas de forme. Chaque copie est une vraie pièce de bois qui
-porte ``Repeat`` (lien vers la répétition), ``RepeatSource`` (la source dont elle est la copie),
-``RepeatIndex`` (rang linéaire, à partir de 1, pour l'ordre d'affichage) et ``RepeatCell`` (sa
-cellule ``(i, j, k)`` dans la grille, qui l'identifie), en lecture seule. Les expressions qui lient
-la copie à sa source sont écrites par :mod:`.repeat_links` et :mod:`.repeat_copies`, jamais ici ni
-pendant un recalcul.
+``CopyMachinings``, ``FollowResize``, ``DeductThickness`` et, par ligne, la butée (``Stop``,
+``StopLabel`` : :mod:`.repeat_stop_props`). Elle n'a pas de forme. Chaque copie est une vraie pièce
+de bois qui porte ``Repeat`` (lien vers la répétition), ``RepeatSource`` (la source dont elle est
+la copie), ``RepeatIndex`` (rang linéaire, à partir de 1, pour l'ordre d'affichage) et
+``RepeatCell`` (sa cellule ``(i, j, k)`` dans la grille, qui l'identifie), en lecture seule. Les
+expressions qui lient la copie à sa source sont écrites par :mod:`.repeat_links` et
+:mod:`.repeat_copies`, jamais ici ni pendant un recalcul.
 
 Modifiable dans l'éditeur de propriétés : les pas (``Step``, ``Step2``, ``Step3``) et les sens
 (``Reverse``…) : les copies suivent. Les autres propriétés sont en lecture seule : leur changement
@@ -57,10 +57,12 @@ from freecad.menuiserie.features.repeat_props import (
     CELL_PROPERTY,
     CELL_SPEC,
     CHOICES,
+    COPY_MACHININGS,
     COPY_PROPERTIES,
     COPY_PROPERTY_NAMES,
     GRID_PROPERTIES,
     LINE_COUNT,
+    MACHINING_PROPERTIES,
     MODEL_VERSION,
     NO_AXIS,
     NOUN,
@@ -107,6 +109,8 @@ __all__ = [
 ]
 
 OBJECT_NAME: Final = "Repeat"
+# Propriétés ajoutées après la version 1 du modèle, sans changer celle-ci.
+_ADDED_PROPERTIES: Final = (GRID_PROPERTIES, STOP_PROPERTIES, MACHINING_PROPERTIES)
 _LINE_FIELDS: Final = ("Axis", "Count", "Step", "Span", "Reverse")
 
 
@@ -123,7 +127,7 @@ class Repeat(StatelessProxy):
     def __init__(self, obj: DocumentObject) -> None:
         """Ajoute les propriétés de la répétition, à leurs valeurs par défaut."""
         obj.Proxy = self
-        for specs in (REPEAT_PROPERTIES, GRID_PROPERTIES, STOP_PROPERTIES):
+        for specs in (REPEAT_PROPERTIES, *_ADDED_PROPERTIES):
             schema.add_missing_properties(obj, specs, choices=CHOICES)
             schema.apply_editor_modes(obj, specs)
 
@@ -131,7 +135,8 @@ class Repeat(StatelessProxy):
         """Version et types contrôlés, propriétés manquantes recréées (ADR 0003), puis crochets
         ``REPEATS.restored`` (butée sur une pièce usinée : elle vise la brute)."""
         schema.restore_schema(obj, REPEAT_PROPERTIES, self.VERSION, NOUN, CHOICES)
-        # Lignes 2 et 3, butées : absentes d'un document plus ancien (même version du modèle).
+        # Lignes 2 et 3, butées, recopie des usinages : absentes d'un document plus ancien (même
+        # version du modèle).
         ensure_lines(obj)
         REPEATS.restored.run(obj)
 
@@ -254,9 +259,9 @@ def create_repeat(
 
 
 def ensure_lines(repeat: DocumentObject) -> None:
-    """Propriétés des lignes 2 et 3 de la grille et des butées, ajoutées si le document est d'avant
-    la grille ou d'avant les butées."""
-    for specs in (GRID_PROPERTIES, STOP_PROPERTIES):
+    """Propriétés des lignes 2 et 3 de la grille, des butées et de la recopie des usinages, ajoutées
+    si le document est plus ancien qu'elles."""
+    for specs in _ADDED_PROPERTIES:
         schema.add_missing_properties(repeat, specs, choices=CHOICES)
         schema.apply_editor_modes(repeat, specs)
 
@@ -299,6 +304,7 @@ def stored_params(repeat: DocumentObject, spacing: SpacingMode | None = None) ->
         spacing=mode,
         grid=grid,
         copy_joints=bool(repeat.CopyJoints),
+        copy_machinings=bool(getattr(repeat, COPY_MACHININGS, False)),
         follow_resize=bool(repeat.FollowResize),
         deduct_thickness=bool(getattr(repeat, DEDUCT_PROPERTY, True)),
         end_gap=bool(getattr(repeat, GAP_PROPERTY, False)),
@@ -341,6 +347,7 @@ def write_params(repeat: DocumentObject, params: RepeatParams, grid: ResolvedGri
         "Mode": params.mode.value,
         "Spacing": params.spacing.value,
         "CopyJoints": params.copy_joints,
+        COPY_MACHININGS: params.copy_machinings,
         "FollowResize": params.follow_resize,
         DEDUCT_PROPERTY: params.deduct_thickness,
         GAP_PROPERTY: params.end_gap,

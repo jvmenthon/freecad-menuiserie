@@ -40,6 +40,7 @@ from freecad.menuiserie.core.machining import (
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import DocumentObject, StatelessProxy, proxy_is
+from freecad.menuiserie.features.hooks import MACHININGS
 from freecad.menuiserie.features.i18n import report_warning, translated, translated_errors
 from freecad.menuiserie.features.part_machining_contour import contour_solid
 from freecad.menuiserie.features.part_machining_footprint import (
@@ -109,6 +110,12 @@ class PartMachining(StatelessProxy):
         d'édition (ADR 0003)."""
         schema.restore_schema(obj, PROPERTIES, self.VERSION, NOUN, PROPERTY_CHOICES)
         schema.restore_choices(obj, PROPERTY_CHOICES)
+        MACHININGS.restored.run(obj)
+
+    def unsetupObject(self, obj: DocumentObject) -> None:
+        """Usinage supprimé (``removeObject``, interface comprise) : crochets
+        ``MACHININGS.removed`` (copies faites par une répétition)."""
+        MACHININGS.removed.run(obj)
 
     def execute(self, obj: DocumentObject) -> None:
         """Forme vide ; contrôle seulement que l'usinage est possible. Un usinage impossible

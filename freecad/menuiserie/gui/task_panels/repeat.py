@@ -37,6 +37,7 @@ from freecad.menuiserie.features.repeat import repeat_of, sources_of, stored_lin
 from freecad.menuiserie.features.repeat_copies import resolve_for, source_extent, source_extents
 from freecad.menuiserie.features.repeat_coplanar import axis_indices
 from freecad.menuiserie.features.repeat_joints import hand_joints_warning, not_copied_warning
+from freecad.menuiserie.features.repeat_machinings_check import ineffective_warning
 from freecad.menuiserie.features.repeat_stop import Stop, Stops, bounded_params, stored_stops
 from freecad.menuiserie.gui import task_control
 from freecad.menuiserie.gui.task_panels import base
@@ -64,6 +65,8 @@ from freecad.menuiserie.gui.task_panels.repeat_stops import StopControls, collis
 from freecad.menuiserie.gui.task_panels.repeat_texts import (
     COPY_JOINTS,
     COPY_JOINTS_TIP,
+    COPY_MACHININGS,
+    COPY_MACHININGS_TIP,
     DEDUCT,
     DEDUCT_TIP,
     FOLLOW,
@@ -163,6 +166,10 @@ class RepeatTaskPanel(TransactionTaskPanel):
         layout.addRow(self._build_grid())
         self._copy_joints = checkbox("copyJoints", COPY_JOINTS, COPY_JOINTS_TIP, True)
         layout.addRow(self._copy_joints)
+        self._copy_machinings = checkbox(
+            "copyMachinings", COPY_MACHININGS, COPY_MACHININGS_TIP, True
+        )
+        layout.addRow(self._copy_machinings)
         self._follow = checkbox("followResize", FOLLOW, FOLLOW_TIP, False)
         layout.addRow(self._follow)
         self._deduct = checkbox("deductThickness", DEDUCT, DEDUCT_TIP, True)
@@ -223,6 +230,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
             row.load(lines.get(axis), self._default_step(axis))
         self._steps_edited = set(lines)
         self._copy_joints.setChecked(bool(repeat.CopyJoints))
+        self._copy_machinings.setChecked(bool(getattr(repeat, "CopyMachinings", False)))
         self._deduct.setChecked(bool(getattr(repeat, "DeductThickness", True)))
         self._gap.setChecked(bool(getattr(repeat, "EndGap", False)))
         self._stops.stops = stored_stops(repeat)
@@ -238,7 +246,13 @@ class RepeatTaskPanel(TransactionTaskPanel):
             connect(row.reverse, "toggled(bool)", self._update)
             connect(row.stop, "clicked()", partial(self._stops.pick, axis))
             connect(row.stop_clear, "clicked()", partial(self._stops.clear, axis))
-        for box in (self._copy_joints, self._follow, self._deduct, self._gap):
+        for box in (
+            self._copy_joints,
+            self._copy_machinings,
+            self._follow,
+            self._deduct,
+            self._gap,
+        ):
             connect(box, "toggled(bool)", self._update)
 
     # --- Lecture des saisies --------------------------------------------------------------
@@ -272,6 +286,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
                 spacing=self._spacing_mode(),
                 grid=lines,
                 copy_joints=self._copy_joints.isChecked(),
+                copy_machinings=self._copy_machinings.isChecked(),
                 follow_resize=self._follow.isChecked() and self._follow.isEnabled(),
                 deduct_thickness=self._deduct.isChecked(),
                 end_gap=self._gap.isChecked(),
@@ -376,7 +391,7 @@ class RepeatTaskPanel(TransactionTaskPanel):
             warning = overlap_text(grid, source_extents(sources, [a.axis for a in grid.axes]))
             self._overlapping = bool(warning)
             warning = "\n".join(
-                filter(None, (warning, collision_text(params, stops), self._joint_warnings()))
+                filter(None, (warning, collision_text(params, stops), self._copy_warnings()))
             )
         except (TypeError, ValueError, KeyError) as refusal:
             error = str(refusal.args[0] if isinstance(refusal, KeyError) else refusal)
@@ -410,13 +425,18 @@ class RepeatTaskPanel(TransactionTaskPanel):
         self._coplanar.close()
         self._snap.close()
 
-    def _joint_warnings(self) -> str:
+    def _copy_warnings(self) -> str:
         """Avertissements des assemblages : non recopiés (impossibles), et posés à la main sur une
-        copie devenus impossibles (vide sinon)."""
+        copie devenus impossibles ; usinages recopiés sans effet (vide sinon)."""
         repeat = self._repeat()
         if repeat is None:
             return ""
-        return "\n".join(filter(None, (not_copied_warning(repeat), hand_joints_warning(repeat))))
+        texts = (
+            not_copied_warning(repeat),
+            hand_joints_warning(repeat),
+            ineffective_warning(repeat),
+        )
+        return "\n".join(filter(None, texts))
 
     def _apply(self, sources: Sequence[DocumentObject], params: RepeatParams, stops: Stops) -> None:
         """Copies de l'aperçu : répétition créée à la première saisie acceptée, ajustée ensuite

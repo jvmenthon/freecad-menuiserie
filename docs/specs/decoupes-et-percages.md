@@ -268,9 +268,9 @@ Règles :
   membres : sinon pièce usinée → enveloppe → usinage → pièce usinée ferait un cycle.
 - Une référence remplace la valeur saisie ; poser une référence retire l'expression éventuelle
   de la cote, et inversement.
-- **Copies** (option « Reprendre les usinages ») : une référence garde la même pièce cible ; la
-  copie se cote donc depuis la même pièce que la source (une note le signale dans le panneau
-  Répéter quand un usinage copié a une référence).
+- **Copies** (option « Recopier les usinages », ADR 0090) : une référence vise la copie de la pièce
+  cible dans la même cellule si cette pièce est répétée avec la source, sinon la même pièce cible.
+  Un usinage recopié trop loin d'une cible non répétée est sans effet ; le panneau Répéter le dit.
 - Graphe sans cycle : brutes (la sienne et les pièces référencées) → usinage → pièce usinée ;
   un usinage ne lit jamais une pièce usinée, comme un assemblage (ADR 0006).
 - Pièce référencée supprimée ou qui ne touche plus : l'usinage garde sa dernière valeur et
@@ -506,9 +506,9 @@ sont proposées à jv avant tout code d'interface.
 
 ## 9. Interactions avec l'existant
 
-- **Répétition** (ADR 0043, 0050) : option « Reprendre les usinages » (cochée par défaut) ; la
-  copie reçoit alors ses propres objets `PartMachining`, paramètres liés par expressions à ceux
-  de la source (jv, Q4).
+- **Répétition** (ADR 0043, 0050) : option « Recopier les usinages » (cochée par défaut ;
+  réalisée, ADR 0090, `repetition.md` § 3 bis) ; la copie reçoit alors ses propres objets
+  `PartMachining`, paramètres liés par expressions à ceux de la source (jv, Q4).
 - **Réparer les assemblages** (ADR 0074) : rien à réparer, les usinages ancrés suivent les cotes.
 - **Profils d'arête** : une arête créée par une découpe n'est pas profilable dans ce jalon, mais
   devra l'être plus tard avec les commandes de profil existantes (jv, Q8) : les solides
@@ -568,7 +568,7 @@ Claude et CI verte avant d'annoncer une PR prête.
 | Q1 bis références | **position et taille**, d'une **pièce ou d'un ensemble** ; puis (même jour) « ajoute l'empreinte » | § 5 bis : un ensemble (ADR 0008) est aussi une cible de référence ; empreinte d'une pièce dans le jalon |
 | Q2 commandes | deux (Percer, Découper) | § 7 inchangé |
 | Q3 placement | début, centre (milieu), côté (fin) | § 5 : trois références par axe |
-| Q4 copies | **une option** | case « Reprendre les usinages » dans le panneau Répéter, cochée par défaut |
+| Q4 copies | **une option** | case « Recopier les usinages » (libellé de jv, 2026-12-22) dans le panneau Répéter, cochée par défaut |
 | Q5 quincaillerie | après | hors jalon |
 | Q6 débit | oui, résumé | lot U-e |
 | Q7 CNC | pas traité ici | hors jalon |

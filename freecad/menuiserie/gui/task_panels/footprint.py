@@ -219,15 +219,16 @@ def show_panel(parts: Sequence[DocumentObject]) -> None:
     base.show_panel(partial(FootprintTaskPanel, tuple(parts)))
 
 
-def start_editing(machining: DocumentObject) -> bool:
+def start_editing(machining: DocumentObject, edited: DocumentObject | None = None) -> bool:
     """Double-clic sur une empreinte : son panneau, dans la transaction « Modifier l'usinage » ;
     faux si un autre panneau est ouvert, si l'usinage n'est pas une empreinte ou n'a plus de
-    pièce."""
+    pièce. ``edited`` : objet en mode
+    édition si ce n'est pas ``machining`` (sa copie par une répétition)."""
     if machining.Part is None or not is_footprint(machining):
         return False
     return base.start_editing(
         machining.Document,
         MODIFY_TITLE,
         partial(FootprintTaskPanel, (), machining),
-        machining,
+        edited or machining,
     )

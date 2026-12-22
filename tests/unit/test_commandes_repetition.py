@@ -34,6 +34,7 @@ FIELDS = (
     "span",
     "reverse",
     "copyJoints",
+    "copyMachinings",
     "followResize",
     "summaryLabel",
     "warningLabel",

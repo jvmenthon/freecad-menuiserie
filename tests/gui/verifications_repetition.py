@@ -219,6 +219,7 @@ def _apercu_puis_ok(doc: Any) -> list[str]:
         *ecarts("titre", form.windowTitle(), "Répéter « Barreau »"),
         *ecarts("aperçu rétabli", positions_x(rep), [300.0 * k for k in (1, 2, 3)]),
         *ecarts("assemblages recopiés cochée", widget(form, "copyJoints").isChecked(), True),
+        *ecarts("usinages recopiés cochée", widget(form, "copyMachinings").isChecked(), True),
         *ecarts("suivi décoché", widget(form, "followResize").isChecked(), False),
         *ecarts("erreur masquée", widget(form, "errorLabel").isHidden(), True),
         *ecarts("maximum d'éléments (100 copies)", widget(form, "countX").maximum(), 101),
@@ -446,6 +447,47 @@ def verifier_assemblages_recopies() -> list[str]:
     return avec_document("VerifRepetitionAssemblages", _assemblages_recopies)
 
 
+def _usinages_recopies(doc: Any) -> list[str]:
+    barreau = source(doc)
+    origine = api.make_drilling(barreau, api.Drilling())
+    doc.recompute()
+    doc.clearUndos()
+
+    def percees(rep: Any) -> list[int]:
+        return [len(api.machinings_of(copie)) for copie in copies_de(rep)]
+
+    repeter(barreau)
+    form, rep = panneau(), doc.getObject("Repeat")
+    if form is None or rep is None:
+        return ["panneau ou aperçu absent sur la pièce percée"]
+    problemes = ecarts("perçage sur chaque copie", percees(rep), [1] * PAR_DEFAUT)
+    widget(form, "copyMachinings").setChecked(False)
+    problemes += ecarts("case décochée", percees(rep), [0] * PAR_DEFAUT)
+    widget(form, "copyMachinings").setChecked(True)
+    problemes += ecarts("case recochée", percees(rep), [1] * PAR_DEFAUT)
+    valider()
+    problemes += ecarts("entrées", doc.UndoNames, ["Répéter"])
+    (copie,) = api.machinings_of(copies_de(rep)[0])
+    problemes += ecarts("double-clic sur le perçage recopié", double_cliquer(copie), True)
+    form = formulaire_nomme("MachiningTaskPanel")
+    if form is None:
+        return [*problemes, "panneau du perçage d'origine non ouvert"]
+    saisir(widget(form, "field_Diameter"), 14.0)
+    valider()
+    return [
+        *problemes,
+        *ecarts("original réglé", round(origine.Diameter.Value, 3), 14.0),
+        *ecarts("copie à jour", round(copie.Diameter.Value, 3), 14.0),
+        *ecarts("objets en erreur", [o.Name for o in doc.Objects if objet_invalide(o)], []),
+    ]
+
+
+def verifier_usinages_recopies() -> list[str]:
+    """Case « Recopier les usinages » (ADR 0090) : perçage recopié en direct, retiré quand la case
+    est décochée ; le double-clic sur un perçage recopié règle l'original."""
+    return avec_document("VerifRepetitionUsinages", _usinages_recopies)
+
+
 def _inverser_grise(doc: Any) -> list[str]:
     mortaise = api.make_wood_part(300, 60, 22, "chene", mark="Montant", doc=doc)
     tenon = api.make_wood_part(200, 40, 22, "chene", mark="Traverse", doc=doc)
@@ -541,6 +583,7 @@ def _modifier_le_nombre(doc: Any) -> list[str]:
             [True, False, False],
         ),
         *ecarts("assemblages prérempli", widget(form, "copyJoints").isChecked(), True),
+        *ecarts("usinages prérempli", widget(form, "copyMachinings").isChecked(), True),
         *ecarts("entrées avant saisie", doc.UndoNames, []),
     ]
     widget(form, "countX").setValue(7)
@@ -827,6 +870,7 @@ VERIFICATIONS_REPETITION: tuple[Callable[[], list[str]], ...] = (
     verifier_chevauchement_signale,
     verifier_axe_sens_et_assemblages,
     verifier_assemblages_recopies,
+    verifier_usinages_recopies,
     verifier_inverser_grise_sur_un_enfant,
     verifier_suivi_grise_hors_ensemble,
     verifier_modifier_le_nombre,

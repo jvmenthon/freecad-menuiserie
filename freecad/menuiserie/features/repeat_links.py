@@ -68,6 +68,7 @@ from freecad.menuiserie.features.repeat_furniture_links import (
     shift_terms,
 )
 from freecad.menuiserie.features.repeat_joints import unlink_part_joints
+from freecad.menuiserie.features.repeat_machinings import unlink_part_machinings
 from freecad.menuiserie.features.repeat_new import drop_copy
 from freecad.menuiserie.features.repeat_props import CELL_PROPERTY
 from freecad.menuiserie.features.shaped_part import is_shaped_part
@@ -145,6 +146,7 @@ def _unlink_own(copy: DocumentObject) -> None:
     """Retire de ``copy`` ses expressions de liaison et ses propriétés de copie."""
     if not is_furniture(copy):
         unlink_part_joints(copy)
+        unlink_part_machinings(copy)
     names = cited_names(copy)
     for path, text in member_expressions(copy).items():
         if path in BOUND_PATHS and cites(text, names):
@@ -182,10 +184,10 @@ def unlink_inner_copies(copy: DocumentObject) -> None:
 
 def unlink_copy(copy: DocumentObject, *, relink: bool = True) -> None:
     """Dissocie ``copy`` : retire ses expressions de liaison et ses propriétés ``Repeat``,
-    ``RepeatSource`` et ``RepeatIndex``, et dissocie ses assemblages enfants
-    (:func:`.repeat_joints.unlink_part_joints`). Elle garde ses valeurs actuelles et devient une
-    pièce libre. Une copie d'ensemble est dissociée avec tous ses membres copiés. Sans effet sur
-    ce qui n'est pas une copie liée.
+    ``RepeatSource`` et ``RepeatIndex``, et dissocie ses assemblages et ses usinages enfants
+    (:mod:`.repeat_joints`, :mod:`.repeat_machinings`). Elle garde ses valeurs actuelles et
+    devient une pièce libre. Une copie d'ensemble est dissociée avec tous ses membres copiés.
+    Sans effet sur ce qui n'est pas une copie liée.
 
     ``relink`` : l'ensemble qui contient la copie, et la copie elle-même si c'est un ensemble,
     sont reliés ensuite (:mod:`.furniture_bindings`) : ce qui était piloté par la source ne l'est

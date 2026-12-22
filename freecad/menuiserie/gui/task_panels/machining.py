@@ -381,9 +381,10 @@ def show_panel(mode: Mode, parts: Sequence[DocumentObject]) -> None:
     base.show_panel(partial(MachiningTaskPanel, mode, tuple(parts)))
 
 
-def start_editing(machining: DocumentObject) -> bool:
+def start_editing(machining: DocumentObject, edited: DocumentObject | None = None) -> bool:
     """Double-clic sur un usinage : son panneau, dans la transaction « Modifier l'usinage » ;
-    faux si un autre panneau est ouvert ou si l'usinage n'a plus de pièce."""
+    faux si un autre panneau est ouvert ou si l'usinage n'a plus de pièce. ``edited`` : objet en
+    mode édition si ce n'est pas ``machining`` (sa copie par une répétition)."""
     if machining.Part is None:
         return False
     mode = Mode.DRILL if is_drilling(machining) else Mode.CUT
@@ -391,5 +392,5 @@ def start_editing(machining: DocumentObject) -> bool:
         machining.Document,
         MODIFY_TITLE,
         partial(MachiningTaskPanel, mode, (), machining),
-        machining,
+        edited or machining,
     )
