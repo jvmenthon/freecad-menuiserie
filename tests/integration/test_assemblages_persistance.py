@@ -134,38 +134,8 @@ def test_propriete_d_un_type_inattendu(
 # --- O10 : annuler / rétablir ------------------------------------------------------------
 
 
-def test_annuler_retablir_la_creation(cadre: Cadre) -> None:
-    doc = cadre.doc
-    doc.UndoMode = 1
-    count = len(doc.Objects)
-    doc.openTransaction("Créer un assemblage tenon-mortaise")
-    api.make_mortise_tenon(cadre.parts["M1"], cadre.parts["T1"])
-    doc.commitTransaction()
-    assert len(doc.Objects) == count + 3
-    doc.undo()
-    assert len(doc.Objects) == count
-    assert cadre.parts["M1"].Visibility is True
-    assert cadre.parts["T1"].Visibility is True
-    doc.redo()
-    doc.recompute()
-    assert len(doc.Objects) == count + 3
-    assert cadre.parts["M1"].Visibility is False
-    assert cadre.volume("T1") == pytest.approx(280 * 60 * 22 + 40 * 40 * 7)
-    assert cadre.volume("M1") == pytest.approx(600 * 60 * 22 - 42 * 40 * 7)
-
-
-def test_annuler_une_modification(cadre_assemble: Cadre) -> None:
-    doc = cadre_assemble.doc
-    doc.UndoMode = 1
-    joint = cadre_assemble.joints["M1", "T1"]
-    doc.openTransaction("Modifier un assemblage")
-    joint.TenonThickness = 8
-    doc.commitTransaction()
-    doc.recompute()
-    doc.undo()
-    doc.recompute()
-    assert joint.TenonThickness.Value == 0
-    assert cadre_assemble.volume("T1") == pytest.approx(RAIL_VOLUME)
+# Annuler / rétablir la création et annuler une modification : sur chaque type, tenon-mortaise
+# compris, dans ``test_assemblages_types_persistance.py``.
 
 
 # --- O11 : suppression -------------------------------------------------------------------

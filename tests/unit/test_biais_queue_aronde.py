@@ -8,7 +8,7 @@ import pytest
 from freecad.menuiserie.core._polyhedron import Polyhedron
 from freecad.menuiserie.core.geometry import JointError, PlacedBlock
 from freecad.menuiserie.core.joints import JointKind, JointPlan, strategy_for
-from freecad.menuiserie.core.joints.dovetail import DovetailParams
+from freecad.menuiserie.core.joints.dovetail import TILTED, DovetailParams
 from tests.unit.aides_assemblages import block, placed, rotation_y
 from tests.unit.aides_biais import product, rotation_x
 
@@ -56,5 +56,6 @@ def test_griffes_sur_l_hote_en_biais() -> None:
 
 def test_queue_d_aronde_en_biais_refuse_une_inclinaison_hors_de_l_epaisseur() -> None:
     guest = placed(SIZE, rotation_y(-60.0), (18.0, 0.0, 18.0))
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         DOVETAIL.plan(block(SIZE), guest, DovetailParams())
+    assert error.value.template == TILTED

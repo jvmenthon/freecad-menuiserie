@@ -131,7 +131,9 @@ def test_rainure_languette_en_biais(document: Any) -> None:
     assert api.machined_part_of(guest).Shape.Volume == pytest.approx(guest_volume, rel=1e-6)
 
 
-def test_autre_assemblage_refuse_le_biais(document: Any) -> None:
+def test_mi_bois_refuse_une_invitee_en_biais_qui_ne_chevauche_pas_l_hote(document: Any) -> None:
+    """Le mi-bois accepte le biais (ADR 0034) mais veut deux pièces qui se chevauchent : une
+    invitée en biais dessinée pointe contre la face de l'hôte, sans recouvrement, est refusée."""
     host = wood(document, "H", (600, 60, 22), (0, 0, 0))
     guest = wood(document, "I", RAIL, placement_of(tilted_rail(10.0, "pointe")))
     document.recompute()

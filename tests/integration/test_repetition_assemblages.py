@@ -19,6 +19,7 @@ import pytest
 from tests.etat_objets import objet_casse
 from tests.integration.aides import detach_one_copy
 from tests.integration.cadre import placement, stale_or_invalid
+from tests.integration.types_assemblages import MONTAGES, Scenario, build
 
 pytestmark = pytest.mark.integration
 
@@ -381,8 +382,6 @@ def test_vingt_copies_avec_deux_assemblages_chacune(document: Any) -> None:
     rep = api.make_repeat([bar], api.RepeatParams(count=20, step=100.0, axis="X"))
     created = time.perf_counter() - started
     assert len(all_children(rep)) == 40 and stale_or_invalid(document) == []
-    repeat_joints.children_of(document.getObject(rep.Name))  # appel sans effet de bord
-    next(iter(children(low.InList[0]))) if False else None
     started = time.perf_counter()
     for joint in joints_of(document)[:1]:
         joint.TenonThickness = 11
@@ -405,3 +404,29 @@ def test_dissocier_la_repetition_libere_tous_les_assemblages_enfants(document: A
     scene.doc.recompute()
     assert [k.TenonThickness.Value for k in kids] == [8.0] * len(kids)
     assert len(joints_of(scene.doc)) == 10 and stale_or_invalid(scene.doc) == []
+
+
+# --- Répétition d'un montage de chaque type ------------------------------------------------
+
+
+@pytest.mark.parametrize("scenario", MONTAGES.values(), ids=lambda s: s.name)
+def test_copie_d_un_montage_de_chaque_type(document: Any, scenario: Scenario) -> None:
+    """Les pièces du montage sont répétées ensemble (cas A) : l'assemblage est recopié entre les
+    copies homologues, valide, de même type, de même usinage que l'original."""
+    montage = build(document, scenario)
+    sources = [montage.host] if scenario.single else [montage.host, montage.guest]
+    rep = api.make_repeat(sources, api.RepeatParams(count=1, step=2500.0, axis="X"))
+    [kid] = children(montage.joint)
+    assert kid.RepeatJoint == montage.joint
+    assert type(kid.Proxy) is type(montage.joint.Proxy)
+    assert kid.isValid() and not objet_casse(kid)
+    assert kid.HostPart in copies(rep) and kid.GuestPart in copies(rep)
+    assert (kid.HostPart == kid.GuestPart) is scenario.single
+    assert len(joints_of(document)) == 2
+    copied = [api.machined_part_of(kid.HostPart), api.machined_part_of(kid.GuestPart)]
+    assert [m.Shape.Volume for m in copied] == pytest.approx(
+        [scenario.host_volume, scenario.guest_volume]
+    )
+    assert all(m.isValid() and len(m.Shape.Solids) == 1 for m in copied)
+    assert montage.volumes() == pytest.approx((scenario.host_volume, scenario.guest_volume))
+    assert stale_or_invalid(document) == []

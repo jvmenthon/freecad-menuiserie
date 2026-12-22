@@ -10,8 +10,10 @@ import pytest
 from freecad.menuiserie.core._polyhedron import SlantedCylinder
 from freecad.menuiserie.core.geometry import JointError
 from freecad.menuiserie.core.joints import JointKind, strategy_for
+from freecad.menuiserie.core.joints._dowels_oblique import OFF_HOST_FACE, OFF_HOST_FACE_TILTED
 from freecad.menuiserie.core.joints.dowels import DowelParams
-from tests.unit.aides_biais import leaning_rail, stile_block, tilted_rail
+from tests.unit.aides_assemblages import block, placed, rotation_y, rotation_z
+from tests.unit.aides_biais import leaning_rail, product, stile_block, tilted_rail
 
 DOWELS = strategy_for(JointKind.DOWELS)
 
@@ -61,5 +63,18 @@ def test_les_tourillons_en_biais_acceptent_une_inclinaison_dans_l_epaisseur() ->
 def test_un_tourillon_ne_sort_pas_de_la_face_de_l_hote() -> None:
     host = stile_block()
     guest = tilted_rail(30.0, centre_x=5.0)  # bout près du bord de l'hôte
-    with pytest.raises(JointError):
+    with pytest.raises(JointError) as error:
         DOWELS.plan(host, guest, DowelParams())
+    assert error.value.template == OFF_HOST_FACE_TILTED
+    assert error.value.params == {"angle": "30.0"}
+
+
+def test_piece_d_aplomb_pivotee_sur_la_face_sans_angle_dans_le_refus() -> None:
+    """Invitée d'aplomb, pivotée de 30° à plat sur la face : l'angle d'inclinaison est nul, le
+    refus ne parle pas d'angle et ne conseille pas de redresser (revue du 2026-12-21)."""
+    size = (400.0, 150.0, 18.0)
+    guest = placed(size, product(rotation_z(30.0), rotation_y(-90.0)), (200.0, 75.0, 18.0))
+    with pytest.raises(JointError) as error:
+        DOWELS.plan(block(size), guest, DowelParams())
+    assert error.value.template == OFF_HOST_FACE
+    assert error.value.params == {}

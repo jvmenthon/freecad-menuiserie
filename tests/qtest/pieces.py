@@ -109,6 +109,15 @@ def angle_debout(doc: Any) -> tuple[Any, Any]:
     return a_plat, debout
 
 
+def cotes_face_a_face(doc: Any) -> tuple[Any, Any]:
+    """Côté de caisson « C » (500 x 300 x 19) et côté de tiroir « D » (450 x 150 x 16) au-dessus,
+    écartés de 12,7 mm : la place d'une coulisse à billes."""
+    caisson = piece(doc, (500.0, 300.0, 19.0), repere="C")
+    tiroir = piece(doc, (450.0, 150.0, 16.0), (0.0, 50.0, 31.7), repere="D")
+    doc.recompute()
+    return caisson, tiroir
+
+
 def cadre(doc: Any) -> dict[str, Any]:
     """Cadre de quatre pièces : deux montants M1, M2 et deux traverses T1, T2 entre eux."""
     pieces = {

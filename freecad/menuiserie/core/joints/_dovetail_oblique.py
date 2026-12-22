@@ -29,11 +29,15 @@ from freecad.menuiserie.core.vectors import dot, unit
 if TYPE_CHECKING:
     from freecad.menuiserie.core.joints.dovetail import DovetailValues
 
-__all__ = ["PinSpan", "oblique_dovetail_plan"]
+__all__ = ["TAIL_WITHOUT_MATERIAL", "PinSpan", "oblique_dovetail_plan"]
 
 _IDENTITY: Final = RigidTransform.identity()
-_EMPTY: Final = QT_TRANSLATE_NOOP(
-    "Menuiserie", "Queue d'aronde en biais : une queue ne laisse aucune matière."
+# La limite réelle dépend des proportions des pièces et arrive souvent avant la borne de
+# ``MAX_OBLIQUE_DEG`` : le refus donne l'angle pour que l'utilisateur sache quoi redresser.
+TAIL_WITHOUT_MATERIAL: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Queue d'aronde en biais (pièces à {angle}° de l'équerre) : une queue ne laisse aucune "
+    "matière ; redressez la pièce.",
 )
 _BEVEL_MIN_DEG: Final = 1e-3
 _SLACK_MM: Final = 1.0
@@ -82,7 +86,8 @@ class _Layout:
     def solid(self, box: Box, planes: tuple[Plane, ...]) -> Polyhedron:
         solid = clipped_box(box, _IDENTITY, planes)
         if solid is None:
-            raise JointError(_EMPTY, {})
+            angle = f"{self.frame.contact.angle:.1f}"
+            raise JointError(TAIL_WITHOUT_MATERIAL, {"angle": angle})
         return solid
 
 

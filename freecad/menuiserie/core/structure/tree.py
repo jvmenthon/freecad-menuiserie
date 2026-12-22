@@ -140,7 +140,8 @@ class StructureExtras(Protocol):
         """Objets d'autres ateliers à montrer sous « Autres objets »."""
 
     def machinings(self, piece: str) -> Sequence[str]:
-        """Usinages (perçages, découpes, empreintes) de la pièce ``piece``, montrés sous elle."""
+        """Usinages (perçages, découpes, empreintes) de la pièce ``piece`` (pièce ou copie de
+        répétition), montrés sous elle ; un usinage n'est rendu que pour une seule pièce."""
 
     def workshop_objects(self) -> Sequence[str]:
         """Clés de ligne de **tous** les objets de l'atelier du document (la pièce usinée à la
@@ -227,12 +228,16 @@ class _Builder:
     def _leaf(self, kind: NodeKind, key: str) -> StructureNode:
         return StructureNode(kind, self._source.label(key), key, self._source.subtype(key))
 
+    def _machinings(self, key: str) -> tuple[StructureNode, ...]:
+        """Lignes des usinages de la pièce ``key`` (demande de jv du 2026-12-18)."""
+        found = self._extras.machinings(key) if self._extras is not None else ()
+        return tuple(self._leaf(NodeKind.MACHINING, machining) for machining in found)
+
     def _piece(self, key: str) -> StructureNode:
-        """Ligne d'une pièce, repliée sur ses usinages (demande de jv du 2026-12-18)."""
-        machinings = self._extras.machinings(key) if self._extras is not None else ()
-        if not machinings:
+        """Ligne d'une pièce, repliée sur ses usinages s'il y en a."""
+        children = self._machinings(key)
+        if not children:
             return self._leaf(NodeKind.PIECE, key)
-        children = tuple(self._leaf(NodeKind.MACHINING, machining) for machining in machinings)
         source = self._source
         return StructureNode(
             NodeKind.PIECE,
@@ -293,11 +298,14 @@ class _Builder:
         return nodes
 
     def _copy(self, key: str) -> StructureNode:
-        """Ligne d'une copie : une pièce, ou un ensemble copie dont la ligne porte le contenu
-        (sans son Std Part), replié."""
+        """Ligne d'une copie : une pièce (repliée sur ses usinages s'il y en a), ou un ensemble
+        copie dont la ligne porte le contenu (sans son Std Part), replié."""
         label = self._source.label(key)
         if self._extras is None or key not in self._extras.furniture_copies():
-            return StructureNode(NodeKind.COPY, label, key)
+            machinings = self._machinings(key)
+            if not machinings:
+                return StructureNode(NodeKind.COPY, label, key)
+            return StructureNode(NodeKind.COPY, label, key, children=machinings, expanded=False)
         content = self._furniture(key).children
         return StructureNode(NodeKind.COPY, label, key, children=content, expanded=False)
 
