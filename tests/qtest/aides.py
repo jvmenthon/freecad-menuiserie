@@ -479,13 +479,15 @@ class ReponseAEnregistrer:
 class ReponseAuMenu:
     """Clique sur l'entrée d'un menu contextuel ouvert pendant le bloc ``with`` : ``entrees`` est
     le chemin des textes (début du texte, sans « & »), un par niveau de sous-menu. ``vues``
-    garde, pour le premier menu, le texte de chaque entrée et si elle est active. Un menu
+    garde, pour le premier menu, le texte de chaque entrée et si elle est active (``bulles`` :
+    son infobulle). Un menu
     bloque la boucle d'événements : la réponse part d'une minuterie, armée avant le clic droit.
     Une entrée absente ou grisée referme le menu et le bloc échoue."""
 
     def __init__(self, *entrees: str) -> None:
         self._reste = list(entrees)
         self.vues: dict[str, bool] = {}
+        self.bulles: dict[str, str] = {}
         self._echec = ""
         self._essais = 0
         self._minuterie = QtCore.QTimer()
@@ -504,6 +506,7 @@ class ReponseAuMenu:
             return
         if not self.vues:
             self.vues = {a.text().replace("&", ""): a.isEnabled() for a in menu.actions()}
+            self.bulles = {a.text().replace("&", ""): a.toolTip() for a in menu.actions()}
         voulue = self._reste.pop(0)
         trouvees = [a for a in menu.actions() if a.text().replace("&", "").startswith(voulue)]
         if len(trouvees) != 1 or not trouvees[0].isEnabled():

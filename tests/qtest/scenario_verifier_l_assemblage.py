@@ -5,10 +5,11 @@ Cinq pièces : A et B empilées (contact sans assemblage), C et D qui se travers
 10 mm de A (dans le vide, rapprochable). La commande ouvre le tableau sous la vue 3D et calcule
 par paquets : aucune commande n'est grisée, le résumé est celui de l'api. Un clic sur une ligne
 sélectionne ses pièces et dessine le volume commun ou la face de contact sans rien écrire dans
-le document (aucune entrée d'annulation). « Assembler… » propose les types d'assemblage et ouvre
-le panneau du choisi ; « Coller » crée un Collage (une entrée d'annulation) et le tableau se
-refait seul ; « Rapprocher… » ouvre la fenêtre « Pièces proches » ; un recalcul du document
-relance la vérification et « Revérifier » la refait. Deux documents gardent chacun leur rapport ;
+le document (aucune entrée d'annulation). « Assembler… » propose les types d'assemblage, grise
+les impossibles (raison en infobulle) et ouvre le panneau du choisi ; « Coller » crée un Collage
+(une entrée d'annulation) et le tableau se refait seul ; « Rapprocher… » ouvre la fenêtre
+« Pièces proches » ; un recalcul du document relance la vérification et « Revérifier » la refait.
+Deux documents gardent chacun leur rapport ;
 fermer un document efface le sien et retire la mise en évidence.
 
 La case « Uniquement la sélection » reflète la portée (cochée s'il y avait une sélection au
@@ -187,7 +188,11 @@ class TableauDeVerification(Etapes):
         self.assertIsNotNone(bouton)
         with ReponseAuMenu("Collage") as menu:
             cliquer(bouton)
-        self.assertIn("Collage", menu.vues)
+        self.assertTrue(menu.vues.get("Collage"), f"« Collage » grisé : {menu.vues}")
+        grises = [texte for texte, active in menu.vues.items() if not active]
+        self.assertIn("Onglet", grises, "des pièces empilées ne font pas un onglet")
+        for texte in grises:
+            self.assertNotIn(menu.bulles[texte], ("", texte), f"« {texte} » grisé sans raison")
         self.assertTrue(panneau_ouvert(), "panneau de l'assemblage non ouvert")
         self.assertEqual(selection(), {self.pieces["A"].Name, self.pieces["B"].Name})
         cliquer(bouton_annuler())

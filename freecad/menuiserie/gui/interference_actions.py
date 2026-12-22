@@ -17,7 +17,7 @@ a pour parent le dock, jamais le bouton cliqué (qu'une reconstruction détruira
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Final
 
 import FreeCAD as App
@@ -27,9 +27,12 @@ from PySide import QtGui
 from freecad.menuiserie import api, icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.interference import PairKey, RowAction
+from freecad.menuiserie.core.joints import JointKind
+from freecad.menuiserie.core.structure.actions import plain_tooltip
 from freecad.menuiserie.features.drag_joints import DragCancelledError
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
+from freecad.menuiserie.features.joints.availability import kind_problem
 from freecad.menuiserie.features.joints.feasible import feasible_joint
 from freecad.menuiserie.gui import joint_choice, near_gap, task_control
 from freecad.menuiserie.gui.commands import joints
@@ -51,18 +54,18 @@ __all__ = [
 ]
 
 # Types d'assemblage proposés par « Assembler… » : les commandes à deux pièces de l'atelier.
-ASSEMBLY_COMMANDS: Final = (
-    joints.MORTISE_TENON,
-    joints.TONGUE_GROOVE,
-    joints.RABBET,
-    joints.DOWELS,
-    joints.HALF_LAP,
-    joints.DOVETAIL,
-    joints.MITER,
-    joints.LOOSE_TENON,
-    joints.BISCUIT,
-    joints.GLUE,
-)
+ASSEMBLY_COMMANDS: Final[Mapping[str, JointKind]] = {
+    joints.MORTISE_TENON: JointKind.MORTISE_TENON,
+    joints.TONGUE_GROOVE: JointKind.TONGUE_GROOVE,
+    joints.RABBET: JointKind.RABBET,
+    joints.DOWELS: JointKind.DOWELS,
+    joints.HALF_LAP: JointKind.HALF_LAP,
+    joints.DOVETAIL: JointKind.DOVETAIL,
+    joints.MITER: JointKind.MITER,
+    joints.LOOSE_TENON: JointKind.LOOSE_TENON,
+    joints.BISCUIT: JointKind.BISCUIT,
+    joints.GLUE: JointKind.GLUE,
+}
 # Commande Empreinte (ADR 0083, pas encore dans l'atelier) : le lien n'apparaît que si elle existe.
 IMPRINT_COMMAND: Final = "Menuiserie_Footprint"
 # Commande « Réparer les assemblages » (ADR 0074) : elle travaille sur la sélection.
@@ -119,15 +122,33 @@ def _dock_of(widget: QtGui.QWidget) -> QtGui.QWidget:
     return Gui.getMainWindow() if parent is None else parent
 
 
-def assemble(doc: Document, pair: PairKey, anchor: QtGui.QWidget) -> bool:
-    """« Assembler… » : sélectionne la paire et propose le type d'assemblage dans un menu sous
-    ``anchor`` (le bouton cliqué) ; le menu a pour parent le dock, pas le bouton. La commande
-    choisie ouvre son panneau. Vrai si une commande a été lancée."""
-    select_parts(doc, pair)
-    menu = QtGui.QMenu(_dock_of(anchor))
+def _assembly_menu(
+    parent: QtGui.QWidget, host: DocumentObject, guest: DocumentObject
+) -> QtGui.QMenu:
+    """Menu des types d'assemblage ; un type impossible entre ``host`` et ``guest`` tels qu'ils
+    sont posés est grisé, sa raison en infobulle."""
+    menu = QtGui.QMenu(parent)
+    menu.setToolTipsVisible(True)
     for name, text in _menu_entries():
         action = menu.addAction(QtGui.QIcon(icon_path(f"{name}.svg")), text)
         action.setData(name)
+        problem = kind_problem(ASSEMBLY_COMMANDS[name], host, guest)
+        if problem is not None:
+            action.setEnabled(False)
+            action.setToolTip(plain_tooltip(problem))
+    return menu
+
+
+def assemble(doc: Document, pair: PairKey, anchor: QtGui.QWidget) -> bool:
+    """« Assembler… » : sélectionne la paire et propose le type d'assemblage dans un menu sous
+    ``anchor`` (le bouton cliqué) ; le menu a pour parent le dock, pas le bouton. Les types
+    impossibles sont grisés. La commande choisie ouvre son panneau. Vrai si une commande a été
+    lancée."""
+    objects = _objects(doc, pair)
+    if objects is None:
+        return False
+    select_parts(doc, pair)
+    menu = _assembly_menu(_dock_of(anchor), *joints.ordered_roles(*objects))
     if menu.isEmpty():
         return False
     chosen = menu.exec(anchor.mapToGlobal(anchor.rect().bottomLeft()))

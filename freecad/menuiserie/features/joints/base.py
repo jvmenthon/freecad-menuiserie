@@ -211,9 +211,14 @@ class JointFeature(StatelessProxy):
         """Un assemblage a été ajouté à une de ses pièces ou retiré ; rien par défaut (le
         perçage LR32, qui dépend des assemblages voisins, se fait recalculer)."""
 
+    @classmethod
+    def completed(cls, params: Any) -> Any:
+        """``params`` complétés des valeurs dérivées de l'atelier, sans propriété."""
+        return params
+
     def params(self, obj: DocumentObject) -> Any:
         """Paramètres de ``core`` (objet valeur ``PARAMS`` du type) lus dans les propriétés."""
-        return params_from(obj, self.PARAMS)
+        return self.completed(params_from(obj, self.PARAMS))
 
     def execute(self, obj: DocumentObject) -> None:
         """Forme = pièces rapportées du plan, au ``Placement`` de l'hôte ; avertit si une pièce

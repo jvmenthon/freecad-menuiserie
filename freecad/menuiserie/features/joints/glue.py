@@ -18,7 +18,6 @@ from typing import Any, ClassVar
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.joints.glue import GlueParams
-from freecad.menuiserie.features.freecad_types import DocumentObject
 from freecad.menuiserie.features.interference_settings import configured_settings
 from freecad.menuiserie.features.joints.base import JointFeature
 from freecad.menuiserie.features.schema import PropertySpec
@@ -42,8 +41,7 @@ class GlueJoint(JointFeature):
     PROPERTIES: ClassVar[tuple[PropertySpec, ...]] = ()
     SUMMARY: ClassVar[str] = QT_TRANSLATE_NOOP("Menuiserie", "Surface de contact : {area} mm².")
 
-    def params(self, obj: DocumentObject) -> Any:
-        """Paramètres du collage : la surface minimale est celle de la configuration."""
-        return replace(
-            super().params(obj), min_contact_area_mm2=configured_settings().min_contact_area_mm2
-        )
+    @classmethod
+    def completed(cls, params: Any) -> Any:
+        """La surface de contact minimale est celle de la configuration de l'atelier."""
+        return replace(params, min_contact_area_mm2=configured_settings().min_contact_area_mm2)

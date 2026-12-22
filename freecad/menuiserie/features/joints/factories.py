@@ -10,9 +10,10 @@ transaction ni recalcul : c'est à l'appelant de les faire.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Final, TypeVar
+from typing import Final, TypeVar, cast
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
@@ -42,6 +43,7 @@ from freecad.menuiserie.features.machined_part import (
 )
 
 __all__ = [
+    "checked_blanks",
     "create_biscuits",
     "create_dovetail",
     "create_dowels",
@@ -56,6 +58,7 @@ __all__ = [
     "create_rabbet",
     "create_shelf_pins",
     "create_tongue_groove",
+    "creation_params",
 ]
 
 P = TypeVar("P")
@@ -71,7 +74,7 @@ _OTHER_DOCUMENT: Final = QT_TRANSLATE_NOOP(
 )
 
 
-def _checked_blanks(
+def checked_blanks(
     doc: Document, host: DocumentObject, guest: DocumentObject, *, same_part: bool = False
 ) -> tuple[DocumentObject, DocumentObject]:
     """Brutes de ``host`` et ``guest`` ; ``TypeError`` ou ``ValueError`` traduites si elles ne
@@ -96,6 +99,13 @@ def _validated(params_type: Callable[..., P], params: Mapping[str, object]) -> P
     return values
 
 
+def creation_params(joint_class: type[JointFeature], params: Mapping[str, object]) -> object:
+    """Paramètres d'un assemblage neuf : ceux de l'appelant, complétés par les réglages de
+    l'atelier (:func:`apply_joint_settings`), puis validés (``joint_class.PARAMS``)."""
+    wanted = apply_joint_settings(joint_class.KIND, params)
+    return _validated(joint_class.PARAMS, wanted)
+
+
 def create_joint(
     joint_class: type[JointFeature],
     doc: Document,
@@ -108,7 +118,7 @@ def create_joint(
     """Crée un assemblage ``joint_class`` entre les brutes de ``host`` et ``guest`` avec les
     paramètres validés ``params``, puis les pièces usinées qui manquent ; rien n'est créé si
     les pièces sont refusées. ``same_part`` : l'assemblage ne concerne qu'une pièce (pieds)."""
-    host_blank, guest_blank = _checked_blanks(doc, host, guest, same_part=same_part)
+    host_blank, guest_blank = checked_blanks(doc, host, guest, same_part=same_part)
     obj = doc.addObject("Part::FeaturePython", joint_class.OBJECT_NAME)
     joint_class(obj)
     container = host_blank.getParentGeoFeatureGroup()
@@ -131,10 +141,8 @@ def _create(
     guest: DocumentObject,
     params: Mapping[str, object],
 ) -> DocumentObject:
-    """Paramètres validés (objet valeur ``joint_class.PARAMS``), complétés par les réglages de
-    l'atelier (:func:`apply_joint_settings`), puis assemblage créé par :func:`create_joint`."""
-    wanted = apply_joint_settings(joint_class.KIND, params)
-    return create_joint(joint_class, doc, host, guest, _validated(joint_class.PARAMS, wanted))
+    """Paramètres de :func:`creation_params`, puis assemblage créé par :func:`create_joint`."""
+    return create_joint(joint_class, doc, host, guest, creation_params(joint_class, params))
 
 
 def create_mortise_tenon(
@@ -227,8 +235,7 @@ def create_shelf_pins(doc: Document, part: DocumentObject, **params: object) -> 
     debout en face) est percé en miroir par le même objet (``GuestPart``), sauf
     ``both_sides=False``. Paramètres de ``ShelfPinsParams`` en mm, 0 = automatique ; pas, diamètre
     et profondeur absents viennent des réglages de l'atelier s'ils sont modifiés."""
-    wanted = apply_joint_settings(ShelfPinsJoint.KIND, params)
-    values = _validated(ShelfPinsJoint.PARAMS, wanted)
+    values = cast(ShelfPinsParams, creation_params(ShelfPinsJoint, params))
     blank = blank_of(part)
     opposite = opposite_upright(blank, values) if values.both_sides else None
     if opposite is None:
