@@ -26,15 +26,18 @@ d'une option (spécification des découpes, Q4).
 3. **Structure écrite hors recalcul**, dans la transaction de l'appelant : à l'édition de la
    répétition et à l'ajout, au réglage ou à la suppression d'un usinage de l'original. Une
    suppression faite par FreeCAD supprime les usinages recopiés après elle (`core/deferred`,
-   ADR 0078), dans sa propre transaction « Supprimer les usinages recopiés ».
+   ADR 0078), dans sa
+   propre transaction « Supprimer les usinages recopiés » ; dans un script (`removeObject`, sans
+   interface), ils restent, libres : `api.remove_machining` les supprime.
 4. **L'original est seul réglable.** L'API refuse de régler un usinage recopié, dont toutes les
    propriétés sont en lecture seule ; le double-clic ouvre le panneau de l'original. Un lien de
    l'original changé dans l'éditeur de propriétés est suivi (crochet `MACHININGS.changed`).
 5. **Dissocier** garde les valeurs, rend les paramètres modifiables et recopie l'esquisse.
 6. **`CopyMachinings` vaut faux quand la propriété manque** : un ancien document ne change pas en
    s'ouvrant. Une répétition neuve l'écrit vraie, sauf case décochée. Version du modèle inchangée.
-7. **1000 usinages recopiés au plus** par répétition, contrôlés avant toute création : chacun est
-   un objet du document. Un seul contour par pièce : celui posé à la main sur une copie l'emporte.
+7. **1000 usinages recopiés au plus** par répétition, contrôlés avant toute création, à l'édition
+   de la répétition comme à l'ajout d'un usinage à l'original : chacun est un objet du
+   document. Un seul contour par copie : celui posé à la main sur elle l'emporte.
 
 ## Conséquences
 

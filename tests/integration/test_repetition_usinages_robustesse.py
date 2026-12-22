@@ -34,7 +34,7 @@ machinings = importlib.import_module("freecad.menuiserie.features.repeat_machini
 part_machining = importlib.import_module("freecad.menuiserie.features.part_machining")
 pending = importlib.import_module("freecad.menuiserie.features.repeat_machinings_removed")
 repeat = importlib.import_module("freecad.menuiserie.features.repeat")
-sources = importlib.import_module("freecad.menuiserie.features.repeat_sources")
+limit = importlib.import_module("freecad.menuiserie.features.repeat_machinings_limit")
 
 
 @pytest.fixture
@@ -165,12 +165,14 @@ def test_contour_pose_a_la_main_l_emporte(document: Any) -> None:
     own = api.make_contour(first, contour(30.0))
     api.make_contour(source, contour(100.0))
     assert api.machinings_of(first) == [own] and same_cut(source, second)
+    with pytest.raises(ValueError, match="modifiez l'usinage d'origine"):
+        api.make_contour(second, contour(50.0))
     api.edit_repeat(rep, row(3))
     assert api.machinings_of(first) == [own]
 
 
 def test_trop_d_usinages_refuse(document: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sources, "MAX_COPIED_MACHININGS", 5)
+    monkeypatch.setattr(limit, "MAX_COPIED_MACHININGS", 5)
     source = board(document)
     api.make_drilling(source, hole(50.0))
     api.make_drilling(source, hole(100.0))
@@ -180,6 +182,34 @@ def test_trop_d_usinages_refuse(document: Any, monkeypatch: pytest.MonkeyPatch) 
     assert len(document.Objects) == count
     api.make_repeat([source], row(2))
     api.make_repeat([source], row(3, 2000.0, copy_machinings=False))
+
+
+def test_usinage_de_trop_refuse_sur_une_piece_repetee(
+    document: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """L'ajout est refusé avant toute création, et la répétition reste modifiable."""
+    monkeypatch.setattr(limit, "MAX_COPIED_MACHININGS", 5)
+    source = board(document)
+    rep = api.make_repeat([source], row(2))
+    api.make_drilling(source, hole(50.0))
+    api.make_drilling(source, hole(100.0))
+    count = len(document.Objects)
+    with pytest.raises(ValueError, match="6 usinages à recopier, 5 au plus"):
+        api.make_drilling(source, hole(150.0))
+    with pytest.raises(ValueError, match="6 usinages à recopier, 5 au plus"):
+        api.make_sketch_cut(source)
+    assert len(document.Objects) == count
+    api.edit_repeat(rep, row(2, 350.0))
+    api.make_drilling(repeat.copies_of(rep)[0], hole(150.0))  # posé à la main : pas recopié
+
+
+def test_usinage_de_trop_dans_une_repetition_imbriquee(
+    document: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, _shelf, _inner, _found = nested(document)  # une découpe : 2 copies sur l'extérieure
+    monkeypatch.setattr(limit, "MAX_COPIED_MACHININGS", 3)
+    with pytest.raises(ValueError, match="4 usinages à recopier, 3 au plus"):
+        api.make_drilling(first, hole())
 
 
 def test_document_abime(document: Any) -> None:

@@ -51,7 +51,7 @@ from freecad.menuiserie.core.machining import (
     Footprint,
     Slot,
 )
-from freecad.menuiserie.features.freecad_types import DocumentObject
+from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import (
     CUT_TITLE,
@@ -90,11 +90,13 @@ from freecad.menuiserie.features.repeat_machinings import (
     relink_children,
     remove_children,
 )
+from freecad.menuiserie.features.repeat_machinings_limit import check_new_machining
 
 __all__ = [
     "MachiningReference",
     "clear_machining_reference",
     "copy_and_show",
+    "creation_document",
     "machining_reference",
     "machinings_of",
     "make_cutout",
@@ -105,7 +107,6 @@ __all__ = [
     "set_footprint",
     "set_machining",
     "set_machining_reference",
-    "show_machining",
     "through_parts",
 ]
 
@@ -182,7 +183,7 @@ def make_footprint(
     blanks = check_through_parts(part, through_parts)
     face = suggested_face(part, blanks[0])
     description = Footprint(face, depth, gap)
-    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    doc = creation_document(part, description)  # refus avant d'ouvrir la transaction
     with undoable(doc, FOOTPRINT_TITLE, own=transaction):
         machining = create_machining(part, description)
         machining.Label = translated(FOOTPRINT_LABEL)
@@ -237,7 +238,7 @@ def make_described(
 ) -> DocumentObject:
     """Usinage ``description`` de la pièce ``part`` créé dans une transaction ``title`` (celle de
     l'appelant avec ``transaction=False``) ; les refus précèdent toute écriture."""
-    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    doc = creation_document(part, description)  # refus avant d'ouvrir la transaction
     with undoable(doc, title, own=transaction):
         machining = create_machining(part, description)
         copy_and_show(machining)
@@ -310,12 +311,15 @@ def remove_machining(machining: DocumentObject, *, transaction: bool = True) -> 
         _remove_machining(machining)
 
 
-def show_machining(machining: DocumentObject) -> None:
-    """Pose les ViewProviders de l'usinage et de sa pièce usinée si l'interface est chargée."""
-    attach_machining(machining)
+def creation_document(part: DocumentObject, description: Description) -> Document:
+    """Document où créer l'usinage ``description`` de ``part``, après les refus traduits : ceux de
+    :func:`check_creation`, et trop d'usinages à recopier par une répétition de la pièce."""
+    blank = check_creation(part, description)
+    check_new_machining(blank)
+    return blank.Document
 
 
 def copy_and_show(machining: DocumentObject) -> None:
     """Usinage neuf et ses copies (répétitions de sa pièce qui recopient les usinages) affichés."""
     for item in (machining, *copy_to_repeats(machining)):
-        show_machining(item)
+        attach_machining(item)

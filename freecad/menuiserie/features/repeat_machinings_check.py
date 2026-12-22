@@ -52,13 +52,13 @@ def ineffective_warning(repeat: DocumentObject) -> str:
     """Avertissement traduit des usinages recopiés sans effet parce qu'ils suivent une pièce que
     ``repeat`` ne copie pas (référence hors de portée, empreinte qui ne touche plus), vide s'il n'y
     en a pas. Lecture seule, pour le panneau, après le recalcul."""
-    count = sum(_is_ineffective(child) for child in _repeat_children(repeat))
+    count = sum(_is_ineffective(child) for child in _fixed_followers(repeat))
     if not count:
         return ""
     return translated(_INEFFECTIVE_ONE if count == 1 else _INEFFECTIVE_MANY, {"count": str(count)})
 
 
-def _repeat_children(repeat: DocumentObject) -> Iterable[DocumentObject]:
+def _fixed_followers(repeat: DocumentObject) -> Iterable[DocumentObject]:
     """Usinages recopiés de ``repeat`` qui suivent une pièce fixe (les autres sont possibles
     partout où l'original l'est)."""
     for copy in copies_of(repeat):

@@ -62,6 +62,7 @@ from freecad.menuiserie.gui.task_panels.machining_sketch_actions import (
     document_sketches,
 )
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = [
     "CREATE_TRANSACTIONS",
@@ -140,6 +141,7 @@ class MachiningTaskPanel(TransactionTaskPanel):
         found = (self.doc.getObject(name) for name in self._names)
         return [obj for obj in found if obj is not None]
 
+    @wait_cursor()
     def _create(self, parts: Sequence[DocumentObject], values: dict[str, Any]) -> None:
         """Un usinage par pièce, aux valeurs de départ, dans la transaction de la commande ; un
         refus (``TypeError``, ``ValueError``) se propage et abandonne la transaction."""

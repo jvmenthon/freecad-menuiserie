@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from freecad.menuiserie._api.machining import copy_and_show
+from freecad.menuiserie._api.machining import copy_and_show, creation_document
 from freecad.menuiserie._api.repeat import undoable
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.machining import Face, SketchCut, SketchDatum
@@ -19,7 +19,6 @@ from freecad.menuiserie.features.machined_lookup import blank_of
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, MODIFY_TITLE
 from freecad.menuiserie.features.part_machining import is_sketch_cut
 from freecad.menuiserie.features.part_machining_create import (
-    check_creation,
     check_update,
     create_machining,
     update_machining,
@@ -95,7 +94,7 @@ def make_sketch_cut(
     blank = blank_of(part)
     chosen = face if sketch is None else check_sketch(blank, sketch)
     description = SketchCut(chosen, depth)
-    doc = check_creation(part, description).Document  # refus avant d'ouvrir la transaction
+    doc = creation_document(part, description)  # refus avant d'ouvrir la transaction
     with undoable(doc, CUT_TITLE, own=transaction):
         machining = create_machining(part, description)
         set_sketch(machining, sketch)

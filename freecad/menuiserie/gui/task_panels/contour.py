@@ -37,6 +37,7 @@ from freecad.menuiserie.gui.contour_handles import ContourHandles
 from freecad.menuiserie.gui.task_panels import base
 from freecad.menuiserie.gui.task_panels.base import DeletionWatcher, TransactionTaskPanel
 from freecad.menuiserie.gui.task_panels.contour_form import ContourForm
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = ["CREATE_TRANSACTION", "ContourTaskPanel", "show_panel", "start_editing"]
 
@@ -56,7 +57,8 @@ class ContourTaskPanel(TransactionTaskPanel):
         )
         super().__init__(host.Document, creating=machining is None, watcher=watcher)
         if machining is None:
-            machining = api.make_contour(host, transaction=False)
+            with wait_cursor():
+                machining = api.make_contour(host, transaction=False)
         self._name = machining.Name
         cut = api.machining_contour(machining) or ContourCut()
         self.editor = ContourEditor(cut, part_size(host), self._write, explain)

@@ -182,8 +182,8 @@ contour, empreintes, découpes par esquisse.
 | U9 | annuler, rétablir, rouvrir ; une répétition d'un ancien document garde ses copies non usinées, case décochée | idem, `tests/unit/test_repetition_anciens_documents.py` |
 | U10 | référence perdue (pièce supprimée) : une copie neuve est usinée là où l'original l'est resté | `tests/integration/test_repetition_usinages_robustesse.py` |
 | U11 | copie supprimée : ses usinages recopiés partent avec elle | idem |
-| U12 | un seul contour par pièce : celui posé à la main sur une copie l'emporte, celui de l'original n'y est pas recopié | idem |
-| U13 | plus de 1000 usinages à recopier : refus avec le nombre et le remède (moins de copies, ou case décochée) | idem |
+| U12 | un seul contour par copie : celui posé à la main sur une copie l'emporte, celui de l'original n'y est pas recopié | idem |
+| U13 | plus de 1000 usinages à recopier (édition de la répétition, ou usinage ajouté à l'original) : refus avec le nombre et le remède (moins de copies, ou case décochée) | idem |
 
 ## 4. Geste : Ctrl + déplacement (lot R-d, réponses de jv Q9 et Q10)
 

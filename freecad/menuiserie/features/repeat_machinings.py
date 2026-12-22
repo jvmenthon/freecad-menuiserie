@@ -72,6 +72,7 @@ __all__ = [
     "changed",
     "children_of",
     "copy_to_repeats",
+    "linked_copies",
     "relink_children",
     "remove_children",
     "remove_with_children",
@@ -101,7 +102,7 @@ def children_of(origin: DocumentObject) -> list[DocumentObject]:
     return [found[name] for name in sorted(found)]
 
 
-def _linked_copies(part: DocumentObject) -> list[DocumentObject]:
+def linked_copies(part: DocumentObject) -> list[DocumentObject]:
     """Copies liées de la pièce brute ``part`` dont la répétition recopie les usinages."""
     found = {
         obj.Name: obj
@@ -209,7 +210,9 @@ def _accepts(copy: DocumentObject, origin: DocumentObject) -> bool:
     """Vrai si ``copy`` peut recevoir une copie de ``origin`` : nombre d'usinages d'une pièce non
     atteint, et un seul contour par pièce (celui posé à la main sur la copie l'emporte)."""
     own = machinings_of(copy)
-    return len(own) < MAX_MACHININGS and not (is_contour(origin) and any(map(is_contour, own)))
+    return len(own) < MAX_MACHININGS and not (
+        is_contour(origin) and any(is_contour(item) for item in own)
+    )
 
 
 def _sync(source: DocumentObject, copy: DocumentObject) -> list[DocumentObject]:
@@ -259,7 +262,7 @@ def copy_to_repeats(
     if part is None:
         return created
     seen |= {part.Name}
-    for copy in _linked_copies(part):
+    for copy in linked_copies(part):
         if copy.Name not in seen and _accepts(copy, origin):
             child = _create_child(origin, copy)
             created.extend((child, *copy_to_repeats(child, seen)))

@@ -39,6 +39,7 @@ from freecad.menuiserie.gui.task_panels.base import (
 )
 from freecad.menuiserie.gui.task_panels.footprint_form import FootprintForm
 from freecad.menuiserie.gui.task_panels.footprint_pick import ThroughPicked, ThroughPicker
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = ["CREATE_TRANSACTION", "FootprintTaskPanel", "show_panel", "start_editing"]
 
@@ -97,6 +98,7 @@ class FootprintTaskPanel(TransactionTaskPanel):
         """Usinage du panneau s'il existe encore dans le document."""
         return None if self._name is None else self.doc.getObject(self._name)
 
+    @wait_cursor()
     def _create(self, through: Sequence[DocumentObject]) -> None:
         """Usinage créé pour ``through`` aux réglages du panneau, dans la transaction de la
         commande ; un refus (``TypeError``, ``ValueError``) se propage."""
