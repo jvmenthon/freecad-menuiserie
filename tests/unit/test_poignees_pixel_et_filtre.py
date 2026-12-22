@@ -78,7 +78,8 @@ def test_champ_pose_sur_l_etiquette(module: Any) -> None:
     handles = poignees(module, view)
     handles._host = SimpleNamespace(Document=SimpleNamespace(Name="D"))  # pylint: disable=W0212
     handles.editor = SimpleNamespace(
-        shown_layout=lambda _port: SimpleNamespace(dims=[("w", SimpleNamespace(label=(1.0, 2.0)))])
+        shown_layout=lambda _port: SimpleNamespace(dims=[("w", SimpleNamespace(label=(1.0, 2.0)))]),
+        relative_text=lambda _key: "",
     )
     handles._port.to_screen = lambda _point: (856.0, 209.0)  # pylint: disable=protected-access
     vars(module)["QtCore"].QTimer = MagicMock()

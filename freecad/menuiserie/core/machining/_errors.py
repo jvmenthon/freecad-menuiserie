@@ -14,6 +14,8 @@ from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP, TemplatedError
 
 __all__ = [
     "ANGLE_RANGE",
+    "COMPUTED_AXIS",
+    "COMPUTED_POSITION",
     "CONTOUR_INVALID",
     "CORNER_NONE",
     "CORNER_OVERLAP",
@@ -36,6 +38,11 @@ __all__ = [
     "POINTS_COUNT",
     "RADIUS_TOO_LARGE",
     "RADIUS_TOO_SMALL",
+    "RELATIVE_DENOMINATOR",
+    "RELATIVE_RANGE",
+    "RELATIVE_REFERENCED",
+    "RELATIVE_SYNTAX",
+    "RELATIVE_UNSUPPORTED",
     "SERIES_COUNT",
     "SERIES_MARGIN",
     "SERIES_STEP",
@@ -44,6 +51,7 @@ __all__ = [
     "SHAPE_TOO_LARGE",
     "SHAPE_TOO_SMALL",
     "SIDES_RANGE",
+    "SIDES_TOO_WIDE",
     "TIP_TOO_LONG",
     "TYPED_ANGLE",
     "TYPED_NEGATIVE",
@@ -162,6 +170,41 @@ TYPED_NEGATIVE: Final = QT_TRANSLATE_NOOP(
 SERIES_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "Cette découpe ne se répète que le long de son bord ou perpendiculairement à sa rainure.",
+)
+RELATIVE_RANGE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Valeur refusée : un pourcentage ou une fraction doit rester entre 0 et 100 % (0 et 1).",
+)
+RELATIVE_DENOMINATOR: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Valeur refusée : le dénominateur d'une fraction est un entier de 1 à {maximum}.",
+)
+RELATIVE_SYNTAX: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie", "« {text} » n'est ni un pourcentage (50 %) ni une fraction (1/3)."
+)
+COMPUTED_AXIS: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cote calculée : deux cotes sont déjà fixées sur cet axe ; libérez-en une pour fixer "
+    "ou saisir celle-ci.",
+)
+COMPUTED_POSITION: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cote calculée : l'autre cote de position est déjà fixée (elles mesurent le même point) ; "
+    "libérez-la pour fixer ou saisir celle-ci.",
+)
+SIDES_TOO_WIDE: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Valeur refusée : les deux cotes fixées ne laisseraient pas {minimum} mm à la forme.",
+)
+RELATIVE_UNSUPPORTED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cette cote ne se donne pas en pourcentage ni en fraction : tapez des millimètres. "
+    "Seuls les positions, la longueur et la largeur d'une forme le permettent.",
+)
+RELATIVE_REFERENCED: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Cette cote suit une autre pièce : détachez-la (✕) avant de la donner en pourcentage "
+    "ou en fraction.",
 )
 
 

@@ -10,7 +10,7 @@ détruits : pas d'enveloppe PySide périmée. Noms d'objets Qt pour les vérific
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
 import FreeCADGui as Gui
@@ -36,8 +36,14 @@ from freecad.menuiserie.gui.task_panels.machining_reference import (
     ReferenceView,
     reference_caption,
 )
+from freecad.menuiserie.gui.task_panels.machining_widgets import (
+    LockButton,
+    PointsEdit,
+    UnlockCallback,
+    relative_label,
+)
 
-__all__ = ["FieldRow", "FieldRows", "Words", "axis_words", "quantity"]
+__all__ = ["FieldRow", "FieldRows", "Words", "axis_words", "quantity", "relative_label"]
 
 _CORNER_TEXT: Final = {
     "u-v-": QT_TRANSLATE_NOOP("Menuiserie", "{U} début, {v} début"),
@@ -49,7 +55,8 @@ Callback = Callable[[], None]
 Words = dict[str, str]  # noms traduits des axes de la face : U, u, V, v
 Binder = Callable[[Widget, str], Any]  # (champ, propriété) -> liaison d'expression à garder
 SlotCallback = Callable[[Slot], None]
-Hooks = tuple[SlotCallback, SlotCallback]  # (⌖ cliqué, ✕ cliqué) d'un emplacement de référence
+# (⌖ cliqué, ✕ cliqué) d'un emplacement de référence, cadenas cliqué (cote à libérer)
+Hooks = tuple[SlotCallback, SlotCallback, UnlockCallback, UnlockCallback]  # …, libérer, fixer
 
 
 def axis_words(face: str) -> Words:
@@ -67,20 +74,6 @@ def quantity(name: str, unit: str, minimum: float, maximum: float) -> Widget:
     field.setProperty("minimum", minimum)
     field.setProperty("maximum", maximum)
     return field
-
-
-class _PointsEdit(QtGui.QPlainTextEdit):  # type: ignore[misc]
-    """Liste de sommets, un par ligne ; appliquée quand le champ perd le focus (pas à chaque
-    touche : une ligne à moitié saisie est refusée)."""
-
-    def __init__(self, on_finished: Callback) -> None:
-        super().__init__()
-        self._on_finished = on_finished
-
-    def focusOutEvent(self, event: Any) -> None:
-        """Saisie terminée : les sommets sont appliqués."""
-        super().focusOutEvent(event)
-        self._on_finished()
 
 
 class FieldRow:
@@ -107,8 +100,13 @@ class FieldRow:
         self.hint = QtGui.QLabel()
         self.hint.setEnabled(False)
         self.hint.setWordWrap(True)
+        self.relative = relative_label()  # « = 1/3 de la longueur », sous le champ
+        self.lock = LockButton(field.prop, *(() if hooks is None else hooks[2:4]))
+        # cadenas : fermé si fixée, ouvert si libre, aucun sinon
+        self.fixed = self.free = False
+        self.tip: str | None = None  # cote calculée : infobulle de son cadenas inactif
         self.control = (
-            ReferenceControl(self.slot, field.prop, *hooks)
+            ReferenceControl(self.slot, field.prop, *hooks[:2])
             if self.slot is not None and hooks is not None
             else None
         )
@@ -161,7 +159,7 @@ class FieldRow:
             editor.setMinimumContentsLength(6)
             connect(editor, "currentIndexChanged(int)", changed)
         elif kind is FieldKind.POINTS:
-            editor = _PointsEdit(changed)
+            editor = PointsEdit(changed)
             editor.setFixedHeight(80)
         else:
             editor = self._corners_editor(changed)
@@ -217,6 +215,8 @@ class FieldRow:
             self.label,
             self.editor,
             self.hint,
+            self.relative,
+            self.lock.widget,
             *(() if self.control is None else self.control.widgets()),
         )
 
@@ -231,6 +231,9 @@ class FieldRow:
             layout.addWidget(self.editor, line, 1)
             self.label.setVisible(True)
         self.editor.setVisible(True)
+        if self.kind in (FieldKind.LENGTH, FieldKind.ANGLE):
+            layout.addWidget(self.lock.widget, line, 3)
+            self.lock.show(self.fixed, self.free, tip=self.tip)
         if self.control is not None:
             layout.addWidget(self.control.pick, line, 2)
             layout.addWidget(self.control.detach, line, 2)
@@ -243,7 +246,9 @@ class FieldRow:
             layout.addWidget(self.hint, line, 1, 1, 2)
             self.hint.setVisible(True)
             line += 1
-        return line
+        layout.addWidget(self.relative, line, 1, 1, 2)  # masquée tant qu'elle est vide
+        self.relative.setVisible(bool(self.relative.text()))
+        return line + 1
 
     def read(self) -> Any:
         """Valeur saisie : nombre, booléen, texte d'un choix, liste de sommets ou de coins."""
@@ -301,6 +306,9 @@ class FieldRows:
         self._bind = bind
         self._hooks = hooks
         self.rows: dict[str, FieldRow] = {}
+        self._fixed: set[str] = set()
+        self._free: set[str] = set()
+        self._computed: dict[str, str] = {}
 
     def show(self, fields: tuple[Field, ...], words: Words | None = None) -> None:
         """Seuls ``fields`` sont visibles, dans cet ordre, avec leur libellé du moment (axes de
@@ -324,7 +332,25 @@ class FieldRows:
         row = self.rows.get(field.prop)
         if row is None:
             row = self.rows[field.prop] = FieldRow(field, self._on_change, self._bind, self._hooks)
+            row.fixed, row.free = field.prop in self._fixed, field.prop in self._free
+            row.tip = self._computed.get(field.prop)
         return row
+
+    def show_fixed(
+        self,
+        names: Collection[str],
+        free: Collection[str] = (),
+        computed: Mapping[str, str] | None = None,
+    ) -> None:
+        """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
+        de leur champ, aucun pour les autres ; une taille calculée (``computed`` : infobulle) n'est
+        pas modifiable."""
+        self._fixed, self._free, self._computed = set(names), set(free), dict(computed or {})
+        for prop, row in self.rows.items():
+            row.fixed, row.free = prop in self._fixed, prop in self._free
+            row.tip = self._computed.get(prop)
+            row.lock.show(row.fixed, row.free, not row.editor.isHidden(), row.tip)
+            row.editor.setEnabled(row.tip is None)
 
     def read(self, fields: tuple[Field, ...]) -> dict[str, Any]:
         """Valeurs saisies des champs ``fields`` (les champs masqués ne sont pas lus) : un champ
@@ -341,6 +367,24 @@ class FieldRows:
             row = self.rows.get(field.prop)
             if row is not None and row.key in values:
                 row.write(values[row.key])
+
+    def update_margins(self) -> None:
+        """Les marges d'une série ne servent que si les éléments sont répartis (pas nul)."""
+        for axis in ("U", "V"):
+            step = self.rows.get(f"Step{axis}")
+            spread = step is None or float(step.read()) == 0.0
+            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
+                row = self.rows.get(name)
+                if row is not None:
+                    row.editor.setEnabled(spread)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légende « = 1/3 de la longueur » de chaque ligne dont la cote est relative (``captions``
+        : propriété → texte) ; vide : effacée. Une ligne masquée garde son texte."""
+        for prop, row in self.rows.items():
+            text = captions.get(prop, "")
+            row.relative.setText(text)
+            row.relative.setVisible(bool(text) and not row.editor.isHidden())
 
     def show_references(self, views: dict[Slot, ReferenceView], values: dict[str, Any]) -> None:
         """Légendes des tailles référencées (``views``, jeu lu dans ``values``) ; les lignes

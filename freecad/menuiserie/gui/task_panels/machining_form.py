@@ -12,10 +12,10 @@ d'interface : ``family``, ``shape_<forme>``, ``system32``, ``messageLabel``, plu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 
-from PySide import QtCore, QtGui
+from PySide import QtGui
 
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -37,6 +37,7 @@ from freecad.menuiserie.core.machining import (
     with_family,
     with_shape,
 )
+from freecad.menuiserie.core.machining.constraint import fixed_by_typing
 from freecad.menuiserie.features.i18n import translated
 from freecad.menuiserie.features.machining_titles import CUT_TITLE, DRILL_TITLE
 from freecad.menuiserie.gui.task_panels.base import Widget, connect, weak_callback
@@ -51,7 +52,11 @@ from freecad.menuiserie.gui.task_panels.machining_fields import (
 from freecad.menuiserie.gui.task_panels.machining_position import DepthBox, PositionBox
 from freecad.menuiserie.gui.task_panels.machining_reference import ReferenceView
 from freecad.menuiserie.gui.task_panels.machining_sketch import SketchBox, SketchHooks
-from freecad.menuiserie.gui.task_panels.machining_thumbs import ICON_SIZE, SKETCH, shape_icon
+from freecad.menuiserie.gui.task_panels.machining_thumbs import (
+    SKETCH,
+    place_thumb,
+    thumb_button,
+)
 from freecad.menuiserie.gui.task_panels.weak_method import weak_method
 
 __all__ = ["FORM_NAME", "TITLES", "MachiningForm"]
@@ -77,18 +82,6 @@ _LEGEND: Final = QT_TRANSLATE_NOOP(
     "⌖ : cliquez une face, une pièce ou un ensemble dans la vue 3D pour vous y référer "
     "(Alt + clic : l'ensemble de la pièce) ; ✕ détache.",
 )
-_COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
-_THUMB_HEIGHT: Final = ICON_SIZE + 22
-
-
-def _place_thumb(grid: QtGui.QGridLayout, button: Widget, index: int, shaped: int) -> None:
-    """Vignette ``index`` dans la grille : les formes sur ``_COLUMNS`` colonnes, puis les vignettes
-    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
-    if index < shaped:
-        grid.addWidget(button, index // _COLUMNS, index % _COLUMNS)
-        return
-    half = _COLUMNS // 2
-    grid.addWidget(button, -(-shaped // _COLUMNS), (index - shaped) * half, 1, half)
 
 
 class MachiningForm:
@@ -132,6 +125,7 @@ class MachiningForm:
             layout, _DIMENSIONS, changed, bind, hooks
         )
         self.position = PositionBox(changed, bind, hooks)
+        self.position.refresh = weak_callback(self.show_positions)
         layout.addWidget(self.position.box)
         self.depth = DepthBox(changed, bind)
         layout.addWidget(self.depth.box)
@@ -172,7 +166,7 @@ class MachiningForm:
         self._shape_group = group
         later = ((SKETCH, QT_TRANSLATE_NOOP("Menuiserie", "Esquisse")),)
         for index, (kind, text) in enumerate((*SHAPE_CHOICES, *later)):
-            button = self._thumb(kind, text)
+            button = thumb_button(kind, text)
             if kind == SKETCH:
                 button.setCheckable(False)  # une action : elle change la famille
                 button.setEnabled(sketching)
@@ -182,23 +176,9 @@ class MachiningForm:
                 group.addButton(button)
                 self._shape_buttons[kind] = button
                 connect(button, "clicked()", weak_callback(self._shape_chosen))
-            _place_thumb(grid, button, index, len(SHAPE_CHOICES))
+            place_thumb(grid, button, index, len(SHAPE_CHOICES))
         layout.addWidget(box)
         return box
-
-    @staticmethod
-    def _thumb(kind: str, text: str) -> QtGui.QToolButton:
-        """Vignette d'une forme : dessin et nom dessous, largeur donnée par la grille."""
-        button = QtGui.QToolButton()
-        button.setObjectName(f"shape_{kind}")
-        button.setCheckable(True)
-        button.setIcon(shape_icon(kind))
-        button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
-        button.setText(translated(text))
-        button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        button.setSizePolicy(QtGui.QSizePolicy.Policy.Expanding, QtGui.QSizePolicy.Policy.Fixed)
-        button.setFixedHeight(_THUMB_HEIGHT)
-        return button
 
     def _grid_box(
         self,
@@ -261,7 +241,7 @@ class MachiningForm:
             self._series_fields = series_fields(shown)
             self._series_rows.show(self._series_fields, words)
             self._series_rows.write(shown, self._series_fields)
-            self.position.write(shown)
+            self.position.write(shown, self._views)
             self.position.show_axes(*uses_position(shown))
             if shown["Family"] == SKETCH_FAMILY:
                 self.position.box.setVisible(True)  # la face seule : « Nouvelle esquisse » s'y pose
@@ -270,9 +250,13 @@ class MachiningForm:
             self.depth.write(float(shown["Depth"]))
             self._series.setVisible(bool(self._series_fields))
             self._system32.setVisible(self.mode is Mode.DRILL)
-            self._update_margins()
+            self._series_rows.update_margins()
         finally:
             self._busy = False
+
+    def show_positions(self) -> None:
+        """Champs de position remis d'après les valeurs du formulaire (case « depuis le centre »)"""
+        self.position.write(self._values, self._views)
 
     def _check_shape(self, kind: str) -> None:
         """Vignette de ``kind`` cochée ; aucune pour une forme sans vignette (polygone, arc… d'un
@@ -295,22 +279,29 @@ class MachiningForm:
         self._views = dict(views)
         self.load(self._safe_values() if values is None else values)
 
+    def show_fixed(
+        self,
+        names: Collection[str],
+        free: Collection[str] = (),
+        computed: Mapping[str, str] | None = None,
+    ) -> None:
+        """Cadenas des cotes fixées (``names``, fermé) et libres (``free``, ouvert) montrés à droite
+        de leur champ ; une taille calculée (``computed``) n'est pas modifiable."""
+        self._dimension_rows.show_fixed(names, free, computed)
+        self.position.show_fixed(names, free, computed)
+
+    def show_relative(self, captions: dict[str, str]) -> None:
+        """Légendes « = 1/3 de la longueur » des cotes relatives (``captions`` : propriété →
+        texte), sous leur champ."""
+        self._dimension_rows.show_relative(captions)
+        self.position.show_relative(captions)
+
     def show_picking(self, slot: Slot | None) -> None:
         """⌖ de ``slot`` enfoncé pendant que la vue 3D attend un clic (aucun : ``None``)."""
         controls = [*self.position.controls.values()]
         controls += [r.control for r in self._dimension_rows.rows.values() if r.control is not None]
         for control in controls:
             control.show_picking(control.slot is slot)
-
-    def _update_margins(self) -> None:
-        """Les marges ne servent que si les éléments sont répartis (pas nul)."""
-        for axis in ("U", "V"):
-            step = self._series_rows.rows.get(f"Step{axis}")
-            spread = step is None or float(step.read()) == 0.0
-            for name in (f"MarginStart{axis}", f"MarginEnd{axis}"):
-                row = self._series_rows.rows.get(name)
-                if row is not None:
-                    row.editor.setEnabled(spread)
 
     def show_message(self, text: str) -> None:
         """Refus ou avertissement affiché sous le formulaire (vide : masqué)."""
@@ -329,7 +320,7 @@ class MachiningForm:
         except ValueError as error:
             self.show_message(str(error))
             return
-        self._follow(values)
+        self._follow(fixed_by_typing(values, self._values))
 
     def _follow(self, values: dict[str, Any]) -> None:
         """Valeurs saisies : le formulaire est rechargé si ses champs changent, puis annoncées."""
@@ -339,7 +330,7 @@ class MachiningForm:
             self.load(values)
         else:
             self._values = values
-            self._update_margins()
+            self._series_rows.update_margins()
             self.position.show_references(self._views, values)
             self._dimension_rows.show_references(self._views, values)
         self._on_change(values)
@@ -377,7 +368,7 @@ class MachiningForm:
         rendues (retour de jv du 2026-12-10 : le système 32 ne s'annulait pas)."""
         if self._system32.isChecked():
             self._before_system32 = self._safe_values()
-            values = system32_values(self._before_system32)
+            values = fixed_by_typing(system32_values(self._before_system32), self._values)
         elif self._before_system32 is not None:
             values, self._before_system32 = self._before_system32, None
         else:

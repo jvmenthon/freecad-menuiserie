@@ -364,6 +364,7 @@ PROPERTY_DEFAULTS: Final[dict[str, Any]] = {
     **values_from_description(Drilling()),
     "FootprintGap": DEFAULT_GAP_MM,
     "ContourAnchors": [],
+    "FixedDimensions": [],  # lot C-b : cotes fixées (``constraint.FIXED_PROPERTY``), vide : libres
     **REFERENCE_DEFAULTS,
 }
 

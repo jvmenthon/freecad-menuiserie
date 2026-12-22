@@ -32,6 +32,7 @@ from freecad.menuiserie.core.machining import (
     referenced_values,
     spans_on_face,
 )
+from freecad.menuiserie.core.machining.relative import read_relative_expression
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import DocumentObject, expressions_of
 from freecad.menuiserie.features.furniture import is_furniture
@@ -330,10 +331,17 @@ def set_reference(
 
 
 def _free_expressions(machining: DocumentObject, slot: Slot) -> None:
-    """Expression retirée de la cote que la référence remplace (position : le décalage reste, il se
-    mesure sur la référence ; taille : la longueur ou la largeur saisie)."""
-    if slot.for_size and slot.size_property in expressions_of(machining):
+    """Expression retirée de la cote que la référence remplace : la longueur ou la largeur saisie
+    d'une taille ; pour une position, le décalage reste (il se mesure sur la référence) mais une
+    part relative de la pièce (``<brute>.Length * 1 / 3``) est retirée, une formule de
+    l'utilisateur est gardée."""
+    expressions = expressions_of(machining)
+    if slot.for_size and slot.size_property in expressions:
         machining.setExpression(slot.size_property, None)
+    offset = f"{slot.value}Offset"
+    text = expressions.get(offset)
+    if not slot.for_size and text and read_relative_expression(text, str(machining.Part.Name)):
+        machining.setExpression(offset, None)
 
 
 def clear_reference(machining: DocumentObject, slot: Slot) -> None:

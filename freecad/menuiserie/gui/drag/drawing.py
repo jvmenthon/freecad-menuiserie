@@ -122,11 +122,35 @@ class BadgeState(Enum):
     HOVER = "hover"
     LOCKED = "locked"
     LOCKED_HOVER = "locked-hover"
+    FIXED = "fixed"  # cote fixée : cadenas fermé dans la partie colorée, la souris n'y touche pas
+    OPEN = "open"  # cote libre qu'on peut fixer : cadenas ouvert, estompé, dans la partie colorée
+    OPEN_HOVER = "open-hover"  # idem, éclairée (clignotement des cotes libres)
+    COMPUTED = "computed"  # cote calculée : partie grise, cadenas fermé inactif (#317)
 
     @property
     def locked(self) -> bool:
         """Vrai pour une poignée impossible (cadenas à la place de la double flèche)."""
         return self in (BadgeState.LOCKED, BadgeState.LOCKED_HOVER)
+
+    @property
+    def padlock(self) -> bool:
+        """Vrai si l'étiquette porte un cadenas dans sa partie colorée (fermé ou ouvert)."""
+        return self is BadgeState.COMPUTED or self is BadgeState.FIXED or self.opened
+
+    @property
+    def opened(self) -> bool:
+        """Vrai si ce cadenas est ouvert (cote libre)."""
+        return self in (BadgeState.OPEN, BadgeState.OPEN_HOVER)
+
+    @property
+    def grey(self) -> bool:
+        """Vrai si la partie colorée est grise : poignée impossible ou cote calculée."""
+        return self.locked or self is BadgeState.COMPUTED
+
+    @property
+    def hot(self) -> bool:
+        """Vrai si l'étiquette est éclairée (survol, clignotement) : halo et bord épais."""
+        return self in (BadgeState.HOVER, BadgeState.LOCKED_HOVER, BadgeState.OPEN_HOVER)
 
 
 def arrow_key(axis: int) -> str:
@@ -261,7 +285,7 @@ def tooltip_html(blocker: Blocker) -> str:
     """Infobulle d'une poignée impossible : titre en gras, explication, piste en italique (texte
     échappé : il peut venir d'une traduction)."""
     title, detail, hint = (html.escape(part) for part in blocker)
-    return f"<b>{title}</b><br>{detail}<br><i>{hint}</i>"
+    return "<br>".join(part for part in (f"<b>{title}</b>", detail, f"<i>{hint}</i>") if part)
 
 
 def size_text(box: Box, axis: int) -> str:

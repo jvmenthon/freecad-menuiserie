@@ -133,9 +133,11 @@ def test_cote_tapee_depuis_le_bord_de_la_forme() -> None:
     edit, written = editeur()
     edit.set_from_center(False)
     assert edit.type_value(DimKey.LEFT, 30.0)
-    assert written[-1]["UOffset"] == 80.0  # bord gauche à 30, centre à 80
+    # le bord gauche devient le point posé : décalage = valeur tapée (retour de jv du 2026-12-18)
+    assert written[-1]["UOffset"] == 30.0 and written[-1]["ShapeAnchor"] == "u-"
     assert edit.type_value(DimKey.TOP, 20.0)
-    assert written[-1]["VReference"] == "end" and written[-1]["VOffset"] == 45.0
+    assert written[-1]["VReference"] == "end" and written[-1]["VOffset"] == 20.0
+    assert written[-1]["ShapeAnchor"] == "u-v+"
 
 
 def test_taille_tapee_garde_le_centre() -> None:
@@ -157,8 +159,10 @@ def test_rond_et_trou() -> None:
 def test_forme_tournee_sans_poignees_de_cote() -> None:
     edit, _written = editeur(lumiere(ShapeRotation=30.0))
     layout = edit.layout()
-    assert layout is not None and layout.sides == ()
-    assert not edit.type_value(DimKey.SIZE_U, 120.0)
+    assert layout is not None and layout.sides == ()  # pas de poignée de taille une fois tournée
+    assert edit.type_value(
+        DimKey.SIZE_U, 120.0
+    )  # mais la cote se tape (retour de jv du 2026-12-18)
 
 
 def test_refus_garde_la_forme_et_le_message() -> None:

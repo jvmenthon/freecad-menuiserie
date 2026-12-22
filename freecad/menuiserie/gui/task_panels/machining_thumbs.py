@@ -12,11 +12,14 @@ from typing import Final
 from PySide import QtCore, QtGui
 
 from freecad.menuiserie.core.machining import ShapeKind
+from freecad.menuiserie.features.i18n import translated
 
-__all__ = ["ICON_SIZE", "SKETCH", "shape_icon"]
+__all__ = ["ICON_SIZE", "SKETCH", "place_thumb", "shape_icon", "thumb_button"]
 
 ICON_SIZE: Final = 32
+COLUMNS: Final = 4  # vignettes par ligne : tient dans la zone des tâches (~ 330 px)
 SKETCH: Final = "sketch"  # vignette du lot à venir : esquisse (U-f)
+_THUMB_HEIGHT: Final = ICON_SIZE + 22
 _EDGE: Final = "#2a5f8f"
 _FILL: Final = "#cfe3f5"
 
@@ -98,3 +101,27 @@ def shape_icon(kind: str) -> QtGui.QIcon:
     painter.drawPath(path)
     painter.end()
     return QtGui.QIcon(pixmap)
+
+
+def place_thumb(grid: QtGui.QGridLayout, button: QtGui.QWidget, index: int, shaped: int) -> None:
+    """Vignette ``index`` dans la grille : les formes sur ``COLUMNS`` colonnes, puis les vignettes
+    des lots à venir sur une dernière ligne, chacune sur la moitié de la largeur (pas de trou)."""
+    if index < shaped:
+        grid.addWidget(button, index // COLUMNS, index % COLUMNS)
+        return
+    half = COLUMNS // 2
+    grid.addWidget(button, -(-shaped // COLUMNS), (index - shaped) * half, 1, half)
+
+
+def thumb_button(kind: str, text: str) -> QtGui.QToolButton:
+    """Vignette d'une forme : dessin et nom dessous, largeur donnée par la grille."""
+    button = QtGui.QToolButton()
+    button.setObjectName(f"shape_{kind}")
+    button.setCheckable(True)
+    button.setIcon(shape_icon(kind))
+    button.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
+    button.setText(translated(text))
+    button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+    button.setSizePolicy(QtGui.QSizePolicy.Policy.Expanding, QtGui.QSizePolicy.Policy.Fixed)
+    button.setFixedHeight(_THUMB_HEIGHT)
+    return button
