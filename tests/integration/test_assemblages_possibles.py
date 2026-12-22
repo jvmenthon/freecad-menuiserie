@@ -18,6 +18,13 @@ App = pytest.importorskip("FreeCAD")
 availability = importlib.import_module("freecad.menuiserie.features.joints.availability")
 feasible = importlib.import_module("freecad.menuiserie.features.joints.feasible")
 api = importlib.import_module("freecad.menuiserie.api")
+
+
+def at(x: float, y: float, z: float) -> Any:
+    """Placement translaté en (x, y, z) : le triplet de ``wood`` est (x, y, angle autour de Z)."""
+    return App.Placement(App.Vector(x, y, z), App.Rotation())
+
+
 MENU_KINDS = (
     JointKind.MORTISE_TENON,
     JointKind.TONGUE_GROOVE,
@@ -43,8 +50,8 @@ def problems(document: Any, host: Any, guest: Any) -> dict[JointKind, str | None
 
 
 def test_chant_contre_face_colle_mais_pas_d_onglet(document: Any) -> None:
-    face = wood(document, "Face", (600, 100, 22), (0, 0, 0))
-    edge = wood(document, "Chant", (600, 22, 60), (0, 40, 22))
+    face = wood(document, "Face", (600, 100, 22), at(0, 0, 0))
+    edge = wood(document, "Chant", (600, 22, 60), at(0, 40, 22))
     document.recompute()
     found = problems(document, face, edge)
     assert found[JointKind.GLUE] is None
@@ -53,16 +60,16 @@ def test_chant_contre_face_colle_mais_pas_d_onglet(document: Any) -> None:
 
 
 def test_pieces_qui_ne_se_touchent_pas_tout_est_impossible(document: Any) -> None:
-    first = wood(document, "A", (600, 100, 22), (0, 0, 0))
-    second = wood(document, "B", (600, 100, 22), (0, 0, 200))
+    first = wood(document, "A", (600, 100, 22), at(0, 0, 0))
+    second = wood(document, "B", (600, 100, 22), at(0, 0, 200))
     document.recompute()
     found = problems(document, first, second)
     assert all(found.values()), found
 
 
 def test_piece_supprimee_message_sans_exception(document: Any) -> None:
-    first = wood(document, "A", (600, 100, 22), (0, 0, 0))
-    second = wood(document, "B", (600, 100, 22), (0, 0, 22))
+    first = wood(document, "A", (600, 100, 22), at(0, 0, 0))
+    second = wood(document, "B", (600, 100, 22), at(0, 0, 22))
     document.recompute()
     document.removeObject(second.Name)
     assert availability.kind_problem(JointKind.GLUE, first, second)
@@ -92,16 +99,16 @@ def creation_problem(document: Any, factory: str, host: Any, guest: Any) -> str 
 )
 def test_meme_verdict_que_la_creation_reelle(document: Any, kind: JointKind, factory: str) -> None:
     document.UndoMode = 1
-    host = wood(document, "Face", (600, 100, 22), (0, 0, 0))
-    guest = wood(document, "Chant", (600, 22, 60), (0, 40, 22))
+    host = wood(document, "Face", (600, 100, 22), at(0, 0, 0))
+    guest = wood(document, "Chant", (600, 22, 60), at(0, 40, 22))
     document.recompute()
     expected = creation_problem(document, factory, host, guest)
     assert availability.kind_problem(kind, host, guest) == expected
 
 
 def test_pieces_proches_collage_possible_apres_rapprochement(document: Any) -> None:
-    lower = wood(document, "A", (400, 60, 22), (0, 0, 0))
-    upper = wood(document, "B", (400, 60, 22), (0, 0, 0))
+    lower = wood(document, "A", (400, 60, 22), at(0, 0, 0))
+    upper = wood(document, "B", (400, 60, 22), at(0, 0, 0))
     upper.Placement = App.Placement(App.Vector(0, 0, 30), App.Rotation())
     document.recompute()
     assert problems(document, lower, upper)[JointKind.GLUE]
@@ -117,8 +124,8 @@ def test_pieces_proches_collage_possible_apres_rapprochement(document: Any) -> N
 
 
 def test_pieces_eloignees_aucun_rapprochement(document: Any) -> None:
-    lower = wood(document, "A", (400, 60, 22), (0, 0, 0))
-    upper = wood(document, "B", (400, 60, 22), (0, 0, 0))
+    lower = wood(document, "A", (400, 60, 22), at(0, 0, 0))
+    upper = wood(document, "B", (400, 60, 22), at(0, 0, 0))
     upper.Placement = App.Placement(App.Vector(0, 0, 222), App.Rotation())
     document.recompute()
     assert availability.closing_ways(lower, upper) == ()
