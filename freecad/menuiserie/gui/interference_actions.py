@@ -32,7 +32,11 @@ from freecad.menuiserie.core.structure.actions import plain_tooltip
 from freecad.menuiserie.features.drag_joints import DragCancelledError
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated
-from freecad.menuiserie.features.joints.availability import kind_problem
+from freecad.menuiserie.features.joints.availability import (
+    closing_ways,
+    fits_once_closed,
+    kind_problem,
+)
 from freecad.menuiserie.features.joints.feasible import feasible_joint
 from freecad.menuiserie.gui import joint_choice, near_gap, task_control
 from freecad.menuiserie.gui.commands import joints
@@ -80,6 +84,7 @@ _NOTHING_TO_REPAIR: Final = QT_TRANSLATE_NOOP(
     "« Réparer les assemblages » n'a rien à réparer ici : modifiez d'abord le dessin d'une pièce "
     "en bois, ou replacez les pièces pour que l'assemblage tienne de nouveau.",
 )
+_CLOSED_FIRST: Final = QT_TRANSLATE_NOOP("Menuiserie", "Les pièces seront d'abord rapprochées.")
 _GONE: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Une des pièces n'existe plus : revérifiez l'assemblage."
 )
@@ -126,14 +131,21 @@ def _assembly_menu(
     parent: QtGui.QWidget, host: DocumentObject, guest: DocumentObject
 ) -> QtGui.QMenu:
     """Menu des types d'assemblage ; un type impossible entre ``host`` et ``guest`` tels qu'ils
-    sont posés est grisé, sa raison en infobulle."""
+    sont posés est grisé, sa raison en infobulle. S'il devient possible une fois les pièces
+    rapprochées (ADR 0039), il reste actif et l'infobulle l'annonce."""
     menu = QtGui.QMenu(parent)
     menu.setToolTipsVisible(True)
+    ways = closing_ways(host, guest)
     for name, text in _menu_entries():
         action = menu.addAction(QtGui.QIcon(icon_path(f"{name}.svg")), text)
         action.setData(name)
-        problem = kind_problem(ASSEMBLY_COMMANDS[name], host, guest)
-        if problem is not None:
+        kind = ASSEMBLY_COMMANDS[name]
+        problem = kind_problem(kind, host, guest)
+        if problem is None:
+            continue
+        if fits_once_closed(kind, host, guest, ways):
+            action.setToolTip(plain_tooltip(translated(_CLOSED_FIRST)))
+        else:
             action.setEnabled(False)
             action.setToolTip(plain_tooltip(problem))
     return menu
@@ -200,7 +212,11 @@ def move_closer(doc: Document, pair: PairKey, _anchor: QtGui.QWidget) -> bool:
         report_refusal(translated(_BUSY))
         return False
     host, guest = joints.ordered_roles(*objects)
-    how = near_gap.propose(host, guest)
+    try:
+        how = near_gap.propose(host, guest)
+    except TypeError as error:  # un objet de la paire n'est pas une pièce (copie liée)
+        report_refusal(str(error))
+        return False
     if how in (near_gap.CANCEL, near_gap.KEEP):
         return False
     closed = False

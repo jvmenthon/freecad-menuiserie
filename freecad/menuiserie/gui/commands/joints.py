@@ -394,12 +394,12 @@ def ordered_roles(
     first: DocumentObject, second: DocumentObject
 ) -> tuple[DocumentObject, DocumentObject]:
     """(hôte, invitée) devinés d'après la position des brutes ; ordre de sélection si c'est
-    ambigu ou si une cote est invalide."""
+    ambigu, si une cote est invalide ou si un objet n'est pas une pièce (copie liée)."""
     try:
         host_index, guest_index = guess_roles(
             placed_blank(blank_of(first)), placed_blank(blank_of(second), frame_of=blank_of(first))
         )
-    except ValueError:
+    except (TypeError, ValueError):
         return first, second
     pair = (first, second)
     return pair[host_index], pair[guest_index]

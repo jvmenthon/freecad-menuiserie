@@ -22,7 +22,7 @@ def oracle(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Any, dict[str, Exc
     """Module ``availability`` dont l'essai d'un sens échoue selon le nom de l'hôte."""
     failures: dict[str, Exception] = {}
 
-    def trial(_kind: object, host: Any, _guest: object, _params: object) -> None:
+    def trial(host: Any, _guest: object, _params: object) -> None:
         if host.Name in failures:
             raise failures[host.Name]
 
@@ -31,7 +31,8 @@ def oracle(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Any, dict[str, Exc
         monkeypatch.setattr(module, "creation_params", lambda _cls, _params: None)
         monkeypatch.setattr(module, "checked_blanks", lambda _doc, host, guest: (host, guest))
         monkeypatch.setattr(module, "blank_of", lambda part: SimpleNamespace(Document=part))
-        monkeypatch.setattr(module, "trial_plan", trial)
+        monkeypatch.setattr(module, "trial_blocks", lambda _kind, host, guest: (host, guest))
+        monkeypatch.setattr(module, "strategy_for", lambda _kind: SimpleNamespace(plan=trial))
         yield module, failures
 
 

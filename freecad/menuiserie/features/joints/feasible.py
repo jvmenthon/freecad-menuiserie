@@ -16,8 +16,9 @@ objet « Invalid » (vraie erreur de recalcul).
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Final
 
+from freecad.menuiserie.core.geometry import PlacedBlock
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointKind, strategy_for
 from freecad.menuiserie.core.text import bounded_text, quoted_value
@@ -39,7 +40,7 @@ __all__ = [
     "joints_in_error",
     "object_problem",
     "plan_error",
-    "trial_plan",
+    "trial_blocks",
 ]
 
 _INVALID: Final = "Invalid"
@@ -54,19 +55,21 @@ def plan_error(origin: DocumentObject, host: DocumentObject, guest: DocumentObje
     proxy: JointFeature = origin.Proxy
     try:
         with translated_errors():
-            trial_plan(proxy.KIND, host, guest, proxy.params(origin))
+            strategy = strategy_for(proxy.KIND)
+            host_block, guest_block = trial_blocks(proxy.KIND, host, guest)
+            cached_plan(strategy, host_block, guest_block, proxy.params(origin))
     except ValueError as error:
         return str(error)
     return None
 
 
-def trial_plan(kind: JointKind, host: DocumentObject, guest: DocumentObject, params: Any) -> None:
-    """Calcule, sans rien écrire dans le document, le plan d'un assemblage ``kind`` entre les
-    brutes ``host`` et ``guest`` ; ``ValueError`` s'il est impossible."""
-    strategy = strategy_for(kind)
+def trial_blocks(
+    kind: JointKind, host: DocumentObject, guest: DocumentObject
+) -> tuple[PlacedBlock, PlacedBlock]:
+    """Brutes ``host`` et ``guest`` vues par ``core`` pour l'essai d'un assemblage ``kind`` entre
+    elles, sans rien écrire dans le document."""
     host_block = placed_blank(host, kind is JointKind.FOOT)
-    guest_block = placed_blank(guest, frame_of=host)
-    cached_plan(strategy, host_block, guest_block, params)
+    return host_block, placed_blank(guest, frame_of=host)
 
 
 def feasible_joint(joint: DocumentObject) -> DocumentObject:

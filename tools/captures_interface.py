@@ -812,7 +812,11 @@ def main() -> None:
             etape(capturer_percer_et_decouper, dossier)
             etape(capturer_empreinte, dossier)
             etape(capturer_contour, dossier)
-            etape(capturer_verifier_l_assemblage, dossier)
+            try:
+                etape(capturer_verifier_l_assemblage, dossier)
+            except Exception:  # la capture du gros plan reste utile sans le tableau
+                trace = traceback.format_exc()
+                (dossier / "ERREUR-VERIFICATION").write_text(trace, encoding="utf-8")
             etape(construire_gros_plan)
             etape(capturer_gros_plan, dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

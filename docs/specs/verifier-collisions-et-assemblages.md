@@ -56,7 +56,7 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
 | Collision | volume commun, pas d'assemblage entre les deux pièces | « Assembler… » ou « Empreinte… » |
 | Collision malgré un assemblage | volume commun alors qu'un assemblage les relie (tenon plus long que la mortaise, assemblage défait…) | « Modifier l'assemblage » (hors du tableau) ; s'il est défait, « Réparer les assemblages » (ADR 0074) |
 | Contact sans assemblage | contact non déclaré | « Coller » (crée un Collage sur la paire) ou « Assembler… » |
-| Pièce dans le vide | aucune autre pièce ne la touche ni ne la tient ; la distance à la plus proche est donnée | « Assembler… » (types grisés tant que les pièces ne se touchent pas), ou « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039) |
+| Pièce dans le vide | aucune autre pièce ne la touche ni ne la tient ; la distance à la plus proche est donnée | « Assembler… » (types grisés tant que les pièces ne se touchent pas, sauf ceux qu'un rapprochement de 20 mm au plus rend possibles), ou « Rapprocher… » si elle est à moins de 20 mm (fenêtre Déplacer / Agrandir de l'ADR 0039) |
 | Pièce non tenue | elle touche le meuble, mais aucune liaison ne la relie au groupe principal ; un groupe (tiroir de 4 pièces) est une seule ligne | « Assembler… » sur le contact qui la relie au groupe principal ; si un assemblage défait la touche, « Réparer les assemblages » (seul, s'il n'y a aucun contact sans assemblage) |
 
 ## Portée (Q2)
@@ -102,8 +102,12 @@ Avant de lancer le débit, le menuisier veut savoir si son modèle est cohérent
      (commandes existantes, rien de nouveau dans le calcul des assemblages). Un type
      impossible entre les deux pièces, aux positions et cotes actuelles et avec les paramètres
      par défaut (rôles dans un sens ou dans l'autre), reste dans le menu mais **grisé**, la
-     raison en infobulle ; le calcul ne crée ni ne modifie rien. Des pièces écartées ne
-     proposent donc aucun type : elles se rapprochent d'abord par « Rapprocher… » ;
+     raison en infobulle ; le calcul ne crée ni ne modifie rien. Pièces proches (écart de
+     20 mm au plus, ADR 0039) : un type impossible tel quel mais réalisable après Déplacer ou
+     Agrandir reste **actif**, avec l'infobulle « Les pièces seront d'abord rapprochées. » ; la
+     commande propose alors le rapprochement puis assemble, en une seule annulation (un
+     rapprochement choisi qui ne convient pas au type est refusé avec sa raison). Au-delà, des
+     pièces écartées ne proposent aucun type ;
    - « Empreinte… » (collision) : ouvre la commande Empreinte (ADR 0083) sur la paire ;
    - « Réparer les assemblages » (assemblage défait : « Collision malgré un assemblage » ou
      « Non tenue ») : sélectionne la paire et lance la commande Menuiserie_RepairJoints

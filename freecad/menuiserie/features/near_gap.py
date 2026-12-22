@@ -7,20 +7,27 @@ au plus, sur un seul axe) et ce qu'on peut faire : **déplacer** une pièce jusq
 ``features/part_drag`` (déplacement et poignée de taille de la souris) : un membre d'ensemble est
 relié ensuite, une formule de l'utilisateur ou une cote qui ne se tire pas rend l'option
 indisponible. La pièce qui bouge ou grandit est l'invitée, à défaut l'hôte. Aucun import de
-``FreeCADGui`` ; la transaction est celle de l'appelant.
+``FreeCADGui`` ; la transaction est celle de l'appelant. :func:`closing_reshape` calcule le même
+changement sans rien modifier (:class:`Reshape`, menu « Assembler… »).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 import FreeCAD as App
 
-from freecad.menuiserie.core.geometry import ANGLE_TOLERANCE, Vec3
+from freecad.menuiserie.core.geometry import (
+    ANGLE_TOLERANCE,
+    PlacedBlock,
+    RigidTransform,
+    Vec3,
+)
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.magnet import THICKNESS_AXIS
 from freecad.menuiserie.core.near_gap import NearGap, near_gap
+from freecad.menuiserie.core.part_model import Dimensions
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.drag_joints import JointChoice
 from freecad.menuiserie.features.freecad_types import DocumentObject
@@ -37,7 +44,15 @@ from freecad.menuiserie.features.part_drag import (
 )
 from freecad.menuiserie.features.thickness_common import SIZE_PROPS
 
-__all__ = ["GROW", "MOVE", "Closing", "close_gap", "closing_options"]
+__all__ = [
+    "GROW",
+    "MOVE",
+    "Closing",
+    "Reshape",
+    "close_gap",
+    "closing_options",
+    "closing_reshape",
+]
 
 MOVE: Final = "move"
 GROW: Final = "grow"
@@ -57,6 +72,25 @@ class Closing:
     distance: float
     options: dict[str, str]
     move_has_joints: bool = False
+
+
+@dataclass(frozen=True)
+class Reshape:
+    """Changement qu'un rapprochement fait à la brute ``piece``, dans le repère de celle-ci :
+    origine décalée de ``shift``, cotes (L, l, e) augmentées de ``growth`` ; ``lowered`` : la face
+    qui s'agrandit est celle du bas."""
+
+    piece: DocumentObject
+    shift: Vec3
+    growth: Vec3
+    lowered: bool = False
+
+    def applied(self, block: PlacedBlock) -> PlacedBlock:
+        """``block`` (la brute ``piece``, dans un repère quelconque) après le changement."""
+        size, added = block.dimensions, self.growth
+        grown = Dimensions(size.length + added.x, size.width + added.y, size.thickness + added.z)
+        offset = RigidTransform(RigidTransform.identity().rotation, self.shift)
+        return replace(block, dimensions=grown, placement=block.placement.compose(offset))
 
 
 def _gap_of(reference: DocumentObject, piece: DocumentObject) -> NearGap | None:
@@ -130,6 +164,19 @@ def closing_options(host: DocumentObject, guest: DocumentObject) -> Closing | No
     return Closing(gap.distance, options, has_joints)
 
 
+def closing_reshape(host: DocumentObject, guest: DocumentObject, how: str) -> Reshape:
+    """Changement que ferait :func:`close_gap`, sans rien modifier ; ``ValueError`` traduite si
+    ``how`` n'est pas permis."""
+    if how not in (MOVE, GROW):
+        raise ValueError(translated(_UNAVAILABLE))
+    piece, reference, gap = _actor(host, guest, how)
+    if how == MOVE:
+        return Reshape(piece, _move_delta(reference, piece, gap), Vec3(0.0, 0.0, 0.0))
+    growth = Vec3.of([gap.distance if i == gap.b_axis else 0.0 for i in range(3)])
+    shift = Vec3.of([-gap.distance if gap.b_low and i == gap.b_axis else 0.0 for i in range(3)])
+    return Reshape(piece, shift, growth, gap.b_low)
+
+
 def close_gap(
     host: DocumentObject, guest: DocumentObject, how: str, choose: JointChoice | None = None
 ) -> list[str]:
@@ -139,14 +186,13 @@ def close_gap(
     permise ou si l'ensemble refuse le changement (la pièce revient). Si le changement défait des
     assemblages de la pièce, ``choose`` décide comme pour un glissement (ADR 0026) : supprimés, ou
     ``DragCancelledError`` (la pièce est revenue). Sans ``choose``, on prévient seulement."""
-    if how not in (MOVE, GROW):
-        raise ValueError(translated(_UNAVAILABLE))
-    piece, reference, gap = _actor(host, guest, how)
-    memento = begin_drag(piece)
+    reshape = closing_reshape(host, guest, how)
+    memento = begin_drag(reshape.piece)
     if how == MOVE:
-        move_part(memento, _move_delta(reference, piece, gap))
+        move_part(memento, reshape.shift)
         return end_drag(memento, choose)
-    prop = SIZE_PROPS[gap.b_axis]
-    shift = Vec3.of([-gap.distance if gap.b_low and i == gap.b_axis else 0.0 for i in range(3)])
-    resize_part(memento, prop, getattr(piece, prop).Value + gap.distance, shift, lowered=gap.b_low)
+    axis = next(i for i in range(3) if reshape.growth.component(i))
+    prop = SIZE_PROPS[axis]
+    size = getattr(reshape.piece, prop).Value + reshape.growth.component(axis)
+    resize_part(memento, prop, size, reshape.shift, lowered=reshape.lowered)
     return end_drag(memento, choose)

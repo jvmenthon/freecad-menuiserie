@@ -7,7 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 
 ### Modifié
 
-- « Vérifier l'assemblage » : le menu « Assembler… » grise les types d'assemblage impossibles entre les deux pièces (positions et cotes actuelles, paramètres par défaut, rôles dans les deux sens), avec la raison en infobulle ; rien n'est créé ni modifié pour le savoir.
+- « Vérifier l'assemblage » : le menu « Assembler… » grise les types d'assemblage impossibles entre les deux pièces (positions et cotes actuelles, paramètres par défaut, rôles dans les deux sens), avec la raison en infobulle ; rien n'est créé ni modifié pour le savoir. Pièces écartées de 20 mm au plus : les types réalisables après rapprochement restent actifs (« Les pièces seront d'abord rapprochées. »). Sur une paire avec une copie liée, « Coller » et « Rapprocher… » refusent avec un message au lieu d'échouer avec une trace.
 
 ### Corrigé
 

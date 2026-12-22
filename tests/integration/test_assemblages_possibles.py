@@ -16,6 +16,8 @@ pytestmark = pytest.mark.integration
 
 App = pytest.importorskip("FreeCAD")
 availability = importlib.import_module("freecad.menuiserie.features.joints.availability")
+feasible = importlib.import_module("freecad.menuiserie.features.joints.feasible")
+api = importlib.import_module("freecad.menuiserie.api")
 MENU_KINDS = (
     JointKind.MORTISE_TENON,
     JointKind.TONGUE_GROOVE,
@@ -58,7 +60,66 @@ def test_pieces_qui_ne_se_touchent_pas_tout_est_impossible(document: Any) -> Non
     assert all(found.values()), found
 
 
-def test_piece_disparue_message_general(document: Any) -> None:
+def test_piece_supprimee_message_sans_exception(document: Any) -> None:
     first = wood(document, "A", (600, 100, 22), (0, 0, 0))
+    second = wood(document, "B", (600, 100, 22), (0, 0, 22))
     document.recompute()
-    assert availability.kind_problem(JointKind.GLUE, first, None)
+    document.removeObject(second.Name)
+    assert availability.kind_problem(JointKind.GLUE, first, second)
+    assert availability.closing_ways(first, second) == ()
+
+
+def creation_problem(document: Any, factory: str, host: Any, guest: Any) -> str | None:
+    """Refus de la création réelle, dans une transaction abandonnée."""
+    document.openTransaction("Essai")
+    try:
+        getattr(api, factory)(host, guest, check=feasible.feasible_joint)
+    except ValueError as error:
+        return str(error)
+    finally:
+        document.abortTransaction()
+        document.recompute()
+    return None
+
+
+@pytest.mark.parametrize(
+    ("kind", "factory"),
+    [
+        (JointKind.GLUE, "make_glue"),
+        (JointKind.MITER, "make_miter"),
+        (JointKind.DOWELS, "make_dowels"),
+    ],
+)
+def test_meme_verdict_que_la_creation_reelle(document: Any, kind: JointKind, factory: str) -> None:
+    document.UndoMode = 1
+    host = wood(document, "Face", (600, 100, 22), (0, 0, 0))
+    guest = wood(document, "Chant", (600, 22, 60), (0, 40, 22))
+    document.recompute()
+    expected = creation_problem(document, factory, host, guest)
+    assert availability.kind_problem(kind, host, guest) == expected
+
+
+def test_pieces_proches_collage_possible_apres_rapprochement(document: Any) -> None:
+    lower = wood(document, "A", (400, 60, 22), (0, 0, 0))
+    upper = wood(document, "B", (400, 60, 22), (0, 0, 0))
+    upper.Placement = App.Placement(App.Vector(0, 0, 30), App.Rotation())
+    document.recompute()
+    assert problems(document, lower, upper)[JointKind.GLUE]
+    ways = availability.closing_ways(lower, upper)
+    assert ways == ("move", "grow")
+    for how in ways:
+        assert availability.fits_once_closed(JointKind.GLUE, lower, upper, (how,))
+        assert not availability.fits_once_closed(JointKind.MITER, lower, upper, (how,))
+    assert upper.Placement.Base.z == 30
+    assert upper.Thickness.Value == 22
+    api.close_gap(lower, upper, "grow")
+    api.make_glue(lower, upper, check=feasible.feasible_joint)
+
+
+def test_pieces_eloignees_aucun_rapprochement(document: Any) -> None:
+    lower = wood(document, "A", (400, 60, 22), (0, 0, 0))
+    upper = wood(document, "B", (400, 60, 22), (0, 0, 0))
+    upper.Placement = App.Placement(App.Vector(0, 0, 222), App.Rotation())
+    document.recompute()
+    assert availability.closing_ways(lower, upper) == ()
+    assert not availability.fits_once_closed(JointKind.GLUE, lower, upper, ())

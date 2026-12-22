@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from freecad.menuiserie.core.geometry import Vec3
 from freecad.menuiserie.core.joints import JointKind
 from tests.unit.aides_reglages import settings_module
 
@@ -53,6 +54,7 @@ class Env:
         self.cache: Any = load("joints.plan_cache")
         self.factories: Any = load("joints.factories")
         self.wood: Any = load("wood_part")
+        self.near_gap: Any = load("near_gap")
         self.document = object()
 
     def part(self, name: str, spec: Spec) -> Any:
@@ -138,7 +140,6 @@ def test_piece_a_cote_nulle_grisee_sans_exception(env: Env) -> None:
         assert env.availability.kind_problem(kind, host, guest), kind
 
 
-@pytest.mark.xfail(strict=True, reason="revue : TypeError de checked_blanks non traité")
 def test_objet_qui_n_est_pas_une_piece_raison_du_refus(env: Env) -> None:
     host, _ = env.pair("chant_sur_face")
     other = SimpleNamespace(Name="Cube", Label="Cube", Document=env.document)
@@ -146,10 +147,54 @@ def test_objet_qui_n_est_pas_une_piece_raison_du_refus(env: Env) -> None:
     assert "Cube" in str(message)
 
 
-@pytest.mark.xfail(strict=True, reason="revue : l'essai remplit le cache de plans")
 def test_cache_de_plans_intact(env: Env) -> None:
     env.cache.reset_plan_cache()
     host, guest = env.pair("chant_sur_face")
     for kind in _kinds(env):
         env.availability.kind_problem(kind, host, guest)
     assert env.cache.plan_cache_size() == 0
+
+
+NEAR: tuple[Spec, Spec] = (((600, 100, 22), (0, 0, 0)), ((600, 100, 22), (0, 0, 30)))
+
+
+@pytest.mark.parametrize(
+    ("shift", "growth"),
+    [((0, 0, -8), (0, 0, 0)), ((0, 0, -8), (0, 0, 8))],
+    ids=["deplacer", "agrandir"],
+)
+def test_possible_apres_rapprochement(
+    env: Env, monkeypatch: pytest.MonkeyPatch, shift: Any, growth: Any
+) -> None:
+    host, guest = env.part("A", NEAR[0]), env.part("B", NEAR[1])
+    reshape = env.near_gap.Reshape(guest, Vec3(*shift), Vec3(*growth))
+    monkeypatch.setattr(env.availability, "closing_reshape", lambda *_args: reshape)
+    assert env.availability.kind_problem(JointKind.GLUE, host, guest)
+    for first, second in ((host, guest), (guest, host)):
+        assert env.availability.fits_once_closed(JointKind.GLUE, first, second, ("move",))
+        assert not env.availability.fits_once_closed(JointKind.MITER, first, second, ("move",))
+    assert not env.availability.fits_once_closed(JointKind.GLUE, host, guest, ())
+    assert env.cache.plan_cache_size() == 0
+    assert guest.Placement.values[11] == 30
+
+
+def test_rapprochement_d_un_objet_qui_n_est_pas_une_piece(env: Env) -> None:
+    host = env.part("A", NEAR[0])
+    other = SimpleNamespace(Name="Link", Label="Link", Document=env.document)
+    assert env.availability.closing_ways(host, other) == ()
+    assert not env.availability.fits_once_closed(JointKind.GLUE, host, other, ("move",))
+
+
+def test_avertissement_d_un_echec_inattendu_cite_le_type(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warnings: list[str] = []
+
+    def failing(*_args: object) -> None:
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(env.availability, "report_warning", warnings.append)
+    monkeypatch.setattr(env.availability, "creation_params", failing)
+    host, guest = env.pair("chant_sur_face")
+    assert env.availability.kind_problem(JointKind.GLUE, host, guest)
+    assert "Glue" in warnings[0]
