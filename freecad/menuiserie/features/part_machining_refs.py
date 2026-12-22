@@ -51,6 +51,7 @@ __all__ = [
     "clear_reference",
     "forms_loop",
     "has_references",
+    "keep_lost_value",
     "parse_cache",
     "reference_of",
     "remember_references",
@@ -272,6 +273,14 @@ def remember_references(obj: DocumentObject, resolution: Resolution) -> None:
     text = format_spans(wanted)
     if getattr(obj, _CACHE, text) != text:
         setattr(obj, _CACHE, text)
+
+
+def keep_lost_value(obj: DocumentObject, slot: Slot, origin: DocumentObject) -> None:
+    """Donne à ``obj``, dont le lien de ``slot`` est vide, la dernière valeur gardée par ``origin``
+    (sans effet s'il a déjà la sienne)."""
+    kept, found = _cache(obj), _cache(origin).get(slot)
+    if slot not in kept and found is not None:
+        setattr(obj, _CACHE, format_spans({**kept, slot: found}))
 
 
 def report_lost_references(obj: DocumentObject, resolution: Resolution) -> None:

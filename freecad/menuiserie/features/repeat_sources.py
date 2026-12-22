@@ -22,6 +22,7 @@ from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.furniture_container import placement_container, std_part_of
 from freecad.menuiserie.features.i18n import translated, translated_errors
 from freecad.menuiserie.features.machined_part import is_machined_part
+from freecad.menuiserie.features.part_machining_create import machinings_of
 from freecad.menuiserie.features.repeat import is_copy
 from freecad.menuiserie.features.repeat_follow import follow_furniture
 from freecad.menuiserie.features.repeat_members import ancestors_of, descendants_of
@@ -29,6 +30,7 @@ from freecad.menuiserie.features.shaped_part import is_timber
 from freecad.menuiserie.features.wood_part import validated_arguments
 
 __all__ = [
+    "MAX_COPIED_MACHININGS",
     "checked_sources",
     "common_container",
     "resolve_for",
@@ -70,6 +72,13 @@ _OTHER_CONTAINERS: Final = QT_TRANSLATE_NOOP(
     "Répétition : les pièces à répéter sont dans des conteneurs différents (« {first} » et "
     "« {second} ») ; répétez-les séparément.",
 )
+_TOO_MANY_MACHININGS: Final = QT_TRANSLATE_NOOP(
+    "Menuiserie",
+    "Répétition : {count} usinages à recopier, {maximum} au plus ; réduisez le nombre de copies ou "
+    "décochez « Recopier les usinages ».",
+)
+# Usinages recopiés par une répétition : chacun est un objet du document (30 ms à la création).
+MAX_COPIED_MACHININGS: Final = 1000
 _ROOT: Final = QT_TRANSLATE_NOOP("Menuiserie", "la racine du document")
 _AXES: Final = {RepeatAxis.X: "X", RepeatAxis.Y: "Y", RepeatAxis.Z: "Z"}
 _SIZES: Final = {RepeatAxis.X: "Width", RepeatAxis.Y: "Depth", RepeatAxis.Z: "Height"}
@@ -210,4 +219,24 @@ def resolve_for(sources: Sequence[DocumentObject], params: RepeatParams) -> Reso
         follow_furniture(sources)
     extents = source_extents(sources, [line.axis for line in params.lines])
     with translated_errors():
-        return resolve_grid(params, extents)
+        grid = resolve_grid(params, extents)
+    if params.copy_machinings:
+        _check_machinings(sources, len(grid.cells()))
+    return grid
+
+
+def _machining_count(source: DocumentObject) -> int:
+    """Nombre d'usinages de la pièce ``source``, ou des pièces de l'ensemble ``source``."""
+    if is_furniture(source):
+        return sum(
+            len(machinings_of(part)) for part in descendants_of(source) if not is_furniture(part)
+        )
+    return len(machinings_of(source))
+
+
+def _check_machinings(sources: Sequence[DocumentObject], copies: int) -> None:
+    """``ValueError`` traduite si les ``copies`` recevraient trop d'usinages."""
+    total = copies * sum(map(_machining_count, sources))
+    if total > MAX_COPIED_MACHININGS:
+        params = {"count": str(total), "maximum": str(MAX_COPIED_MACHININGS)}
+        raise ValueError(translated(_TOO_MANY_MACHININGS, params))

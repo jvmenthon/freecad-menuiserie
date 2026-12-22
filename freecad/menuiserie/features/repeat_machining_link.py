@@ -35,6 +35,8 @@ SPEC: Final = PropertySpec(
     ),
     mode=READ_ONLY,
 )
+# ``PartMachining.TYPE``, écrit ici pour garder le module feuille (test unitaire d'égalité).
+_MACHINING_TYPE: Final = "Menuiserie::PartMachining"
 _COPIED: Final = QT_TRANSLATE_NOOP(
     "Menuiserie",
     "« {label} » est la copie d'un usinage de « {part} » : modifiez l'usinage d'origine, les "
@@ -43,8 +45,11 @@ _COPIED: Final = QT_TRANSLATE_NOOP(
 
 
 def origin_of(machining: DocumentObject) -> DocumentObject | None:
-    """Usinage d'origine de ``machining`` s'il est recopié par une répétition, ``None`` sinon."""
+    """Usinage d'origine de ``machining`` s'il est recopié par une répétition, ``None`` sinon (ou
+    si le lien d'un document abîmé vise autre chose qu'un usinage)."""
     origin: DocumentObject | None = getattr(machining, PROPERTY, None)
+    if getattr(getattr(origin, "Proxy", None), "TYPE", None) != _MACHINING_TYPE:
+        return None
     return origin
 
 

@@ -81,6 +81,7 @@ from freecad.menuiserie.gui.task_panels.repeat_texts import (
     checkbox,
 )
 from freecad.menuiserie.gui.view_providers.repeat import ensure_view_provider
+from freecad.menuiserie.gui.wait_cursor import wait_cursor
 
 __all__ = ["RepeatTaskPanel", "open_panel", "start_editing"]
 
@@ -381,7 +382,8 @@ class RepeatTaskPanel(TransactionTaskPanel):
             stops = self._stops.active(params)
             params = bounded_params(sources, params, stops, self._repeat())
             grid = resolve_for(sources, params)
-            self._apply(sources, params, stops)
+            with wait_cursor():
+                self._apply(sources, params, stops)
             if self.closed:  # FreeCAD a fermé le panneau pendant l'aperçu : plus aucun widget
                 return
             self._coplanar.show(self._repeat(), sources, axis_indices(a.axis for a in grid.axes))

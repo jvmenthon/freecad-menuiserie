@@ -25,12 +25,15 @@ sur la pièce libérée.
 
 from __future__ import annotations
 
+from typing import Final
+
 from freecad.menuiserie.core.machining import Slot
 from freecad.menuiserie.features import schema
 from freecad.menuiserie.features.freecad_types import (
     READ_ONLY,
     DocumentObject,
     expressions_of,
+    restoring_or_undoing,
 )
 from freecad.menuiserie.features.furniture import is_furniture
 from freecad.menuiserie.features.machined_part import ensure_machined_part
@@ -38,6 +41,7 @@ from freecad.menuiserie.features.machined_plans import MAX_MACHININGS
 from freecad.menuiserie.features.part_machining import (
     OBJECT_NAME,
     PartMachining,
+    is_contour,
     is_part_machining,
 )
 from freecad.menuiserie.features.part_machining_create import machinings_of, remove_machining
@@ -49,10 +53,12 @@ from freecad.menuiserie.features.part_machining_refs import (
     active_slots,
     clear_reference,
     forms_loop,
+    keep_lost_value,
 )
 from freecad.menuiserie.features.part_machining_schema import PROPERTIES, PROPERTY_NAMES
 from freecad.menuiserie.features.part_machining_sketch import set_sketch, sketch_of
 from freecad.menuiserie.features.part_machining_sketch_edit import copy_sketch_to
+from freecad.menuiserie.features.part_machining_sketch_schema import SKETCH
 from freecad.menuiserie.features.repeat import cell_of, copies_of, is_copy
 from freecad.menuiserie.features.repeat_machining_link import (
     PROPERTY,
@@ -63,6 +69,7 @@ from freecad.menuiserie.features.repeat_machining_link import (
 from freecad.menuiserie.features.repeat_props import COPY_MACHININGS
 
 __all__ = [
+    "changed",
     "children_of",
     "copy_to_repeats",
     "relink_children",
@@ -73,6 +80,15 @@ __all__ = [
     "unlink_part_machinings",
     "update_machinings",
 ]
+
+
+# Propriétés d'un usinage que :func:`relink` traduit pour chaque copie.
+_LINKS: Final = (
+    *(slot.link_property for slot in Slot),
+    THROUGH_PARTS,
+    THROUGH_COUNT,
+    SKETCH,
+)
 
 
 def children_of(origin: DocumentObject) -> list[DocumentObject]:
@@ -127,6 +143,8 @@ def relink(child: DocumentObject, origin: DocumentObject) -> None:
     """Réécrit les liens de ``child`` d'après ceux de ``origin`` (références, pièces traversantes,
     esquisse), seulement s'ils changent."""
     copy = child.Part
+    if copy is None:  # copie supprimée : son usinage part après elle
+        return
     kept = active_slots(origin)
     for slot in Slot:
         if slot not in kept:  # référence retirée de l'origine : la valeur gardée part aussi
@@ -141,6 +159,8 @@ def relink(child: DocumentObject, origin: DocumentObject) -> None:
         current = getattr(child, name)
         if (current and (current[0], list(current[1]))) != wanted:
             setattr(child, name, wanted)
+        if wanted is None:  # référence perdue : la copie est usinée là où l'original l'est resté
+            keep_lost_value(child, slot, origin)
     through = [
         found
         for item in (getattr(origin, THROUGH_PARTS, None) or ())
@@ -157,8 +177,9 @@ def relink(child: DocumentObject, origin: DocumentObject) -> None:
 
 def _lock(child: DocumentObject) -> None:
     schema.apply_editor_modes(child, (SPEC,))
-    for name in PROPERTY_NAMES:
-        schema.set_editor_mode(child, name, READ_ONLY)
+    for name in (*PROPERTY_NAMES, *_LINKS):
+        if name in child.PropertiesList:
+            schema.set_editor_mode(child, name, READ_ONLY)
 
 
 def _create_child(origin: DocumentObject, copy: DocumentObject) -> DocumentObject:
@@ -184,20 +205,26 @@ def _create_child(origin: DocumentObject, copy: DocumentObject) -> DocumentObjec
 # --- Recopie ----------------------------------------------------------------------------------
 
 
+def _accepts(copy: DocumentObject, origin: DocumentObject) -> bool:
+    """Vrai si ``copy`` peut recevoir une copie de ``origin`` : nombre d'usinages d'une pièce non
+    atteint, et un seul contour par pièce (celui posé à la main sur la copie l'emporte)."""
+    own = machinings_of(copy)
+    return len(own) < MAX_MACHININGS and not (is_contour(origin) and any(map(is_contour, own)))
+
+
 def _sync(source: DocumentObject, copy: DocumentObject) -> list[DocumentObject]:
     """Met les usinages enfants de ``copy`` au niveau de ceux de ``source`` : liens réécrits,
-    enfants manquants créés (dans la limite du nombre d'usinages d'une pièce). Renvoie les
-    créés, ceux des copies de ``copy`` compris."""
-    own = machinings_of(copy)
-    known = {origin.Name: item for item in own if (origin := origin_of(item)) is not None}
-    room = MAX_MACHININGS - len(own)
+    enfants manquants créés (:func:`_accepts`). Renvoie les créés, ceux des copies de ``copy``
+    compris."""
+    known = {
+        origin.Name: item for item in machinings_of(copy) if (origin := origin_of(item)) is not None
+    }
     created: list[DocumentObject] = []
     for origin in machinings_of(source):
         child = known.get(origin.Name)
         if child is not None:
             relink(child, origin)
-        elif room > 0:
-            room -= 1
+        elif _accepts(copy, origin):
             child = _create_child(origin, copy)
             created.extend((child, *copy_to_repeats(child)))
     return created
@@ -210,7 +237,7 @@ def update_machinings(repeat: DocumentObject, *, enabled: bool) -> list[Document
     créés. Ni transaction ni recalcul."""
     created: list[DocumentObject] = []
     for copy in copies_of(repeat):
-        if is_furniture(copy):
+        if copy.RepeatSource is None or is_furniture(copy):
             continue
         if enabled:
             created.extend(_sync(copy.RepeatSource, copy))
@@ -221,24 +248,55 @@ def update_machinings(repeat: DocumentObject, *, enabled: bool) -> list[Document
     return created
 
 
-def copy_to_repeats(origin: DocumentObject) -> list[DocumentObject]:
+def copy_to_repeats(
+    origin: DocumentObject, seen: frozenset[str] = frozenset()
+) -> list[DocumentObject]:
     """Recopie l'usinage neuf ``origin`` sur les copies de sa pièce (répétitions qui recopient les
-    usinages). Renvoie les usinages créés. Ni transaction ni recalcul."""
+    usinages). Renvoie les usinages créés. ``seen`` : pièces déjà parcourues (un document abîmé peut
+    faire une boucle de copies). Ni transaction ni recalcul."""
     created: list[DocumentObject] = []
     part = origin.Part
-    for copy in [] if part is None else _linked_copies(part):
-        if len(machinings_of(copy)) < MAX_MACHININGS:
+    if part is None:
+        return created
+    seen |= {part.Name}
+    for copy in _linked_copies(part):
+        if copy.Name not in seen and _accepts(copy, origin):
             child = _create_child(origin, copy)
-            created.extend((child, *copy_to_repeats(child)))
+            created.extend((child, *copy_to_repeats(child, seen)))
     return created
+
+
+def _descendants(origin: DocumentObject) -> list[tuple[DocumentObject, DocumentObject]]:
+    """Enfants de ``origin`` à tous les niveaux, chacun une fois (un document abîmé peut faire une
+    boucle), sous la forme (usinage, son origine), le parent avant ses enfants."""
+    found: list[tuple[DocumentObject, DocumentObject]] = []
+    seen, queue = {origin.Name}, [origin]
+    while queue:
+        parent = queue.pop(0)
+        for child in children_of(parent):
+            if child.Name not in seen:
+                seen.add(child.Name)
+                found.append((child, parent))
+                queue.append(child)
+    return found
 
 
 def relink_children(origin: DocumentObject) -> None:
     """Liens des enfants de ``origin`` (à tous les niveaux) réécrits après un changement de
     référence, de pièce traversante ou d'esquisse. Ni transaction ni recalcul."""
-    for child in children_of(origin):
-        relink(child, origin)
-        relink_children(child)
+    for child, parent in _descendants(origin):
+        relink(child, parent)
+
+
+def changed(machining: DocumentObject, prop: str) -> None:
+    """Propriété ``prop`` de ``machining`` changée. Lien changé dans l'éditeur de propriétés ou par
+    un script : ses enfants suivent. Lien vers l'original revenu par une annulation : paramètres de
+    nouveau en lecture seule (FreeCAD n'annule pas les modes d'édition)."""
+    if prop == PROPERTY:
+        if origin_of(machining) is not None:
+            _lock(machining)
+    elif prop in _LINKS and not restoring_or_undoing(machining):
+        relink_children(machining)
 
 
 def remove_with_children(machining: DocumentObject) -> None:
@@ -249,8 +307,8 @@ def remove_with_children(machining: DocumentObject) -> None:
 
 def remove_children(origin: DocumentObject) -> None:
     """Supprime les enfants de ``origin``, à tous les niveaux. Ni transaction ni recalcul."""
-    for child in children_of(origin):
-        remove_with_children(child)
+    for child, _parent in reversed(_descendants(origin)):
+        remove_machining(child)
 
 
 # --- Dissociation -----------------------------------------------------------------------------
@@ -271,6 +329,7 @@ def unlink_machining(child: DocumentObject) -> DocumentObject | None:
     setattr(child, PROPERTY, None)  # sinon FreeCAD garde le lien retour (faux cycle)
     child.removeProperty(PROPERTY)
     schema.apply_editor_modes(child, PROPERTIES)
+    relink_children(child)  # ses propres copies lisent désormais son esquisse, sur sa pièce
     return sketch
 
 

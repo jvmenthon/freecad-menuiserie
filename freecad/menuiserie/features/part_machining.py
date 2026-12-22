@@ -112,6 +112,11 @@ class PartMachining(StatelessProxy):
         schema.restore_choices(obj, PROPERTY_CHOICES)
         MACHININGS.restored.run(obj)
 
+    def onChanged(self, obj: DocumentObject, prop: str) -> None:
+        """Propriété changée : crochets ``MACHININGS.changed`` (copies faites par une répétition),
+        annulation et restauration comprises (l'inscrit les distingue)."""
+        MACHININGS.changed.run(obj, prop)
+
     def unsetupObject(self, obj: DocumentObject) -> None:
         """Usinage supprimé (``removeObject``, interface comprise) : crochets
         ``MACHININGS.removed`` (copies faites par une répétition)."""

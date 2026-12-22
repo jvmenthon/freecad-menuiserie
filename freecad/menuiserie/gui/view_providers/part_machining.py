@@ -10,7 +10,7 @@ rien à afficher dans la vue 3D, la pièce usinée montre le résultat.
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from freecad.menuiserie import icon_path
 from freecad.menuiserie.core.machining import (
@@ -20,7 +20,9 @@ from freecad.menuiserie.core.machining import (
 from freecad.menuiserie.gui.view_providers.no_geometry import NoGeometryView
 from freecad.menuiserie.gui.view_providers.wood_part import PanelEditing
 
-DocumentObject = Any
+if TYPE_CHECKING:  # pas d'import de ``features`` au chargement
+    from freecad.menuiserie.features.freecad_types import DocumentObject
+
 ViewObject = Any
 
 DRILL_ICON: Final = "Menuiserie_Drill.svg"
