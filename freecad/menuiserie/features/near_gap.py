@@ -78,12 +78,14 @@ class Closing:
 class Reshape:
     """Changement qu'un rapprochement fait à la brute ``piece``, dans le repère de celle-ci :
     origine décalée de ``shift``, cotes (L, l, e) augmentées de ``growth`` ; ``lowered`` : la face
-    qui s'agrandit est celle du bas."""
+    qui s'agrandit est celle du bas ; ``axis`` : cote qui grandit (0 à 2), ``None`` si la pièce
+    se déplace."""
 
     piece: DocumentObject
     shift: Vec3
     growth: Vec3
     lowered: bool = False
+    axis: int | None = None
 
     def applied(self, block: PlacedBlock) -> PlacedBlock:
         """``block`` (la brute ``piece``, dans un repère quelconque) après le changement."""
@@ -174,7 +176,7 @@ def closing_reshape(host: DocumentObject, guest: DocumentObject, how: str) -> Re
         return Reshape(piece, _move_delta(reference, piece, gap), Vec3(0.0, 0.0, 0.0))
     growth = Vec3.of([gap.distance if i == gap.b_axis else 0.0 for i in range(3)])
     shift = Vec3.of([-gap.distance if gap.b_low and i == gap.b_axis else 0.0 for i in range(3)])
-    return Reshape(piece, shift, growth, gap.b_low)
+    return Reshape(piece, shift, growth, gap.b_low, gap.b_axis)
 
 
 def close_gap(
@@ -188,10 +190,10 @@ def close_gap(
     ``DragCancelledError`` (la pièce est revenue). Sans ``choose``, on prévient seulement."""
     reshape = closing_reshape(host, guest, how)
     memento = begin_drag(reshape.piece)
-    if how == MOVE:
+    axis = reshape.axis
+    if axis is None:
         move_part(memento, reshape.shift)
         return end_drag(memento, choose)
-    axis = next(i for i in range(3) if reshape.growth.component(i))
     prop = SIZE_PROPS[axis]
     size = getattr(reshape.piece, prop).Value + reshape.growth.component(axis)
     resize_part(memento, prop, size, reshape.shift, lowered=reshape.lowered)

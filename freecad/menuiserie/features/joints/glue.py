@@ -13,7 +13,7 @@ la vérification de l'assemblage (configuration de l'atelier, relue à chaque ca
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, ClassVar
+from typing import ClassVar, TypeVar, cast
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
 from freecad.menuiserie.core.joints import JointKind
@@ -23,6 +23,8 @@ from freecad.menuiserie.features.joints.base import JointFeature
 from freecad.menuiserie.features.schema import PropertySpec
 
 __all__ = ["GlueJoint"]
+
+P = TypeVar("P")
 
 
 class GlueJoint(JointFeature):
@@ -42,6 +44,7 @@ class GlueJoint(JointFeature):
     SUMMARY: ClassVar[str] = QT_TRANSLATE_NOOP("Menuiserie", "Surface de contact : {area} mm².")
 
     @classmethod
-    def completed(cls, params: Any) -> Any:
+    def completed(cls, params: P) -> P:
         """La surface de contact minimale est celle de la configuration de l'atelier."""
-        return replace(params, min_contact_area_mm2=configured_settings().min_contact_area_mm2)
+        area = configured_settings().min_contact_area_mm2
+        return cast(P, replace(cast(GlueParams, params), min_contact_area_mm2=area))

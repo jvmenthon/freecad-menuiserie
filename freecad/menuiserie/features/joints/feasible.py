@@ -16,7 +16,9 @@ objet « Invalid » (vraie erreur de recalcul).
 
 from __future__ import annotations
 
-from typing import Final
+from collections.abc import Callable
+from functools import partial
+from typing import Any, Final, TypeVar
 
 from freecad.menuiserie.core.geometry import PlacedBlock
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
@@ -35,13 +37,18 @@ from freecad.menuiserie.features.joints.plan_cache import cached_plan
 from freecad.menuiserie.features.joints.undone import undone_reason
 
 __all__ = [
+    "either_way",
     "feasible_joint",
     "joint_problem",
     "joints_in_error",
     "object_problem",
     "plan_error",
+    "plan_problem",
     "trial_blocks",
 ]
+
+T = TypeVar("T")
+E = TypeVar("E")
 
 _INVALID: Final = "Invalid"
 IN_ERROR: Final = QT_TRANSLATE_NOOP("Menuiserie", "« {label} » est en erreur.")
@@ -53,14 +60,36 @@ def plan_error(origin: DocumentObject, host: DocumentObject, guest: DocumentObje
     Mêmes calculs que le recalcul (:func:`.base.plan_for`), sans créer ni modifier aucun objet ;
     un échec n'est jamais mémorisé par le cache de plans."""
     proxy: JointFeature = origin.Proxy
+    return plan_problem(
+        partial(cached_plan, strategy_for(proxy.KIND)),
+        partial(trial_blocks, proxy.KIND, host, guest),
+        partial(proxy.params, origin),
+    )
+
+
+def plan_problem(
+    plan: Callable[[PlacedBlock, PlacedBlock, Any], object],
+    blocks: Callable[[], tuple[PlacedBlock, PlacedBlock]],
+    params: Callable[[], object],
+) -> str | None:
+    """Message traduit si ``plan`` refuse les brutes ``blocks()`` (hôte, invitée) avec les
+    paramètres ``params()``, ``None`` sinon. Les deux sont lus ici : leur refus est aussi un
+    message."""
     try:
         with translated_errors():
-            strategy = strategy_for(proxy.KIND)
-            host_block, guest_block = trial_blocks(proxy.KIND, host, guest)
-            cached_plan(strategy, host_block, guest_block, proxy.params(origin))
+            plan(*blocks(), params())
     except ValueError as error:
         return str(error)
     return None
+
+
+def either_way(attempt: Callable[[T, T], E | None], host: T, guest: T) -> E | None:
+    """``None`` si ``attempt`` (refus d'un sens, ``None`` si possible) accepte les rôles donnés
+    ou inversés, sinon le refus des rôles donnés."""
+    problem = attempt(host, guest)
+    if problem is None or attempt(guest, host) is None:
+        return None
+    return problem
 
 
 def trial_blocks(
@@ -76,15 +105,22 @@ def feasible_joint(joint: DocumentObject) -> DocumentObject:
     """``joint`` s'il est réalisable entre ses pièces, au besoin rôles inversés (rôles mal
     devinés) ; sinon ``ValueError`` traduite qui explique pourquoi, rôles d'origine. Aucun
     recalcul."""
-    try:
-        plan_for(joint)
-    except ValueError as error:
-        joint.HostPart, joint.GuestPart = joint.GuestPart, joint.HostPart
+    given = joint.HostPart, joint.GuestPart
+
+    def attempt(host: DocumentObject, guest: DocumentObject) -> ValueError | None:
+        if joint.HostPart != host:
+            joint.HostPart, joint.GuestPart = host, guest
         try:
             plan_for(joint)
-        except ValueError:
-            joint.HostPart, joint.GuestPart = joint.GuestPart, joint.HostPart
-            raise error from None
+        except ValueError as error:
+            return error
+        return None
+
+    problem = either_way(attempt, *given)
+    if problem is not None:
+        joint.HostPart, joint.GuestPart = given
+        raise problem
+    if joint.HostPart != given[0]:
         joint.Label = joint_label(joint)
     return joint
 

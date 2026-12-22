@@ -33,9 +33,9 @@ def test_paire_avec_un_lien_sans_exception(actions: Any) -> None:
 
 
 def test_chaque_commande_du_menu_a_son_essai(actions: Any) -> None:
-    from freecad.menuiserie.features.joints import availability
+    from freecad.menuiserie.features.joints import factories
 
-    assert set(actions.ASSEMBLY_COMMANDS.values()) == set(availability._CLASSES)
+    assert set(actions.ASSEMBLY_COMMANDS.values()) == set(factories.PAIR_JOINT_CLASSES)
 
 
 LINK = SimpleNamespace(Name="Link", Label="Étagère 2", TypeId="App::Link")

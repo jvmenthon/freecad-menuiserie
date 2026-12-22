@@ -212,7 +212,7 @@ class JointFeature(StatelessProxy):
         perçage LR32, qui dépend des assemblages voisins, se fait recalculer)."""
 
     @classmethod
-    def completed(cls, params: Any) -> Any:
+    def completed(cls, params: P) -> P:
         """``params`` complétés des valeurs dérivées de l'atelier, sans propriété."""
         return params
 

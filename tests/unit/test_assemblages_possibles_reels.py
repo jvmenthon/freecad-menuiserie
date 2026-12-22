@@ -77,7 +77,7 @@ class Env:
 
     def created_problem(self, kind: JointKind, host: Any, guest: Any) -> str | None:
         """Verdict de la création : propriétés écrites puis relues, rôles puis rôles inversés."""
-        joint_class = self.availability._CLASSES[kind]
+        joint_class = self.factories.PAIR_JOINT_CLASSES[kind]
         params = self.factories.creation_params(joint_class, {})
         errors = []
         for first, second in ((host, guest), (guest, host)):
@@ -101,7 +101,7 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Env]:
 
 
 def _kinds(env: Env) -> list[JointKind]:
-    return list(env.availability._CLASSES)
+    return list(env.factories.PAIR_JOINT_CLASSES)
 
 
 @pytest.mark.parametrize("layout", sorted(LAYOUTS))
@@ -159,15 +159,15 @@ NEAR: tuple[Spec, Spec] = (((600, 100, 22), (0, 0, 0)), ((600, 100, 22), (0, 0, 
 
 
 @pytest.mark.parametrize(
-    ("shift", "growth"),
-    [((0, 0, -8), (0, 0, 0)), ((0, 0, -8), (0, 0, 8))],
+    ("shift", "growth", "axis"),
+    [((0, 0, -8), (0, 0, 0), None), ((0, 0, -8), (0, 0, 8), 2)],
     ids=["deplacer", "agrandir"],
 )
 def test_possible_apres_rapprochement(
-    env: Env, monkeypatch: pytest.MonkeyPatch, shift: Any, growth: Any
+    env: Env, monkeypatch: pytest.MonkeyPatch, shift: Any, growth: Any, axis: int | None
 ) -> None:
     host, guest = env.part("A", NEAR[0]), env.part("B", NEAR[1])
-    reshape = env.near_gap.Reshape(guest, Vec3(*shift), Vec3(*growth))
+    reshape = env.near_gap.Reshape(guest, Vec3(*shift), Vec3(*growth), axis=axis)
     monkeypatch.setattr(env.availability, "closing_reshape", lambda *_args: reshape)
     assert env.availability.kind_problem(JointKind.GLUE, host, guest)
     for first, second in ((host, guest), (guest, host)):

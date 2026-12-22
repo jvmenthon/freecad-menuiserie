@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping
 from typing import Final, TypeVar, cast
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
@@ -43,6 +44,7 @@ from freecad.menuiserie.features.machined_part import (
 )
 
 __all__ = [
+    "PAIR_JOINT_CLASSES",
     "checked_blanks",
     "create_biscuits",
     "create_dovetail",
@@ -62,6 +64,23 @@ __all__ = [
 ]
 
 P = TypeVar("P")
+
+# Types à deux pièces : ceux que proposent « Assembler… » et les gabarits.
+PAIR_JOINT_CLASSES: Final[Mapping[JointKind, type[JointFeature]]] = {
+    joint_class.KIND: joint_class
+    for joint_class in (
+        MortiseTenonJoint,
+        TongueGrooveJoint,
+        RabbetJoint,
+        DowelJoint,
+        HalfLapJoint,
+        DovetailJoint,
+        MiterJoint,
+        LooseTenonJoint,
+        BiscuitJoint,
+        GlueJoint,
+    )
+}
 
 _SAME_PART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Choisissez deux pièces différentes pour un assemblage."
