@@ -15,11 +15,15 @@ from freecad.menuiserie.core.drawing import (
     machining_name,
     machinings,
 )
-from freecad.menuiserie.core.geometry import Box, Vec3
+from freecad.menuiserie.core.geometry import Box, PlacedBlock, Vec3
+from freecad.menuiserie.core.joints import strategy_for
 from freecad.menuiserie.core.joints._base import JointKind
 from freecad.menuiserie.core.joints.dovetail import DovetailValues
 from freecad.menuiserie.core.joints.dowels import DowelValues
+from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterValues
+from freecad.menuiserie.core.joints.slots import SlotParams
+from tests.unit.aides_assemblages import block
 
 SIZE = (800.0, 400.0, 22.0)
 TIMES = chr(0xD7)  # signe de multiplication
@@ -99,3 +103,90 @@ def test_bout_coupe_en_biais() -> None:
     _, values = line
     assert (values["end"], values["cut"], values["tilt"]) == ("bout droit", "32,5", "0")
     assert bevel_line("Tenon", (0, 1), (0.0, 0.0)) is None
+
+
+# --- Mi-bois, faux tenons et biscuits (audit des tests, lot 6) ------------------------------------
+
+BOARD = (300.0, 100.0, 22.0)
+CROSS_SIZE = (600.0, 60.0, 22.0)
+
+
+def slot_lines(kind: JointKind, group: str) -> list[tuple[str, dict[str, str]]]:
+    """Lignes d'usinage du plan réel de ``kind`` (planches chant contre chant) pour ``group``."""
+    host, guest = block(BOARD), block(BOARD, (0.0, 100.0, 0.0))
+    plan = strategy_for(kind).plan(host, guest, SlotParams())
+    name = machining_name(kind, group)
+    items = machinings(
+        [("Mortaises", solid, MachiningKind.CUT, name) for solid in getattr(plan, group)], BOARD
+    )
+    return machining_lines(items)
+
+
+LOOSE = {"name": "mortaises de faux tenon", "count": "3", "size": f"20 {TIMES} 6", "depth": "21"}
+BISCUITS = {"name": "logements de lamelle", "count": "3", "size": f"56 {TIMES} 4", "depth": "12,5"}
+UP, DOWN = "sur le chant haut", "sur le chant bas"
+
+
+@pytest.mark.parametrize(
+    ("kind", "group", "expected"),
+    [
+        (
+            JointKind.LOOSE_TENON,
+            "host_cuts",
+            LOOSE | {"face": UP, "positions": "x 40 y 79; x 140 y 79; x 240 y 79"},
+        ),
+        (
+            JointKind.LOOSE_TENON,
+            "guest_cuts",
+            LOOSE | {"face": DOWN, "positions": "x 40 y 0; x 140 y 0; x 240 y 0"},
+        ),
+        (
+            JointKind.BISCUIT,
+            "host_cuts",
+            BISCUITS | {"face": UP, "positions": "x 22 y 87,5; x 122 y 87,5; x 222 y 87,5"},
+        ),
+        (
+            JointKind.BISCUIT,
+            "guest_cuts",
+            BISCUITS | {"face": DOWN, "positions": "x 22 y 0; x 122 y 0; x 222 y 0"},
+        ),
+    ],
+    ids=["faux-tenons-hote", "faux-tenons-invitee", "biscuits-hote", "biscuits-invitee"],
+)
+def test_mortaises_plates_nommees_et_reperees(
+    kind: JointKind, group: str, expected: dict[str, str]
+) -> None:
+    ((template, values),) = slot_lines(kind, group)
+    assert {key: values[key] for key in expected} == expected
+    assert "prof." in template and "positions" in template
+
+
+def cross() -> tuple[PlacedBlock, PlacedBlock]:
+    """Deux traverses de 600 x 60 x 22 en croix (mi-bois, entaille de 60 x 60 x 11)."""
+    return block(CROSS_SIZE), block(CROSS_SIZE, (330.0, -270.0, 0.0), 90.0)
+
+
+def test_mi_bois_du_plan_reel_nomme_les_deux_entailles() -> None:
+    plan = strategy_for(JointKind.HALF_LAP).plan(*cross(), HalfLapParams())
+    for group in ("host_cuts", "guest_cuts"):
+        name = machining_name(JointKind.HALF_LAP, group)
+        (cut,) = getattr(plan, group)
+        (item,) = machinings([("Mi-bois", cut, MachiningKind.CUT, name)], CROSS_SIZE)
+        ((_, values),) = machining_lines([item])
+        assert values["name"] == "entaille à mi-bois"
+        assert values["depth"] == "11"  # moitié de l'épaisseur de 22 mm
+        assert values["size"] == f"60 {TIMES} 60"
+
+
+def test_mi_bois_sans_ligne_de_note_propre() -> None:
+    """L'encombrement suffit au plan : les valeurs effectives n'ajoutent aucune ligne."""
+    values = strategy_for(JointKind.HALF_LAP).resolve(*cross(), HalfLapParams())
+    assert joint_note_lines("Mi-bois", values, is_host=True) == []
+    assert joint_note_lines("Mi-bois", values, is_host=False) == []
+
+
+@pytest.mark.parametrize("kind", [JointKind.LOOSE_TENON, JointKind.BISCUIT])
+def test_mortaises_plates_sans_ligne_de_note_propre(kind: JointKind) -> None:
+    values = strategy_for(kind).resolve(block(BOARD), block(BOARD, (0.0, 100.0, 0.0)), SlotParams())
+    assert joint_note_lines("Mortaises", values, is_host=True) == []
+    assert joint_note_lines("Mortaises", values, is_host=False) == []

@@ -28,7 +28,7 @@ from tests.integration.pieces_galbees import (
     wood_at,
 )
 from tests.integration.test_piece_en_bois import leg
-from tests.integration.types_assemblages import SCENARIOS, Scenario
+from tests.integration.types_assemblages import MONTAGES, Scenario
 
 pytestmark = pytest.mark.integration
 
@@ -115,39 +115,30 @@ def test_deux_pieces_en_bois(document: Any, vue_rapport: Any) -> None:
     assert vue_rapport.de_niveau("Warning") == []
 
 
-ROLES = [(True, False), (False, True), (True, True)]
+ROLES = {"hote": (True, False), "invitee": (False, True), "deux": (True, True)}
+# Un montage à une pièce n'a qu'un rôle : la pièce seule (hôte et invitée à la fois).
+CASES = [
+    (scenario, role)
+    for scenario in MONTAGES.values()
+    for role in (["deux"] if scenario.single else list(ROLES))
+]
 
 
-@pytest.mark.parametrize("roles", ROLES, ids=["hote", "invitee", "deux"])
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.name)
-def test_six_types_avec_une_piece_en_bois(
-    document: Any, scenario: Scenario, roles: tuple[bool, bool], vue_rapport: Any
+@pytest.mark.parametrize(
+    ("scenario", "role"), CASES, ids=[f"{scenario.name}-{role}" for scenario, role in CASES]
+)
+def test_chaque_type_avec_une_piece_en_bois(
+    document: Any, scenario: Scenario, role: str, vue_rapport: Any
 ) -> None:
-    """Rainure, feuillure, tourillons, mi-bois, queue d'aronde, onglet : une pièce en bois qui a
-    la forme de sa boîte est usinée comme la pièce de bois, hôte, invitée ou les deux (E1)."""
+    """Les treize types : une pièce en bois qui a la forme de sa boîte est usinée comme la pièce
+    de bois, hôte, invitée ou les deux (E1)."""
+    roles = ROLES[role]
     montage = mixed_montage(document, scenario, roles)
     montage.assert_expected()
-    assert api.is_shaped_part(montage.host) is roles[0]
-    assert api.is_shaped_part(montage.guest) is roles[1]
+    assert api.is_shaped_part(montage.host) is (roles[0] or scenario.single)
+    assert api.is_shaped_part(montage.guest) is (roles[1] or scenario.single)
     assert montage.joint.isValid()
     assert stale_or_invalid(document) == []
-    assert vue_rapport.de_niveau("Warning") == []
-
-
-@pytest.mark.parametrize("roles", ROLES, ids=["hote", "invitee", "deux"])
-def test_tenon_mortaise_avec_une_piece_en_bois_de_la_forme_de_sa_boite(
-    document: Any, roles: tuple[bool, bool], vue_rapport: Any
-) -> None:
-    mortise_scenario = Scenario(
-        "tenon-mortaise",
-        "make_mortise_tenon",
-        ((600, 60, 22), (0, 0, 0)),
-        ((280, 60, 22), (60, 60, 90)),
-        600 * 60 * 22 - 42 * 40 * 7,
-        280 * 60 * 22 + 40 * 40 * 7,
-    )
-    montage = mixed_montage(document, mortise_scenario, roles)
-    montage.assert_expected()
     assert vue_rapport.de_niveau("Warning") == []
 
 

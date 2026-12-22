@@ -14,7 +14,7 @@ import pytest
 
 from tests.etat_objets import objet_casse, raison_casse
 from tests.integration.cadre import stale_or_invalid
-from tests.integration.types_assemblages import GLUE, Montage, build, wood
+from tests.integration.types_assemblages import GLUE, Montage, blanks, build, wood
 
 pytestmark = pytest.mark.integration
 
@@ -81,9 +81,7 @@ def test_forme_vide_et_pieces_inchangees(document: Any) -> None:
 
 
 def test_liste_de_debit_et_cotes_inchangees(document: Any) -> None:
-    host = wood(document, "H", *GLUE.host)
-    guest = wood(document, "I", *GLUE.guest)
-    document.recompute()
+    host, guest = blanks(document, GLUE, App.Placement())
     before = debit_lines(document)
     api.make_glue(host, guest)
     assert debit_lines(document) == before
@@ -138,9 +136,7 @@ def test_creation_refusee_entre_pieces_ecartees_avec_la_verification(document: A
 
 
 def test_parametre_inconnu_refuse(document: Any) -> None:
-    host = wood(document, "H", *GLUE.host)
-    guest = wood(document, "I", *GLUE.guest)
-    document.recompute()
+    host, guest = blanks(document, GLUE, App.Placement())
     count = len(document.Objects)
     with pytest.raises(TypeError):
         api.make_glue(host, guest, depth=1)
@@ -149,9 +145,7 @@ def test_parametre_inconnu_refuse(document: Any) -> None:
 
 def test_annuler_et_retablir_la_creation(document: Any) -> None:
     document.UndoMode = 1
-    host = wood(document, "H", *GLUE.host)
-    guest = wood(document, "I", *GLUE.guest)
-    document.recompute()
+    host, guest = blanks(document, GLUE, App.Placement())
     count = len(document.Objects)
     document.openTransaction("Créer un collage")
     joint = api.make_glue(host, guest)

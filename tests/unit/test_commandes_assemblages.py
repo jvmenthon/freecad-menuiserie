@@ -162,17 +162,31 @@ def test_textes_traduisibles_dans_le_contexte_de_la_commande(name: str) -> None:
     assert noop(attributes["TRANSACTION"])[0] == "Menuiserie"
 
 
-@pytest.mark.parametrize(
-    ("name", "text"),
-    [
-        ("Menuiserie_MortiseTenon", "Créer un assemblage tenon-mortaise"),
-        ("Menuiserie_HalfLap", "Créer un assemblage à mi-bois"),
-        ("Menuiserie_Dovetail", "Créer un assemblage à queue d'aronde"),
-        ("Menuiserie_Miter", "Créer un assemblage d'onglet"),
-    ],
-)
+TRANSACTIONS = {
+    "Menuiserie_MortiseTenon": "Créer un assemblage tenon-mortaise",
+    "Menuiserie_TongueGroove": "Créer un assemblage rainure-languette",
+    "Menuiserie_Rabbet": "Créer un assemblage à feuillure",
+    "Menuiserie_Dowels": "Créer un assemblage à tourillons",
+    "Menuiserie_HalfLap": "Créer un assemblage à mi-bois",
+    "Menuiserie_Dovetail": "Créer un assemblage à queue d'aronde",
+    "Menuiserie_Miter": "Créer un assemblage d'onglet",
+    "Menuiserie_LooseTenon": "Créer un assemblage à faux tenons",
+    "Menuiserie_Biscuit": "Créer un assemblage à biscuits",
+    "Menuiserie_Foot": "Poser des pieds de caisson",
+    "Menuiserie_ShelfPins": "Percer un côté au pas de 32 mm",
+    "Menuiserie_DrawerSlide": "Poser une coulisse de tiroir",
+    "Menuiserie_Glue": "Créer un collage",
+}
+
+
+def test_une_transaction_par_commande() -> None:
+    assert set(TRANSACTIONS) == set(COMMANDES_ASSEMBLAGE)
+
+
+@pytest.mark.parametrize(("name", "text"), list(TRANSACTIONS.items()))
 def test_transaction_de_la_commande(name: str, text: str) -> None:
-    """C2 de J3, B4, D6 et A5 de J4 : entrée d'annulation « Créer un assemblage … »."""
+    """C2 de J3, B4, D6 et A5 de J4 : entrée d'annulation « Créer un assemblage … » (ou le verbe
+    propre à la coulisse, aux pieds et aux taquets) ; les treize commandes."""
     assert noop(joint_commands()[name]["TRANSACTION"])[1] == text
 
 

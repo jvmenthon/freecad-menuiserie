@@ -15,7 +15,7 @@ import pytest
 from freecad.menuiserie.kit.resolve import Move
 from tests.integration.aides_reparation import SPAN, Caisson, build_caisson
 from tests.integration.test_reference_encombrement import redraw
-from tests.integration.test_reparation_repetitions import build_rail
+from tests.integration.test_reparation_repetitions import HEIGHT, build_rail
 
 pytestmark = pytest.mark.integration
 
@@ -127,15 +127,120 @@ def test_pieces_de_plusieurs_documents_refusees(document: Any) -> None:
         App.closeDocument(other.Name)
 
 
+def group(**changes: object) -> SimpleNamespace:
+    """Groupe de plan factice : rien à demander, sauf ``changes``."""
+    fields: dict[str, object] = {
+        "joints": (),
+        "steps": (),
+        "conflicts": (),
+        "choice_required": False,
+        "repeats": (),
+        "furnitures": (),
+    }
+    fields.update(changes)
+    return SimpleNamespace(**fields)
+
+
 def test_pas_de_compensation_seule_si_une_voisine_bouge() -> None:
     """Groupe sans assemblage dont une voisine bouge (Distance gardée) : panneau, jamais
     appliqué sans le montrer."""
-    seule = SimpleNamespace(joints=(), steps=(), conflicts=(), choice_required=False)
-    voisine = SimpleNamespace(
-        joints=(), steps=(Move("Q", (5.0, 0.0, 0.0)),), conflicts=(), choice_required=False
+    voisine = group(steps=(Move("Q", (5.0, 0.0, 0.0)),))
+    assert check.compensation_only(SimpleNamespace(groups=(group(),)))
+    assert not check.compensation_only(SimpleNamespace(groups=(group(), voisine)))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"conflicts": ("c",)}, {"choice_required": True}, {"repeats": ("r",)}, {"furnitures": ("f",)}],
+    ids=["conflit", "choix", "repetition", "ensemble"],
+)
+def test_pas_de_compensation_seule_s_il_reste_a_demander(changes: dict[str, object]) -> None:
+    assert not check.compensation_only(SimpleNamespace(groups=(group(**changes),)))
+
+
+def board_with_rail(document: Any, factory: str) -> tuple[Any, Any, Any, Any]:
+    """Corps (planche 600 x 60 x 22) converti en pièce en bois, traverse posée sur son chant à
+    60 mm de l'origine et assemblée par ``factory`` ; références recalées. Rend la planche
+    PartDesign (pour la changer), la pièce, la traverse et l'assemblage."""
+    corps = document.addObject("PartDesign::Body", "Corps")
+    planche = corps.newObject("PartDesign::AdditiveBox", "Planche")
+    planche.Length, planche.Width, planche.Height = 600.0, 60.0, 22.0
+    document.recompute()
+    piece = api.make_shaped_part(corps, mark="P1")
+    traverse = api.make_wood_part(280.0, 60.0, 22.0, "chene", mark="T", doc=document)
+    traverse.Placement = App.Placement(
+        App.Vector(60.0, 60.0, 0.0), App.Rotation(App.Vector(0, 0, 1), 90.0)
     )
-    assert check.compensation_only(SimpleNamespace(groups=(seule,)))
-    assert not check.compensation_only(SimpleNamespace(groups=(seule, voisine)))
+    document.recompute()
+    joint = getattr(api, factory)(piece, traverse)
+    document.recompute()
+    repair.settle_references(document)
+    return planche, piece, traverse, joint
+
+
+@pytest.mark.parametrize("length", [700.0, 200.0], ids=["allongee", "raccourcie"])
+def test_bout_libre_d_une_piece_assemblee_sans_panneau(document: Any, length: float) -> None:
+    """Corps allongé ou raccourci par son bout libre, loin du tenon de la traverse : l'assemblage
+    tient, aucune pièce ne bouge, rien n'est proposé (spécification U15 ; scénario QTest
+    piece_depuis_un_corps, où un panneau vide s'ouvrait). Une seule entrée d'annulation."""
+    document.UndoMode = 1
+    planche, _, traverse, joint = board_with_rail(document, "make_mortise_tenon")
+    document.clearUndos()
+    before = traverse.Placement
+    planche.Length = length
+    document.recompute()
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    group_plan = plan.groups[0]
+    assert group_plan.joints == (joint,) and not group_plan.steps
+    assert check.compensation_only(plan)
+    outcome = repair.apply_without_panel(plan)
+    assert outcome is not None and not outcome.conflicts
+    document.recompute()
+    assert check.modified_parts(document.Objects) == []
+    assert traverse.Placement.isSame(before, 1e-9)
+    assert joint.isValid() and not joint.Undone
+    assert len(document.UndoNames) == 1
+
+
+def test_bout_libre_qui_defait_un_assemblage_ouvre_le_panneau(document: Any) -> None:
+    """Corps ramené à 1 mm : les tourillons ne tiennent plus. Le plan n'a ni déplacement ni
+    conflit (le contrôle vient après l'écriture), mais rien n'est écrit sans panneau : la
+    transaction est abandonnée, la pièce reste modifiée et le panneau montrera le conflit
+    (spécification § 4.8, U9)."""
+    document.UndoMode = 1
+    planche, piece, _, joint = board_with_rail(document, "make_dowels")
+    document.clearUndos()
+    planche.Length = 1.0
+    document.recompute()
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    assert check.compensation_only(plan)
+    assert repair.apply_without_panel(plan) is None
+    assert check.modified_parts(document.Objects) == [piece]
+    assert document.UndoNames == []
+    outcome = repair.apply_repair(plan)  # ce que montrera le panneau
+    assert [conflict.subject for conflict in outcome.conflicts] == [joint.Name]
+
+
+def test_sans_panneau_un_plan_vide_n_ecrit_rien(document: Any) -> None:
+    document.UndoMode = 1
+    outcome = repair.apply_without_panel(repair.plan_repair([]))
+    assert outcome is not None and not outcome.applied and not outcome.conflicts
+    assert document.UndoNames == []
+
+
+@pytest.mark.parametrize("follow", [False, True], ids=["repetition", "ensemble"])
+def test_bout_libre_d_un_barreau_repete_ouvre_le_panneau(document: Any, follow: bool) -> None:
+    """Barreau répété (U5), rangé ou non dans un ensemble (U7), raccourci par son bout libre :
+    aucune pièce ne bouge, mais les assemblages recopiés (et l'ensemble) sont à remettre à jour :
+    panneau, jamais écrit sans le montrer."""
+    sketch, _bar, _rail, _repetition = build_rail(document, count=3, follow=follow)
+    repair.settle_references(document)
+    redraw(sketch, 10.0, 0.0, HEIGHT, 20.0)
+    document.recompute()
+    plan = repair.plan_repair(check.modified_parts(document.Objects))
+    (group_plan,) = plan.groups
+    assert not group_plan.steps and group_plan.repeats
+    assert not check.compensation_only(plan)
 
 
 def test_pas_de_compensation_seule_avec_assemblages_ou_vide(document: Any) -> None:

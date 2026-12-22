@@ -97,6 +97,15 @@ et parfois sur plusieurs pièces à la fois.
 - Une pièce sans assemblage dont le dessin a changé est compensée sans panneau (choix de jv), y
   compris au contrôle de l'activation de l'atelier : le document est alors marqué modifié, la vue
   rapport le dit et « Annuler » rend l'état d'avant. Aucun autre objet n'est écrit sans panneau.
+- Amendement (2026-12-20, PR #322) : une pièce **assemblée** dont seul un bout libre a bougé
+  (aucune voisine à déplacer ou allonger, ni conflit, ni règle à choisir, ni répétition ou ensemble
+  à remettre à jour) est traitée comme une pièce sans assemblage : compensée et sa référence
+  recalée sans panneau, en une entrée d'annulation. Avant, un panneau vide s'ouvrait (sans rien à
+  cocher), par minuterie, parfois pendant une autre commande. Le contrôle des assemblages ne se
+  fait qu'après l'écriture : s'il trouve un assemblage devenu impossible (tourillons qui ne tiennent
+  plus sur un bout raccourci), la transaction est abandonnée, rien n'est écrit et le panneau
+  s'ouvre avec le conflit et sa solution (`apply_without_panel`, spécification U16). La règle
+  « aucun autre objet n'est écrit sans panneau » est inchangée.
 - Les pièces de bois pourront utiliser le même résolveur (cote changée hors de nos outils,
   ADR 0026 point 7) ; hors de ce jalon sauf choix de jv.
 - Limites : pièces en biais soudées ; contacts sur la boîte d'encombrement ; familles sous « Suivre

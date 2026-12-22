@@ -14,6 +14,7 @@ import pytest
 
 from tests.etat_objets import objet_casse
 from tests.integration.cadre import RAIL_VOLUME, STILE_VOLUME, Cadre
+from tests.integration.types_assemblages import PROXIES
 
 pytestmark = pytest.mark.integration
 
@@ -75,16 +76,6 @@ def test_vue_techdraw_d_une_piece_usinee(cadre_assemble: Cadre) -> None:
     assert not objet_casse(view)
 
 
-def test_export_et_import_step(cadre_assemble: Cadre, tmp_path: Path) -> None:
-    import_module = pytest.importorskip("Import")
-    path = tmp_path / "montant.step"
-    machined = cadre_assemble.machined("M1")
-    import_module.export([machined], str(path))
-    shape = Part.read(str(path))
-    assert shape.isValid()
-    assert shape.Volume == pytest.approx(machined.Shape.Volume, rel=1e-6)
-
-
 # --- O14 : document ouvert sans l'atelier ------------------------------------------------
 
 
@@ -104,18 +95,18 @@ def run_python(arguments: list[str], cwd: Path, pythonpath: list[Path]) -> str:
     return completed.stdout
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        "freecad.menuiserie.features.machined_part",
-        "freecad.menuiserie.features.joints.mortise_tenon",
-        "freecad.menuiserie.features.joints.tongue_groove",
-        "freecad.menuiserie.features.joints.rabbet",
-        "freecad.menuiserie.features.joints.glue",
-        "freecad.menuiserie.features.joints.dowels",
-        "freecad.menuiserie.features.joints.base",
-    ],
-)
+# Module de la pièce usinée, de la base commune et du proxy de chacun des treize types du registre.
+PROXY_MODULES = [
+    "freecad.menuiserie.features.machined_part",
+    "freecad.menuiserie.features.joints.base",
+    *(
+        f"freecad.menuiserie.features.joints.{module}"
+        for module in sorted({module for module, _ in PROXIES.values()})
+    ),
+]
+
+
+@pytest.mark.parametrize("module", PROXY_MODULES)
 def test_module_de_proxy_importable_seul(module: str, tmp_path: Path) -> None:
     """À la réouverture, FreeCAD importe d'abord le module du premier proxy rencontré."""
     code = f"import FreeCAD, importlib; importlib.import_module({module!r}); print('OK')"

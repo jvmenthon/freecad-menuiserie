@@ -244,8 +244,10 @@ def test_etiquette_sans_place_passe_devant_et_la_premiere_glisse() -> None:
     assert placed["large"][1] == 0.0 and _disjoint(placed["large"], placed["haut"])
 
 
-def test_sans_place_nulle_part_la_pose_dans_l_ordre_reste() -> None:
+def test_sans_place_nulle_part_toutes_les_etiquettes_sont_posees() -> None:
     murs = [((float(x), 0.0), 30.0) for x in range(-400, 401, 40)]
     autre = LabelSlot("b", (0.0, 0.0), (100.0, 0.0), LABEL)
     placed = spread_labels([LIGNE, autre], murs)
+    alone = spread_labels([LIGNE], murs)
+    assert placed["a"] == alone["a"]  # rien de mieux ailleurs : la première garde sa pose
     assert set(placed) == {"a", "b"}
