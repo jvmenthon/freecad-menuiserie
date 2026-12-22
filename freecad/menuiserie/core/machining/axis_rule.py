@@ -6,7 +6,7 @@ modifiable en cas de modification de la taille de la pièce », issue #317, ADR 
 Module public du paquet, pur. Sur chaque axe (u, puis v) la forme a trois cotes : celle du côté du
 début (bord ou centre), celle du côté de la fin et sa taille (:class:`Slot`). Depuis le bord, **au
 plus deux des trois sont fixées** ; la troisième est **calculée** (grise, cadenas inactif) et c'est
-elle suit quand la pièce change de taille. Quand le début **et** la fin sont fixés, la taille
+elle qui suit quand la pièce change de taille. Quand le début **et** la fin sont fixés, la taille
 est calculée par une expression native (``Part.Length - UOffset - 50 mm``, voir
 :class:`~freecad.menuiserie.core.machining.relative.SizeExpression`) : la fin fixée est alors
 gardée dans ``UOpposite`` / ``VOpposite`` (:data:`OPPOSITE_PROPERTIES`) de ``FixedDimensions`` et
