@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Plans cotés de la façade publique (issue #153, ADR 0053).
 
-Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
+Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique. Exemple ::
+
+    from freecad.menuiserie.api import DrawingOptions, make_overall_drawing
+
+    page = make_overall_drawing(doc, [bureau])  # page TechDraw, quatre vues, cotes hors tout
+    make_overall_drawing(doc, [bureau], DrawingOptions(page_format="A4", client="Dupont"))
 """
 
 from __future__ import annotations

@@ -130,7 +130,7 @@ CASES = [
 def test_chaque_type_avec_une_piece_en_bois(
     document: Any, scenario: Scenario, role: str, vue_rapport: Any
 ) -> None:
-    """Les douze types : une pièce en bois qui a la forme de sa boîte est usinée comme la pièce
+    """Les treize types : une pièce en bois qui a la forme de sa boîte est usinée comme la pièce
     de bois, hôte, invitée ou les deux (E1)."""
     roles = ROLES[role]
     montage = mixed_montage(document, scenario, roles)

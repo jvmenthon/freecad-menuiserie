@@ -175,6 +175,7 @@ TRANSACTIONS = {
     "Menuiserie_Foot": "Poser des pieds de caisson",
     "Menuiserie_ShelfPins": "Percer un côté au pas de 32 mm",
     "Menuiserie_DrawerSlide": "Poser une coulisse de tiroir",
+    "Menuiserie_Glue": "Créer un collage",
 }
 
 
@@ -185,7 +186,7 @@ def test_une_transaction_par_commande() -> None:
 @pytest.mark.parametrize(("name", "text"), list(TRANSACTIONS.items()))
 def test_transaction_de_la_commande(name: str, text: str) -> None:
     """C2 de J3, B4, D6 et A5 de J4 : entrée d'annulation « Créer un assemblage … » (ou le verbe
-    propre à la coulisse, aux pieds et aux taquets) ; les douze commandes."""
+    propre à la coulisse, aux pieds et aux taquets) ; les treize commandes."""
     assert noop(joint_commands()[name]["TRANSACTION"])[1] == text
 
 

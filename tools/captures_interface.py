@@ -15,7 +15,8 @@ les panneaux « Percer » (``panneau-percer.png`` : ligne de trous au pas de 32 
 de 600 x 400 x 18 mm, aperçu visible, et le panneau « Empreinte » (``panneau-empreinte.png`` : un
 montant de 45 x 45 mm qui traverse une étagère de 600 x 400 x 18 mm, trou de 46 x 46 mm) et le
 panneau « Contour » (``panneau-contour.png`` : étagère au coin coupé en biseau, poignées carrées et
-cotes dans la vue 3D, point actif en orange).
+cotes dans la vue 3D, point actif en orange), et le tableau « Vérifier l'assemblage » sous la vue
+3D, collision choisie, volume commun en rouge (``tableau-verifier-l-assemblage.png``).
 
 Exécuté par FreeCAD lui-même, avec un serveur X virtuel (le rendu 3D a besoin d'OpenGL),
 l'atelier étant installé dans le dossier ``Mod`` de ``FREECAD_USER_HOME`` :
@@ -490,6 +491,54 @@ def capturer_contour(dossier: Path) -> None:
     Gui.Selection.clearSelection()
 
 
+def attendre_le_tableau(tableau: Any) -> None:
+    """Laisse tourner la boucle d'événements jusqu'à la fin du calcul par paquets du tableau."""
+    from PySide import QtCore
+
+    for _ in range(100):
+        boucle = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(100, boucle.quit)
+        boucle.exec()
+        if tableau.settled:
+            return
+
+
+def capturer_verifier_l_assemblage(dossier: Path) -> None:
+    """Document « Vérifier » : deux planches qui se traversent et une troisième posée sur l'une ;
+    la commande « Vérifier l'assemblage » lancée sans sélection, le tableau ouvert sous la vue 3D,
+    la ligne de la collision choisie (volume commun en rouge) ; fenêtre complète
+    (``tableau-verifier-l-assemblage.png``). Le tableau est refermé ensuite."""
+    from freecad.menuiserie import api
+    from freecad.menuiserie.core.interference import Nature
+    from freecad.menuiserie.gui.interference_dock import panel
+
+    doc = App.newDocument("Verifier")
+    for repere, position in (
+        ("Fond", (0, 0, 0)),
+        ("Tablette", (300, 0, 10)),
+        ("Dessus", (0, 0, 22)),
+    ):
+        planche = api.make_wood_part(600.0, 200.0, 22.0, "chene", mark=repere, doc=doc)
+        planche.Label = repere
+        planche.Placement = App.Placement(App.Vector(*position), App.Rotation())
+    doc.recompute()
+    afficher_la_vue_du_document(doc.Name)
+    fenetre, vue = Gui.getMainWindow(), Gui.ActiveDocument.ActiveView
+    vue.setCameraType("Orthographic")
+    vue.viewIsometric()
+    Gui.Selection.clearSelection()
+    Gui.Command.get("Menuiserie_CheckInterferences").run()
+    tableau = panel()
+    attendre_le_tableau(tableau)
+    rang = next(i for i, ligne in enumerate(tableau.rows) if ligne.nature is Nature.COLLISION)
+    tableau.table.selectRow(rang)
+    Gui.updateGui()
+    vue.fitAll()
+    fenetre_complete(fenetre, vue).save(str(dossier / "tableau-verifier-l-assemblage.png"))
+    tableau.parent().close()
+    Gui.Selection.clearSelection()
+
+
 def construire_gros_plan() -> None:
     """Document « Texture » : deux planches quadrillées, fil en long puis en travers."""
     from freecad.menuiserie import api
@@ -763,6 +812,11 @@ def main() -> None:
             etape(capturer_percer_et_decouper, dossier)
             etape(capturer_empreinte, dossier)
             etape(capturer_contour, dossier)
+            try:
+                etape(capturer_verifier_l_assemblage, dossier)
+            except Exception:  # la capture du gros plan reste utile sans le tableau
+                trace = traceback.format_exc()
+                (dossier / "ERREUR-VERIFICATION").write_text(trace, encoding="utf-8")
             etape(construire_gros_plan)
             etape(capturer_gros_plan, dossier)
         (dossier / "OK").write_text("OK\n", encoding="utf-8")

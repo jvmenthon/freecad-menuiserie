@@ -19,6 +19,7 @@ __all__ = [
     "CONTACT_TOLERANCE_MM",
     "FLOAT_MARGIN",
     "LENGTH_EPSILON_MM",
+    "MIN_CONTACT_AREA_MM2",
     "PARALLEL_TOLERANCE",
     "SINGULAR_TOLERANCE",
     "TILT_TOLERANCE",
@@ -27,6 +28,12 @@ __all__ = [
 # Longueurs ---------------------------------------------------------------------------------
 CONTACT_TOLERANCE_MM: Final = 0.01  # deux faces à moins de 0,01 mm se touchent
 LENGTH_EPSILON_MM: Final = 1e-6  # écart de longueur négligeable (comparaison de positions)
+
+# Surfaces ----------------------------------------------------------------------------------
+# Surface de contact minimale (mm²) : en dessous, le contact est une arête ou un point. Défaut du
+# réglage de la vérification (ADR 0085, réglable dans la configuration de l'atelier, ADR 0069) et
+# de l'assemblage « Collage » : un seul seuil, pour que « Coller » ne crée jamais un Collage défait.
+MIN_CONTACT_AREA_MM2: Final = 100.0
 
 # Rapports sans dimension ---------------------------------------------------------------------
 ANGLE_TOLERANCE: Final = 1e-6  # écart toléré des coefficients de la matrice à {-1, 0, 1}

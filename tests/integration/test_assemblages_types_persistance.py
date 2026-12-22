@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Réouverture, annulation et compatibilité des assemblages, sur les douze types du registre
+"""Réouverture, annulation et compatibilité des assemblages, sur les treize types du registre
 (``MONTAGES``) : R1, T5, B3, D5, A4 ; O8, O10, O13, O14."""
 
 from __future__ import annotations
@@ -76,6 +76,7 @@ CHANGES: dict[JointKind, Change] = {
 # Types sans modification annulable ni propriété à recréer, avec la raison.
 WITHOUT_CHANGE: dict[JointKind, str] = {
     JointKind.MITER: "aucune propriété propre : l'angle vient de la position des deux pièces (A4)",
+    JointKind.GLUE: "aucune propriété propre : la colle n'usine rien (lot GL)",
 }
 TUNABLE = [scenario for kind, scenario in MONTAGES.items() if kind in CHANGES]
 
@@ -194,12 +195,12 @@ def test_annuler_une_modification(document: Any, scenario: Scenario) -> None:
         montage.assert_expected()
 
 
-# --- T5 : O13 et O14 sur un document aux douze types --------------------------------------
+# --- T5 : O13 et O14 sur un document aux treize types --------------------------------------
 
 
 @pytest.fixture
 def tous_les_types(document: Any) -> list[Montage]:
-    """Les montages des douze types dans un même document, côte à côte, recalculés."""
+    """Les montages des treize types dans un même document, côte à côte, recalculés."""
     return [
         build(document, scenario, frame=spread_frame(scenario, index))
         for index, scenario in enumerate(MONTAGES.values())

@@ -10,9 +10,11 @@ transaction ni recalcul : c'est à l'appelant de les faire.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Final, TypeVar
+from typing import Final, TypeVar, cast
 
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
+from freecad.menuiserie.core.joints import JointKind
+from freecad.menuiserie.core.joints.shelf_pins import ShelfPinsParams
 from freecad.menuiserie.core.text import quoted_value
 from freecad.menuiserie.features.freecad_types import Document, DocumentObject
 from freecad.menuiserie.features.i18n import translated, translated_errors
@@ -23,6 +25,7 @@ from freecad.menuiserie.features.joints.dovetail import DovetailJoint
 from freecad.menuiserie.features.joints.dowels import DowelJoint
 from freecad.menuiserie.features.joints.feet import FootJoint
 from freecad.menuiserie.features.joints.frames import refusal as containers_refusal
+from freecad.menuiserie.features.joints.glue import GlueJoint
 from freecad.menuiserie.features.joints.half_lap import HalfLapJoint
 from freecad.menuiserie.features.joints.miter import MiterJoint
 from freecad.menuiserie.features.joints.mortise_tenon import MortiseTenonJoint
@@ -41,11 +44,14 @@ from freecad.menuiserie.features.machined_part import (
 )
 
 __all__ = [
+    "PAIR_JOINT_CLASSES",
+    "checked_blanks",
     "create_biscuits",
     "create_dovetail",
     "create_dowels",
     "create_drawer_slide",
     "create_foot",
+    "create_glue",
     "create_half_lap",
     "create_joint",
     "create_loose_tenons",
@@ -54,9 +60,27 @@ __all__ = [
     "create_rabbet",
     "create_shelf_pins",
     "create_tongue_groove",
+    "creation_params",
 ]
 
 P = TypeVar("P")
+
+# Types à deux pièces : ceux que proposent « Assembler… » et les gabarits.
+PAIR_JOINT_CLASSES: Final[Mapping[JointKind, type[JointFeature]]] = {
+    joint_class.KIND: joint_class
+    for joint_class in (
+        MortiseTenonJoint,
+        TongueGrooveJoint,
+        RabbetJoint,
+        DowelJoint,
+        HalfLapJoint,
+        DovetailJoint,
+        MiterJoint,
+        LooseTenonJoint,
+        BiscuitJoint,
+        GlueJoint,
+    )
+}
 
 _SAME_PART: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "Choisissez deux pièces différentes pour un assemblage."
@@ -69,7 +93,7 @@ _OTHER_DOCUMENT: Final = QT_TRANSLATE_NOOP(
 )
 
 
-def _checked_blanks(
+def checked_blanks(
     doc: Document, host: DocumentObject, guest: DocumentObject, *, same_part: bool = False
 ) -> tuple[DocumentObject, DocumentObject]:
     """Brutes de ``host`` et ``guest`` ; ``TypeError`` ou ``ValueError`` traduites si elles ne
@@ -94,6 +118,13 @@ def _validated(params_type: Callable[..., P], params: Mapping[str, object]) -> P
     return values
 
 
+def creation_params(joint_class: type[JointFeature], params: Mapping[str, object]) -> object:
+    """Paramètres d'un assemblage neuf : ceux de l'appelant, complétés par les réglages de
+    l'atelier (:func:`apply_joint_settings`), puis validés (``joint_class.PARAMS``)."""
+    wanted = apply_joint_settings(joint_class.KIND, params)
+    return _validated(joint_class.PARAMS, wanted)
+
+
 def create_joint(
     joint_class: type[JointFeature],
     doc: Document,
@@ -106,7 +137,7 @@ def create_joint(
     """Crée un assemblage ``joint_class`` entre les brutes de ``host`` et ``guest`` avec les
     paramètres validés ``params``, puis les pièces usinées qui manquent ; rien n'est créé si
     les pièces sont refusées. ``same_part`` : l'assemblage ne concerne qu'une pièce (pieds)."""
-    host_blank, guest_blank = _checked_blanks(doc, host, guest, same_part=same_part)
+    host_blank, guest_blank = checked_blanks(doc, host, guest, same_part=same_part)
     obj = doc.addObject("Part::FeaturePython", joint_class.OBJECT_NAME)
     joint_class(obj)
     container = host_blank.getParentGeoFeatureGroup()
@@ -129,10 +160,8 @@ def _create(
     guest: DocumentObject,
     params: Mapping[str, object],
 ) -> DocumentObject:
-    """Paramètres validés (objet valeur ``joint_class.PARAMS``), complétés par les réglages de
-    l'atelier (:func:`apply_joint_settings`), puis assemblage créé par :func:`create_joint`."""
-    wanted = apply_joint_settings(joint_class.KIND, params)
-    return create_joint(joint_class, doc, host, guest, _validated(joint_class.PARAMS, wanted))
+    """Paramètres de :func:`creation_params`, puis assemblage créé par :func:`create_joint`."""
+    return create_joint(joint_class, doc, host, guest, creation_params(joint_class, params))
 
 
 def create_mortise_tenon(
@@ -225,8 +254,7 @@ def create_shelf_pins(doc: Document, part: DocumentObject, **params: object) -> 
     debout en face) est percé en miroir par le même objet (``GuestPart``), sauf
     ``both_sides=False``. Paramètres de ``ShelfPinsParams`` en mm, 0 = automatique ; pas, diamètre
     et profondeur absents viennent des réglages de l'atelier s'ils sont modifiés."""
-    wanted = apply_joint_settings(ShelfPinsJoint.KIND, params)
-    values = _validated(ShelfPinsJoint.PARAMS, wanted)
+    values = cast(ShelfPinsParams, creation_params(ShelfPinsJoint, params))
     blank = blank_of(part)
     opposite = opposite_upright(blank, values) if values.both_sides else None
     if opposite is None:
@@ -243,3 +271,11 @@ def create_drawer_slide(
     """Crée une coulisse de tiroir entre le côté de caisson ``host`` et le côté de tiroir
     ``guest``, face à face avec un jeu. Paramètres de ``SlideParams`` en mm, 0 = automatique."""
     return _create(DrawerSlideJoint, doc, host, guest, params)
+
+
+def create_glue(
+    doc: Document, host: DocumentObject, guest: DocumentObject, **params: object
+) -> DocumentObject:
+    """Crée un collage entre ``host`` et ``guest`` : pièces collées face contre face, sans
+    usinage. Aucun paramètre (``GlueParams`` est vide)."""
+    return _create(GlueJoint, doc, host, guest, params)

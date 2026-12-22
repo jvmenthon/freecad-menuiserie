@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Plan d'usinage de chacun des douze types du registre sur son montage de référence : nombre de
+"""Plan d'usinage de chacun des treize types du registre sur son montage de référence : nombre de
 solides de chaque groupe et volumes exacts (ceux des montages d'intégration, J3 et J4)."""
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from freecad.menuiserie.core.joints import JointKind, JointPlan, strategy_for
 from freecad.menuiserie.core.joints.dovetail import DovetailParams
 from freecad.menuiserie.core.joints.dowels import DowelParams
 from freecad.menuiserie.core.joints.feet import FootParams
+from freecad.menuiserie.core.joints.glue import GlueParams
 from freecad.menuiserie.core.joints.half_lap import HalfLapParams
 from freecad.menuiserie.core.joints.miter import MiterParams
 from freecad.menuiserie.core.joints.mortise_tenon import MortiseTenonParams
@@ -204,6 +205,7 @@ CASES: list[tuple[JointKind, Callable[[], Pair], Any, Expected]] = [
             },
         ),
     ),
+    (JointKind.GLUE, boards, GlueParams(), Expected((0, 0, 0, 0, 0, 0))),
 ]
 
 

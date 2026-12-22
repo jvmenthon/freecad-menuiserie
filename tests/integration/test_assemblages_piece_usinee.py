@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Assemblages sur une pièce qui porte un usinage (demande de jv du 2026-12-18).
 
-Chaque type d'assemblage du registre (``MONTAGES``, les douze) est posé sur une pièce percée, dans
+Chaque type d'assemblage du registre (``MONTAGES``, les treize) est posé sur une pièce percée, dans
 les deux ordres : perçage puis assemblage, assemblage puis perçage. Les deux pièces gardent le
 volume attendu (celui de l'assemblage, moins le trou), une seule forme valide, et le perçage reste
 dans ``Machinings``.

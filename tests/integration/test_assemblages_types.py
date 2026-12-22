@@ -80,6 +80,7 @@ PROPERTIES: dict[str, list[Row]] = {
     ],
     "make_biscuits": [],  # mêmes propriétés que les faux tenons (voir ci-dessous)
     "make_miter": [],  # aucune propriété propre (A4 de J4)
+    "make_glue": [],  # aucune propriété propre (lot GL)
     "make_mortise_tenon": [
         ("TenonThickness", LENGTH, "Tenon", 0.0),
         ("TenonWidth", LENGTH, "Tenon", 0.0),

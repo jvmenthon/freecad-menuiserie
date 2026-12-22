@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Assemblage défait par un déplacement, sur les douze types du registre (ADR 0026 et 0077).
+"""Assemblage défait par un déplacement, sur les treize types du registre (ADR 0026 et 0077).
 
 Une pièce déplacée trop loin (ou, pour les pieds et le perçage LR32 qui n'ont qu'une pièce,
 penchée) défait l'assemblage : la raison est dans ``Undone``, ni erreur FreeCAD ni trace, les
@@ -43,6 +43,7 @@ REASONS: dict[JointKind, str] = {
     JointKind.FOOT: "panneau couché",
     JointKind.SHELF_PINS: "côté debout",
     JointKind.DRAWER_SLIDE: "ne se font pas face",
+    JointKind.GLUE: "ne se touchent pas",
 }
 
 

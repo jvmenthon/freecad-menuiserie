@@ -95,7 +95,7 @@ def run_python(arguments: list[str], cwd: Path, pythonpath: list[Path]) -> str:
     return completed.stdout
 
 
-# Module de la pièce usinée, de la base commune et du proxy de chacun des douze types du registre.
+# Module de la pièce usinée, de la base commune et du proxy de chacun des treize types du registre.
 PROXY_MODULES = [
     "freecad.menuiserie.features.machined_part",
     "freecad.menuiserie.features.joints.base",

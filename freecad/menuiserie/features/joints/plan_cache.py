@@ -58,14 +58,13 @@ def cached_plan(strategy: Any, host: PlacedBlock, guest: PlacedBlock, params: An
     """``strategy.plan(host, guest, params)``, mémorisé sur ses entrées exprimées dans le repère
     local des deux pièces."""
     key = _key_of(strategy, host, guest, params)
-    if key is None:
-        plan: JointPlan = strategy.plan(host, guest, params)
-        return plan
-    if key in _CACHE:
+    if key is not None and key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key]
-    fresh: JointPlan = strategy.plan(host, guest, params)
-    _CACHE[key] = fresh
+    plan: JointPlan = strategy.plan(host, guest, params)
+    if key is None:
+        return plan
+    _CACHE[key] = plan
     if len(_CACHE) > MAX_ENTRIES:
         _CACHE.popitem(last=False)
-    return fresh
+    return plan

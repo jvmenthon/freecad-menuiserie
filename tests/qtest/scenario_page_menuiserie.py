@@ -213,6 +213,22 @@ class PageMenuiserie(unittest.TestCase):
             (shown.thicknesses_of("chene"), shown.thicknesses_of("mdf")), ((45.0,), (28.0,))
         )
 
+    def test_01_reglages_de_verification_avances_ecrits_a_l_application(self) -> None:
+        cles = (
+            config.CHECK_CONTACT_TOLERANCE,
+            config.CHECK_MIN_VOLUME,
+            config.CHECK_MIN_CONTACT_AREA,
+            config.CHECK_NEAR_GAP,
+        )
+        rows = self.page._rows
+        self.assertIn(config.CHECK, self.page._groups)
+        self.assertFalse(any(rows[cle].label.isVisibleTo(self.page.form) for cle in cles))
+        cliquer(self.page.advanced)
+        self.assertTrue(all(rows[cle].label.isVisibleTo(self.page.form) for cle in cles))
+        self.reglages.set(config.CHECK_NEAR_GAP, 35.0)
+        self.page.loadSettings()
+        self.assertEqual(rows[config.CHECK_NEAR_GAP].value(), 35.0)
+
     def test_saisie_bornee_comme_le_modele(self) -> None:
         def gestes(fenetre: DimensionsDialog) -> None:
             epaisseur = fenetre.thickness_spin

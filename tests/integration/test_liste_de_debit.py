@@ -76,6 +76,7 @@ HARDWARE: dict[JointKind, tuple[Hardware, ...]] = {
     JointKind.FOOT: (Hardware(HardwareKind.FOOT, 10.0, 15.0, 4, material="wood"),),
     JointKind.SHELF_PINS: (Hardware(HardwareKind.SHELF_PIN, 5.0, 19.0, 2),),
     JointKind.DRAWER_SLIDE: (Hardware(HardwareKind.DRAWER_SLIDE, 12.7, 450.0, 1),),
+    JointKind.GLUE: (),
 }
 
 

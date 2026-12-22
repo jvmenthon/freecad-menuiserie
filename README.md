@@ -122,8 +122,8 @@ laissez la souris sur son bouton, la dernière ligne de l'infobulle (« Prérequ
 sélectionnées… ») dit quoi sélectionner.
 
 Sélectionnez deux pièces (dans l'arbre ou la vue 3D), puis **Tenon-mortaise**,
-**Rainure-languette**, **Feuillure**, **Tourillons**, **Mi-bois**, **Queue d'aronde** ou
-**Onglet** (barre d'outils ou menu *Menuiserie*).
+**Rainure-languette**, **Feuillure**, **Tourillons**, **Mi-bois**, **Queue d'aronde**,
+**Onglet** ou **Collage** (barre d'outils ou menu *Menuiserie*).
 L'atelier devine quelle pièce reçoit la mortaise (la traverse dont le bout touche le montant
 porte le tenon) et ouvre le panneau de l'assemblage : pièces reliées, bouton **Inverser** pour
 échanger leurs rôles, et un champ par paramètre. Une cote cochée **Auto** suit les pièces
@@ -134,6 +134,34 @@ un double-clic sur une pièce usinée ouvre celui de sa brute.
 Pour un **Onglet**, dessinez les deux pièces à leur longueur hors tout (de pointe longue à pointe
 longue), qui se chevauchent au coin : la coupe passe par le coin extérieur et le coin intérieur
 (45° pour deux largeurs égales) et le panneau affiche les angles de coupe.
+Un **Collage** relie deux pièces qui se touchent par une face (au moins 100 mm²), sans usinage :
+les pièces et la liste de débit sont inchangées ; si les pièces s'écartent, l'assemblage est défait
+(**Réparer les assemblages**).
+
+## Vérifier l'assemblage
+
+**Vérifier l'assemblage** (barre *Assemblages* ou menu *Menuiserie*) cherche les pièces qui se
+traversent, celles qui se touchent sans assemblage et celles que rien ne tient. Avec une
+sélection, ses pièces sont vérifiées contre tout le document ; sans sélection, tout le document.
+Le résultat reste affiché dans un tableau sous la vue 3D, qui ne bloque aucune commande : une ligne
+par problème (**Collision**, **Collision malgré un assemblage**, **Contact sans assemblage**,
+**Non tenue**, **Dans le vide**), avec les pièces, la mesure (volume commun, surface de contact,
+écart) et les actions possibles. Un clic sur une ligne sélectionne ses pièces et dessine dans la
+vue 3D le volume commun en rouge et la face de contact en orange (rien n'est écrit dans le
+document) ; un double-clic centre la vue sur elles.
+
+- **Assembler…** propose les types d'assemblage pour les deux pièces ; **Coller** crée directement
+  un Collage entre elles (une entrée d'annulation) ; **Rapprocher…** déplace ou agrandit une pièce
+  à 20 mm ou moins jusqu'au contact.
+- Le tableau se refait seul après chaque recalcul du document tant qu'il est ouvert ;
+  **Revérifier** le refait à la demande, **Annuler** arrête un calcul long.
+- Chaque document garde son rapport ; le tableau montre celui du document actif.
+- Les seuils sont réglables dans *Édition > Préférences > Menuiserie*, groupe **Vérification de
+  l'assemblage** (affichez les réglages avancés) : tolérance de contact (0,01 mm), volume minimal
+  d'une collision (1 mm³), surface minimale d'un contact (100 mm²) et écart maximal de
+  **Rapprocher…** (20 mm). Ils sont relus à chaque vérification ; les valeurs par défaut
+  conviennent à la plupart des projets.
+- Depuis un script : `api.check_interferences(doc)` (lecture seule, rapport `InterferenceReport`).
 
 ## Percer et découper une pièce
 

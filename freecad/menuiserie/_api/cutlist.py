@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Liste de débit de la façade publique (J2).
 
-Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique.
+Module privé : importer par :mod:`freecad.menuiserie.api`, la façade publique. Exemple ::
+
+    from freecad.menuiserie.api import export_cut_list_csv, make_cut_list
+
+    feuille = make_cut_list(doc)  # feuille « Liste de débit », réécrite à chaque recalcul
+    export_cut_list_csv(doc, "/chemin/debit.csv", objects=[caisson])
 """
 
 from __future__ import annotations

@@ -109,7 +109,7 @@ def test_groupes_et_choix_du_lot(modules: Modules) -> None:
     assert config.CATALOG.get(config.CUTLIST_EXPORT_FOLDER).kind is Kind.PATH
     assert config.CATALOG.get(config.DRAWING_FORMAT).choices == tuple(PAGE_FORMATS)
     assert config.CATALOG.get(config.GRAIN).choices == (config.GRAIN_AUTO, "Length", "Width")
-    assert all(not s.advanced for s in config.CATALOG)
+    assert all(not s.advanced for s in config.CATALOG if s.group != config.CHECK)
 
 
 def test_dernier_utilise_seulement_pour_les_valeurs_proposees(modules: Modules) -> None:

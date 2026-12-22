@@ -21,7 +21,6 @@ from freecad.menuiserie.core.edges import EdgeFamily, all_edges
 from freecad.menuiserie.core.furniture import Notice, label_reference
 from freecad.menuiserie.core.geometry import RigidTransform, Vec3
 from freecad.menuiserie.core.i18n import QT_TRANSLATE_NOOP
-from freecad.menuiserie.core.joints import JointKind
 from freecad.menuiserie.core.templates import Layout, PieceSpec
 from freecad.menuiserie.core.templates.carcass import (
     CarcassParams,
@@ -46,13 +45,7 @@ from freecad.menuiserie.features.furniture_members import (
 )
 from freecad.menuiserie.features.furniture_plan import chain_of, plan_entry, split_creation
 from freecad.menuiserie.features.i18n import translated, translated_errors
-from freecad.menuiserie.features.joints.base import JointFeature
-from freecad.menuiserie.features.joints.dovetail import DovetailJoint
-from freecad.menuiserie.features.joints.dowels import DowelJoint
-from freecad.menuiserie.features.joints.factories import create_joint
-from freecad.menuiserie.features.joints.miter import MiterJoint
-from freecad.menuiserie.features.joints.rabbet import RabbetJoint
-from freecad.menuiserie.features.joints.tongue_groove import TongueGrooveJoint
+from freecad.menuiserie.features.joints.factories import PAIR_JOINT_CLASSES, create_joint
 from freecad.menuiserie.features.library import get_library
 from freecad.menuiserie.features.machined_part import blank_of, machined_part_of
 from freecad.menuiserie.features.new_part_settings import (
@@ -64,10 +57,6 @@ from freecad.menuiserie.features.wood_part import create_wood_part, validated_ar
 
 __all__ = ["Built", "build_carcass", "build_layout"]
 
-# Assemblages qu'un gabarit peut demander (ajouts en même temps qu'un gabarit qui s'en sert).
-JOINT_CLASSES: Final[dict[JointKind, type[JointFeature]]] = {
-    cls.KIND: cls for cls in (DowelJoint, RabbetJoint, DovetailJoint, MiterJoint, TongueGrooveJoint)
-}
 _OTHER_DOCUMENT: Final = QT_TRANSLATE_NOOP(
     "Menuiserie", "« {label} » appartient à un autre document."
 )
@@ -264,7 +253,7 @@ def build_layout(
     parts = {**created, **({layout.anchor: anchor.obj} if anchor and layout.anchor else {})}
     joints = [
         create_joint(
-            JOINT_CLASSES[spec.kind], doc, parts[spec.host], parts[spec.guest], spec.params
+            PAIR_JOINT_CLASSES[spec.kind], doc, parts[spec.host], parts[spec.guest], spec.params
         )
         for spec in layout.joints
     ]

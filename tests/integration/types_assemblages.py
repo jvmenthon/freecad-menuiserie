@@ -3,10 +3,10 @@
 
 Chaque montage pose deux pièces de chêne (hôte, invitée), ou une seule pour les pieds et le
 perçage LR32 (l'hôte est alors l'invitée), les assemble par la fabrique de l'API et connaît les
-volumes attendus des pièces usinées. ``SCENARIOS`` garde les huit montages à deux pièces de J3c et
-J4 (rainure-languette, feuillure, tourillons, faux tenons, biscuits, mi-bois, queue d'aronde,
-onglet) ; ``MONTAGES`` couvre les douze types de ``JointKind`` et un test échoue si un type
-manque. Module d'aide des tests d'intégration (importé seulement avec FreeCAD).
+volumes attendus des pièces usinées. ``SCENARIOS`` garde les neuf montages à deux pièces de J3c,
+J4 et du lot GL (rainure-languette, feuillure, tourillons, faux tenons, biscuits, mi-bois, queue
+d'aronde, onglet, collage) ; ``MONTAGES`` couvre les treize types de ``JointKind`` et un test
+échoue si un type manque. Module d'aide des tests d'intégration (importé seulement avec FreeCAD).
 """
 
 from __future__ import annotations
@@ -226,7 +226,28 @@ SLIDE = Scenario(
     450 * 150 * 16 - 3 * math.pi * 1.5**2 * 8,
     kind=JointKind.DRAWER_SLIDE,
 )
-SCENARIOS = (TONGUE_GROOVE, RABBET, DOWELS, LOOSE_TENON, BISCUIT, HALF_LAP, DOVETAIL, MITER)
+# Collage chant à chant (lot GL, ADR 0085) : aucun usinage, les pièces usinées gardent le volume de
+# leur brute.
+GLUE = Scenario(
+    "collage",
+    "make_glue",
+    ((600, 100, 22), (0, 0, 0)),
+    ((600, 100, 22), (0, 100, 0)),
+    600 * 100 * 22,
+    600 * 100 * 22,
+    kind=JointKind.GLUE,
+)
+SCENARIOS = (
+    TONGUE_GROOVE,
+    RABBET,
+    DOWELS,
+    LOOSE_TENON,
+    BISCUIT,
+    HALF_LAP,
+    DOVETAIL,
+    MITER,
+    GLUE,
+)
 # Un montage par type du registre ; ``test_registre_montages`` échoue si un type manque.
 MONTAGES: dict[JointKind, Scenario] = {
     scenario.kind: scenario for scenario in (MORTISE_TENON, *SCENARIOS, FOOT, SHELF_PINS, SLIDE)
@@ -257,6 +278,7 @@ PROXIES = {
     "make_foot": ("feet", "FootJoint"),
     "make_shelf_pins": ("shelf_pins", "ShelfPinsJoint"),
     "make_drawer_slide": ("slides", "DrawerSlideJoint"),
+    "make_glue": ("glue", "GlueJoint"),
 }
 
 

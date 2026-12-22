@@ -30,6 +30,7 @@ __all__ = [
     "Relation",
     "Separated",
     "classify",
+    "contact_area",
     "relation",
 ]
 
@@ -85,3 +86,15 @@ def relation(
     if is_square(host, guest):
         return classify(host, guest)
     return oblique_relation(host, guest)
+
+
+def contact_area(found: Contact | ObliqueContact, guest: PlacedBlock) -> float:
+    """Surface (mm²) de la face de contact de ``found``, position relative de l'hôte et de
+    ``guest``. Pièces d'équerre : le rectangle commun, aplati. En biais : la face de ``guest``
+    qui rencontre l'hôte."""
+    if isinstance(found, Contact):
+        sizes = sorted(found.rectangle.size(index) for index in range(3))
+        return float(sizes[1] * sizes[2])
+    box = guest.local_box()
+    first, second = (index for index in range(3) if index != found.guest_face.index)
+    return float(box.size(first) * box.size(second))
